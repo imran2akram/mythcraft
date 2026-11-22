@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { CHARACTERS, POWERS, WORLDS, WORLD_KEYS, POWER_KEYS } from './characters.js';
-import { BLOCKS, B, makeAtlas } from './blocks.js';
+import { POWERS, POWER_KEYS } from './powers.js';
+import { BLOCKS, B, makeAtlas, blockIcon, blockColor } from './blocks.js';
 import {
-  W, D, SEA, BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, isSolid,
-  setBlock, inBounds, biomeAt, raycast, moveBody, collidesBox, explode,
+  BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
+  biomeAt, raycast, moveBody, collidesBox, explode,
 } from './world.js';
 import { spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs } from './mobs.js';
 
@@ -15,18 +15,21 @@ const GRAVITY = 28;
 const JUMP = 9;
 const WALK = 5.5;
 const HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
+const SKY_DAY = new THREE.Color(0x87bfff);
 const NIGHT_SKY = new THREE.Color(0x060a1f);
-const HOTBAR = [B.GRASS, B.DIRT, B.STONE, B.SAND, B.WOOD, B.LEAVES, B.PLANKS, B.SNOW, B.COBBLE];
+const STACK = 64;
 
 // ---------- state ----------
 const $ = id => document.getElementById(id);
 const keys = {};
 let mouseLeft = false, attackQueued = false;
 let scene, camera, held, solidMat, waterMat, sun, ambient;
-let char = null, worldBuilt = false;
-let selectedSlot = 0;
+let char = null, builtSeed = null;
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
-let mineKey = null, mineProgress = 0, attackCd = 0, lookTarget = '';
+let attackCd = 0, mineProgress = 0, lookTarget = '';
+let slot = 0;                        // selected hotbar slot, 0-8
+let invOpen = false, cursorItem = null;
+const inv = new Array(36).fill(null);  // slots 0-8 are the hotbar, 9-35 the rest
 
 const player = {
   body: { pos: new THREE.Vector3(), vel: new THREE.Vector3(), half: HALF, height: PLAYER_H,
@@ -36,8 +39,121 @@ const player = {
   dashT: 0, dashDir: new THREE.Vector3(),
   cd: { dash: 0, superJump: 0, blast: 0, tunnel: 0, blink: 0 },
   health: 20, invuln: 0, sinceHurt: 99, hurtFlash: 0,
-  fallPeak: 0, wasOnGround: true, dead: false,
+  fallPeak: 0, wasOnGround: true, dead: false, lastMineKey: null,
 };
+
+// ---------- inventory ----------
+// What a broken block gives you. 0 means nothing.
+function dropOf(id) {
+  if (id === B.GRASS) return B.DIRT;
+  if (id === B.STONE) return B.COBBLE;
+  if (id === B.LEAVES || id === B.WATER) return 0;
+  return id;
+}
+
+function addItem(id) {
+  for (const s of inv) if (s && s.id === id && s.count < STACK) { s.count++; return true; }
+  const empty = inv.findIndex(s => !s);
+  if (empty < 0) return false;
+  inv[empty] = { id, count: 1 };
+  return true;
+}
+
+function consumeSelected() {
+  const s = inv[slot];
+  if (!s) return;
+  s.count--;
+  if (s.count <= 0) inv[slot] = null;
+}
+
+const iconURLs = {};
+function iconURL(id) {
+  if (!iconURLs[id]) iconURLs[id] = blockIcon(id).toDataURL();
+  return iconURLs[id];
+}
+
+function renderSlot(el, i) {
+  const it = inv[i];
+  const img = el.querySelector('img'), em = el.querySelector('em');
+  if (it) {
+    const url = iconURL(it.id);
+    if (img.dataset.src !== url) { img.src = url; img.dataset.src = url; }
+    img.hidden = false;
+    em.textContent = it.count > 1 ? it.count : '';
+  } else {
+    img.hidden = true;
+    img.dataset.src = '';
+    em.textContent = '';
+  }
+}
+
+function makeSlot(i) {
+  const el = document.createElement('div');
+  el.className = 'slot';
+  el.dataset.i = String(i);
+  el.innerHTML = '<img alt=""><em></em>';
+  return el;
+}
+
+function renderHotbar() {
+  const bar = $('hotbar');
+  for (let i = 0; i < 9; i++) {
+    const el = bar.children[i];
+    renderSlot(el, i);
+    el.classList.toggle('sel', i === slot);
+  }
+}
+
+function renderInv() {
+  const grid = $('invGrid');
+  for (const el of grid.children) renderSlot(el, Number(el.dataset.i));
+  const c = $('cursor');
+  if (cursorItem) {
+    c.hidden = false;
+    const img = c.querySelector('img');
+    img.src = iconURL(cursorItem.id);
+    c.querySelector('em').textContent = cursorItem.count > 1 ? cursorItem.count : '';
+  } else {
+    c.hidden = true;
+  }
+}
+
+function clickSlot(i) {
+  const a = inv[i];
+  if (!cursorItem) {
+    if (a) { cursorItem = a; inv[i] = null; }
+  } else if (!a) {
+    inv[i] = cursorItem; cursorItem = null;
+  } else if (a.id === cursorItem.id && a.count < STACK) {
+    const t = Math.min(STACK - a.count, cursorItem.count);
+    a.count += t;
+    cursorItem.count -= t;
+    if (cursorItem.count <= 0) cursorItem = null;
+  } else {
+    [inv[i], cursorItem] = [cursorItem, a];
+  }
+  renderInv();
+}
+
+function openInv() {
+  invOpen = true;
+  for (const k of Object.keys(keys)) keys[k] = false;
+  mouseLeft = false;
+  $('inv').style.display = 'flex';
+  document.exitPointerLock();
+  renderInv();
+}
+
+function closeInv() {
+  invOpen = false;
+  $('inv').style.display = 'none';
+  if (cursorItem) {
+    for (let n = 0; n < cursorItem.count; n++) addItem(cursorItem.id);
+    cursorItem = null;
+  }
+  renderInv();
+  $('game').requestPointerLock();
+}
 
 // ---------- movement helpers ----------
 const forwardFlat = () => new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -119,7 +235,8 @@ function activatePower() {
       if (cd.tunnel > 0) return;
       const x = Math.floor(body.pos.x), z = Math.floor(body.pos.z), y = Math.floor(body.pos.y);
       for (const dy of [1, 2]) {
-        if (getBlock(x, y - dy, z) !== 0 && getBlock(x, y - dy, z) !== B.WATER) setBlock(x, y - dy, z, 0);
+        const id = getBlock(x, y - dy, z);
+        if (id !== 0 && id !== B.WATER) setBlock(x, y - dy, z, 0);
       }
       rebuildMesh();
       cd.tunnel = 1;
@@ -144,8 +261,10 @@ function activatePower() {
   }
 }
 
-// ---------- block placing and mining ----------
+// ---------- block placing ----------
 function placeBlock() {
+  const id = inv[slot] && inv[slot].id;
+  if (!id) return;
   const hit = raycast(camera.position, lookDir(), REACH);
   if (!hit) return;
   const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
@@ -153,7 +272,8 @@ function placeBlock() {
   const cur = getBlock(x, y, z);
   if (cur !== 0 && cur !== B.WATER) return;
   if (overlapsPlayer(x, y, z)) return;
-  setBlock(x, y, z, HOTBAR[selectedSlot]);
+  setBlock(x, y, z, id);
+  consumeSelected();
   rebuildMesh();
 }
 
@@ -168,8 +288,7 @@ function overlapsPlayer(x, y, z) {
 function updateLight() {
   const sunH = Math.sin(dayTime * Math.PI * 2);
   const L = Math.max(0, Math.min(1, (sunH + 0.15) / 0.4));
-  const day = new THREE.Color(0x87bfff).lerp(new THREE.Color(WORLDS[char.world].sky), 0.35);
-  scene.background = day.clone().lerp(NIGHT_SKY, 1 - L);
+  scene.background = SKY_DAY.clone().lerp(NIGHT_SKY, 1 - L);
   scene.fog.color.copy(scene.background);
   ambient.intensity = 0.25 + 0.5 * L;
   sun.intensity = 0.05 + 0.6 * L;
@@ -249,7 +368,6 @@ function update(dt) {
   const eye = camera.position, dir = lookDir();
   const blockHit = raycast(eye, dir, REACH);
   const mobHit = raycastMobs(eye, dir, REACH - 1);
-  mineKey = null;
   lookTarget = '';
   if (mobHit && (!blockHit || mobHit.t <= blockHit.t)) {
     lookTarget = mobHit.mob.def.name;
@@ -258,17 +376,19 @@ function update(dt) {
       attackCd = 0.4;
     }
     mineProgress = 0;
+    p.lastMineKey = null;
   } else if (mouseLeft && blockHit && document.pointerLockElement) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     lookTarget = BLOCKS[id].name;
-    mineKey = `${blockHit.x},${blockHit.y},${blockHit.z}`;
-    const key = mineKey;
+    const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
     const time = (BLOCKS[id].hard || 1) * MINE_BASE * (char.power === 'fastMine' ? 0.25 : 1);
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
     if (mineProgress >= 1) {
       setBlock(blockHit.x, blockHit.y, blockHit.z, 0);
+      const drop = dropOf(id);
+      if (drop) addItem(drop);
       rebuildMesh();
       mineProgress = 0;
       p.lastMineKey = null;
@@ -291,13 +411,18 @@ function update(dt) {
     },
   });
 
+  // the block in hand
+  const it = inv[slot];
+  held.visible = !!it;
+  if (it) held.material.color.set(blockColor(it.id));
+
   updateHud();
 }
 
 // ---------- HUD ----------
 function updateHud() {
   $('hudName').textContent = char.name;
-  $('hudWorld').textContent = WORLDS[char.world].name + ' · ' + BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
+  $('hudWorld').textContent = BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
   const pw = POWERS[char.power];
   let line = pw.name;
   if (pw.type === 'active') {
@@ -310,35 +435,47 @@ function updateHud() {
   $('hearts').textContent = '♥'.repeat(full) + '♡'.repeat(10 - full);
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
-  document.querySelectorAll('#hotbar span').forEach((el, i) => el.classList.toggle('sel', i === selectedSlot));
+  renderHotbar();
 }
 
 // ---------- input ----------
 function setupInput() {
   const canvas = $('game');
   canvas.addEventListener('click', () => {
-    if (!document.pointerLockElement && !player.dead) canvas.requestPointerLock();
+    if (!document.pointerLockElement && !player.dead && !invOpen) canvas.requestPointerLock();
   });
   document.addEventListener('pointerlockchange', () => {
-    $('clickHint').style.display = document.pointerLockElement || player.dead ? 'none' : 'flex';
+    $('clickHint').style.display = document.pointerLockElement || player.dead || invOpen ? 'none' : 'flex';
   });
   document.addEventListener('mousemove', e => {
+    if (invOpen) {
+      const c = $('cursor');
+      c.style.left = e.clientX + 'px';
+      c.style.top = e.clientY + 'px';
+      return;
+    }
     if (!document.pointerLockElement) return;
     player.yaw -= e.movementX * 0.002;
     player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.002));
   });
   document.addEventListener('mousedown', e => {
-    if (!document.pointerLockElement) return;
+    if (invOpen || !document.pointerLockElement) return;
     if (e.button === 0) { mouseLeft = true; attackQueued = true; }
     if (e.button === 2) placeBlock();
   });
   document.addEventListener('mouseup', e => { if (e.button === 0) mouseLeft = false; });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('keydown', e => {
-    if (!char || !document.pointerLockElement) return;
+    if (!char) return;
+    if (!e.repeat && e.code === 'KeyI' && !player.dead) {
+      if (invOpen) closeInv(); else openInv();
+      return;
+    }
+    if (invOpen && e.code === 'Escape') { closeInv(); return; }
+    if (invOpen || !document.pointerLockElement) return;
     if (!e.repeat && e.code === 'KeyE') activatePower();
     const m = /^Digit([1-9])$/.exec(e.code);
-    if (m && Number(m[1]) <= HOTBAR.length) selectedSlot = Number(m[1]) - 1;
+    if (m) slot = Number(m[1]) - 1;
     keys[e.code] = true;
     if (e.code === 'Space') e.preventDefault();
   });
@@ -348,21 +485,34 @@ function setupInput() {
 }
 
 // ---------- start ----------
+// Any text makes a seed. Empty text gives a random world.
+function seedFrom(text) {
+  const t = text.trim();
+  if (!t) return Math.floor(Math.random() * 2147483647);
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (Math.imul(31, h) + t.charCodeAt(i)) | 0;
+  return h;
+}
+
 function startGame(c) {
   char = c;
-  $('select').style.display = 'none';
+  $('menu').style.display = 'none';
   $('hud').style.display = 'block';
   $('hotbar').style.display = 'flex';
+  $('hearts').style.display = 'block';
   $('crosshair').style.display = 'block';
   $('clickHint').querySelector('p').textContent = `Playing as ${c.name}. Click to start.`;
   $('clickHint').style.display = 'flex';
-  held.material.color.set(c.color);
 
-  if (!worldBuilt) {
-    generateWorld(7);
+  const seed = seedFrom($('seed').value);
+  if (builtSeed !== seed) {
+    generateWorld(seed);
     rebuildMesh();
-    worldBuilt = true;
+    builtSeed = seed;
   }
+  inv.fill(null);
+  cursorItem = null;
+  slot = 0;
   player.cd = { dash: 0, superJump: 0, blast: 0, tunnel: 0, blink: 0 };
   player.health = 20;
   player.dead = false;
@@ -393,6 +543,7 @@ function initThree() {
 
   held = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.5), new THREE.MeshLambertMaterial({ color: 0xffffff }));
   held.position.set(0.35, -0.3, -0.5);
+  held.visible = false;
   camera.add(held);
 
   window.addEventListener('resize', () => {
@@ -405,81 +556,44 @@ function initThree() {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (char && !player.dead) update(dt);
+    if (char && !player.dead && !invOpen) update(dt);
     if (char) renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 }
 
-// ---------- character select ----------
-let picked = null;
-
-function renderList() {
-  const q = $('search').value.trim().toLowerCase();
-  const wf = $('worldFilter').value;
-  const matches = CHARACTERS.filter(c =>
-    (!q || c.name.toLowerCase().includes(q) || POWERS[c.power].name.toLowerCase().includes(q)) &&
-    (!wf || c.world === wf));
-  $('count').textContent = `${matches.length} of ${CHARACTERS.length} characters`;
-  const shown = matches.slice(0, 200);
-  const list = $('list');
-  list.innerHTML = '';
-  for (const c of shown) {
-    const el = document.createElement('button');
-    el.className = 'card';
-    el.innerHTML = '<i></i><b></b><small></small>';
-    el.querySelector('i').style.background = '#' + c.color.toString(16).padStart(6, '0');
-    el.querySelector('b').textContent = c.name;
-    el.querySelector('small').textContent = `${c.group} · ${WORLDS[c.world].name} · ${POWERS[c.power].name}`;
-    el.addEventListener('click', () => showDetail(c));
-    list.appendChild(el);
-  }
-  if (matches.length > shown.length) {
-    const more = document.createElement('p');
-    more.className = 'muted';
-    more.textContent = `Showing the first ${shown.length}. Narrow the search to see more.`;
-    list.appendChild(more);
-  }
+// ---------- menu ----------
+function setupSlots() {
+  const bar = $('hotbar');
+  for (let i = 0; i < 9; i++) bar.appendChild(makeSlot(i));
+  const grid = $('invGrid');
+  for (let i = 9; i < 36; i++) grid.appendChild(makeSlot(i));
+  for (let i = 0; i < 9; i++) grid.appendChild(makeSlot(i));
+  for (const el of grid.children) el.addEventListener('click', () => clickSlot(Number(el.dataset.i)));
 }
 
-function showDetail(c) {
-  picked = c;
-  const pw = POWERS[c.power];
-  $('detailName').textContent = c.name;
-  $('detailMeta').textContent = `${c.group} · ${WORLDS[c.world].name}`;
-  $('detailPower').textContent = `${pw.name} (${pw.type})`;
-  $('detailDesc').textContent = pw.desc;
-  $('play').disabled = false;
-}
-
-function setupSelect() {
-  const wf = $('worldFilter');
-  for (const k of WORLD_KEYS) {
+function setupMenu() {
+  const sel = $('power');
+  for (const k of POWER_KEYS) {
     const o = document.createElement('option');
-    o.value = k; o.textContent = WORLDS[k].name;
-    wf.appendChild(o);
+    o.value = k;
+    o.textContent = POWERS[k].name;
+    sel.appendChild(o);
   }
-  $('search').addEventListener('input', renderList);
-  wf.addEventListener('change', renderList);
-  $('play').addEventListener('click', () => picked && startGame(picked));
-  $('random').addEventListener('click', () => {
-    const c = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)];
-    showDetail(c);
-    startGame(c);
-  });
-
-  const hot = $('hotbar');
-  HOTBAR.forEach((id, i) => {
-    const s = document.createElement('span');
-    s.textContent = `${i + 1} ${BLOCKS[id].name}`;
-    hot.appendChild(s);
-  });
-  renderList();
-  $('play').disabled = true;
-  $('power-legend').textContent = POWER_KEYS.map(k => `${POWERS[k].name}: ${POWERS[k].desc}`).join('\n');
+  const showDesc = () => { $('powerDesc').textContent = POWERS[sel.value].desc; };
+  sel.addEventListener('change', showDesc);
+  showDesc();
+  const go = () => {
+    const name = ($('name').value.trim() || 'Player').slice(0, 16);
+    startGame({ name, power: sel.value });
+  };
+  $('play').addEventListener('click', go);
+  $('name').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
 }
 
-setupSelect();
+setupMenu();
 initThree();
+setupSlots();
 setupInput();

@@ -4,91 +4,109 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Block Realms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#14171c; --panel:#1f242c; --ink:#eef2f6; --muted:#9aa5b1; --accent:#4fb86b; }
+  :root { --ink:#fff; --muted:#bdbdbd; --btn:#7a7a7a; --dark:#373737; --light:#fff; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
-    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden; }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink);
+    font-family: 'Press Start 2P', monospace; font-size: 10px; }
+  body { background: #1d1d1d; }
   canvas#game { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; }
 
-  #select { position: fixed; inset: 0; z-index: 20; overflow: auto; padding: 16px; background: var(--bg); }
-  #select h1 { margin: 0 0 4px; font-size: 26px; }
-  .sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-  input, select, button { font: inherit; color: var(--ink); background: var(--panel);
-    border: 1px solid #323a45; border-radius: 8px; padding: 8px 10px; }
-  input { flex: 1 1 200px; min-width: 0; }
-  button { cursor: pointer; }
-  button:hover:not(:disabled) { border-color: var(--accent); }
-  button:disabled { opacity: .5; cursor: default; }
-  #play { background: var(--accent); color: #0b1a10; border: none; font-weight: 600; }
-  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
-  #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; align-content: start; }
-  .card { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px; position: relative; }
-  .card i { position: absolute; top: 10px; right: 10px; width: 12px; height: 12px; border-radius: 50%; }
-  .card b { font-size: 14px; padding-right: 18px; }
-  .card small { color: var(--muted); font-size: 12px; }
-  .detail { background: var(--panel); border-radius: 12px; padding: 14px; align-self: start; position: sticky; top: 16px; }
-  .detail h2 { margin: 0 0 4px; font-size: 20px; }
-  .detail .power { color: var(--accent); font-weight: 600; margin-top: 10px; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .legend { white-space: pre-line; font-size: 12px; color: var(--muted); margin-top: 16px; }
-  .rand { margin-left: auto; }
+  /* title / menu screen */
+  #menu { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(#2c4a7a, #6b8fc2 60%, #3e6b2f 60%, #2d5223); padding: 16px; }
+  #menu .box { width: min(440px, 100%); display: flex; flex-direction: column; gap: 14px; }
+  #menu h1 { font-size: 26px; margin: 0 0 8px; text-align: center; text-shadow: 3px 3px #222; color: #fff; }
+  #menu label { display: block; margin-bottom: 6px; color: #e8e8e8; text-shadow: 1px 1px #222; }
+  #menu .note { color: #e8e8e8; line-height: 1.6; text-shadow: 1px 1px #222; font-size: 8px; }
+  input, select, button { font: inherit; color: #fff; background: #1f1f1f; border: 3px solid;
+    border-color: #0b0b0b #555 #555 #0b0b0b; padding: 12px 10px; width: 100%; }
+  input::placeholder { color: #8a8a8a; }
+  button { background: var(--btn); border-color: #c6c6c6 #373737 #373737 #c6c6c6; cursor: pointer;
+    text-shadow: 2px 2px #3a3a3a; }
+  button:hover:not(:disabled) { background: #8c8c8c; }
+  #play { margin-top: 6px; padding: 16px 10px; font-size: 12px; }
 
-  #hud { display: none; z-index: 10; position: fixed; left: 12px; top: 12px; pointer-events: none; text-shadow: 0 1px 2px #000; font-size: 14px; }
-  #hud .name { font-size: 18px; font-weight: 700; }
-  #crosshair { z-index: 10; position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
-    pointer-events: none; display: none; }
+  /* crosshair */
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+    z-index: 10; pointer-events: none; display: none; }
   #crosshair::before, #crosshair::after { content: ""; position: absolute; background: #fff; mix-blend-mode: difference; }
-  #crosshair::before { left: 6px; top: 0; width: 2px; height: 14px; }
-  #crosshair::after { top: 6px; left: 0; height: 2px; width: 14px; }
-  #hotbar { z-index: 10; position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: none;
-    gap: 6px; pointer-events: none; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
-  #hotbar span { background: rgba(0,0,0,.55); padding: 6px 8px; border-radius: 6px; font-size: 12px; border: 2px solid transparent; }
-  #hotbar span.sel { border-color: var(--accent); }
-  #clickHint { display: none; z-index: 30; position: fixed; inset: 0; align-items: center; justify-content: center;
-    background: rgba(0,0,0,.45); text-align: center; padding: 16px; }
-  #clickHint p { background: var(--panel); padding: 16px 20px; border-radius: 10px; margin: 0; max-width: 90vw; }
+  #crosshair::before { left: 7px; top: 0; width: 2px; height: 16px; }
+  #crosshair::after { top: 7px; left: 0; height: 2px; width: 16px; }
+
+  /* HUD */
+  #hud { display: none; position: fixed; left: 12px; top: 12px; z-index: 10; pointer-events: none;
+    text-shadow: 2px 2px #000; font-size: 9px; line-height: 1.7; }
+  #hud .name { font-size: 11px; }
+  #hudMine { color: #ffff55; }
+
+  #hearts { display: none; position: fixed; z-index: 10; pointer-events: none; bottom: 58px;
+    left: calc(50% - 206px); color: #ff3b3b; font-size: 14px; letter-spacing: 2px;
+    text-shadow: 2px 2px #000, -1px -1px #000; }
+
+  /* hotbar, looks like Minecraft's: 9 grey slots, the selected one has a white frame */
+  #hotbar { display: none; position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 10;
+    gap: 2px; pointer-events: none; padding: 4px; background: rgba(0,0,0,.45); }
+  .slot { position: relative; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+    background: #8b8b8b; border: 3px solid; border-color: #373737 #fff #fff #373737; }
+  #hotbar .slot.sel { outline: 3px solid #fff; outline-offset: 0; background: #a6a6a6; z-index: 1; }
+  .slot img { width: 32px; height: 32px; image-rendering: pixelated; }
+  .slot em { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-size: 10px;
+    color: #fff; text-shadow: 2px 2px #3f3f3f; }
+
+  /* inventory screen */
+  #inv { display: none; position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.55);
+    align-items: center; justify-content: center; padding: 12px; }
+  #invPanel { background: #c6c6c6; border: 4px solid; border-color: #fff #555 #555 #fff; padding: 14px;
+    color: #404040; text-shadow: none; }
+  #invPanel h2 { margin: 0 0 12px; font-size: 11px; color: #404040; }
+  #invGrid { display: grid; grid-template-columns: repeat(9, 40px); gap: 2px; width: max-content; }
+  #invGrid .slot { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; background: #8b8b8b; }
+  #invGrid .slot:nth-child(n+28) { margin-top: 0; }
+  #invGrid .slot:nth-child(27) { margin-bottom: 12px; }
+  #cursor { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%); }
+  #cursor .slot { background: transparent; border: 0; width: 36px; height: 36px; }
+  #cursor em { position: absolute; right: 0; bottom: 0; }
 
   #hurt { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0;
     background: radial-gradient(transparent 40%, #c00); }
-  #hearts { color: #ff4d6d; letter-spacing: 1px; margin-top: 4px; }
-  #dead { display: none; position: fixed; inset: 0; z-index: 40; background: rgba(60,0,0,.7);
+  #clickHint { display: none; position: fixed; inset: 0; z-index: 30; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.45); text-align: center; padding: 16px; }
+  #clickHint p { background: #2a2a2a; border: 3px solid #000; padding: 16px 20px; margin: 0;
+    max-width: 90vw; line-height: 1.8; font-size: 9px; }
+  #dead { display: none; position: fixed; inset: 0; z-index: 40; background: rgba(90,0,0,.7);
     align-items: center; justify-content: center; text-align: center; }
-  #dead > div { background: var(--panel); padding: 24px; border-radius: 12px; }
-  #dead h2 { margin: 0 0 12px; }
-
-  @media (max-width: 760px) {
-    .layout { grid-template-columns: 1fr; }
-    .detail { position: static; }
-  }
+  #dead > div { background: #2a2a2a; border: 3px solid #000; padding: 24px; }
+  #dead h2 { margin: 0 0 16px; font-size: 14px; color: #ff5555; }
+  #dead button { width: auto; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
 </script>
 </head>
 <body>
-<div id="select">
-  <h1>Block Realms</h1>
-  <p class="sub">Pick a character. Each one has a power and comes from a world. Click a card to see its power, then press Play.</p>
-  <div class="row">
-    <input id="search" placeholder="Search by name or power">
-    <select id="worldFilter"><option value="">All worlds</option></select>
-    <button id="random" class="rand">Random</button>
-  </div>
-  <p class="muted" id="count"></p>
-  <div class="layout">
-    <div id="list"></div>
+
+<div id="menu">
+  <div class="box">
+    <h1>Block Realms</h1>
     <div>
-      <div class="detail">
-        <h2 id="detailName">Choose a character</h2>
-        <div class="muted" id="detailMeta"></div>
-        <div class="power" id="detailPower"></div>
-        <div id="detailDesc" class="muted"></div>
-        <p><button id="play">Play</button></p>
-      </div>
-      <div class="legend" id="power-legend"></div>
+      <label for="name">Your name</label>
+      <input id="name" maxlength="16" placeholder="Player" autocomplete="off">
     </div>
+    <div>
+      <label for="power">Power</label>
+      <select id="power"></select>
+      <div class="note" id="powerDesc" style="margin-top:8px"></div>
+    </div>
+    <div>
+      <label for="seed">World seed</label>
+      <input id="seed" maxlength="40" placeholder="Type anything, or leave empty" autocomplete="off">
+      <div class="note" style="margin-top:8px">The same text always makes the same world.</div>
+    </div>
+    <button id="play">Play</button>
+    <div class="note">WASD move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place. 1-9 pick a slot. E use power. I open inventory. Esc pauses.</div>
   </div>
 </div>
 
@@ -100,16 +118,26 @@
   <div id="hudWorld"></div>
   <div id="hudPower"></div>
   <div id="hudMine"></div>
-  <div id="hearts"></div>
 </div>
+<div id="hearts"></div>
 <div id="hotbar"></div>
-<div id="clickHint"><p>Click to start. WASD move, mouse look, Space jump, Shift sneak, hold left click to mine or hit monsters, right click to place, 1-9 pick block, E use power, Esc to pause.</p></div>
-<div id="dead">
-  <div>
-    <h2>You were defeated</h2>
-    <p><button id="respawn">Respawn</button></p>
+
+<div id="inv">
+  <div id="invPanel">
+    <h2>Inventory</h2>
+    <div id="invGrid"></div>
   </div>
 </div>
-<script type="module" src="game.js"></script>
+<div id="cursor" hidden><div class="slot"><img alt=""><em></em></div></div>
+
+<div id="clickHint"><p>Click to start.</p></div>
+<div id="dead">
+  <div>
+    <h2>You died!</h2>
+    <button id="respawn">Respawn</button>
+  </div>
+</div>
+
+<script type="module" src="main.js"></script>
 </body>
 </html>

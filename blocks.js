@@ -84,8 +84,11 @@ function paintTile(ctx, ox, oy, name, r) {
   }
 }
 
+let atlasCanvas = null;
+
 export function makeAtlas() {
   const canvas = document.createElement('canvas');
+  atlasCanvas = canvas;
   canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext('2d');
   TILE_NAMES.forEach((name, i) => {
@@ -103,4 +106,46 @@ export function tileUV(name) {
   const i = TILE_NAMES.indexOf(name);
   const col = i % 16, row = Math.floor(i / 16);
   return [col / 16, 1 - (row + 1) / 16];
+}
+
+// Colour used for a block in the player's hand.
+export function blockColor(id) {
+  const def = BLOCKS[id];
+  return parseInt((COLORS[def.all || def.top || def.side]).slice(1), 16);
+}
+
+// Isometric cube icon for hotbar and inventory slots, drawn from the atlas.
+const iconCache = {};
+export function blockIcon(id) {
+  if (iconCache[id]) return iconCache[id];
+  const def = BLOCKS[id];
+  const c = document.createElement('canvas');
+  c.width = 32; c.height = 32;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const at = name => { const i = TILE_NAMES.indexOf(name); return [(i % 16) * 16, Math.floor(i / 16) * 16]; };
+  const top = at(def.top || def.all), side = at(def.side || def.all);
+  const face = (tile, O, A, Bv, shade) => {
+    g.save();
+    g.setTransform(A[0] / 16, A[1] / 16, Bv[0] / 16, Bv[1] / 16, O[0], O[1]);
+    g.drawImage(atlasCanvas, tile[0], tile[1], 16, 16, 0, 0, 16, 16);
+    g.restore();
+    if (shade) {
+      g.save();
+      g.fillStyle = `rgba(0,0,0,${shade})`;
+      g.beginPath();
+      g.moveTo(O[0], O[1]);
+      g.lineTo(O[0] + A[0], O[1] + A[1]);
+      g.lineTo(O[0] + A[0] + Bv[0], O[1] + A[1] + Bv[1]);
+      g.lineTo(O[0] + Bv[0], O[1] + Bv[1]);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+  };
+  face(side, [0, 8], [16, 8], [0, 16], 0.2);     // left face
+  face(side, [16, 16], [16, -8], [0, 16], 0.4);  // right face
+  face(top, [0, 8], [16, -8], [16, 8], 0);       // top face
+  iconCache[id] = c;
+  return c;
 }
