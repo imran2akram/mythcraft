@@ -1,11 +1,14 @@
 import * as THREE from 'three';
-import { POWERS, POWER_KEYS } from './powers.js';
-import { BLOCKS, B, makeAtlas, blockIcon, blockColor } from './blocks.js';
+import { POWERS } from './powers.js';
+import { BLOCKS, B, makeAtlas, blockColor } from './blocks.js';
+import { I, itemIcon, itemName } from './items.js';
+import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
+import { ACHIEVEMENTS, CHARACTERS, loadUnlocked, saveUnlocked, unlockedPowers } from './progress.js';
 import {
   BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
   biomeAt, raycast, moveBody, collidesBox, explode,
 } from './world.js';
-import { spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs } from './mobs.js';
+import { spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener } from './mobs.js';
 
 // ---------- config ----------
 const REACH = 5;
@@ -18,6 +21,9 @@ const HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
 const SKY_DAY = new THREE.Color(0x87bfff);
 const NIGHT_SKY = new THREE.Color(0x060a1f);
 const STACK = 64;
+const WALK_GOAL = 300;               // blocks for the 'travel' achievement
+const SKY_HEIGHT = 36;               // feet height for the 'sky' achievement
+const DIG_DEPTH = 14;                // feet height for the 'dig' achievement
 
 // ---------- state ----------
 const $ = id => document.getElementById(id);
@@ -28,8 +34,12 @@ let char = null, builtSeed = null;
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
 let attackCd = 0, mineProgress = 0, lookTarget = '';
 let slot = 0;                        // selected hotbar slot, 0-8
-let invOpen = false, cursorItem = null;
+let screen = null;                   // null, or 'hand' / 'crafting' / 'cartography' / 'fletching' / 'smithing'
+let craft = [];                      // crafting grid cells: null or {id, count}
+let cursorItem = null;
 const inv = new Array(36).fill(null);  // slots 0-8 are the hotbar, 9-35 the rest
+let unlocked = loadUnlocked();       // achievement keys
+let powersOK = unlockedPowers(unlocked);
 
 const player = {
   body: { pos: new THREE.Vector3(), vel: new THREE.Vector3(), half: HALF, height: PLAYER_H,
@@ -37,21 +47,51 @@ const player = {
   yaw: 0, pitch: 0,
   flying: false,
   dashT: 0, dashDir: new THREE.Vector3(),
-  cd: { dash: 0, superJump: 0, blast: 0, tunnel: 0, blink: 0 },
+  cd: {},
   health: 20, invuln: 0, sinceHurt: 99, hurtFlash: 0,
   fallPeak: 0, wasOnGround: true, dead: false, lastMineKey: null,
+  walked: 0, lastX: null, lastZ: null,
 };
+
+// ---------- achievements and toasts ----------
+let toastTimer = 0;
+function toast(title, text) {
+  $('toastTitle').textContent = title;
+  $('toastText').textContent = text;
+  $('toast').style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 5000);
+}
+
+function achieve(key) {
+  if (unlocked.has(key)) return;
+  unlocked.add(key);
+  saveUnlocked(unlocked);
+  powersOK = unlockedPowers(unlocked);
+  const a = ACHIEVEMENTS.find(x => x.key === key);
+  toast(`🏆 ${a.title}`, `Power unlocked: ${POWERS[a.power].name}. ${a.joke}`);
+  refreshMenuAchievements();
+}
+
+const hasPower = k => !!char && char.powers.includes(k) && powersOK.has(k);
 
 // ---------- inventory ----------
 // What a broken block gives you. 0 means nothing.
 function dropOf(id) {
-  if (id === B.GRASS) return B.DIRT;
-  if (id === B.STONE) return B.COBBLE;
-  if (id === B.LEAVES || id === B.WATER) return 0;
-  return id;
+  switch (id) {
+    case B.GRASS: return B.DIRT;
+    case B.STONE: return B.COBBLE;
+    case B.COAL: return I.COAL;
+    case B.DIAMOND: return I.DIAMOND;
+    case B.IRON: return I.RAW_IRON;
+    case B.LEAVES: case B.WATER: return 0;
+    default: return id;
+  }
 }
 
 function addItem(id) {
+  if (id === B.WOOD) achieve('wood');
+  if (id === I.DIAMOND) achieve('diamond');
   for (const s of inv) if (s && s.id === id && s.count < STACK) { s.count++; return true; }
   const empty = inv.findIndex(s => !s);
   if (empty < 0) return false;
@@ -66,20 +106,55 @@ function consumeSelected() {
   if (s.count <= 0) inv[slot] = null;
 }
 
+// Click a slot in any grid (inventory or crafting). Picks up, puts down, merges or swaps.
+function clickIn(arr, i) {
+  const a = arr[i];
+  if (!cursorItem) {
+    if (a) { cursorItem = a; arr[i] = null; }
+  } else if (!a) {
+    arr[i] = cursorItem; cursorItem = null;
+  } else if (a.id === cursorItem.id && a.count < STACK) {
+    const t = Math.min(STACK - a.count, cursorItem.count);
+    a.count += t;
+    cursorItem.count -= t;
+    if (cursorItem.count <= 0) cursorItem = null;
+  } else {
+    [arr[i], cursorItem] = [cursorItem, a];
+  }
+  renderScreen();
+}
+
+// Take the result of the current recipe.
+function takeOutput() {
+  const size = STATION_SIZE[screen];
+  const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
+  if (!recipe) return;
+  for (let i = 0; i < craft.length; i++) {
+    if (craft[i]) {
+      craft[i].count--;
+      if (craft[i].count <= 0) craft[i] = null;
+    }
+  }
+  const [id, n] = recipe.out;
+  for (let k = 0; k < n; k++) addItem(id);
+  if (id === B.CRAFTING) achieve('bench');
+  if (FURNITURE.includes(id)) achieve('furnish');
+  renderScreen();
+}
+
 const iconURLs = {};
 function iconURL(id) {
-  if (!iconURLs[id]) iconURLs[id] = blockIcon(id).toDataURL();
+  if (!iconURLs[id]) iconURLs[id] = itemIcon(id).toDataURL();
   return iconURLs[id];
 }
 
-function renderSlot(el, i) {
-  const it = inv[i];
+function setSlot(el, item) {
   const img = el.querySelector('img'), em = el.querySelector('em');
-  if (it) {
-    const url = iconURL(it.id);
+  if (item) {
+    const url = iconURL(item.id);
     if (img.dataset.src !== url) { img.src = url; img.dataset.src = url; }
     img.hidden = false;
-    em.textContent = it.count > 1 ? it.count : '';
+    em.textContent = item.count > 1 ? item.count : '';
   } else {
     img.hidden = true;
     img.dataset.src = '';
@@ -87,11 +162,11 @@ function renderSlot(el, i) {
   }
 }
 
-function makeSlot(i) {
+function makeSlot(onClick) {
   const el = document.createElement('div');
   el.className = 'slot';
-  el.dataset.i = String(i);
   el.innerHTML = '<img alt=""><em></em>';
+  if (onClick) el.addEventListener('click', onClick);
   return el;
 }
 
@@ -99,59 +174,67 @@ function renderHotbar() {
   const bar = $('hotbar');
   for (let i = 0; i < 9; i++) {
     const el = bar.children[i];
-    renderSlot(el, i);
+    setSlot(el, inv[i]);
     el.classList.toggle('sel', i === slot);
   }
 }
 
-function renderInv() {
-  const grid = $('invGrid');
-  for (const el of grid.children) renderSlot(el, Number(el.dataset.i));
+function buildCraftGrid(size) {
+  const grid = $('craftGrid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `repeat(${size}, 40px)`;
+  for (let i = 0; i < size * size; i++) grid.appendChild(makeSlot(() => clickIn(craft, i)));
+  $('craftOut').onclick = takeOutput;
+}
+
+// Show or hide the open screen and redraw it.
+function renderScreen() {
+  const overlay = $('inv');
+  if (!screen) { overlay.style.display = 'none'; return; }
+  overlay.style.display = 'flex';
+  $('screenTitle').textContent = STATION_NAME[screen];
+  $('craftArea').style.display = 'flex';
+
+  const grid = $('craftGrid');
+  const size = STATION_SIZE[screen];   // 2 for the inventory, 3 for tables
+  if (grid.children.length !== size * size) { buildCraftGrid(size); craft = new Array(size * size).fill(null); }
+  [...grid.children].forEach((el, i) => setSlot(el, craft[i]));
+
+  const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
+  const out = $('craftOut');
+  setSlot(out, recipe ? { id: recipe.out[0], count: recipe.out[1] } : null);
+
+  const invGrid = $('invGrid');
+  [...invGrid.children].forEach((el, k) => setSlot(el, inv[Number(el.dataset.i)]));
+
   const c = $('cursor');
   if (cursorItem) {
     c.hidden = false;
-    const img = c.querySelector('img');
-    img.src = iconURL(cursorItem.id);
-    c.querySelector('em').textContent = cursorItem.count > 1 ? cursorItem.count : '';
+    setSlot(c.querySelector('.slot'), cursorItem);
   } else {
     c.hidden = true;
   }
 }
 
-function clickSlot(i) {
-  const a = inv[i];
-  if (!cursorItem) {
-    if (a) { cursorItem = a; inv[i] = null; }
-  } else if (!a) {
-    inv[i] = cursorItem; cursorItem = null;
-  } else if (a.id === cursorItem.id && a.count < STACK) {
-    const t = Math.min(STACK - a.count, cursorItem.count);
-    a.count += t;
-    cursorItem.count -= t;
-    if (cursorItem.count <= 0) cursorItem = null;
-  } else {
-    [inv[i], cursorItem] = [cursorItem, a];
-  }
-  renderInv();
-}
-
-function openInv() {
-  invOpen = true;
+function openScreen(name) {
+  if (screen === name) { closeScreen(); return; }
+  if (screen) closeScreen();
+  screen = name;
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseLeft = false;
-  $('inv').style.display = 'flex';
   document.exitPointerLock();
-  renderInv();
+  renderScreen();
 }
 
-function closeInv() {
-  invOpen = false;
-  $('inv').style.display = 'none';
+function closeScreen() {
+  screen = null;
+  for (const c of craft) if (c) for (let n = 0; n < c.count; n++) addItem(c.id);
+  craft = [];
   if (cursorItem) {
     for (let n = 0; n < cursorItem.count; n++) addItem(cursorItem.id);
     cursorItem = null;
   }
-  renderInv();
+  renderScreen();
   $('game').requestPointerLock();
 }
 
@@ -195,55 +278,56 @@ function revive() {
   $('dead').style.display = 'none';
   player.health = 20;
   player.dead = false;
-  player.cd = { dash: 0, superJump: 0, blast: 0, tunnel: 0, blink: 0 };
+  player.cd = {};
   clearMobs(scene);
   respawn();
 }
 
 // ---------- powers ----------
-function activatePower() {
-  const k = char.power;
+// slotIdx 0 is E, 1 is Q. Each character has two powers.
+function activatePower(slotIdx) {
+  const k = char.powers[slotIdx];
+  if (!k) return;
+  if (!powersOK.has(k)) { toast('🔒 Locked', `${POWERS[k].name} unlocks with an achievement.`); return; }
   if (POWERS[k].type !== 'active') return;
   const cd = player.cd;
   const body = player.body;
+  if ((cd[k] || 0) > 0) return;
   switch (k) {
     case 'dash':
-      if (cd.dash > 0) return;
       player.dashT = 0.2;
       player.dashDir.copy(forwardFlat());
-      cd.dash = 1.2;
+      cd[k] = 1.2;
       break;
     case 'superJump':
-      if (!body.onGround || cd.superJump > 0) return;
+      if (!body.onGround) return;
       body.vel.y = 18;
-      cd.superJump = 1;
+      cd[k] = 1;
       break;
     case 'flight':
       player.flying = !player.flying;
       body.vel.set(0, 0, 0);
+      cd[k] = 0.3;
       break;
     case 'blast': {
-      if (cd.blast > 0) return;
       const cx = Math.floor(body.pos.x), cy = Math.floor(body.pos.y + 1), cz = Math.floor(body.pos.z);
       explode(cx, cy, cz, 2.5);
       blastMobs(cx, cy, cz, 4, 10);
       rebuildMesh();
-      cd.blast = 3;
+      cd[k] = 3;
       break;
     }
     case 'tunnel': {
-      if (cd.tunnel > 0) return;
       const x = Math.floor(body.pos.x), z = Math.floor(body.pos.z), y = Math.floor(body.pos.y);
       for (const dy of [1, 2]) {
         const id = getBlock(x, y - dy, z);
         if (id !== 0 && id !== B.WATER) setBlock(x, y - dy, z, 0);
       }
       rebuildMesh();
-      cd.tunnel = 1;
+      cd[k] = 1;
       break;
     }
     case 'blink': {
-      if (cd.blink > 0) return;
       const dir = lookDir();
       let best = null;
       for (let d = 0.5; d <= 8; d += 0.5) {
@@ -254,7 +338,7 @@ function activatePower() {
       if (best) {
         body.pos.set(best[0], best[1], best[2]);
         body.vel.set(0, 0, 0);
-        cd.blink = 2.5;
+        cd[k] = 2.5;
       }
       break;
     }
@@ -264,7 +348,7 @@ function activatePower() {
 // ---------- block placing ----------
 function placeBlock() {
   const id = inv[slot] && inv[slot].id;
-  if (!id) return;
+  if (!id || id >= 100) return;          // only blocks can be placed
   const hit = raycast(camera.position, lookDir(), REACH);
   if (!hit) return;
   const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
@@ -275,6 +359,16 @@ function placeBlock() {
   setBlock(x, y, z, id);
   consumeSelected();
   rebuildMesh();
+}
+
+// Right click on a table opens it. Anything else gets a block placed.
+function useBlock() {
+  const hit = raycast(camera.position, lookDir(), REACH);
+  if (hit) {
+    const id = getBlock(hit.x, hit.y, hit.z);
+    if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
+  }
+  placeBlock();
 }
 
 function overlapsPlayer(x, y, z) {
@@ -311,7 +405,7 @@ function update(dt) {
   if (p.sinceHurt > 5 && p.health > 0 && p.health < 20) p.health = Math.min(20, p.health + dt * 0.5);
 
   // movement input
-  const walkMul = char.power === 'speed' ? 1.5 : 1;
+  const walkMul = hasPower('speed') ? 1.5 : 1;
   const water = inWater();
   const f = forwardFlat(), r = rightFlat();
   let wx = 0, wz = 0;
@@ -341,13 +435,20 @@ function update(dt) {
       if (keys.Space) body.vel.y = 3;
     } else {
       body.vel.y -= GRAVITY * dt;
-      if (char.power === 'glide' && keys.KeyE && body.vel.y < -3) body.vel.y = -3;
+      if (hasPower('glide') && (keys.KeyE || keys.KeyQ) && body.vel.y < -3) body.vel.y = -3;
       if (keys.Space && body.onGround) body.vel.y = JUMP;
     }
   }
 
   moveBody(body, dt);
   if (body.pos.y < -10) respawn();
+
+  // achievements that depend on where you are
+  if (p.lastX !== null) p.walked += Math.hypot(body.pos.x - p.lastX, body.pos.z - p.lastZ);
+  p.lastX = body.pos.x; p.lastZ = body.pos.z;
+  if (p.walked >= WALK_GOAL) achieve('travel');
+  if (body.pos.y >= SKY_HEIGHT) achieve('sky');
+  if (body.pos.y < DIG_DEPTH) achieve('dig');
 
   // fall damage (not when flying, not into water)
   if (p.flying || water) p.fallPeak = body.pos.y;
@@ -381,12 +482,13 @@ function update(dt) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     lookTarget = BLOCKS[id].name;
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
-    const time = (BLOCKS[id].hard || 1) * MINE_BASE * (char.power === 'fastMine' ? 0.25 : 1);
+    const time = (BLOCKS[id].hard || 1) * MINE_BASE * (hasPower('fastMine') ? 0.25 : 1);
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
     if (mineProgress >= 1) {
       setBlock(blockHit.x, blockHit.y, blockHit.z, 0);
+      if (id === B.STONE) achieve('stone');
       const drop = dropOf(id);
       if (drop) addItem(drop);
       rebuildMesh();
@@ -413,42 +515,51 @@ function update(dt) {
 
   // the block in hand
   const it = inv[slot];
-  held.visible = !!it;
-  if (it) held.material.color.set(blockColor(it.id));
+  held.visible = !!(it && it.id < 100);
+  if (it && it.id < 100) held.material.color.set(blockColor(it.id));
 
   updateHud();
 }
 
 // ---------- HUD ----------
+function powerLine(i) {
+  const k = char.powers[i];
+  if (!k) return '';
+  const p = POWERS[k];
+  const key = i === 0 ? 'E' : 'Q';
+  let state;
+  if (!powersOK.has(k)) state = '🔒 locked';
+  else if (p.type === 'passive') state = 'always on';
+  else if ((player.cd[k] || 0) > 0) state = `${player.cd[k].toFixed(1)}s`;
+  else state = 'ready';
+  if (k === 'flight' && player.flying) state += ' [flying]';
+  return `${key}: ${p.name} (${state})`;
+}
+
 function updateHud() {
   $('hudName').textContent = char.name;
   $('hudWorld').textContent = BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
-  const pw = POWERS[char.power];
-  let line = pw.name;
-  if (pw.type === 'active') {
-    const cd = player.cd[char.power];
-    line += cd > 0 ? ` (${cd.toFixed(1)}s)` : ' (ready)';
-    if (char.power === 'flight') line += player.flying ? ' [flying]' : '';
-  }
-  $('hudPower').textContent = line;
+  const lines = [powerLine(0), powerLine(1)].filter(Boolean);
+  $('hudPower').textContent = lines.length ? lines.join('\n') : 'No powers yet. Go unlock some!';
   const full = Math.ceil(player.health / 2);
   $('hearts').textContent = '♥'.repeat(full) + '♡'.repeat(10 - full);
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
   renderHotbar();
+  if (screen) renderScreen();
 }
 
 // ---------- input ----------
 function setupInput() {
   const canvas = $('game');
   canvas.addEventListener('click', () => {
-    if (!document.pointerLockElement && !player.dead && !invOpen) canvas.requestPointerLock();
+    if (!document.pointerLockElement && !player.dead && !screen) canvas.requestPointerLock();
   });
   document.addEventListener('pointerlockchange', () => {
-    $('clickHint').style.display = document.pointerLockElement || player.dead || invOpen ? 'none' : 'flex';
+    $('clickHint').style.display = document.pointerLockElement || player.dead || screen ? 'none' : 'flex';
   });
   document.addEventListener('mousemove', e => {
-    if (invOpen) {
+    if (screen) {
       const c = $('cursor');
       c.style.left = e.clientX + 'px';
       c.style.top = e.clientY + 'px';
@@ -459,21 +570,19 @@ function setupInput() {
     player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.002));
   });
   document.addEventListener('mousedown', e => {
-    if (invOpen || !document.pointerLockElement) return;
+    if (screen || !document.pointerLockElement) return;
     if (e.button === 0) { mouseLeft = true; attackQueued = true; }
-    if (e.button === 2) placeBlock();
+    if (e.button === 2) useBlock();
   });
   document.addEventListener('mouseup', e => { if (e.button === 0) mouseLeft = false; });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('keydown', e => {
     if (!char) return;
-    if (!e.repeat && e.code === 'KeyI' && !player.dead) {
-      if (invOpen) closeInv(); else openInv();
-      return;
-    }
-    if (invOpen && e.code === 'Escape') { closeInv(); return; }
-    if (invOpen || !document.pointerLockElement) return;
-    if (!e.repeat && e.code === 'KeyE') activatePower();
+    if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
+    if (screen && e.code === 'Escape') { closeScreen(); return; }
+    if (screen || !document.pointerLockElement) return;
+    if (!e.repeat && e.code === 'KeyE') activatePower(0);
+    if (!e.repeat && e.code === 'KeyQ') activatePower(1);
     const m = /^Digit([1-9])$/.exec(e.code);
     if (m) slot = Number(m[1]) - 1;
     keys[e.code] = true;
@@ -501,7 +610,7 @@ function startGame(c) {
   $('hotbar').style.display = 'flex';
   $('hearts').style.display = 'block';
   $('crosshair').style.display = 'block';
-  $('clickHint').querySelector('p').textContent = `Playing as ${c.name}. Click to start.`;
+  $('clickHint').querySelector('p').textContent = `Playing as ${c.name}. Click to start. Press I for inventory.`;
   $('clickHint').style.display = 'flex';
 
   const seed = seedFrom($('seed').value);
@@ -511,13 +620,18 @@ function startGame(c) {
     builtSeed = seed;
   }
   inv.fill(null);
+  craft = [];
+  screen = null;
   cursorItem = null;
   slot = 0;
-  player.cd = { dash: 0, superJump: 0, blast: 0, tunnel: 0, blink: 0 };
+  player.cd = {};
   player.health = 20;
   player.dead = false;
+  player.walked = 0;
+  player.lastX = null;
   clearMobs(scene);
   respawn();
+  renderScreen();
 }
 
 function initThree() {
@@ -556,7 +670,7 @@ function initThree() {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (char && !player.dead && !invOpen) update(dt);
+    if (char && !player.dead && !screen) update(dt);
     if (char) renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
@@ -566,33 +680,84 @@ function initThree() {
 // ---------- menu ----------
 function setupSlots() {
   const bar = $('hotbar');
-  for (let i = 0; i < 9; i++) bar.appendChild(makeSlot(i));
+  for (let i = 0; i < 9; i++) bar.appendChild(makeSlot(() => { slot = i; renderHotbar(); }));
   const grid = $('invGrid');
-  for (let i = 9; i < 36; i++) grid.appendChild(makeSlot(i));
-  for (let i = 0; i < 9; i++) grid.appendChild(makeSlot(i));
-  for (const el of grid.children) el.addEventListener('click', () => clickSlot(Number(el.dataset.i)));
+  // main inventory rows first (9-35), then the hotbar row (0-8), like Minecraft
+  for (let i = 9; i < 36; i++) {
+    const el = makeSlot(() => clickIn(inv, i));
+    el.dataset.i = String(i);
+    grid.appendChild(el);
+  }
+  for (let i = 0; i < 9; i++) {
+    const el = makeSlot(() => clickIn(inv, i));
+    el.dataset.i = String(i);
+    grid.appendChild(el);
+  }
+}
+
+function refreshMenuAchievements() {
+  const list = $('achList');
+  if (!list) return;
+  list.innerHTML = '';
+  for (const a of ACHIEVEMENTS) {
+    const li = document.createElement('li');
+    const done = unlocked.has(a.key);
+    li.textContent = `${done ? '✅' : '⬜'} ${a.title}: ${a.text} → ${POWERS[a.power].name}`;
+    if (done) li.classList.add('done');
+    list.appendChild(li);
+  }
+  $('unlockCount').textContent = `${unlocked.size} of ${ACHIEVEMENTS.length} achievements unlocked`;
+}
+
+function showCharacter(c) {
+  $('charBlurb').textContent = c.blurb;
+  const list = $('charPowers');
+  list.innerHTML = '';
+  if (c.powers.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = 'No powers. Just you, a pickaxe, and a lot of determination.';
+    list.appendChild(li);
+  }
+  c.powers.forEach((k, i) => {
+    const li = document.createElement('li');
+    const have = unlockedPowers(unlocked).has(k);
+    li.textContent = `${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name}. ${POWERS[k].desc} ${have ? '✅ unlocked' : '🔒 locked'}`;
+    list.appendChild(li);
+  });
 }
 
 function setupMenu() {
-  const sel = $('power');
-  for (const k of POWER_KEYS) {
+  const sel = $('character');
+  for (const c of CHARACTERS) {
     const o = document.createElement('option');
-    o.value = k;
-    o.textContent = POWERS[k].name;
+    o.value = c.id;
+    o.textContent = c.name;
     sel.appendChild(o);
   }
-  const showDesc = () => { $('powerDesc').textContent = POWERS[sel.value].desc; };
-  sel.addEventListener('change', showDesc);
-  showDesc();
+  const current = () => CHARACTERS.find(c => c.id === sel.value);
+  sel.addEventListener('change', () => showCharacter(current()));
+  showCharacter(current());
+  refreshMenuAchievements();
+
   const go = () => {
-    const name = ($('name').value.trim() || 'Player').slice(0, 16);
-    startGame({ name, power: sel.value });
+    const c = current();
+    const name = ($('name').value.trim() || c.name).slice(0, 16);
+    startGame({ name, powers: c.powers });
   };
   $('play').addEventListener('click', go);
   $('name').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $('resetProgress').addEventListener('click', () => {
+    unlocked = new Set();
+    saveUnlocked(unlocked);
+    powersOK = unlockedPowers(unlocked);
+    refreshMenuAchievements();
+    showCharacter(current());
+    toast('🧹 Progress wiped', 'Back to zero. Like a fresh Minecraft world, but with more snacks.');
+  });
 }
 
+setKillListener(() => achieve('monster'));
 setupMenu();
 initThree();
 setupSlots();

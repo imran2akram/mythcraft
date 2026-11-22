@@ -4,6 +4,8 @@ import * as THREE from 'three';
 export const B = {
   AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WOOD: 5, LEAVES: 6, PLANKS: 7,
   WATER: 8, SNOW: 9, CACTUS: 10, COAL: 11, IRON: 12, DIAMOND: 13, COBBLE: 14,
+  CRAFTING: 15, CARTOGRAPHY: 16, FLETCHING: 17, SMITHING: 18,
+  CHEST: 19, BED: 20, BOOKSHELF: 21, BARREL: 22,
 };
 
 // hard = seconds-ish to mine (scaled in game). top/side/bottom/all name textures.
@@ -23,6 +25,14 @@ export const BLOCKS = [
   { name: 'Iron Ore', hard: 3, all: 'iron' },
   { name: 'Diamond Ore', hard: 5, all: 'diamond' },
   { name: 'Cobblestone', hard: 2, all: 'cobble' },
+  { name: 'Crafting Table', hard: 2.5, top: 'table_top', side: 'table_side', bottom: 'planks' },
+  { name: 'Cartography Table', hard: 2.5, top: 'map_top', side: 'map_side', bottom: 'planks' },
+  { name: 'Fletching Table', hard: 2.5, top: 'fletch_top', side: 'fletch_side', bottom: 'planks' },
+  { name: 'Smithing Table', hard: 2.5, top: 'smith_top', side: 'smith_side', bottom: 'stone' },
+  { name: 'Chest', hard: 2.5, top: 'planks', side: 'chest_side', bottom: 'planks' },
+  { name: 'Bed', hard: 0.6, top: 'bed_top', side: 'bed_side', bottom: 'planks' },
+  { name: 'Bookshelf', hard: 1.5, all: 'bookshelf' },
+  { name: 'Barrel', hard: 2.5, top: 'barrel_top', side: 'barrel_side', bottom: 'barrel_top' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -31,17 +41,26 @@ export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid 
 export const TILE_NAMES = [
   'grass_top', 'grass_side', 'dirt', 'stone', 'sand', 'wood_side', 'wood_top', 'leaves', 'planks',
   'water', 'snow', 'cactus_side', 'cactus_top', 'coal', 'iron', 'diamond', 'cobble',
+  'table_top', 'table_side', 'map_top', 'map_side', 'fletch_top', 'fletch_side',
+  'smith_top', 'smith_side', 'chest_side', 'bed_top', 'bed_side', 'bookshelf', 'barrel_top', 'barrel_side',
 ];
 const COLORS = {
   grass_top: '#c8c8c8', grass_side: '#7a5230', dirt: '#7a5230', stone: '#7f7f7f', sand: '#dccb8c',
   wood_side: '#6b4a2b', wood_top: '#b08d57', leaves: '#a0a0a0', planks: '#b58a4e', water: '#3a72d8',
   snow: '#f4f8fb', cactus_side: '#2f8a3a', cactus_top: '#3c9e47', coal: '#7f7f7f', iron: '#7f7f7f',
   diamond: '#7f7f7f', cobble: '#808080',
+  table_top: '#b58a4e', table_side: '#b58a4e', map_top: '#d8c07a', map_side: '#c4a25a',
+  fletch_top: '#c9a060', fletch_side: '#a07a40', smith_top: '#4a4a4a', smith_side: '#3a3a3a',
+  chest_side: '#a57b3f', bed_top: '#b33a3a', bed_side: '#b58a4e', bookshelf: '#b58a4e',
+  barrel_top: '#8a6a3a', barrel_side: '#7a5a30',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
   coal: 0.12, iron: 0.12, diamond: 0.12, cobble: 0.15,
+  table_top: 0.05, table_side: 0.05, map_top: 0.05, map_side: 0.05, fletch_top: 0.05, fletch_side: 0.05,
+  smith_top: 0.1, smith_side: 0.08, chest_side: 0.05, bed_top: 0.04, bed_side: 0.05, bookshelf: 0.05,
+  barrel_top: 0.05, barrel_side: 0.05,
 };
 const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6' };
 
@@ -75,6 +94,27 @@ function paintTile(ctx, ox, oy, name, r) {
       if (Math.floor(d) % 2 === 0) base = base.map(v => v * 0.9);
     }
     if (name === 'cobble' && (x % 8 === 0 || y % 8 === 0)) base = base.map(v => v * 0.7);
+    if (name === 'table_top' && (x % 5 === 0 || y % 5 === 0)) base = base.map(v => v * 0.7);
+    if (name === 'map_top' && (x % 4 === 0 || y % 4 === 0)) base = base.map(v => v * 0.75);
+    if (name === 'map_side' && (y % 6 === 2)) base = base.map(v => v * 0.8);
+    if (name === 'fletch_top' && (x === y || x + y === 15)) base = base.map(v => v * 0.75);
+    if (name === 'fletch_side' && (x === 8)) base = base.map(v => v * 0.8);
+    if (name === 'smith_top' && r() < 0.08) base = base.map(v => Math.min(255, v * 1.8));
+    if (name === 'smith_side' && (y % 5 === 0)) base = base.map(v => v * 1.3);
+    if (name === 'chest_side' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [222, 190, 90];
+    if (name === 'chest_side' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.7);
+    if (name === 'bed_top' && y < 5) base = [240, 240, 240];
+    if (name === 'bed_side' && y > 9) base = [179, 58, 58];
+    if (name === 'bookshelf') {
+      const rows = y > 1 && y < 14 && y !== 8;
+      if (rows && x > 0 && x < 15) {
+        const col = [[156, 60, 50], [50, 90, 160], [60, 140, 70], [190, 150, 60]][Math.floor(x / 3) % 4];
+        base = col;
+      } else if (y === 8) base = base.map(v => v * 0.6);
+    }
+    if (name === 'barrel_side' && (x % 4 === 0)) base = base.map(v => v * 0.8);
+    if (name === 'barrel_side' && (y === 3 || y === 12)) base = base.map(v => v * 0.55);
+    if (name === 'barrel_top' && (Math.floor(Math.hypot(x - 7.5, y - 7.5)) % 3 === 0)) base = base.map(v => v * 0.85);
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);
     if (name === 'water' && r() < 0.12) base = base.map(v => Math.min(255, v * 1.4));
     const k = 1 + (r() - 0.5) * (NOISE[name] || 0.1) * 2;

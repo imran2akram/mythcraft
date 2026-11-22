@@ -7,27 +7,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#fff; --muted:#bdbdbd; --btn:#7a7a7a; --dark:#373737; --light:#fff; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink);
-    font-family: 'Press Start 2P', monospace; font-size: 10px; }
-  body { background: #1d1d1d; }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: #fff;
+    font-family: 'Press Start 2P', monospace; font-size: 10px; background: #1d1d1d; }
   canvas#game { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; }
 
   /* title / menu screen */
-  #menu { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(#2c4a7a, #6b8fc2 60%, #3e6b2f 60%, #2d5223); padding: 16px; }
-  #menu .box { width: min(440px, 100%); display: flex; flex-direction: column; gap: 14px; }
-  #menu h1 { font-size: 26px; margin: 0 0 8px; text-align: center; text-shadow: 3px 3px #222; color: #fff; }
-  #menu label { display: block; margin-bottom: 6px; color: #e8e8e8; text-shadow: 1px 1px #222; }
-  #menu .note { color: #e8e8e8; line-height: 1.6; text-shadow: 1px 1px #222; font-size: 8px; }
+  #menu { position: fixed; inset: 0; z-index: 20; overflow: auto; padding: 16px;
+    background: linear-gradient(#2c4a7a, #6b8fc2 40%, #3e6b2f 60%, #2d5223); }
+  #menu .box { width: min(460px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 30px; }
+  #menu h1 { font-size: 26px; margin: 16px 0 8px; text-align: center; text-shadow: 3px 3px #222; }
+  #menu label { display: block; margin-bottom: 6px; text-shadow: 1px 1px #222; }
+  #menu .note { line-height: 1.7; text-shadow: 1px 1px #222; font-size: 8px; }
+  #menu ul { margin: 6px 0 0; padding: 0; list-style: none; line-height: 1.8; font-size: 8px; text-shadow: 1px 1px #222; }
+  #menu ul li { margin-bottom: 6px; }
+  #menu ul li.done { color: #9fe68a; }
+  .panel { background: rgba(0,0,0,.35); padding: 10px; }
   input, select, button { font: inherit; color: #fff; background: #1f1f1f; border: 3px solid;
     border-color: #0b0b0b #555 #555 #0b0b0b; padding: 12px 10px; width: 100%; }
   input::placeholder { color: #8a8a8a; }
-  button { background: var(--btn); border-color: #c6c6c6 #373737 #373737 #c6c6c6; cursor: pointer;
-    text-shadow: 2px 2px #3a3a3a; }
+  button { background: #7a7a7a; border-color: #c6c6c6 #373737 #373737 #c6c6c6; cursor: pointer; text-shadow: 2px 2px #3a3a3a; }
   button:hover:not(:disabled) { background: #8c8c8c; }
-  #play { margin-top: 6px; padding: 16px 10px; font-size: 12px; }
+  #play { padding: 16px 10px; font-size: 12px; }
+  #resetProgress { font-size: 8px; padding: 8px; }
 
   /* crosshair */
   #crosshair { position: fixed; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
@@ -38,37 +40,50 @@
 
   /* HUD */
   #hud { display: none; position: fixed; left: 12px; top: 12px; z-index: 10; pointer-events: none;
-    text-shadow: 2px 2px #000; font-size: 9px; line-height: 1.7; }
+    text-shadow: 2px 2px #000; font-size: 9px; line-height: 1.8; }
   #hud .name { font-size: 11px; }
+  #hudPower { white-space: pre-line; }
   #hudMine { color: #ffff55; }
 
   #hearts { display: none; position: fixed; z-index: 10; pointer-events: none; bottom: 58px;
     left: calc(50% - 206px); color: #ff3b3b; font-size: 14px; letter-spacing: 2px;
     text-shadow: 2px 2px #000, -1px -1px #000; }
 
-  /* hotbar, looks like Minecraft's: 9 grey slots, the selected one has a white frame */
+  /* hotbar and slots, styled after Minecraft's */
   #hotbar { display: none; position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 10;
-    gap: 2px; pointer-events: none; padding: 4px; background: rgba(0,0,0,.45); }
+    gap: 2px; padding: 4px; background: rgba(0,0,0,.45); }
   .slot { position: relative; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
     background: #8b8b8b; border: 3px solid; border-color: #373737 #fff #fff #373737; }
+  #hotbar { pointer-events: auto; }
   #hotbar .slot.sel { outline: 3px solid #fff; outline-offset: 0; background: #a6a6a6; z-index: 1; }
-  .slot img { width: 32px; height: 32px; image-rendering: pixelated; }
+  .slot img { width: 32px; height: 32px; image-rendering: pixelated; pointer-events: none; }
   .slot em { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-size: 10px;
-    color: #fff; text-shadow: 2px 2px #3f3f3f; }
+    color: #fff; text-shadow: 2px 2px #3f3f3f; pointer-events: none; }
 
-  /* inventory screen */
+  /* inventory and table screens */
   #inv { display: none; position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.55);
     align-items: center; justify-content: center; padding: 12px; }
   #invPanel { background: #c6c6c6; border: 4px solid; border-color: #fff #555 #555 #fff; padding: 14px;
-    color: #404040; text-shadow: none; }
-  #invPanel h2 { margin: 0 0 12px; font-size: 11px; color: #404040; }
+    color: #404040; }
+  #screenTitle { margin: 0 0 12px; font-size: 11px; color: #404040; }
+  #craftArea { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  #craftGrid { display: grid; gap: 2px; }
+  #craftGrid .slot, #craftOut { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
+  #craftOut { width: 48px; height: 48px; }
+  #craftArrow { color: #404040; font-size: 14px; }
   #invGrid { display: grid; grid-template-columns: repeat(9, 40px); gap: 2px; width: max-content; }
-  #invGrid .slot { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; background: #8b8b8b; }
-  #invGrid .slot:nth-child(n+28) { margin-top: 0; }
-  #invGrid .slot:nth-child(27) { margin-bottom: 12px; }
+  #invGrid .slot { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
+  #invGrid .slot:nth-child(28) { margin-top: 0; }
+  #invGrid .slot:nth-child(27) { margin-bottom: 0; }
+  #invHint { margin: 10px 0 0; font-size: 7px; color: #555; }
   #cursor { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%); }
   #cursor .slot { background: transparent; border: 0; width: 36px; height: 36px; }
   #cursor em { position: absolute; right: 0; bottom: 0; }
+
+  /* achievement toast */
+  #toast { display: none; position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 45;
+    background: #1a1a1a; border: 3px solid #000; padding: 12px 16px; width: min(560px, 94vw); line-height: 1.8; font-size: 9px; }
+  #toastTitle { color: #ffdd55; font-size: 11px; margin-bottom: 4px; }
 
   #hurt { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0;
     background: radial-gradient(transparent 40%, #c00); }
@@ -91,22 +106,29 @@
 <div id="menu">
   <div class="box">
     <h1>Block Realms</h1>
-    <div>
+    <div class="panel">
       <label for="name">Your name</label>
-      <input id="name" maxlength="16" placeholder="Player" autocomplete="off">
+      <input id="name" maxlength="16" placeholder="Optional" autocomplete="off">
     </div>
-    <div>
-      <label for="power">Power</label>
-      <select id="power"></select>
-      <div class="note" id="powerDesc" style="margin-top:8px"></div>
+    <div class="panel">
+      <label for="character">Character</label>
+      <select id="character"></select>
+      <ul id="charPowers"></ul>
+      <div class="note" id="charBlurb" style="margin-top:8px"></div>
     </div>
-    <div>
+    <div class="panel">
       <label for="seed">World seed</label>
       <input id="seed" maxlength="40" placeholder="Type anything, or leave empty" autocomplete="off">
       <div class="note" style="margin-top:8px">The same text always makes the same world.</div>
     </div>
     <button id="play">Play</button>
-    <div class="note">WASD move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place. 1-9 pick a slot. E use power. I open inventory. Esc pauses.</div>
+    <div class="panel">
+      <label>Achievements</label>
+      <div class="note" id="unlockCount"></div>
+      <ul id="achList"></ul>
+      <p><button id="resetProgress">Wipe progress</button></p>
+    </div>
+    <div class="note">WASD move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place or open a table. 1-9 pick a slot. E and Q use powers. I opens your inventory. Esc closes it or pauses.</div>
   </div>
 </div>
 
@@ -124,16 +146,24 @@
 
 <div id="inv">
   <div id="invPanel">
-    <h2>Inventory</h2>
+    <h2 id="screenTitle"></h2>
+    <div id="craftArea">
+      <div id="craftGrid"></div>
+      <div id="craftArrow">➜</div>
+      <div class="slot" id="craftOut"><img alt=""><em></em></div>
+    </div>
     <div id="invGrid"></div>
+    <p id="invHint">Click a slot to pick up or put down. Esc closes.</p>
   </div>
 </div>
 <div id="cursor" hidden><div class="slot"><img alt=""><em></em></div></div>
 
+<div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
+
 <div id="clickHint"><p>Click to start.</p></div>
 <div id="dead">
   <div>
-    <h2>You died!</h2>
+    <h2>You died! 💀</h2>
     <button id="respawn">Respawn</button>
   </div>
 </div>

@@ -79,6 +79,10 @@ function buildModel(def) {
 
 const mobs = [];
 let spawnTimer = 0;
+let onKill = null;
+
+// Called with the monster's key when one is killed by the player.
+export function setKillListener(fn) { onKill = fn; }
 const rnd = Math.random;
 
 export function clearMobs(scene) {
@@ -142,6 +146,7 @@ export function updateMobs(scene, dt, player, callbacks) {
     const dx = player.pos.x - m.pos.x, dz = player.pos.z - m.pos.z, dy = player.pos.y - m.pos.y;
     const hd = Math.hypot(dx, dz);
     const dist = Math.hypot(hd, dy);
+    if (m.hp <= 0 && onKill) onKill(m.key);
     if (dist > 70 || m.hp <= 0) { scene.remove(m.group); mobs.splice(i, 1); continue; }
 
     const chase = dist < 22;
