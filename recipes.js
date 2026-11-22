@@ -47,6 +47,9 @@ export const RECIPES = [
   { station: 'crafting', pattern: ['II', 'PP'], key: { I: I.IRON_INGOT, P: B.PLANKS }, out: [B.SMITHING, 1] },
   { station: 'crafting', pattern: ['RIR'], key: { R: I.REDSTONE, I: I.IRON_INGOT }, out: [B.WIRELESS_TX, 1] },
   { station: 'crafting', pattern: ['RRR', 'IPI'], key: { R: I.REDSTONE, I: I.IRON_INGOT, P: B.PLANKS }, out: [B.WIRELESS_RX_OFF, 1] },
+  { station: 'crafting', pattern: ['CIC', 'IDI', 'CIC'], key: { C: B.COBBLE, I: I.IRON_INGOT, D: I.DIAMOND }, out: [B.TRIAL_SPAWNER, 1] },
+  { station: 'crafting', pattern: ['DID', 'IRI', 'DID'], key: { D: I.DIAMOND, I: I.IRON_INGOT, R: I.REDSTONE }, out: [B.END_ALTAR, 1] },
+  { station: 'crafting', pattern: ['CCC', 'DDD', 'CCC'], key: { C: I.COAL, D: I.DIAMOND }, out: [B.WITHER_ALTAR, 1] },
 
   // Cartography Table
   { station: 'cartography', pattern: ['PPP', 'PSP', 'PPP'], key: { P: B.PLANKS, S: I.STICK }, out: [I.MAP, 1] },

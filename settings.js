@@ -1,0 +1,90 @@
+// Options, like Minecraft's Options screen. Saved in this browser only.
+
+export const SETTINGS = [
+  { id: 'fov',            name: 'Field of View',     type: 'range',  min: 30, max: 110, step: 1, def: 70,
+    show: v => (v === 70 ? 'Normal' : v === 110 ? 'Quake Pro' : String(v)) },
+  { id: 'sensitivity',    name: 'Mouse Sensitivity', type: 'range',  min: 10, max: 200, step: 5, def: 100, show: v => `${v}%` },
+  { id: 'invertMouse',    name: 'Invert Mouse',      type: 'toggle', def: false },
+  { id: 'renderDistance', name: 'Render Distance',   type: 'range',  min: 2, max: 12, step: 1, def: 8, show: v => `${v} chunks` },
+  { id: 'brightness',     name: 'Brightness',        type: 'range',  min: 0, max: 100, step: 5, def: 50,
+    show: v => (v === 0 ? 'Moody' : v === 100 ? 'Bright' : `${v}%`) },
+  { id: 'difficulty',     name: 'Difficulty',        type: 'choice', options: ['Peaceful', 'Easy', 'Normal', 'Hard'], def: 'Normal' },
+  { id: 'guiScale',       name: 'GUI Scale',         type: 'choice', options: ['Small', 'Normal', 'Large'], def: 'Normal' },
+  { id: 'viewBobbing',    name: 'View Bobbing',      type: 'toggle', def: true },
+  { id: 'autoJump',       name: 'Auto-Jump',         type: 'toggle', def: false },
+  { id: 'showCoords',     name: 'Show Coordinates',  type: 'toggle', def: false },
+  { id: 'debug',          name: 'Debug Screen (F3)', type: 'toggle', def: false },
+  { id: 'allowCheats',    name: 'Allow Cheats',      type: 'toggle', def: false },
+];
+
+const STORE_KEY = 'blockRealms.settings';
+
+export function loadSettings() {
+  const out = {};
+  for (const s of SETTINGS) out[s.id] = s.def;
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    for (const s of SETTINGS) if (saved[s.id] !== undefined) out[s.id] = saved[s.id];
+  } catch (e) {
+    // Storage blocked: use the defaults.
+  }
+  return out;
+}
+
+export function saveSettings(values) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(values));
+  } catch (e) {
+    // Storage blocked: settings last for this visit only.
+  }
+}
+
+// Build the settings controls into `container`. `onChange(id, value)` runs on every change.
+export function buildSettingsUI(container, values, onChange) {
+  container.innerHTML = '';
+  for (const s of SETTINGS) {
+    const row = document.createElement('div');
+    row.className = 'setting';
+    const label = document.createElement('label');
+    label.htmlFor = `set-${s.id}`;
+    label.textContent = s.name;
+    row.appendChild(label);
+
+    if (s.type === 'range') {
+      const out = document.createElement('span');
+      out.className = 'setting-value';
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.id = `set-${s.id}`;
+      input.min = s.min; input.max = s.max; input.step = s.step;
+      input.value = values[s.id];
+      out.textContent = s.show(values[s.id]);
+      input.addEventListener('input', () => {
+        const v = Number(input.value);
+        out.textContent = s.show(v);
+        onChange(s.id, v);
+      });
+      row.append(input, out);
+    } else if (s.type === 'toggle') {
+      const btn = document.createElement('button');
+      btn.id = `set-${s.id}`;
+      btn.type = 'button';
+      const paint = () => { btn.textContent = values[s.id] ? 'ON' : 'OFF'; };
+      paint();
+      btn.addEventListener('click', () => { onChange(s.id, !values[s.id]); paint(); });
+      row.appendChild(btn);
+    } else {
+      const btn = document.createElement('button');
+      btn.id = `set-${s.id}`;
+      btn.type = 'button';
+      btn.textContent = values[s.id];
+      btn.addEventListener('click', () => {
+        const next = s.options[(s.options.indexOf(values[s.id]) + 1) % s.options.length];
+        onChange(s.id, next);
+        btn.textContent = next;
+      });
+      row.appendChild(btn);
+    }
+    container.appendChild(row);
+  }
+}

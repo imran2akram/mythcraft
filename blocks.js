@@ -7,6 +7,7 @@ export const B = {
   CRAFTING: 15, CARTOGRAPHY: 16, FLETCHING: 17, SMITHING: 18,
   CHEST: 19, BED: 20, BOOKSHELF: 21, BARREL: 22,
   REDSTONE_ORE: 23, LEVER_OFF: 24, LEVER_ON: 25, WIRELESS_TX: 26, WIRELESS_RX_OFF: 27, WIRELESS_RX_ON: 28,
+  TRIAL_SPAWNER: 29, END_ALTAR: 30, WITHER_ALTAR: 31,
 };
 
 // hard = seconds-ish to mine (scaled in game). top/side/bottom/all name textures.
@@ -40,6 +41,9 @@ export const BLOCKS = [
   { name: 'Wireless Transmitter', hard: 2, all: 'tx' },
   { name: 'Wireless Receiver', hard: 1, all: 'rx_off' },
   { name: 'Wireless Receiver (on)', hard: 1, all: 'rx_on' },
+  { name: 'Trial Spawner', hard: 6, all: 'trial' },
+  { name: 'End Altar', hard: 6, top: 'end_top', side: 'end_side', bottom: 'end_side' },
+  { name: 'Wither Altar', hard: 6, top: 'wither_top', side: 'wither_side', bottom: 'wither_side' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -51,6 +55,7 @@ export const TILE_NAMES = [
   'table_top', 'table_side', 'map_top', 'map_side', 'fletch_top', 'fletch_side',
   'smith_top', 'smith_side', 'chest_side', 'bed_top', 'bed_side', 'bookshelf', 'barrel_top', 'barrel_side',
   'redstone_ore', 'lever', 'lever_on', 'tx', 'rx_off', 'rx_on',
+  'trial', 'end_top', 'end_side', 'wither_top', 'wither_side',
 ];
 const COLORS = {
   grass_top: '#c8c8c8', grass_side: '#7a5230', dirt: '#7a5230', stone: '#7f7f7f', sand: '#dccb8c',
@@ -62,6 +67,7 @@ const COLORS = {
   chest_side: '#a57b3f', bed_top: '#b33a3a', bed_side: '#b58a4e', bookshelf: '#b58a4e',
   barrel_top: '#8a6a3a', barrel_side: '#7a5a30',
   redstone_ore: '#7f7f7f', lever: '#7a5a30', lever_on: '#a07a40', tx: '#9aa0aa', rx_off: '#6b3a3a', rx_on: '#ffd24a',
+  trial: '#3a3a44', end_top: '#1d1630', end_side: '#d8d6a0', wither_top: '#3a2a22', wither_side: '#2b2b2b',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -71,6 +77,7 @@ const NOISE = {
   smith_top: 0.1, smith_side: 0.08, chest_side: 0.05, bed_top: 0.04, bed_side: 0.05, bookshelf: 0.05,
   barrel_top: 0.05, barrel_side: 0.05,
   redstone_ore: 0.12, lever: 0.05, lever_on: 0.05, tx: 0.05, rx_off: 0.05, rx_on: 0.05,
+  trial: 0.08, end_top: 0.1, end_side: 0.06, wither_top: 0.1, wither_side: 0.08,
 };
 const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f' };
 
@@ -131,6 +138,13 @@ function paintTile(ctx, ox, oy, name, r) {
     if (name === 'tx' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.75);
     if (name === 'rx_off' && (x < 2 || x > 13 || y < 2 || y > 13)) base = [120, 30, 30];
     if (name === 'rx_on' && (x < 2 || x > 13 || y < 2 || y > 13)) base = [255, 160, 40];
+    if (name === 'trial' && (x % 5 === 0 || y % 5 === 0)) base = [200, 110, 40];
+    if (name === 'trial' && x > 5 && x < 10 && y > 5 && y < 10) base = [255, 170, 60];
+    if (name === 'end_top' && Math.hypot(x - 7.5, y - 7.5) < 3) base = [60, 200, 140];
+    if (name === 'end_side' && (y < 3 || y > 12)) base = [40, 30, 60];
+    if (name === 'wither_top' && Math.abs(x - 7.5) < 5 && Math.abs(y - 7.5) < 5) base = [30, 30, 30];
+    if (name === 'wither_top' && (y === 6 && (x === 5 || x === 10))) base = [200, 200, 200];
+    if (name === 'wither_side' && ((x - 3) % 5 === 0 && y > 4 && y < 9)) base = [90, 90, 90];
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);
     if (name === 'water' && r() < 0.12) base = base.map(v => Math.min(255, v * 1.4));
     if (name === 'leaves' && r() < 0.3) continue; // gaps in the leaves show the sky

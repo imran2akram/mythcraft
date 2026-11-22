@@ -3,18 +3,19 @@ import { POWERS, POWER_KEYS } from './powers.js';
 import { BLOCKS, B, makeAtlas, blockColor } from './blocks.js';
 import { I, itemIcon } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
-import {
-  TRACKS, CHARACTERS, ROMAN, JOKES, challengeText, progressText, loadLevels, saveLevels, loadStats, saveStats,
-} from './progress.js';
+import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
+import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
+import { runCommand } from './commands.js';
 import { MODS, loadMods, saveMods, combineMods } from './mods.js';
 import { buildPlayer } from './playermodel.js';
 import {
   BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
-  biomeAt, raycast, moveBody, collidesBox, explode, findBlocks,
+  biomeAt, raycast, moveBody, collidesBox, explode, findBlocks, surfaceY,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs,
+  spawnMob, bossStatus, trialAlive, clearTrial, clearHostiles, MOBS,
 } from './mobs.js';
 
 // ---------- config ----------
@@ -45,12 +46,24 @@ let cursorItem = null;
 let view3 = false;                   // third-person view (V key)
 let redTimer = 0;                    // redstone checks twice a second
 const inv = new Array(36).fill(null);  // slots 0-8 are the hotbar, 9-35 the rest
-let levels = loadLevels();           // power -> level 0-5
+let unlocked = loadUnlocked();       // powers unlocked by challenges
 let stats = loadStats();             // lifetime counters for the challenges
 const recent = {};                   // stat -> [[time, amount]] for timed trials
 let runBest = {};                    // best height/depth since pressing Play (race trials)
 let runTime = 0;                     // seconds since pressing Play
 let statsDirty = false, statsSaveT = 0;
+let settings = loadSettings();
+let gamemode = 'survival';           // 'survival' or 'creative'
+let lastSpace = 0;                   // double-tap Space to fly in Creative
+let hudHidden = false;               // F1
+let chatOpen = false;
+let trial = null;                    // the running Trial: { pos, wave, time }
+const TRIAL_WAVES = 3, TRIAL_TIME = 240;
+const TRIAL_MOBS = ['zombie', 'skeleton', 'spider', 'slime', 'creeper', 'wendigo', 'basilisk'];
+let wasNight = null, nightAlive = false;  // for "Survive a whole night"
+let bobT = 0;
+let fps = 0, fpsT = 0, fpsN = 0;
+const DIFFICULTY_DMG = { Peaceful: 0, Easy: 0.5, Normal: 1, Hard: 1.5 };
 let activeMods = loadMods();
 let mods = combineMods(activeMods);
 
@@ -77,59 +90,56 @@ function toast(title, text) {
   toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 5000);
 }
 
-const lvl = k => levels[k] || 0;
-const hasPower = k => !!char && char.powers.includes(k) && lvl(k) > 0;
+const hasPower = k => !!char && char.powers.includes(k) && unlocked.has(k);
 
-function unlockLevel(track, n) {
-  levels[track.power] = n;
-  saveLevels(levels);
-  const joke = n === 1 ? track.joke : JOKES[(n + track.power.length) % JOKES.length];
-  toast(`🏆 ${POWERS[track.power].name} ${ROMAN[n]} unlocked!`, `${challengeText(track, n)}. ${joke}`);
+function unlockPower(power, title, text) {
+  if (unlocked.has(power)) return;
+  unlocked.add(power);
+  saveUnlocked(unlocked);
+  toast(`🏆 ${title}`, `${text} Power unlocked: ${POWERS[power].name}.`);
   refreshMenuAchievements();
 }
 
-// Has the challenge for `n` (1-5) been done?
-function challengeDone(track, n) {
-  if (n <= 4) {
-    const v = stats[track.stat];
-    if (v === undefined) return false;
-    return track.lower ? v <= track.goals[n - 1] : v >= track.goals[n - 1];
-  }
-  const t = track.trial;
-  if (t.type === 'window') {
+// Has a challenge been done?
+function challengeDone(ch) {
+  if (ch.type === 'window') {
     const now = performance.now() / 1000;
     let sum = 0;
-    for (const [ts, amount] of recent[track.stat] || []) if (now - ts <= t.secs) sum += amount;
-    return sum >= t.count;
+    for (const [ts, amount] of recent[ch.stat] || []) if (now - ts <= ch.secs) sum += amount;
+    return sum >= ch.goal;
   }
-  // race: reach the value within `secs` of pressing Play
-  const v = runBest[track.stat];
-  if (v === undefined || runTime > t.secs) return false;
-  return track.lower ? v <= t.count : v >= t.count;
+  const v = ch.type === 'race' ? runBest[ch.stat] : stats[ch.stat];
+  if (v === undefined) return false;
+  if (ch.type === 'race' && runTime > ch.secs) return false;
+  return ch.lower ? v <= ch.goal : v >= ch.goal;
 }
 
-// Unlock every level in a row that is now done. Levels go in order, I then II and so on.
-function checkTrack(track) {
-  while (lvl(track.power) < 5 && challengeDone(track, lvl(track.power) + 1)) unlockLevel(track, lvl(track.power) + 1);
+// Check every challenge that counts this stat.
+function checkChallenges(stat) {
+  for (const ch of CHALLENGES) {
+    if (ch.stat === stat && !unlocked.has(ch.power) && challengeDone(ch)) unlockPower(ch.power, ch.title, `${ch.text}. ${ch.joke}`);
+  }
 }
 
 // Count something that happened, then check the challenges that count it.
 function record(stat, amount = 1) {
+  if (gamemode === 'creative') return;   // Creative doesn't count, like Minecraft's achievements
   stats[stat] = (stats[stat] || 0) + amount;
   const now = performance.now() / 1000;
   const list = recent[stat] || (recent[stat] = []);
   list.push([now, amount]);
   while (list.length && now - list[0][0] > 300) list.shift();
   statsDirty = true;
-  for (const t of TRACKS) if (t.stat === stat) checkTrack(t);
+  checkChallenges(stat);
 }
 
 // Keep the best (highest or lowest) value of a stat, ever and since pressing Play.
 function recordBest(stat, value, lower) {
+  if (gamemode === 'creative') return;
   const better = (a, b) => (b === undefined || (lower ? a < b : a > b));
   if (better(value, stats[stat])) { stats[stat] = value; statsDirty = true; }
   if (better(value, runBest[stat])) runBest[stat] = value;
-  for (const t of TRACKS) if (t.stat === stat) checkTrack(t);
+  checkChallenges(stat);
 }
 
 // Something happened, like 'kill' + 'zombie'. Count it towards the challenges.
@@ -323,7 +333,7 @@ function respawn() {
 
 // ---------- health ----------
 function damage(n) {
-  if (player.dead || player.invuln > 0 || n <= 0) return;
+  if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative') return;
   player.health = Math.max(0, player.health - n);
   player.invuln = 0.5;
   player.sinceHurt = 0;
@@ -338,6 +348,8 @@ function heal(n) {
 
 function die() {
   player.dead = true;
+  nightAlive = false;
+  if (trial) { clearTrial(scene); trial = null; toast('💀 Trial failed', 'You died. Try the Trial Spawner again!'); }
   $('dead').style.display = 'flex';
   document.exitPointerLock();
 }
@@ -358,7 +370,7 @@ function revive() {
 function activatePower(slotIdx) {
   const k = char.powers[slotIdx];
   if (!k) return;
-  if (lvl(k) === 0) { toast('🔒 Locked', `${POWERS[k].name} unlocks with a challenge. Check the menu to see which.`); return; }
+  if (!unlocked.has(k)) { toast('🔒 Locked', `${POWERS[k].name} unlocks with a challenge. Check the menu to see which.`); return; }
   if (POWERS[k].type !== 'active') return;
   const cd = player.cd;
   if ((cd[k] || 0) > 0) return;
@@ -366,10 +378,6 @@ function activatePower(slotIdx) {
   const eye = eyePos();
   const dir = lookDir();
   const at = body.pos;
-  // Higher levels: more damage, bigger reach, longer effects, faster recharge.
-  const L = lvl(k);
-  const dmgMul = 1 + 0.25 * (L - 1), rMul = 1 + 0.15 * (L - 1), durMul = 1 + 0.2 * (L - 1), cdMul = 1 - 0.1 * (L - 1);
-  const hit = (m, d, from) => hitMob(m, d * dmgMul, from);
   switch (k) {
     case 'dash':
       player.dashT = 0.2;
@@ -402,7 +410,7 @@ function activatePower(slotIdx) {
       break;
     }
     case 'tidalRush':
-      player.rushT = 4 * durMul;
+      player.rushT = 4;
       cd[k] = 10;
       break;
     case 'tunnel': {
@@ -417,60 +425,59 @@ function activatePower(slotIdx) {
     }
     case 'blast': {
       const cx = Math.floor(at.x), cy = Math.floor(at.y + 1), cz = Math.floor(at.z);
-      explode(cx, cy, cz, 2.5 * rMul);
-      blastMobs(cx, cy, cz, 4 * rMul, 10 * dmgMul);
+      explode(cx, cy, cz, 2.5);
+      blastMobs(cx, cy, cz, 4, 10);
       rebuildMesh();
       cd[k] = 3;
       break;
     }
     case 'earthquake':
-      for (const m of hostilesWithin(at, 5 * rMul)) hit(m, 6, at);
-      pushMobs(at, 5 * rMul, 10);
+      for (const m of hostilesWithin(at, 5)) hitMob(m, 6, at);
+      pushMobs(at, 5, 10);
       cd[k] = 6;
       break;
     case 'gust':
-      pushMobs(at, 7 * rMul, 14);
+      pushMobs(at, 7, 14);
       cd[k] = 4;
       break;
     case 'howl':
-      fearMobs(at, 12 * rMul, 5 * durMul);
+      fearMobs(at, 12, 5);
       cd[k] = 12;
       break;
     case 'frostNova':
-      freezeMobs(at, 5 * rMul, 4 * durMul, 0.3);
-      for (const m of hostilesWithin(at, 5)) hit(m, 2, at);
+      freezeMobs(at, 5, 4, 0.3);
+      for (const m of hostilesWithin(at, 5)) hitMob(m, 2, at);
       cd[k] = 8;
       break;
     case 'fireBreath':
-      for (const m of hostilesInCone(eye, dir, 7 * rMul, Math.cos(Math.PI / 6))) hit(m, 8, eye);
+      for (const m of hostilesInCone(eye, dir, 7, Math.cos(Math.PI / 6))) hitMob(m, 8, eye);
       cd[k] = 4;
       break;
     case 'lightning': {
-      const t = nearestHostile(at, 14 * rMul);
-      if (t) hit(t, 25, at);
+      const t = nearestHostile(at, 14);
+      if (t) hitMob(t, 25, at);
       cd[k] = 5;
       break;
     }
     case 'lifeDrain': {
       const t = nearestHostile(at, 5);
-      if (t) { hit(t, 6, at); heal(3 * dmgMul); }
+      if (t) { hitMob(t, 6, at); heal(3); }
       cd[k] = 3;
       break;
     }
     case 'raiseDead':
-      raiseAllies(scene, at, 1 + Math.ceil(L / 2));
+      raiseAllies(scene, at, 2);
       cd[k] = 15;
       break;
     case 'healingLight':
-      heal(8 * dmgMul);
+      heal(8);
       cd[k] = 10;
       break;
     case 'invisibility':
-      player.invisT = 6 * durMul;
+      player.invisT = 6;
       cd[k] = 20;
       break;
   }
-  if (cd[k] > 0) cd[k] *= cdMul;
 }
 
 // ---------- block placing and using ----------
@@ -485,7 +492,7 @@ function placeBlock() {
   if (cur !== 0 && cur !== B.WATER) return;
   if (overlapsPlayer(x, y, z)) return;
   setBlock(x, y, z, id);
-  consumeSelected();
+  if (gamemode !== 'creative') consumeSelected();
   rebuildMesh();
 }
 
@@ -495,6 +502,9 @@ function useBlock() {
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
+    if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
+    if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
+    if (id === B.WITHER_ALTAR) { summonBoss('wither'); return; }
     if (id === B.LEVER_OFF || id === B.LEVER_ON) {
       setBlock(hit.x, hit.y, hit.z, id === B.LEVER_OFF ? B.LEVER_ON : B.LEVER_OFF);
       rebuildMesh();
@@ -510,6 +520,58 @@ function overlapsPlayer(x, y, z) {
   return p.x + HALF > x && p.x - HALF < x + 1 &&
          p.y + PLAYER_H > y && p.y < y + 1 &&
          p.z + HALF > z && p.z - HALF < z + 1;
+}
+
+// ---------- trials and bosses ----------
+// A Trial: three waves of monsters around the spawner. Beat them all within 4 minutes.
+function startTrial(x, y, z) {
+  if (trial) { toast('⚔️ Trial already running', `Wave ${trial.wave} of ${TRIAL_WAVES}. Defeat the monsters!`); return; }
+  if (settings.difficulty === 'Peaceful') { toast('☮️ Peaceful', 'Trials need monsters. Change the difficulty in Settings.'); return; }
+  trial = { pos: { x: x + 0.5, y: y + 1, z: z + 0.5 }, wave: 0, time: 0 };
+  toast('⚔️ Trial started!', `Defeat ${TRIAL_WAVES} waves of monsters within ${TRIAL_TIME / 60} minutes.`);
+  spawnWave();
+}
+
+function spawnWave() {
+  trial.wave++;
+  const n = 3 + trial.wave * 2;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const x = Math.floor(trial.pos.x + Math.cos(a) * 5), z = Math.floor(trial.pos.z + Math.sin(a) * 5);
+    const key = TRIAL_MOBS[Math.floor(Math.random() * TRIAL_MOBS.length)];
+    spawnMob(scene, key, { x: x + 0.5, y: surfaceY(x, z) + 1, z: z + 0.5 }, { trial: true });
+  }
+  if (trial.wave > 1) toast(`⚔️ Wave ${trial.wave} of ${TRIAL_WAVES}`, `${n} monsters incoming!`);
+}
+
+function updateTrial(dt) {
+  if (!trial) return;
+  trial.time += dt;
+  if (trial.time > TRIAL_TIME) {
+    clearTrial(scene);
+    trial = null;
+    toast('⏰ Trial failed', 'Out of time. Try the Trial Spawner again!');
+    return;
+  }
+  if (trialAlive() > 0) return;
+  if (trial.wave < TRIAL_WAVES) { spawnWave(); return; }
+  trial = null;
+  for (let i = 0; i < 2; i++) addItem(I.DIAMOND);
+  for (let i = 0; i < 4; i++) addItem(I.IRON_INGOT);
+  toast('🏆 Trial complete!', 'You beat all 3 waves. Reward: 2 diamonds and 4 iron ingots.');
+  record('trial');
+}
+
+// Summon a boss at its altar. Only one boss at a time.
+function summonBoss(key) {
+  if (bossStatus()) { toast('🐲 A boss is already here', 'Defeat it first!'); return; }
+  const d = forwardFlat();
+  const p = player.body.pos;
+  spawnMob(scene, key, { x: p.x + d.x * 14, y: p.y + 8, z: p.z + d.z * 14 });
+  const intro = key === 'ender_dragon'
+    ? ['🐲 The Ender Dragon awakens!', 'It has 400 health and hits hard. Good luck!']
+    : ['💀 The Wither rises!', 'It breaks blocks as it flies. Hit it fast!'];
+  toast(intro[0], intro[1]);
 }
 
 // Wireless network: a transmitter next to a lit lever powers every receiver lamp in the world.
@@ -537,7 +599,7 @@ function updateLight() {
   L = Math.max(L, mods.nightLight);
   scene.background = SKY_DAY.clone().lerp(NIGHT_SKY, 1 - L);
   scene.fog.color.copy(scene.background);
-  ambient.intensity = 0.25 + 0.5 * L;
+  ambient.intensity = Math.max(0.05, 0.25 + 0.5 * L + (settings.brightness - 50) / 250);
   sun.intensity = 0.05 + 0.6 * L;
   const a = dayTime * Math.PI * 2;
   sun.position.set(Math.cos(a) * 100, Math.sin(a) * 100, 30);
@@ -549,6 +611,15 @@ function update(dt) {
   const body = p.body;
   dayTime = (dayTime + dt / DAY_LENGTH) % 1;
   const light = updateLight();
+  fpsT += dt; fpsN++;
+  if (fpsT >= 0.5) { fps = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
+
+  // "Survive a whole night": alive from the start of a night until morning
+  const night = light < 0.4;
+  if (wasNight === null) wasNight = night;
+  if (night && !wasNight) nightAlive = true;
+  if (!night && wasNight && nightAlive) { nightAlive = false; record('survive_night'); }
+  wasNight = night;
 
   for (const k of Object.keys(p.cd)) p.cd[k] = Math.max(0, p.cd[k] - dt);
   attackCd = Math.max(0, attackCd - dt);
@@ -560,7 +631,7 @@ function update(dt) {
   if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20) p.health = Math.min(20, p.health + dt * 0.5);
 
   // movement input
-  const walkMul = (hasPower('speed') ? 1.4 + 0.1 * lvl('speed') : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
+  const walkMul = (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
   const water = inWater();
   const f = forwardFlat(), r = rightFlat();
   let wx = 0, wz = 0;
@@ -602,6 +673,8 @@ function update(dt) {
 
   moveBody(body, dt);
   if (body.pos.y < -10) respawn();
+  // Auto-Jump: hop up a block when walking into it
+  if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) body.vel.y = JUMP;
 
   // how far we walked this frame (for achievements and the walk animation)
   p.frameWalk = 0;
@@ -634,6 +707,11 @@ function update(dt) {
     camera.lookAt(eye.x, eye.y - 0.2, eye.z);
   } else {
     camera.position.copy(eye);
+    // View Bobbing: a small up-and-down sway while walking
+    if (settings.viewBobbing && body.onGround && !p.flying) {
+      bobT += p.frameWalk * 2.2;
+      camera.position.y += Math.abs(Math.sin(bobT)) * 0.06 * Math.min(1, p.frameWalk * 20);
+    }
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
   }
   playerModel.group.visible = view3;
@@ -658,7 +736,8 @@ function update(dt) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     lookTarget = BLOCKS[id].name;
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
-    const time = (BLOCKS[id].hard || 1) * MINE_BASE * (hasPower('fastMine') ? 0.25 / (1 + 0.25 * (lvl('fastMine') - 1)) : 1) / mods.mineMul;
+    const time = gamemode === 'creative' ? 0.05
+      : (BLOCKS[id].hard || 1) * MINE_BASE * (hasPower('fastMine') ? 0.25 : 1) / mods.mineMul;
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
@@ -679,7 +758,10 @@ function update(dt) {
 
   // monsters
   updateRedstone(dt);
-  spawnTick(scene, dt, body.pos, light < 0.4, { capMul: mods.capMul, scale: mods.mobScale });
+  updateTrial(dt);
+  const peaceful = settings.difficulty === 'Peaceful';
+  spawnTick(scene, dt, body.pos, light < 0.4,
+    { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful });
   updateMobs(scene, dt, body, {
     onHurt: n => damage(n),
     onBoom: (x, y, z) => {
@@ -688,7 +770,8 @@ function update(dt) {
       const d = Math.hypot(body.pos.x - (x + 0.5), body.pos.y - y, body.pos.z - (z + 0.5));
       if (d < 4) damage(Math.round(12 * (1 - d / 4)));
     },
-  }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul });
+    onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
+  }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] });
 
   // the block in hand (first person only)
   const it = inv[slot];
@@ -705,12 +788,12 @@ function powerLine(i) {
   const p = POWERS[k];
   const key = i === 0 ? 'E' : 'Q';
   let state;
-  if (lvl(k) === 0) state = '🔒 locked';
+  if (!unlocked.has(k)) state = '🔒 locked';
   else if (p.type === 'passive') state = 'always on';
   else if ((player.cd[k] || 0) > 0) state = `${player.cd[k].toFixed(1)}s`;
   else state = 'ready';
   if (k === 'flight' && player.flying) state += ' [flying]';
-  return `${key}: ${p.name}${lvl(k) ? ' ' + ROMAN[lvl(k)] : ''} (${state})`;
+  return `${key}: ${p.name} (${state})`;
 }
 
 function updateHud() {
@@ -719,7 +802,22 @@ function updateHud() {
   const lines = [powerLine(0), powerLine(1)].filter(Boolean);
   $('hudPower').textContent = lines.length ? lines.join('\n') : 'No powers yet. Go unlock some!';
   const full = Math.ceil(player.health / 2);
-  $('hearts').textContent = '♥'.repeat(full) + '♡'.repeat(10 - full);
+  $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full);
+  const boss = bossStatus();
+  $('bossbar').hidden = !boss;
+  if (boss) {
+    $('bossName').textContent = boss.name;
+    $('bossFill').style.width = `${(100 * boss.hp / boss.max).toFixed(1)}%`;
+  }
+  const info = [];
+  const bp = player.body.pos;
+  if (settings.debug) {
+    info.push(`Block Realms  ${fps} fps`, `Biome: ${BIOME_NAMES[biomeAt(Math.floor(bp.x), Math.floor(bp.z))]}`,
+      `Mode: ${gamemode}  Difficulty: ${settings.difficulty}`, `Seed: ${builtSeed}`);
+  }
+  if (settings.debug || settings.showCoords) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
+  if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
+  $('debugInfo').textContent = info.join('\n');
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
   renderHotbar();
@@ -729,11 +827,18 @@ function updateHud() {
 // ---------- input ----------
 function setupInput() {
   const canvas = $('game');
-  canvas.addEventListener('click', () => {
-    if (!document.pointerLockElement && !player.dead && !screen) canvas.requestPointerLock();
-  });
+  const lock = () => {
+    if (document.pointerLockElement || player.dead || screen || chatOpen) return;
+    try {
+      const r = canvas.requestPointerLock();
+      if (r && r.catch) r.catch(() => {});
+    } catch (e) { /* some browsers can't lock the mouse */ }
+  };
+  canvas.addEventListener('click', lock);
+  // The "Click to start" box sits on top of the game, so clicks on it must start the game too.
+  $('clickHint').addEventListener('click', e => { if (!e.target.closest('button')) lock(); });
   document.addEventListener('pointerlockchange', () => {
-    $('clickHint').style.display = document.pointerLockElement || player.dead || screen ? 'none' : 'flex';
+    $('clickHint').style.display = document.pointerLockElement || player.dead || screen || chatOpen ? 'none' : 'flex';
   });
   document.addEventListener('mousemove', e => {
     if (screen) {
@@ -743,8 +848,10 @@ function setupInput() {
       return;
     }
     if (!document.pointerLockElement) return;
-    player.yaw -= e.movementX * 0.002;
-    player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.002));
+    const sens = 0.002 * settings.sensitivity / 100;
+    const invert = settings.invertMouse ? -1 : 1;
+    player.yaw -= e.movementX * sens;
+    player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * sens * invert));
   });
   document.addEventListener('mousedown', e => {
     if (screen || !document.pointerLockElement) return;
@@ -754,13 +861,21 @@ function setupInput() {
   document.addEventListener('mouseup', e => { if (e.button === 0) mouseLeft = false; });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('keydown', e => {
-    if (!char) return;
+    if (!char || chatOpen) return;
+    if (e.code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
+    if (e.code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
     if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
     if (screen && e.code === 'Escape') { closeScreen(); return; }
     if (screen || !document.pointerLockElement) return;
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
+    if (!e.repeat && (e.code === 'KeyT' || e.code === 'Slash')) { e.preventDefault(); openChat(e.code === 'Slash' ? '/' : ''); return; }
+    if (!e.repeat && e.code === 'Space' && gamemode === 'creative') {
+      const now = performance.now();
+      if (now - lastSpace < 300) { player.flying = !player.flying; player.body.vel.set(0, 0, 0); }
+      lastSpace = now;
+    }
     const m = /^Digit([1-9])$/.exec(e.code);
     if (m) slot = Number(m[1]) - 1;
     keys[e.code] = true;
@@ -769,6 +884,107 @@ function setupInput() {
   document.addEventListener('keyup', e => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseLeft = false; });
   $('respawn').addEventListener('click', revive);
+  $('chatInput').addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') {
+      const text = e.target.value.trim();
+      if (text) chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
+      closeChat();
+    } else if (e.key === 'Escape') {
+      closeChat();
+    }
+  });
+}
+
+// ---------- chat and cheats ----------
+function openChat(prefix) {
+  chatOpen = true;
+  for (const k of Object.keys(keys)) keys[k] = false;
+  mouseLeft = false;
+  document.exitPointerLock();
+  $('chat').hidden = false;
+  $('clickHint').style.display = 'none';
+  const input = $('chatInput');
+  input.value = prefix;
+  input.focus();
+}
+
+function closeChat() {
+  chatOpen = false;
+  $('chat').hidden = true;
+  $('chatInput').blur();
+  $('game').requestPointerLock();
+}
+
+function chatLines(lines) {
+  const log = $('chatLog');
+  for (const text of lines) {
+    const line = document.createElement('div');
+    line.textContent = text;
+    log.appendChild(line);
+    setTimeout(() => line.remove(), 10000);
+  }
+  while (log.children.length > 12) log.firstChild.remove();
+}
+
+// What the chat commands are allowed to change.
+const commandCtx = {
+  cheats: () => settings.allowCheats,
+  seed: () => builtSeed,
+  setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; },
+  give: (id, n) => { let g = 0; for (let i = 0; i < n; i++) if (addItem(id)) g++; return g; },
+  setTime: t => { dayTime = t; },
+  playerPos: () => player.body.pos,
+  tp: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  summon: key => {
+    const d = forwardFlat(), p = player.body.pos;
+    const x = Math.floor(p.x + d.x * 6), z = Math.floor(p.z + d.z * 6);
+    const y = MOBS[key].fly ? p.y + 5 : surfaceY(x, z) + 1;
+    spawnMob(scene, key, { x: x + 0.5, y, z: z + 0.5 });
+  },
+  killSelf: () => { player.health = 0; die(); },
+  killAll: () => clearHostiles(scene),
+  heal: () => { player.health = 20; },
+  clear: () => { inv.fill(null); },
+  locateTrial: () => {
+    const p = player.body.pos;
+    let best = null, bd = Infinity;
+    for (const [x, y, z] of findBlocks([B.TRIAL_SPAWNER])) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < bd) { bd = d; best = [x, y, z]; }
+    }
+    return best;
+  },
+  setDifficulty: d => changeSetting('difficulty', d),
+  unlock: k => { unlocked.add(k); saveUnlocked(unlocked); refreshMenuAchievements(); },
+  unlockAll: () => { for (const k of Object.keys(POWERS)) unlocked.add(k); saveUnlocked(unlocked); refreshMenuAchievements(); },
+};
+
+// ---------- settings ----------
+function changeSetting(id, value) {
+  settings[id] = value;
+  saveSettings(settings);
+  applySettings();
+  const btn = $(`set-${id}`);
+  if (btn && btn.tagName === 'BUTTON') btn.textContent = typeof value === 'boolean' ? (value ? 'ON' : 'OFF') : value;
+}
+
+function applySettings() {
+  if (!camera) return;
+  const far = 14 * settings.renderDistance;
+  scene.fog.near = far * 0.45;
+  scene.fog.far = far;
+  camera.fov = settings.fov;
+  camera.far = far + 30;
+  camera.updateProjectionMatrix();
+  const gui = { Small: 0.8, Normal: 1, Large: 1.25 }[settings.guiScale];
+  for (const id of ['hud', 'hotbar', 'hearts', 'bossbar', 'debugInfo', 'chat']) $(id).style.zoom = gui;
+  if (settings.difficulty === 'Peaceful') clearHostiles(scene);
+}
+
+function openSettings() {
+  buildSettingsUI($('settingsList'), settings, changeSetting);
+  $('settingsPanel').hidden = false;
 }
 
 // ---------- start ----------
@@ -811,6 +1027,11 @@ function startGame(c) {
   player.lastX = null;
   runTime = 0;
   runBest = {};
+  trial = null;
+  wasNight = null;
+  nightAlive = false;
+  gamemode = 'survival';
+  player.flying = false;
   clearMobs(scene);
   respawn();
   renderScreen();
@@ -856,11 +1077,12 @@ function initThree() {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (char && !player.dead && !screen) update(dt);
+    if (char && !player.dead && !screen && !chatOpen) update(dt);
     if (char) renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  applySettings();
 }
 
 // ---------- menu ----------
@@ -885,18 +1107,14 @@ function refreshMenuAchievements() {
   const list = $('achList');
   if (!list) return;
   list.innerHTML = '';
-  let total = 0;
-  for (const t of TRACKS) {
-    const L = lvl(t.power);
-    total += L;
+  for (const ch of CHALLENGES) {
     const li = document.createElement('li');
-    const dots = '●'.repeat(L) + '○'.repeat(5 - L);
-    const next = L >= 5 ? 'All 5 levels done!' : `Next: ${challengeText(t, L + 1)} ${progressText(t, L + 1, stats)}`;
-    li.textContent = `${POWERS[t.power].name} ${dots} ${next}`;
-    if (L >= 5) li.classList.add('done');
+    const done = unlocked.has(ch.power);
+    li.textContent = `${done ? '✅' : '⬜'} ${ch.title}: ${ch.text} ${done ? '' : progressText(ch, stats)} → ${POWERS[ch.power].name}`;
+    if (done) li.classList.add('done');
     list.appendChild(li);
   }
-  $('unlockCount').textContent = `${total} of ${TRACKS.length * 5} powers unlocked`;
+  $('unlockCount').textContent = `${unlocked.size} of ${CHALLENGES.length} powers unlocked`;
 }
 
 function showCharacter(c) {
@@ -910,7 +1128,7 @@ function showCharacter(c) {
   }
   c.powers.forEach((k, i) => {
     const li = document.createElement('li');
-    li.textContent = `${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name}. ${POWERS[k].desc} ${lvl(k) ? `✅ level ${ROMAN[lvl(k)]}` : '🔒 locked'}`;
+    li.textContent = `${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name}. ${POWERS[k].desc} ${unlocked.has(k) ? '✅ unlocked' : '🔒 locked'}`;
     list.appendChild(li);
   });
 }
@@ -953,10 +1171,13 @@ function setupMenu() {
   $('play').addEventListener('click', go);
   $('name').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $('openSettings').addEventListener('click', openSettings);
+  $('pauseSettings').addEventListener('click', e => { e.stopPropagation(); openSettings(); });
+  $('settingsDone').addEventListener('click', () => { $('settingsPanel').hidden = true; });
   $('resetProgress').addEventListener('click', () => {
-    levels = {};
+    unlocked = new Set();
     stats = {};
-    saveLevels(levels);
+    saveUnlocked(unlocked);
     saveStats(stats);
     refreshMenuAchievements();
     showCharacter(current());

@@ -56,8 +56,20 @@ export const MOBS = {
     [1.4, 0.8, 2.2, 0, 0.5, 0, 0x9aa83a], [0.9, 0.6, 0.8, 0, 0.7, 1.3, 0x7d8a2a],
     [0.4, 0.3, 1.2, 0, 0.25, -1.6, 0x7d8a2a]] },
   wendigo:   { name: 'Wendigo',   w: 0.9, h: 2.8, hp: 70, dmg: 9, speed: 4.2, jump: true, parts: humanoid(0x7a6a58, 0x5b4a3a, 0x4a3a2a) },
+
+  // Bosses: never spawn on their own. Summon them at an End Altar or a Wither Altar.
+  ender_dragon: { name: 'Ender Dragon', boss: true, w: 4, h: 3, hp: 400, dmg: 10, speed: 7, fly: true, parts: [
+    [3.6, 1.6, 1.6, 0, 1.5, 0, 0x1a1a1f], [1.2, 1, 1, 0, 1.9, 2.2, 0x22222a],
+    [0.3, 0.15, 0.1, -0.3, 2.1, 2.72, 0xc35cff], [0.3, 0.15, 0.1, 0.3, 2.1, 2.72, 0xc35cff],
+    [4.5, 0.12, 2, -2.6, 2.1, 0, 0x2b2238], [4.5, 0.12, 2, 2.6, 2.1, 0, 0x2b2238],
+    [0.5, 0.4, 2.4, 0, 1.4, -2.2, 0x1a1a1f]] },
+  wither:       { name: 'Wither', boss: true, wither: true, w: 2, h: 3.4, hp: 300, dmg: 8, speed: 4, fly: true, parts: [
+    [0.4, 1.4, 0.4, 0, 1.4, 0, 0x2b2b2b], [1.8, 0.3, 0.3, 0, 2.2, 0, 0x2b2b2b],
+    [0.7, 0.7, 0.7, 0, 2.7, 0, 0x1e1e1e], [0.5, 0.5, 0.5, -0.8, 2.55, 0, 0x1e1e1e],
+    [0.5, 0.5, 0.5, 0.8, 2.55, 0, 0x1e1e1e], [0.12, 0.1, 0.05, -0.15, 2.8, 0.36, 0x9fe6ff],
+    [0.12, 0.1, 0.05, 0.15, 2.8, 0.36, 0x9fe6ff], [0.6, 0.15, 0.4, 0, 1.0, 0, 0x2b2b2b]] },
 };
-const MOB_KEYS = Object.keys(MOBS);
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -106,6 +118,7 @@ function makeMob(scene, key, pos, opts = {}) {
     hp: opts.hp || def.hp, atkCd: 0, fuse: 0, wanderT: 0, wanderDir: new THREE.Vector2(), hurt: 0,
     baseScale: scale, ally: !!opts.ally, life: opts.ally ? ALLY_LIFE : 0,
     slowT: 0, slowMul: 1, fearT: 0,
+    trial: !!opts.trial, boss: !!def.boss, maxHp: opts.hp || def.hp, breakT: 3,
   };
   mobs.push(m);
   return m;
@@ -146,10 +159,37 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   spawnTimer -= dt;
   if (spawnTimer > 0) return;
   spawnTimer = 1.2;
+  if (opts.peaceful) return;
   const hostiles = mobs.filter(m => !m.ally).length;
   const cap = (night ? 40 : 18) * (opts.capMul || 1);
   if (hostiles < cap) spawnOne(scene, playerPos, { scale: opts.scale });
 }
+
+// Put a monster at a spot. opts: { trial } for trial waves.
+export function spawnMob(scene, key, pos, opts = {}) {
+  return makeMob(scene, key, new THREE.Vector3(pos.x, pos.y, pos.z), opts);
+}
+
+// The first boss that is alive, for the health bar. null if none.
+export function bossStatus() {
+  const b = mobs.find(m => m.boss && m.hp > 0);
+  return b ? { name: b.def.name, hp: Math.max(0, b.hp), max: b.maxHp } : null;
+}
+
+// How many trial monsters are still alive.
+export const trialAlive = () => mobs.filter(m => m.trial && m.hp > 0).length;
+
+// Remove trial monsters (the trial failed).
+export function clearTrial(scene) {
+  for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].trial) { scene.remove(mobs[i].group); mobs.splice(i, 1); }
+}
+
+// Remove every monster that is not an ally (/kill @e and Peaceful).
+export function clearHostiles(scene) {
+  for (let i = mobs.length - 1; i >= 0; i--) if (!mobs[i].ally) { scene.remove(mobs[i].group); mobs.splice(i, 1); }
+}
+
+export const MOB_IDS = Object.keys(MOBS);
 
 // Raise undead allies next to the player. They fight monsters for a while.
 export function raiseAllies(scene, pos, count) {
@@ -250,12 +290,19 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const dx = player.pos.x - m.pos.x, dz = player.pos.z - m.pos.z, dy = player.pos.y - m.pos.y;
     const hd = Math.hypot(dx, dz);
     const dist = Math.hypot(hd, dy);
-    if (dist > 70 || m.hp <= 0) {
+    const stays = m.trial || m.boss;            // trial monsters and bosses never wander off
+    if ((dist > 70 && !stays) || m.hp <= 0) {
       if (m.hp <= 0 && onKill) onKill(m.key);
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
     // invisible players are only noticed up close
-    const chase = dist < 22 && m.fearT <= 0 && !(opts.invisible && dist > 3);
+    const chase = (dist < 22 || (stays && dist < 80)) && m.fearT <= 0 && !(opts.invisible && dist > 3);
+
+    // the Wither breaks blocks around itself every few seconds
+    if (def.wither) {
+      m.breakT -= dt;
+      if (m.breakT <= 0 && callbacks.onBreak) { m.breakT = 4; callbacks.onBreak(Math.floor(m.pos.x), Math.floor(m.pos.y), Math.floor(m.pos.z)); }
+    }
 
     if (def.fly) {
       if (chase) {

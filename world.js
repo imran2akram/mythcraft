@@ -141,6 +141,24 @@ export function generateWorld(seed = 1) {
     else if (top === B.GRASS && biome === BIOME.JUNGLE && r < 0.05) placeTree(x, h, z, 'jungle', seed);
     else if (top === B.SNOW && biome === BIOME.SNOW && r < 0.025) placeTree(x, h, z, 'pine', seed);
   }
+  placeTrialChambers(seed);
+}
+
+// A few trial chambers per world: a cobblestone floor with a Trial Spawner in the middle.
+function placeTrialChambers(seed) {
+  let placed = 0;
+  for (let k = 0; k < 40 && placed < 4; k++) {
+    const x = 6 + Math.floor(hash2(k, 11, seed + 21) * (W - 12));
+    const z = 6 + Math.floor(hash2(k, 13, seed + 22) * (D - 12));
+    const h = heightMap[x + z * W];
+    if (h <= SEA + 1 || h > H - 6) continue;
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+      data[idx(x + dx, h, z + dz)] = B.COBBLE;
+      for (let dy = 1; dy <= 4; dy++) data[idx(x + dx, h + dy, z + dz)] = 0;
+    }
+    data[idx(x, h + 1, z)] = B.TRIAL_SPAWNER;
+    placed++;
+  }
 }
 
 export function surfaceY(x, z) {

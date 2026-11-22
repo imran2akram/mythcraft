@@ -1,69 +1,44 @@
-// Power challenges. Every power has 5 levels, so 20 powers x 5 levels = 100 powers to unlock.
-// Levels 1-4 are challenges that get harder. Level 5 is a timed Trial.
-// Progress is saved in this browser only (localStorage).
+// Power challenges. Each power unlocks once, from one hard challenge: trials, bosses and big tasks.
+// There are no levels: a power is either locked or unlocked.
+// Unlocked powers are saved in this browser only (localStorage).
 import { B } from './blocks.js';
 import { I } from './items.js';
 
-export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
-
-// stat: what is counted. 'item:<id>', 'craft:<id>', 'mine:<id>', 'kill:<monster>' or 'kill:*' (any),
-//       'walk' (blocks walked), 'height' (highest point), 'depth' (lowest point, lower is better).
-// goals: the targets for levels 1-4.
-// trial: level 5. 'window' = do `count` within `secs` seconds; 'race' = reach `count` within `secs` of pressing Play.
-export const TRACKS = [
-  { power: 'dash',         stat: `item:${B.WOOD}`,      verb: 'Collect',   noun: ['wood', 'wood'],                goals: [1, 16, 64, 256],    trial: { type: 'window', count: 20, secs: 60 },  joke: 'Trees have been waiting for you to ask. 🌳' },
-  { power: 'glide',        stat: `craft:${B.CRAFTING}`, verb: 'Craft',     noun: ['Crafting Table', 'Crafting Tables'], goals: [1, 3, 6, 10],  trial: { type: 'window', count: 3, secs: 90 },   joke: 'Now you can make things. Bring snacks. 🍪' },
-  { power: 'superJump',    stat: `mine:${B.STONE}`,     verb: 'Mine',      noun: ['stone', 'stone'],              goals: [1, 32, 128, 512],   trial: { type: 'window', count: 40, secs: 60 },  joke: 'Ug. Rock. Good. 🪨' },
-  { power: 'fastMine',     stat: `item:${I.DIAMOND}`,   verb: 'Find',      noun: ['diamond', 'diamonds'],         goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 180 },  joke: 'Shiny! Do not lick it. 💎' },
-  { power: 'blink',        stat: 'kill:*',              verb: 'Defeat',    noun: ['monster', 'monsters'],         goals: [1, 10, 40, 100],    trial: { type: 'window', count: 5, secs: 60 },   joke: 'It was a creeper, wasn\'t it? 💥' },
-  { power: 'tunnel',       stat: 'depth', lower: true,  verb: 'Go down to height', noun: ['', ''],                goals: [14, 10, 6, 3],      trial: { type: 'race', count: 6, secs: 120 },    joke: 'It is dark down here. Bring a torch. 🕯️' },
-  { power: 'flight',       stat: 'height',              verb: 'Climb to height', noun: ['', ''],                  goals: [36, 39, 42, 45],    trial: { type: 'race', count: 40, secs: 120 },   joke: 'Do not look down. Seriously. 🐦' },
-  { power: 'blast',        stat: 'craft:furniture',     verb: 'Craft',     noun: ['piece of furniture', 'pieces of furniture'], goals: [1, 5, 15, 30], trial: { type: 'window', count: 4, secs: 120 }, joke: 'Now the monsters have something to knock over. 🛏️' },
-  { power: 'speed',        stat: 'walk',                verb: 'Walk',      noun: ['block', 'blocks'],             goals: [300, 1000, 3000, 8000], trial: { type: 'window', count: 120, secs: 30 }, joke: 'Your legs are doing great. 🦵' },
-  { power: 'frostNova',    stat: `mine:${B.SNOW}`,      verb: 'Mine',      noun: ['snow', 'snow'],                goals: [1, 16, 64, 128],    trial: { type: 'window', count: 20, secs: 60 },  joke: 'Cold! Like a Yeti\'s bath. ❄️' },
-  { power: 'lifeDrain',    stat: 'kill:zombie',         verb: 'Defeat',    noun: ['zombie', 'zombies'],           goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 60 },   joke: 'Its brains were not very good anyway. 🧟' },
-  { power: 'raiseDead',    stat: 'kill:skeleton',       verb: 'Defeat',    noun: ['skeleton', 'skeletons'],       goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 60 },   joke: 'Rattle, rattle. Nice work. 💀' },
-  { power: 'fireBreath',   stat: 'kill:dragon',         verb: 'Defeat',    noun: ['dragon', 'dragons'],           goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'Now the dragon is a rug. Sorry, dragon. 🐉' },
-  { power: 'earthquake',   stat: 'kill:hydra',          verb: 'Defeat',    noun: ['hydra', 'hydras'],             goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'Cut one head off, two grow back. Keep stomping. 🐍' },
-  { power: 'lightning',    stat: 'kill:enderman',       verb: 'Defeat',    noun: ['enderman', 'endermen'],        goals: [1, 3, 8, 15],       trial: { type: 'window', count: 2, secs: 180 },  joke: 'Stop looking at it! It gets angry. ⚡' },
-  { power: 'healingLight', stat: 'kill:slime',          verb: 'Defeat',    noun: ['slime', 'slimes'],             goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 60 },   joke: 'Gross, but you feel better already. 🟢' },
-  { power: 'gust',         stat: 'kill:griffin',        verb: 'Defeat',    noun: ['griffin', 'griffins'],         goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'It was a good fight. Puff, puff. 🪶' },
-  { power: 'invisibility', stat: 'kill:basilisk',       verb: 'Defeat',    noun: ['basilisk', 'basilisks'],       goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'You looked away. Clever. 👁️' },
-  { power: 'tidalRush',    stat: 'kill:kraken',         verb: 'Defeat',    noun: ['kraken', 'krakens'],           goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'Eight arms, zero hugs. 🐙' },
-  { power: 'howl',         stat: 'kill:spider',         verb: 'Defeat',    noun: ['spider', 'spiders'],           goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 60 },   joke: 'Eight legs and still they ran away. 🕷️' },
+// type:
+//   'count'  - reach `goal` of `stat` in total (stat 'height' = highest point, 'kill:x' = monsters, ...)
+//   'lower'  - get `stat` down to `goal` or lower (stat 'depth' = lowest point)
+//   'window' - do `goal` of `stat` within `secs` seconds
+//   'race'   - reach `goal` of `stat` within `secs` seconds of pressing Play ('lower' races go down)
+export const CHALLENGES = [
+  { power: 'flight',       type: 'count',  stat: 'kill:ender_dragon', goal: 1,    title: 'Free the End',         text: 'Defeat the Ender Dragon',                   joke: 'The End? More like The Beginning. 🐲' },
+  { power: 'raiseDead',    type: 'count',  stat: 'kill:wither',       goal: 1,    title: 'Withering Heights',    text: 'Defeat the Wither',                         joke: 'Three heads, zero manners. 💀' },
+  { power: 'lightning',    type: 'count',  stat: 'trial',             goal: 3,    title: 'Trial Master',         text: 'Complete 3 Trials at Trial Spawners',       joke: 'The trial spawner wants a rematch. ⚡' },
+  { power: 'dash',         type: 'window', stat: 'kill:*',            goal: 10, secs: 60, title: 'Monster Rush',  text: 'Trial: defeat 10 monsters within 60 seconds', joke: 'That was faster than a creeper\'s fuse. 💨' },
+  { power: 'howl',         type: 'count',  stat: 'survive_night',     goal: 1,    title: 'Night Owl',            text: 'Survive a whole night without dying',       joke: 'The moon is impressed. 🌕' },
+  { power: 'fireBreath',   type: 'count',  stat: 'kill:dragon',       goal: 3,    title: 'Dragon Slayer',        text: 'Defeat 3 dragons',                          joke: 'Now the dragons are rugs. Sorry, dragons. 🐉' },
+  { power: 'earthquake',   type: 'count',  stat: 'kill:hydra',        goal: 3,    title: 'Heads Up',             text: 'Defeat 3 hydras',                           joke: 'Cut one head off, two grow back. Keep stomping. 🐍' },
+  { power: 'healingLight', type: 'count',  stat: 'kill:phoenix',      goal: 3,    title: 'Ashes to Ashes',       text: 'Defeat 3 phoenixes',                        joke: 'They will be back. They always come back. 🔥' },
+  { power: 'gust',         type: 'count',  stat: 'kill:griffin',      goal: 3,    title: 'Feathered Foes',       text: 'Defeat 3 griffins',                         joke: 'Puff, puff, pass the feathers. 🪶' },
+  { power: 'invisibility', type: 'count',  stat: 'kill:basilisk',     goal: 3,    title: 'Do Not Blink',         text: 'Defeat 3 basilisks',                        joke: 'You looked away. Clever. 👁️' },
+  { power: 'tidalRush',    type: 'count',  stat: 'kill:kraken',       goal: 3,    title: 'Deep Sea Fishing',     text: 'Defeat 3 krakens',                          joke: 'Eight arms, zero hugs. 🐙' },
+  { power: 'frostNova',    type: 'count',  stat: 'kill:wendigo',      goal: 3,    title: 'Cold Blooded',         text: 'Defeat 3 wendigos',                         joke: 'Brr. Even the snow is scared of you now. ❄️' },
+  { power: 'blink',        type: 'count',  stat: 'kill:enderman',     goal: 5,    title: 'Tall Order',           text: 'Defeat 5 endermen',                         joke: 'Stop looking at them! They get angry. 🟣' },
+  { power: 'lifeDrain',    type: 'count',  stat: 'kill:zombie',       goal: 50,   title: 'Zombie Apocalypse',    text: 'Defeat 50 zombies',                         joke: 'Their brains were not very good anyway. 🧟' },
+  { power: 'blast',        type: 'count',  stat: 'kill:creeper',      goal: 10,   title: 'Defuser',              text: 'Defeat 10 creepers before they explode',    joke: 'Ssssssorry, creepers. 💥' },
+  { power: 'fastMine',     type: 'count',  stat: `item:${I.DIAMOND}`, goal: 10,   title: 'Diamonds!',            text: 'Collect 10 diamonds',                       joke: 'Shiny! Do not lick them. 💎' },
+  { power: 'superJump',    type: 'count',  stat: `mine:${B.STONE}`,   goal: 200,  title: 'Stone Cold',           text: 'Mine 200 stone',                            joke: 'Your pickaxe would like a holiday. 🪨' },
+  { power: 'glide',        type: 'count',  stat: 'height',            goal: 45,   title: 'Top of the World',     text: 'Climb to height 45',                        joke: 'You can see your house from here. 🏔️' },
+  { power: 'tunnel',       type: 'race',   stat: 'depth', lower: true, goal: 3, secs: 180, title: 'Speed Digger', text: 'Trial: dig down to height 3 within 3 minutes of pressing Play', joke: 'Dig, dig, dig. Do not dig straight down. Oops. ⛏️' },
+  { power: 'speed',        type: 'count',  stat: 'walk',              goal: 5000, title: 'Marathon',             text: 'Walk 5000 blocks',                          joke: 'Your legs have filed a complaint. 🦵' },
 ];
 
-// Jokes for levels 2-5.
-export const JOKES = [
-  'Level up! Your mum would be proud. 🎉',
-  'Stronger, faster, slightly smellier. 💪',
-  'The monsters have held an emergency meeting about you. 📋',
-  'That was so good the trees clapped. 👏',
-  'Achievement unlocked: being awesome. 🏅',
-  'Somewhere, a creeper is crying. 😢',
-  'Power level: way too high. 📈',
-];
-
-const plural = (n, noun) => (n === 1 ? noun[0] : noun[1]);
-
-// The challenge for reaching `level` (1-5) of a track, as a sentence.
-export function challengeText(track, level) {
-  if (level <= 4) {
-    const g = track.goals[level - 1];
-    return `${track.verb} ${g}${track.noun[0] ? ' ' + plural(g, track.noun) : ''}`;
-  }
-  const t = track.trial;
-  if (t.type === 'race') return `Trial: ${track.verb.toLowerCase()} ${t.count} within ${t.secs} seconds of pressing Play`;
-  return `Trial: ${track.verb.toLowerCase()} ${t.count}${track.noun[0] ? ' ' + plural(t.count, track.noun) : ''} within ${t.secs} seconds`;
-}
-
-// How far along the next challenge is, e.g. "(12/64)". Trials show nothing.
-export function progressText(track, level, stats) {
-  if (level > 4) return '';
-  const v = stats[track.stat];
-  if (track.lower) return v === undefined ? '' : `(lowest so far: ${v})`;
-  if (track.stat === 'height') return v === undefined ? '' : `(highest so far: ${v})`;
-  return `(${Math.min(Math.floor(v || 0), track.goals[level - 1])}/${track.goals[level - 1]})`;
+// How far along a challenge is, e.g. "(12/50)". Timed trials show nothing.
+export function progressText(ch, stats) {
+  if (ch.type === 'window' || ch.type === 'race') return '';
+  const v = stats[ch.stat];
+  if (ch.type === 'lower') return v === undefined ? '' : `(lowest so far: ${v})`;
+  if (ch.stat === 'height') return v === undefined ? '' : `(highest so far: ${v})`;
+  return `(${Math.min(Math.floor(v || 0), ch.goal)}/${ch.goal})`;
 }
 
 // Creatures. Each has two powers that suit it. E uses the first, Q uses the second.
@@ -93,16 +68,8 @@ export const CHARACTERS = [
   { id: 'kitsune',     name: 'Kitsune',          powers: ['invisibility', 'blink'],       blurb: 'A fox spirit with many tails and zero patience. 🦊' },
 ];
 
-const LEVELS_KEY = 'blockRealms.levels';
-const STATS_KEY = 'blockRealms.stats';
-const OLD_KEY = 'blockRealms.achievements';
-// Older versions saved one achievement per power. Each one counts as level 1.
-const OLD_TO_POWER = {
-  wood: 'dash', bench: 'glide', stone: 'superJump', diamond: 'fastMine', monster: 'blink', dig: 'tunnel',
-  sky: 'flight', furnish: 'blast', travel: 'speed', snow: 'frostNova', zombie: 'lifeDrain', skeleton: 'raiseDead',
-  dragon: 'fireBreath', hydra: 'earthquake', enderman: 'lightning', slime: 'healingLight', griffin: 'gust',
-  basilisk: 'invisibility', kraken: 'tidalRush', spider: 'howl',
-};
+const POWERS_KEY = 'blockRealms.unlocked';
+const STATS_KEY = 'blockRealms.stats2';
 
 function read(key, fallback) {
   try {
@@ -121,20 +88,8 @@ function write(key, value) {
   }
 }
 
-// power -> unlocked level (0-5)
-export function loadLevels() {
-  const levels = read(LEVELS_KEY, {});
-  for (const key of read(OLD_KEY, [])) {
-    const p = OLD_TO_POWER[key];
-    if (p) levels[p] = Math.max(levels[p] || 0, 1);
-  }
-  return levels;
-}
-
-export function saveLevels(levels) {
-  write(LEVELS_KEY, levels);
-  write(OLD_KEY, []);
-}
-
+// The new challenges are much harder, so earlier saves don't carry over.
+export const loadUnlocked = () => new Set(read(POWERS_KEY, []));
+export const saveUnlocked = set => write(POWERS_KEY, [...set]);
 export const loadStats = () => read(STATS_KEY, {});
 export const saveStats = stats => write(STATS_KEY, stats);
