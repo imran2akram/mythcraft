@@ -131,6 +131,61 @@
   .setting-value { min-width: 70px; text-align: right; font-size: 8px; }
   #clickHint .row { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
   #clickHint button { width: auto; font-size: 9px; padding: 8px 12px; }
+  #invClose { margin-top: 12px; padding: 8px; font-size: 9px; }
+
+  /* touch controls for phones and tablets */
+  body.is-touch { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  body.is-touch canvas#game { touch-action: none; }
+  body.is-touch .keys-hint { display: none; }
+  body.is-touch #hotbar { z-index: 16; }
+  #touch { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+  #lookPad { position: absolute; top: 0; right: 0; bottom: 0; width: 62%; pointer-events: auto; touch-action: none; }
+  #stick { position: absolute; left: calc(20px + env(safe-area-inset-left, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    width: 124px; height: 124px; border-radius: 50%; background: rgba(255,255,255,.12);
+    border: 2px solid rgba(255,255,255,.4); pointer-events: auto; touch-action: none; }
+  #stickKnob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%;
+    background: rgba(255,255,255,.5); pointer-events: none; }
+  .tbtn { position: absolute; width: 60px; height: 60px; padding: 0; border-radius: 12px; pointer-events: auto;
+    touch-action: none; background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.45); color: #fff;
+    font-size: 8px; text-shadow: 1px 1px #000; }
+  .tbtn:active { background: rgba(255,255,255,.3); }
+  .tbtn.small { width: 46px; height: 40px; font-size: 7px; }
+  #tJump  { right: calc(16px + env(safe-area-inset-right, 0px));  bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  #tDown  { right: calc(16px + env(safe-area-inset-right, 0px));  bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
+  #tMine  { right: calc(84px + env(safe-area-inset-right, 0px));  bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  #tPlace { right: calc(84px + env(safe-area-inset-right, 0px));  bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
+  #tE     { right: calc(152px + env(safe-area-inset-right, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  #tQ     { right: calc(152px + env(safe-area-inset-right, 0px)); bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
+  #tPause { right: calc(12px + env(safe-area-inset-right, 0px));  top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tInv   { right: calc(64px + env(safe-area-inset-right, 0px));  top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tView  { right: calc(116px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tChat  { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+
+  body.is-touch #debugInfo { top: calc(64px + env(safe-area-inset-top, 0px)); }
+  /* short screens (phones held sideways): let the inventory scroll and shrink its slots */
+  #inv { overflow: auto; }
+  @media (max-height: 520px) {
+    #inv { align-items: flex-start; }
+    #invGrid { grid-template-columns: repeat(9, 30px); }
+    #invGrid .slot, #craftGrid .slot { width: 30px; height: 30px; }
+    #invGrid .slot img, #craftGrid .slot img { width: 22px; height: 22px; }
+    #craftOut { width: 38px; height: 38px; }
+    #invPanel { padding: 8px 10px; }
+    #screenTitle { margin-bottom: 6px; }
+    #craftArea { margin-bottom: 8px; }
+    #invHint { display: none; }
+    #invClose { margin-top: 8px; }
+  }
+  /* small screens: smaller slots so the hotbar and inventory fit */
+  @media (max-width: 640px) {
+    .slot { width: 34px; height: 34px; }
+    .slot img { width: 24px; height: 24px; }
+    #invGrid { grid-template-columns: repeat(9, 32px); }
+    #invGrid .slot, #craftGrid .slot { width: 32px; height: 32px; }
+    #craftOut { width: 40px; height: 40px; }
+    #hearts { left: calc(50% - 165px); bottom: 48px; font-size: 11px; }
+    #invPanel { padding: 10px; }
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
@@ -169,7 +224,7 @@
       <ul id="achList"></ul>
       <p><button id="resetProgress">Wipe progress</button></p>
     </div>
-    <div class="note">WASD move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. V switches third-person view. T or / opens chat. F1 hides the HUD, F3 shows debug info. Esc closes or pauses.</div>
+    <div class="note keys-hint">WASD move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. V switches third-person view. T or / opens chat. F1 hides the HUD, F3 shows debug info. Esc closes or pauses.</div>
   </div>
 </div>
 
@@ -195,6 +250,7 @@
     </div>
     <div id="invGrid"></div>
     <p id="invHint">Click a slot to pick up or put down. Esc closes.</p>
+    <button id="invClose" type="button">Close</button>
   </div>
 </div>
 <div id="cursor" hidden><div class="slot"><img alt=""><em></em></div></div>
@@ -205,6 +261,20 @@
 <div id="bossbar" hidden><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
 <div id="debugInfo"></div>
 <div id="chatLog"></div>
+<div id="touch" hidden>
+  <div id="lookPad"></div>
+  <div id="stick"><div id="stickKnob"></div></div>
+  <button class="tbtn" id="tJump" type="button">Jump</button>
+  <button class="tbtn" id="tDown" type="button">Down</button>
+  <button class="tbtn" id="tMine" type="button">Mine / Hit</button>
+  <button class="tbtn" id="tPlace" type="button">Place / Use</button>
+  <button class="tbtn" id="tE" type="button">Power E</button>
+  <button class="tbtn" id="tQ" type="button">Power Q</button>
+  <button class="tbtn small" id="tPause" type="button">Pause</button>
+  <button class="tbtn small" id="tInv" type="button">Items</button>
+  <button class="tbtn small" id="tView" type="button">View</button>
+  <button class="tbtn small" id="tChat" type="button">Chat</button>
+</div>
 <div id="chat" hidden><input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or a /command. Enter sends, Esc closes."></div>
 <div id="settingsPanel" hidden>
   <div class="box">

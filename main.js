@@ -64,6 +64,23 @@ let wasNight = null, nightAlive = false;  // for "Survive a whole night"
 let bobT = 0;
 let fps = 0, fpsT = 0, fpsN = 0;
 const DIFFICULTY_DMG = { Peaceful: 0, Easy: 0.5, Normal: 1, Hard: 1.5 };
+
+// Phones and tablets: no mouse lock, so the game runs while `touchPlaying` is true.
+const TOUCH = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+let touchPlaying = false;
+const touchMove = { x: 0, y: 0 };   // joystick, -1..1 (y down is positive)
+
+// Is the player in control right now (mouse locked, or playing on a touch screen)?
+const active = () => !!document.pointerLockElement || (TOUCH && touchPlaying && !screen && !chatOpen && !player.dead);
+
+// Take control again after a menu closes: lock the mouse, or carry on with touch controls.
+function resume() {
+  if (TOUCH) { touchPlaying = true; $('clickHint').style.display = 'none'; return; }
+  try {
+    const r = $('game').requestPointerLock();
+    if (r && r.catch) r.catch(() => {});
+  } catch (e) { /* some browsers can't lock the mouse */ }
+}
 let activeMods = loadMods();
 let mods = combineMods(activeMods);
 
@@ -303,7 +320,7 @@ function closeScreen() {
     cursorItem = null;
   }
   renderScreen();
-  $('game').requestPointerLock();
+  resume();
 }
 
 // ---------- movement helpers ----------
@@ -363,6 +380,7 @@ function revive() {
   player.invisT = 0;
   clearMobs(scene);
   respawn();
+  resume();
 }
 
 // ---------- powers ----------
@@ -639,6 +657,10 @@ function update(dt) {
   if (keys.KeyS) { wx -= f.x; wz -= f.z; }
   if (keys.KeyA) { wx -= r.x; wz -= r.z; }
   if (keys.KeyD) { wx += r.x; wz += r.z; }
+  if (touchMove.x || touchMove.y) {
+    wx += f.x * -touchMove.y + r.x * touchMove.x;
+    wz += f.z * -touchMove.y + r.z * touchMove.x;
+  }
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
@@ -732,7 +754,7 @@ function update(dt) {
     }
     mineProgress = 0;
     p.lastMineKey = null;
-  } else if (mouseLeft && blockHit && document.pointerLockElement) {
+  } else if (mouseLeft && blockHit && active()) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     lookTarget = BLOCKS[id].name;
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
@@ -822,6 +844,7 @@ function updateHud() {
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
   renderHotbar();
   if (screen) renderScreen();
+  $('touch').hidden = !(TOUCH && touchPlaying && !screen && !chatOpen && !player.dead);
 }
 
 // ---------- input ----------
@@ -829,16 +852,18 @@ function setupInput() {
   const canvas = $('game');
   const lock = () => {
     if (document.pointerLockElement || player.dead || screen || chatOpen) return;
-    try {
-      const r = canvas.requestPointerLock();
-      if (r && r.catch) r.catch(() => {});
-    } catch (e) { /* some browsers can't lock the mouse */ }
+    resume();
   };
   canvas.addEventListener('click', lock);
   // The "Click to start" box sits on top of the game, so clicks on it must start the game too.
   $('clickHint').addEventListener('click', e => { if (!e.target.closest('button')) lock(); });
   document.addEventListener('pointerlockchange', () => {
     $('clickHint').style.display = document.pointerLockElement || player.dead || screen || chatOpen ? 'none' : 'flex';
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!screen) return;
+    $('cursor').style.left = e.clientX + 'px';
+    $('cursor').style.top = e.clientY + 'px';
   });
   document.addEventListener('mousemove', e => {
     if (screen) {
@@ -866,7 +891,7 @@ function setupInput() {
     if (e.code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
     if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
     if (screen && e.code === 'Escape') { closeScreen(); return; }
-    if (screen || !document.pointerLockElement) return;
+    if (screen || !active()) return;
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
@@ -884,6 +909,7 @@ function setupInput() {
   document.addEventListener('keyup', e => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseLeft = false; });
   $('respawn').addEventListener('click', revive);
+  $('invClose').addEventListener('click', () => closeScreen());
   $('chatInput').addEventListener('keydown', e => {
     e.stopPropagation();
     if (e.key === 'Enter') {
@@ -893,6 +919,100 @@ function setupInput() {
     } else if (e.key === 'Escape') {
       closeChat();
     }
+  });
+}
+
+// ---------- touch controls (phones and tablets) ----------
+function setupTouch() {
+  // Keep getting a finger's moves even when it slides off the control.
+  const capture = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch (err) { /* finger already gone */ } };
+  document.body.classList.add('is-touch');
+  const sens = () => 0.005 * settings.sensitivity / 100;
+
+  // left stick: walk
+  const stick = $('stick'), knob = $('stickKnob');
+  let stickId = null, cx = 0, cy = 0;
+  const R = 50;
+  stick.addEventListener('pointerdown', e => {
+    stickId = e.pointerId;
+    capture(stick, e);
+    const r = stick.getBoundingClientRect();
+    cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+  });
+  stick.addEventListener('pointermove', e => {
+    if (e.pointerId !== stickId) return;
+    let dx = e.clientX - cx, dy = e.clientY - cy;
+    const d = Math.hypot(dx, dy);
+    if (d > R) { dx = dx / d * R; dy = dy / d * R; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    touchMove.x = Math.abs(dx) > 8 ? dx / R : 0;
+    touchMove.y = Math.abs(dy) > 8 ? dy / R : 0;
+  });
+  const stickUp = e => {
+    if (e.pointerId !== stickId) return;
+    stickId = null;
+    touchMove.x = 0; touchMove.y = 0;
+    knob.style.transform = '';
+  };
+  stick.addEventListener('pointerup', stickUp);
+  stick.addEventListener('pointercancel', stickUp);
+
+  // right side: drag to look, tap to hit
+  const pad = $('lookPad');
+  const looks = new Map();
+  pad.addEventListener('pointerdown', e => {
+    capture(pad, e);
+    looks.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, t: performance.now() });
+  });
+  pad.addEventListener('pointermove', e => {
+    const l = looks.get(e.pointerId);
+    if (!l) return;
+    const dx = e.clientX - l.x, dy = e.clientY - l.y;
+    l.x = e.clientX; l.y = e.clientY; l.moved += Math.abs(dx) + Math.abs(dy);
+    const invert = settings.invertMouse ? -1 : 1;
+    player.yaw -= dx * sens();
+    player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - dy * sens() * invert));
+  });
+  const padUp = e => {
+    const l = looks.get(e.pointerId);
+    looks.delete(e.pointerId);
+    if (l && l.moved < 10 && performance.now() - l.t < 300) attackQueued = true;   // a quick tap hits
+  };
+  pad.addEventListener('pointerup', padUp);
+  pad.addEventListener('pointercancel', padUp);
+
+  // buttons: hold ones act while pressed, tap ones act once
+  const hold = (id, down, up) => {
+    const el = $(id);
+    el.addEventListener('pointerdown', e => { e.preventDefault(); capture(el, e); down(); });
+    const end = () => up();
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  };
+  const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
+  hold('tJump', () => {
+    keys.Space = true;
+    if (gamemode === 'creative') {
+      const now = performance.now();
+      if (now - lastSpace < 300) { player.flying = !player.flying; player.body.vel.set(0, 0, 0); }
+      lastSpace = now;
+    }
+  }, () => { keys.Space = false; });
+  hold('tDown', () => { keys.ShiftLeft = true; }, () => { keys.ShiftLeft = false; });
+  hold('tMine', () => { mouseLeft = true; attackQueued = true; }, () => { mouseLeft = false; });
+  hold('tE', () => { keys.KeyE = true; activatePower(0); }, () => { keys.KeyE = false; });
+  hold('tQ', () => { keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
+  tap('tPlace', () => useBlock());
+  tap('tInv', () => openScreen('hand'));
+  tap('tView', () => { view3 = !view3; });
+  tap('tChat', () => openChat('/'));
+  tap('tPause', () => {
+    touchPlaying = false;
+    for (const k of Object.keys(keys)) keys[k] = false;
+    touchMove.x = 0; touchMove.y = 0;
+    mouseLeft = false;
+    $('clickHint').querySelector('p').textContent = 'Paused. Tap to carry on.';
+    $('clickHint').style.display = 'flex';
   });
 }
 
@@ -913,7 +1033,7 @@ function closeChat() {
   chatOpen = false;
   $('chat').hidden = true;
   $('chatInput').blur();
-  $('game').requestPointerLock();
+  resume();
 }
 
 function chatLines(lines) {
@@ -1004,7 +1124,10 @@ function startGame(c) {
   $('hotbar').style.display = 'flex';
   $('hearts').style.display = 'block';
   $('crosshair').style.display = 'block';
-  $('clickHint').querySelector('p').textContent = `Playing as ${c.name}. Click to start. I = inventory, V = third person.`;
+  $('clickHint').querySelector('p').textContent = TOUCH
+    ? `Playing as ${c.name}. Tap to start. Left stick walks, drag on the right to look.`
+    : `Playing as ${c.name}. Click to start. I = inventory, V = third person.`;
+  touchPlaying = false;
   $('clickHint').style.display = 'flex';
 
   const seed = seedFrom($('seed').value);
@@ -1190,3 +1313,4 @@ setupMenu();
 initThree();
 setupSlots();
 setupInput();
+if (TOUCH) setupTouch();

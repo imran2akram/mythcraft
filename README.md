@@ -1,6 +1,6 @@
 # Block Realms 🧱
 
-**▶️ Play now: https://claude.ai/artifact/VW2Sikk2UQNHcoPoaRTsMs** (needs a computer with a keyboard and mouse; the link is private until you share it)
+**▶️ Play now: https://claude.ai/artifact/VW2Sikk2UQNHcoPoaRTsMs** (works on computers, phones and tablets; the link is private until you share it)
 
 A Minecraft-style block game for the browser. Pick a creature, unlock its powers, build things,
 flip some redstone, and try not to get eaten by a hydra.
@@ -87,6 +87,17 @@ Progress is saved in this browser only. "Wipe progress" in the menu starts over.
 - E and Q use your powers
 - T or / opens the chat for commands
 - F1 hides the HUD, F3 shows the debug screen
+
+### Phones and tablets 📱
+
+The game spots a touch screen and shows touch controls:
+
+- Left stick: walk. Drag anywhere on the right side: look around. A quick tap there hits.
+- Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q
+- Top row: Pause, Items (inventory), View (third person), Chat (commands)
+- Tap a hotbar slot to pick it. Tap the inventory's Close button to go back.
+
+Turning the phone sideways gives the most room.
 
 ## Crafting 🛠️
 
