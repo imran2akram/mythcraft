@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Realms</title>
+<style>
+  :root { --bg:#14171c; --panel:#1f242c; --ink:#eef2f6; --muted:#9aa5b1; --accent:#4fb86b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden; }
+  canvas#game { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; }
+
+  #select { position: fixed; inset: 0; z-index: 20; overflow: auto; padding: 16px; background: var(--bg); }
+  #select h1 { margin: 0 0 4px; font-size: 26px; }
+  .sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  input, select, button { font: inherit; color: var(--ink); background: var(--panel);
+    border: 1px solid #323a45; border-radius: 8px; padding: 8px 10px; }
+  input { flex: 1 1 200px; min-width: 0; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  #play { background: var(--accent); color: #0b1a10; border: none; font-weight: 600; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+  #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; align-content: start; }
+  .card { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px; position: relative; }
+  .card i { position: absolute; top: 10px; right: 10px; width: 12px; height: 12px; border-radius: 50%; }
+  .card b { font-size: 14px; padding-right: 18px; }
+  .card small { color: var(--muted); font-size: 12px; }
+  .detail { background: var(--panel); border-radius: 12px; padding: 14px; align-self: start; position: sticky; top: 16px; }
+  .detail h2 { margin: 0 0 4px; font-size: 20px; }
+  .detail .power { color: var(--accent); font-weight: 600; margin-top: 10px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .legend { white-space: pre-line; font-size: 12px; color: var(--muted); margin-top: 16px; }
+  .rand { margin-left: auto; }
+
+  #hud { display: none; z-index: 10; position: fixed; left: 12px; top: 12px; pointer-events: none; text-shadow: 0 1px 2px #000; font-size: 14px; }
+  #hud .name { font-size: 18px; font-weight: 700; }
+  #crosshair { z-index: 10; position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+    pointer-events: none; display: none; }
+  #crosshair::before, #crosshair::after { content: ""; position: absolute; background: #fff; mix-blend-mode: difference; }
+  #crosshair::before { left: 6px; top: 0; width: 2px; height: 14px; }
+  #crosshair::after { top: 6px; left: 0; height: 2px; width: 14px; }
+  #hotbar { z-index: 10; position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: none;
+    gap: 6px; pointer-events: none; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+  #hotbar span { background: rgba(0,0,0,.55); padding: 6px 8px; border-radius: 6px; font-size: 12px; border: 2px solid transparent; }
+  #hotbar span.sel { border-color: var(--accent); }
+  #clickHint { display: none; z-index: 30; position: fixed; inset: 0; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.45); text-align: center; padding: 16px; }
+  #clickHint p { background: var(--panel); padding: 16px 20px; border-radius: 10px; margin: 0; max-width: 90vw; }
+
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: 1fr; }
+    .detail { position: static; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="select">
+  <h1>Block Realms</h1>
+  <p class="sub">Pick a character. Each one has a power and comes from a world. Click a card to see its power, then press Play.</p>
+  <div class="row">
+    <input id="search" placeholder="Search by name or power">
+    <select id="worldFilter"><option value="">All worlds</option></select>
+    <button id="random" class="rand">Random</button>
+  </div>
+  <p class="muted" id="count"></p>
+  <div class="layout">
+    <div id="list"></div>
+    <div>
+      <div class="detail">
+        <h2 id="detailName">Choose a character</h2>
+        <div class="muted" id="detailMeta"></div>
+        <div class="power" id="detailPower"></div>
+        <div id="detailDesc" class="muted"></div>
+        <p><button id="play">Play</button></p>
+      </div>
+      <div class="legend" id="power-legend"></div>
+    </div>
+  </div>
+</div>
+
+<canvas id="game"></canvas>
+<div id="crosshair"></div>
+<div id="hud">
+  <div class="name" id="hudName"></div>
+  <div id="hudWorld"></div>
+  <div id="hudPower"></div>
+  <div id="hudMine"></div>
+  <div id="hudBlock"></div>
+</div>
+<div id="hotbar"></div>
+<div id="clickHint"><p>Click to start. WASD move, mouse look, Space jump, Shift sneak, hold left click to mine, right click to place, 1-7 pick block, E use power, Esc to pause.</p></div>
+
+<script>
+  // Show crosshair and HUD only once a game has started.
+  const obs = new MutationObserver(() => {
+    const on = document.getElementById('hud').style.display === 'block';
+    document.getElementById('crosshair').style.display = on ? 'block' : 'none';
+    document.getElementById('hotbar').style.display = on ? 'flex' : 'none';
+  });
+  obs.observe(document.getElementById('hud'), { attributes: true, attributeFilter: ['style'] });
+</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
