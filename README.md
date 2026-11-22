@@ -1,5 +1,7 @@
 # Block Realms 🧱
 
+**▶️ Play now: https://claude.ai/artifact/VW2Sikk2UQNHcoPoaRTsMs** (needs a computer with a keyboard and mouse; the link is private until you share it)
+
 A Minecraft-style block game for the browser. Pick a creature, unlock its powers, build things,
 flip some redstone, and try not to get eaten by a hydra.
 
