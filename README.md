@@ -22,42 +22,48 @@ python3 -m http.server 8000
   with two powers that suit it. You don't pick the powers; the creature does.
 - **Mods:** tick boxes that change the rules (see below).
 - **World seed:** type any text. The same text always makes the same world.
-- **Power challenges:** 100 powers to unlock through challenges and trials (see below).
+- **Power challenges:** each power unlocks from one hard challenge, like defeating the Ender Dragon (see below).
+- **Settings:** options and cheats (see below).
 
 ## Powers 🔓
 
-There are 100 powers to unlock: 20 powers, each with 5 levels (I to V). Each level makes the power
-stronger: more damage, bigger reach, longer effects and a faster recharge.
+Every power is locked until you beat its challenge. There are no levels: one hard challenge
+unlocks one power for good. E uses a creature's first power, Q the second.
 
-- Levels I to IV come from challenges that get harder, like "Collect 1 wood", then 16, 64 and 256.
-- Level V is a timed **Trial**, like "Defeat 5 monsters within 60 seconds" or
-  "Climb to height 40 within 120 seconds of pressing Play".
+| Challenge | How to beat it | Power |
+| --- | --- | --- |
+| Free the End | Defeat the Ender Dragon (summon it at an End Altar) | Flight |
+| Withering Heights | Defeat the Wither (summon it at a Wither Altar) | Raise the Dead |
+| Trial Master | Complete 3 Trials at Trial Spawners | Lightning |
+| Monster Rush | Trial: defeat 10 monsters within 60 seconds | Dash |
+| Night Owl | Survive a whole night without dying | Howl |
+| Dragon Slayer | Defeat 3 dragons | Fire Breath |
+| Heads Up | Defeat 3 hydras | Earthquake |
+| Ashes to Ashes | Defeat 3 phoenixes | Healing Light |
+| Feathered Foes | Defeat 3 griffins | Gust |
+| Do Not Blink | Defeat 3 basilisks | Invisibility |
+| Deep Sea Fishing | Defeat 3 krakens | Tidal Rush |
+| Cold Blooded | Defeat 3 wendigos | Frost Nova |
+| Tall Order | Defeat 5 endermen | Blink |
+| Zombie Apocalypse | Defeat 50 zombies | Life Drain |
+| Defuser | Defeat 10 creepers before they explode | Blast |
+| Diamonds! | Collect 10 diamonds | Fast Mine |
+| Stone Cold | Mine 200 stone | Super Jump |
+| Top of the World | Climb to height 45 | Glide |
+| Speed Digger | Trial: dig down to height 3 within 3 minutes of pressing Play | Tunnel |
+| Marathon | Walk 5000 blocks | Swift |
 
-The menu lists every power with its level (●●○○○), the next challenge and how far along you are.
-E uses a creature's first power, Q uses the second. A power works once it reaches level I.
+### Trials and bosses ⚔️
 
-| Power | What counts | Levels I-IV | Level V Trial |
-| --- | --- | --- | --- |
-| Dash | Collect wood | 1, 16, 64, 256 | 20 in 60 s |
-| Glide | Craft Crafting Tables | 1, 3, 6, 10 | 3 in 90 s |
-| Super Jump | Mine stone | 1, 32, 128, 512 | 40 in 60 s |
-| Fast Mine | Find diamonds | 1, 5, 15, 40 | 3 in 180 s |
-| Blink | Defeat any monsters | 1, 10, 40, 100 | 5 in 60 s |
-| Tunnel | Go down to height | 14, 10, 6, 3 | height 6 within 120 s of Play |
-| Flight | Climb to height | 36, 39, 42, 45 | height 40 within 120 s of Play |
-| Blast | Craft furniture | 1, 5, 15, 30 | 4 in 120 s |
-| Swift | Walk blocks | 300, 1000, 3000, 8000 | 120 in 30 s |
-| Frost Nova | Mine snow | 1, 16, 64, 128 | 20 in 60 s |
-| Life Drain | Defeat zombies | 1, 5, 15, 40 | 3 in 60 s |
-| Raise the Dead | Defeat skeletons | 1, 5, 15, 40 | 3 in 60 s |
-| Fire Breath | Defeat dragons | 1, 2, 5, 10 | 2 in 300 s |
-| Earthquake | Defeat hydras | 1, 2, 5, 10 | 2 in 300 s |
-| Lightning | Defeat endermen | 1, 3, 8, 15 | 2 in 180 s |
-| Healing Light | Defeat slimes | 1, 5, 15, 40 | 3 in 60 s |
-| Gust | Defeat griffins | 1, 2, 5, 10 | 2 in 300 s |
-| Invisibility | Defeat basilisks | 1, 2, 5, 10 | 2 in 300 s |
-| Tidal Rush | Defeat krakens | 1, 2, 5, 10 | 2 in 300 s |
-| Howl | Defeat spiders | 1, 5, 15, 40 | 3 in 60 s |
+- **Trial Spawners** stand on cobblestone floors around the world (`/locate` finds the nearest
+  one), or craft one from cobblestone, iron ingots and a diamond. Right click it to start a Trial:
+  three waves of monsters, beaten within 4 minutes. Winning gives 2 diamonds and 4 iron ingots.
+  Dying or running out of time fails it.
+- **Ender Dragon:** craft an End Altar (4 diamonds, 4 iron ingots, 1 redstone), place it and right
+  click it. The dragon has 400 health.
+- **Wither:** craft a Wither Altar (3 coal, 3 diamonds, 3 coal), place it and right click it. The
+  Wither has 300 health and breaks blocks as it flies.
+- A purple health bar shows at the top while a boss is alive.
 
 Creatures and their powers: Dragon (Fire Breath, Flight), Phoenix (Fire Breath, Healing Light),
 Hydra (Fire Breath, Earthquake), Necromancer (Raise the Dead, Life Drain), Lich (Frost Nova,
@@ -79,6 +85,8 @@ Progress is saved in this browser only. "Wipe progress" in the menu starts over.
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
 - **V** switches between first and third person
 - E and Q use your powers
+- T or / opens the chat for commands
+- F1 hides the HUD, F3 shows the debug screen
 
 ## Crafting 🛠️
 
@@ -108,6 +116,31 @@ Eight mods change the rules. Turn them on in the menu. They are saved in this br
 Big Monsters, Low Gravity, Hardcore, Bright Nights, Speedy Feet, Quick Hands, Monster Party,
 Feather Feet.
 
+## Settings and cheats ⚙️
+
+Press **Settings** in the menu, or on the pause screen. The options are saved in this browser:
+Field of View, Mouse Sensitivity, Invert Mouse, Render Distance, Brightness, Difficulty
+(Peaceful, Easy, Normal, Hard), GUI Scale, View Bobbing, Auto-Jump, Show Coordinates,
+Debug Screen (F3) and Allow Cheats.
+
+With **Allow Cheats** on, press T or / in the game to type a command:
+
+| Command | What it does |
+| --- | --- |
+| `/gamemode survival` or `creative` | Creative: no damage, instant mining, blocks never run out, double-tap Space to fly |
+| `/give <item> [count]` | e.g. `/give diamond 64`, `/give end_altar` |
+| `/time set day`, `noon`, `night`, `midnight` | Change the time |
+| `/tp <x> <y> <z>` | Teleport (`~` means where you are) |
+| `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither` |
+| `/kill`, `/kill @e` | Kill yourself, or remove every monster |
+| `/heal`, `/clear` | Full health, empty inventory |
+| `/difficulty <level>` | peaceful, easy, normal or hard |
+| `/locate` | Where the nearest Trial Spawner is |
+| `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
+| `/seed`, `/help` | Work without cheats too |
+
+Like Minecraft's achievements, nothing done in Creative Mode counts towards the power challenges.
+
 ## What's in the world 🌍
 
 - Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean
@@ -120,7 +153,7 @@ Feather Feet.
 
 ## Not in it yet 🚧
 
-Hunger and food, saving the world, sound, multiplayer, the Nether and the End, chests that store
+Hunger and food, saving the world, sound and music, key rebinding, multiplayer, the Nether and the End dimension, chests that store
 things, items dropped by explosions, and redstone beyond levers, transmitters and lamps.
 
 ## Files 📁
@@ -130,7 +163,9 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `playermodel.js`: the blocky player model used in third person
 - `mods.js`: the mod list and how mods change the rules
 - `powers.js`: all 20 powers
-- `progress.js`: power challenges and trials, the creature list and saved progress
+- `progress.js`: power challenges, the creature list and saved progress
+- `settings.js`: the options screen
+- `commands.js`: chat commands and cheats
 - `mobs.js`: monster models, spawning, AI, allies and combat
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
