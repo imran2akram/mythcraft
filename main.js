@@ -1,14 +1,19 @@
 import * as THREE from 'three';
-import { POWERS } from './powers.js';
+import { POWERS, POWER_KEYS } from './powers.js';
 import { BLOCKS, B, makeAtlas, blockColor } from './blocks.js';
-import { I, itemIcon, itemName } from './items.js';
+import { I, itemIcon } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
 import { ACHIEVEMENTS, CHARACTERS, loadUnlocked, saveUnlocked, unlockedPowers } from './progress.js';
+import { MODS, loadMods, saveMods, combineMods } from './mods.js';
+import { buildPlayer } from './playermodel.js';
 import {
   BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
-  biomeAt, raycast, moveBody, collidesBox, explode,
+  biomeAt, raycast, moveBody, collidesBox, explode, findBlocks,
 } from './world.js';
-import { spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener } from './mobs.js';
+import {
+  spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
+  hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs,
+} from './mobs.js';
 
 // ---------- config ----------
 const REACH = 5;
@@ -24,12 +29,13 @@ const STACK = 64;
 const WALK_GOAL = 300;               // blocks for the 'travel' achievement
 const SKY_HEIGHT = 36;               // feet height for the 'sky' achievement
 const DIG_DEPTH = 14;                // feet height for the 'dig' achievement
+const NEIGH = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 // ---------- state ----------
 const $ = id => document.getElementById(id);
 const keys = {};
 let mouseLeft = false, attackQueued = false;
-let scene, camera, held, solidMat, waterMat, sun, ambient;
+let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel;
 let char = null, builtSeed = null;
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
 let attackCd = 0, mineProgress = 0, lookTarget = '';
@@ -37,20 +43,25 @@ let slot = 0;                        // selected hotbar slot, 0-8
 let screen = null;                   // null, or 'hand' / 'crafting' / 'cartography' / 'fletching' / 'smithing'
 let craft = [];                      // crafting grid cells: null or {id, count}
 let cursorItem = null;
+let view3 = false;                   // third-person view (V key)
+let redTimer = 0;                    // redstone checks twice a second
 const inv = new Array(36).fill(null);  // slots 0-8 are the hotbar, 9-35 the rest
 let unlocked = loadUnlocked();       // achievement keys
 let powersOK = unlockedPowers(unlocked);
+let activeMods = loadMods();
+let mods = combineMods(activeMods);
 
 const player = {
   body: { pos: new THREE.Vector3(), vel: new THREE.Vector3(), half: HALF, height: PLAYER_H,
           onGround: false, bumpX: false, bumpZ: false },
   yaw: 0, pitch: 0,
   flying: false,
-  dashT: 0, dashDir: new THREE.Vector3(),
+  dashT: 0, dashDir: new THREE.Vector3(), dashHit: new Set(),
+  rushT: 0, invisT: 0,
   cd: {},
   health: 20, invuln: 0, sinceHurt: 99, hurtFlash: 0,
   fallPeak: 0, wasOnGround: true, dead: false, lastMineKey: null,
-  walked: 0, lastX: null, lastZ: null,
+  walked: 0, lastX: null, lastZ: null, frameWalk: 0,
 };
 
 // ---------- achievements and toasts ----------
@@ -73,6 +84,14 @@ function achieve(key) {
   refreshMenuAchievements();
 }
 
+// Something happened. Unlock every achievement that waits for it.
+function fire(kind, value) {
+  for (const a of ACHIEVEMENTS) {
+    if (a.when[0] !== kind) continue;
+    if (a.when[1] === value || a.when[1] === '*') achieve(a.key);
+  }
+}
+
 const hasPower = k => !!char && char.powers.includes(k) && powersOK.has(k);
 
 // ---------- inventory ----------
@@ -84,14 +103,14 @@ function dropOf(id) {
     case B.COAL: return I.COAL;
     case B.DIAMOND: return I.DIAMOND;
     case B.IRON: return I.RAW_IRON;
+    case B.REDSTONE_ORE: return I.REDSTONE;
     case B.LEAVES: case B.WATER: return 0;
     default: return id;
   }
 }
 
 function addItem(id) {
-  if (id === B.WOOD) achieve('wood');
-  if (id === I.DIAMOND) achieve('diamond');
+  fire('item', id);
   for (const s of inv) if (s && s.id === id && s.count < STACK) { s.count++; return true; }
   const empty = inv.findIndex(s => !s);
   if (empty < 0) return false;
@@ -137,8 +156,8 @@ function takeOutput() {
   }
   const [id, n] = recipe.out;
   for (let k = 0; k < n; k++) addItem(id);
-  if (id === B.CRAFTING) achieve('bench');
-  if (FURNITURE.includes(id)) achieve('furnish');
+  fire('craft', id);
+  if (FURNITURE.includes(id)) fire('craft', 'furniture');
   renderScreen();
 }
 
@@ -193,7 +212,6 @@ function renderScreen() {
   if (!screen) { overlay.style.display = 'none'; return; }
   overlay.style.display = 'flex';
   $('screenTitle').textContent = STATION_NAME[screen];
-  $('craftArea').style.display = 'flex';
 
   const grid = $('craftGrid');
   const size = STATION_SIZE[screen];   // 2 for the inventory, 3 for tables
@@ -201,11 +219,10 @@ function renderScreen() {
   [...grid.children].forEach((el, i) => setSlot(el, craft[i]));
 
   const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
-  const out = $('craftOut');
-  setSlot(out, recipe ? { id: recipe.out[0], count: recipe.out[1] } : null);
+  setSlot($('craftOut'), recipe ? { id: recipe.out[0], count: recipe.out[1] } : null);
 
   const invGrid = $('invGrid');
-  [...invGrid.children].forEach((el, k) => setSlot(el, inv[Number(el.dataset.i)]));
+  [...invGrid.children].forEach(el => setSlot(el, inv[Number(el.dataset.i)]));
 
   const c = $('cursor');
   if (cursorItem) {
@@ -245,6 +262,11 @@ function lookDir() {
   const cp = Math.cos(player.pitch);
   return new THREE.Vector3(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
 }
+// Where the player's eyes are. Raycasts start here, even in third-person view.
+function eyePos() {
+  const p = player.body.pos;
+  return new THREE.Vector3(p.x, p.y + EYE, p.z);
+}
 const inWater = () => {
   const p = player.body.pos;
   return getBlock(Math.floor(p.x), Math.floor(p.y + 0.9), Math.floor(p.z)) === B.WATER;
@@ -258,7 +280,7 @@ function respawn() {
   player.fallPeak = s.y;
 }
 
-// ---------- damage ----------
+// ---------- health ----------
 function damage(n) {
   if (player.dead || player.invuln > 0 || n <= 0) return;
   player.health = Math.max(0, player.health - n);
@@ -266,6 +288,11 @@ function damage(n) {
   player.sinceHurt = 0;
   player.hurtFlash = 0.35;
   if (player.health <= 0) die();
+}
+
+function heal(n) {
+  if (player.dead) return;
+  player.health = Math.min(20, player.health + n);
 }
 
 function die() {
@@ -279,24 +306,30 @@ function revive() {
   player.health = 20;
   player.dead = false;
   player.cd = {};
+  player.rushT = 0;
+  player.invisT = 0;
   clearMobs(scene);
   respawn();
 }
 
 // ---------- powers ----------
-// slotIdx 0 is E, 1 is Q. Each character has two powers.
+// slotIdx 0 is E, 1 is Q. Each creature has two powers that suit it.
 function activatePower(slotIdx) {
   const k = char.powers[slotIdx];
   if (!k) return;
   if (!powersOK.has(k)) { toast('🔒 Locked', `${POWERS[k].name} unlocks with an achievement.`); return; }
   if (POWERS[k].type !== 'active') return;
   const cd = player.cd;
-  const body = player.body;
   if ((cd[k] || 0) > 0) return;
+  const body = player.body;
+  const eye = eyePos();
+  const dir = lookDir();
+  const at = body.pos;
   switch (k) {
     case 'dash':
       player.dashT = 0.2;
       player.dashDir.copy(forwardFlat());
+      player.dashHit = new Set();
       cd[k] = 1.2;
       break;
     case 'superJump':
@@ -309,29 +342,10 @@ function activatePower(slotIdx) {
       body.vel.set(0, 0, 0);
       cd[k] = 0.3;
       break;
-    case 'blast': {
-      const cx = Math.floor(body.pos.x), cy = Math.floor(body.pos.y + 1), cz = Math.floor(body.pos.z);
-      explode(cx, cy, cz, 2.5);
-      blastMobs(cx, cy, cz, 4, 10);
-      rebuildMesh();
-      cd[k] = 3;
-      break;
-    }
-    case 'tunnel': {
-      const x = Math.floor(body.pos.x), z = Math.floor(body.pos.z), y = Math.floor(body.pos.y);
-      for (const dy of [1, 2]) {
-        const id = getBlock(x, y - dy, z);
-        if (id !== 0 && id !== B.WATER) setBlock(x, y - dy, z, 0);
-      }
-      rebuildMesh();
-      cd[k] = 1;
-      break;
-    }
     case 'blink': {
-      const dir = lookDir();
       let best = null;
       for (let d = 0.5; d <= 8; d += 0.5) {
-        const cx = body.pos.x + dir.x * d, cy = body.pos.y + dir.y * d, cz = body.pos.z + dir.z * d;
+        const cx = at.x + dir.x * d, cy = at.y + dir.y * d, cz = at.z + dir.z * d;
         if (collidesBox(cx, cy, cz, HALF, PLAYER_H)) break;
         best = [cx, cy, cz];
       }
@@ -342,14 +356,82 @@ function activatePower(slotIdx) {
       }
       break;
     }
+    case 'tidalRush':
+      player.rushT = 4;
+      cd[k] = 10;
+      break;
+    case 'tunnel': {
+      const x = Math.floor(at.x), z = Math.floor(at.z), y = Math.floor(at.y);
+      for (const dy of [1, 2]) {
+        const id = getBlock(x, y - dy, z);
+        if (id !== 0 && id !== B.WATER) setBlock(x, y - dy, z, 0);
+      }
+      rebuildMesh();
+      cd[k] = 1;
+      break;
+    }
+    case 'blast': {
+      const cx = Math.floor(at.x), cy = Math.floor(at.y + 1), cz = Math.floor(at.z);
+      explode(cx, cy, cz, 2.5);
+      blastMobs(cx, cy, cz, 4, 10);
+      rebuildMesh();
+      cd[k] = 3;
+      break;
+    }
+    case 'earthquake':
+      for (const m of hostilesWithin(at, 5)) hitMob(m, 6, at);
+      pushMobs(at, 5, 10);
+      cd[k] = 6;
+      break;
+    case 'gust':
+      pushMobs(at, 7, 14);
+      cd[k] = 4;
+      break;
+    case 'howl':
+      fearMobs(at, 12, 5);
+      cd[k] = 12;
+      break;
+    case 'frostNova':
+      freezeMobs(at, 5, 4, 0.3);
+      for (const m of hostilesWithin(at, 5)) hitMob(m, 2, at);
+      cd[k] = 8;
+      break;
+    case 'fireBreath':
+      for (const m of hostilesInCone(eye, dir, 7, Math.cos(Math.PI / 6))) hitMob(m, 8, eye);
+      cd[k] = 4;
+      break;
+    case 'lightning': {
+      const t = nearestHostile(at, 14);
+      if (t) hitMob(t, 25, at);
+      cd[k] = 5;
+      break;
+    }
+    case 'lifeDrain': {
+      const t = nearestHostile(at, 5);
+      if (t) { hitMob(t, 6, at); heal(3); }
+      cd[k] = 3;
+      break;
+    }
+    case 'raiseDead':
+      raiseAllies(scene, at, 2);
+      cd[k] = 15;
+      break;
+    case 'healingLight':
+      heal(8);
+      cd[k] = 10;
+      break;
+    case 'invisibility':
+      player.invisT = 6;
+      cd[k] = 20;
+      break;
   }
 }
 
-// ---------- block placing ----------
+// ---------- block placing and using ----------
 function placeBlock() {
   const id = inv[slot] && inv[slot].id;
   if (!id || id >= 100) return;          // only blocks can be placed
-  const hit = raycast(camera.position, lookDir(), REACH);
+  const hit = raycast(eyePos(), lookDir(), REACH);
   if (!hit) return;
   const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
   if (!inBounds(x, y, z)) return;
@@ -361,12 +443,18 @@ function placeBlock() {
   rebuildMesh();
 }
 
-// Right click on a table opens it. Anything else gets a block placed.
+// Right click: open a table, flip a lever, or place a block.
 function useBlock() {
-  const hit = raycast(camera.position, lookDir(), REACH);
+  const hit = raycast(eyePos(), lookDir(), REACH);
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
+    if (id === B.LEVER_OFF || id === B.LEVER_ON) {
+      setBlock(hit.x, hit.y, hit.z, id === B.LEVER_OFF ? B.LEVER_ON : B.LEVER_OFF);
+      rebuildMesh();
+      redTimer = 0;                      // check the wireless network now
+      return;
+    }
   }
   placeBlock();
 }
@@ -378,10 +466,29 @@ function overlapsPlayer(x, y, z) {
          p.z + HALF > z && p.z - HALF < z + 1;
 }
 
+// Wireless network: a transmitter next to a lit lever powers every receiver lamp in the world.
+// There is one shared channel for now.
+function updateRedstone(dt) {
+  redTimer -= dt;
+  if (redTimer > 0) return;
+  redTimer = 0.5;
+  let powered = false;
+  for (const [x, y, z] of findBlocks([B.WIRELESS_TX])) {
+    for (const [dx, dy, dz] of NEIGH) if (getBlock(x + dx, y + dy, z + dz) === B.LEVER_ON) powered = true;
+  }
+  const want = powered ? B.WIRELESS_RX_ON : B.WIRELESS_RX_OFF;
+  let changed = false;
+  for (const [x, y, z] of findBlocks([B.WIRELESS_RX_OFF, B.WIRELESS_RX_ON])) {
+    if (getBlock(x, y, z) !== want) { setBlock(x, y, z, want); changed = true; }
+  }
+  if (changed) rebuildMesh();
+}
+
 // ---------- update ----------
 function updateLight() {
   const sunH = Math.sin(dayTime * Math.PI * 2);
-  const L = Math.max(0, Math.min(1, (sunH + 0.15) / 0.4));
+  let L = Math.max(0, Math.min(1, (sunH + 0.15) / 0.4));
+  L = Math.max(L, mods.nightLight);
   scene.background = SKY_DAY.clone().lerp(NIGHT_SKY, 1 - L);
   scene.fog.color.copy(scene.background);
   ambient.intensity = 0.25 + 0.5 * L;
@@ -401,11 +508,13 @@ function update(dt) {
   attackCd = Math.max(0, attackCd - dt);
   p.invuln = Math.max(0, p.invuln - dt);
   p.hurtFlash = Math.max(0, p.hurtFlash - dt);
+  p.rushT = Math.max(0, p.rushT - dt);
+  p.invisT = Math.max(0, p.invisT - dt);
   p.sinceHurt += dt;
-  if (p.sinceHurt > 5 && p.health > 0 && p.health < 20) p.health = Math.min(20, p.health + dt * 0.5);
+  if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20) p.health = Math.min(20, p.health + dt * 0.5);
 
   // movement input
-  const walkMul = hasPower('speed') ? 1.5 : 1;
+  const walkMul = (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
   const water = inWater();
   const f = forwardFlat(), r = rightFlat();
   let wx = 0, wz = 0;
@@ -416,12 +525,17 @@ function update(dt) {
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
+  const gravity = GRAVITY * mods.gravityMul;
 
   if (p.dashT > 0) {
     p.dashT -= dt;
     body.vel.x = p.dashDir.x * 22;
     body.vel.z = p.dashDir.z * 22;
-    if (!p.flying) body.vel.y = Math.max(body.vel.y - GRAVITY * dt, -30);
+    if (!p.flying) body.vel.y = Math.max(body.vel.y - gravity * dt, -30);
+    // hit monsters you run through, once each
+    for (const m of hostilesWithin(body.pos, 1.5)) {
+      if (!p.dashHit.has(m)) { hitMob(m, 6, body.pos); p.dashHit.add(m); }
+    }
   } else if (p.flying) {
     const speed = WALK * 1.6;
     body.vel.x = wx * speed;
@@ -434,7 +548,7 @@ function update(dt) {
       body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
       if (keys.Space) body.vel.y = 3;
     } else {
-      body.vel.y -= GRAVITY * dt;
+      body.vel.y -= gravity * dt;
       if (hasPower('glide') && (keys.KeyE || keys.KeyQ) && body.vel.y < -3) body.vel.y = -3;
       if (keys.Space && body.onGround) body.vel.y = JUMP;
     }
@@ -443,30 +557,43 @@ function update(dt) {
   moveBody(body, dt);
   if (body.pos.y < -10) respawn();
 
-  // achievements that depend on where you are
-  if (p.lastX !== null) p.walked += Math.hypot(body.pos.x - p.lastX, body.pos.z - p.lastZ);
+  // how far we walked this frame (for achievements and the walk animation)
+  p.frameWalk = 0;
+  if (p.lastX !== null) p.frameWalk = Math.hypot(body.pos.x - p.lastX, body.pos.z - p.lastZ);
+  p.walked += p.frameWalk;
   p.lastX = body.pos.x; p.lastZ = body.pos.z;
-  if (p.walked >= WALK_GOAL) achieve('travel');
-  if (body.pos.y >= SKY_HEIGHT) achieve('sky');
-  if (body.pos.y < DIG_DEPTH) achieve('dig');
+  if (p.walked >= WALK_GOAL) fire('event', 'travel');
+  if (body.pos.y >= SKY_HEIGHT) fire('event', 'sky');
+  if (body.pos.y < DIG_DEPTH) fire('event', 'dig');
 
-  // fall damage (not when flying, not into water)
+  // fall damage (not when flying, not into water, not with Feather Feet)
   if (p.flying || water) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
-    if (fall > 3.5) damage(Math.floor(fall - 3));
+    if (fall > 3.5 && !mods.noFall) damage(Math.floor(fall - 3));
     p.fallPeak = body.pos.y;
   }
   if (body.onGround) p.fallPeak = body.pos.y;
   p.wasOnGround = body.onGround;
 
-  // camera first, so raycasts use this frame's view
-  camera.position.set(body.pos.x, body.pos.y + EYE, body.pos.z);
-  camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+  // camera: first person from the eyes, third person from behind
+  const eye = eyePos();
+  if (view3) {
+    const back = 3.5;
+    camera.position.set(eye.x + Math.sin(p.yaw) * back, eye.y + 0.4, eye.z + Math.cos(p.yaw) * back);
+    camera.lookAt(eye.x, eye.y - 0.2, eye.z);
+  } else {
+    camera.position.copy(eye);
+    camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+  }
+  playerModel.group.visible = view3;
+  playerModel.group.position.set(body.pos.x, body.pos.y, body.pos.z);
+  playerModel.group.rotation.y = p.yaw + Math.PI;
+  playerModel.update(p.frameWalk);
 
   // attack or mine
-  const eye = camera.position, dir = lookDir();
+  const dir = lookDir();
   const blockHit = raycast(eye, dir, REACH);
   const mobHit = raycastMobs(eye, dir, REACH - 1);
   lookTarget = '';
@@ -482,13 +609,13 @@ function update(dt) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     lookTarget = BLOCKS[id].name;
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
-    const time = (BLOCKS[id].hard || 1) * MINE_BASE * (hasPower('fastMine') ? 0.25 : 1);
+    const time = (BLOCKS[id].hard || 1) * MINE_BASE * (hasPower('fastMine') ? 0.25 : 1) / mods.mineMul;
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
     if (mineProgress >= 1) {
       setBlock(blockHit.x, blockHit.y, blockHit.z, 0);
-      if (id === B.STONE) achieve('stone');
+      fire('mine', id);
       const drop = dropOf(id);
       if (drop) addItem(drop);
       rebuildMesh();
@@ -501,8 +628,9 @@ function update(dt) {
   }
   attackQueued = false;
 
-  // mobs
-  spawnTick(scene, dt, body.pos, light < 0.4);
+  // monsters
+  updateRedstone(dt);
+  spawnTick(scene, dt, body.pos, light < 0.4, { capMul: mods.capMul, scale: mods.mobScale });
   updateMobs(scene, dt, body, {
     onHurt: n => damage(n),
     onBoom: (x, y, z) => {
@@ -511,11 +639,11 @@ function update(dt) {
       const d = Math.hypot(body.pos.x - (x + 0.5), body.pos.y - y, body.pos.z - (z + 0.5));
       if (d < 4) damage(Math.round(12 * (1 - d / 4)));
     },
-  });
+  }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul });
 
-  // the block in hand
+  // the block in hand (first person only)
   const it = inv[slot];
-  held.visible = !!(it && it.id < 100);
+  held.visible = !view3 && !!(it && it.id < 100);
   if (it && it.id < 100) held.material.color.set(blockColor(it.id));
 
   updateHud();
@@ -581,6 +709,7 @@ function setupInput() {
     if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
     if (screen && e.code === 'Escape') { closeScreen(); return; }
     if (screen || !document.pointerLockElement) return;
+    if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
     const m = /^Digit([1-9])$/.exec(e.code);
@@ -610,7 +739,7 @@ function startGame(c) {
   $('hotbar').style.display = 'flex';
   $('hearts').style.display = 'block';
   $('crosshair').style.display = 'block';
-  $('clickHint').querySelector('p').textContent = `Playing as ${c.name}. Click to start. Press I for inventory.`;
+  $('clickHint').querySelector('p').textContent = `Playing as ${c.name}. Click to start. I = inventory, V = third person.`;
   $('clickHint').style.display = 'flex';
 
   const seed = seedFrom($('seed').value);
@@ -625,6 +754,8 @@ function startGame(c) {
   cursorItem = null;
   slot = 0;
   player.cd = {};
+  player.rushT = 0;
+  player.invisT = 0;
   player.health = 20;
   player.dead = false;
   player.walked = 0;
@@ -651,9 +782,13 @@ function initThree() {
   scene.add(sun);
 
   const atlas = makeAtlas();
-  solidMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true });
+  solidMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
   waterMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false });
   initRender(scene, solidMat, waterMat);
+
+  playerModel = buildPlayer();
+  playerModel.group.visible = false;
+  scene.add(playerModel.group);
 
   held = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.5), new THREE.MeshLambertMaterial({ color: 0xffffff }));
   held.position.set(0.35, -0.3, -0.5);
@@ -718,10 +853,10 @@ function showCharacter(c) {
     li.textContent = 'No powers. Just you, a pickaxe, and a lot of determination.';
     list.appendChild(li);
   }
+  const have = unlockedPowers(unlocked);
   c.powers.forEach((k, i) => {
     const li = document.createElement('li');
-    const have = unlockedPowers(unlocked).has(k);
-    li.textContent = `${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name}. ${POWERS[k].desc} ${have ? '✅ unlocked' : '🔒 locked'}`;
+    li.textContent = `${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name}. ${POWERS[k].desc} ${have.has(k) ? '✅ unlocked' : '🔒 locked'}`;
     list.appendChild(li);
   });
 }
@@ -738,6 +873,23 @@ function setupMenu() {
   sel.addEventListener('change', () => showCharacter(current()));
   showCharacter(current());
   refreshMenuAchievements();
+
+  // mods: tick boxes, saved in this browser
+  const modBox = $('mods');
+  for (const m of MODS) {
+    const label = document.createElement('label');
+    label.className = 'mod';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = activeMods.has(m.id);
+    box.addEventListener('change', () => {
+      if (box.checked) activeMods.add(m.id); else activeMods.delete(m.id);
+      saveMods(activeMods);
+      mods = combineMods(activeMods);
+    });
+    label.append(box, ` ${m.name}: ${m.desc}`);
+    modBox.appendChild(label);
+  }
 
   const go = () => {
     const c = current();
@@ -757,7 +909,7 @@ function setupMenu() {
   });
 }
 
-setKillListener(() => achieve('monster'));
+setKillListener(key => fire('kill', key));
 setupMenu();
 initThree();
 setupSlots();

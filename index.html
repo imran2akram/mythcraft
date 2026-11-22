@@ -30,6 +30,9 @@
   button:hover:not(:disabled) { background: #8c8c8c; }
   #play { padding: 16px 10px; font-size: 12px; }
   #resetProgress { font-size: 8px; padding: 8px; }
+  .modlist { display: flex; flex-direction: column; gap: 10px; font-size: 8px; line-height: 1.7; text-shadow: 1px 1px #222; }
+  .modlist label { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
+  .modlist input { width: auto; flex: 0 0 auto; margin-top: 2px; }
 
   /* crosshair */
   #crosshair { position: fixed; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
@@ -123,12 +126,16 @@
     </div>
     <button id="play">Play</button>
     <div class="panel">
+      <label>Mods</label>
+      <div id="mods" class="modlist"></div>
+    </div>
+    <div class="panel">
       <label>Achievements</label>
       <div class="note" id="unlockCount"></div>
       <ul id="achList"></ul>
       <p><button id="resetProgress">Wipe progress</button></p>
     </div>
-    <div class="note">WASD move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place or open a table. 1-9 pick a slot. E and Q use powers. I opens your inventory. Esc closes it or pauses.</div>
+    <div class="note">WASD move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. V switches third-person view. Esc closes it or pauses.</div>
   </div>
 </div>
 

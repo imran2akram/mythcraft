@@ -1,14 +1,30 @@
-// The powers a player can pick. Active powers use E, passive ones are always on.
+// Every power a creature can have. Each creature in progress.js gets two of these, chosen to suit it.
+// Active powers are used with E (first power) or Q (second power). Passive ones are always on.
 
 export const POWERS = {
-  dash:      { name: 'Dash',       type: 'active',  desc: 'Burst forward. Press E.' },
-  glide:     { name: 'Glide',      type: 'active',  desc: 'Hold E while falling to drift slowly.' },
-  superJump: { name: 'Super Jump', type: 'active',  desc: 'Press E on the ground for a huge jump.' },
-  flight:    { name: 'Flight',     type: 'active',  desc: 'Press E to toggle flying. Space up, Shift down.' },
-  blast:     { name: 'Blast',      type: 'active',  desc: 'Press E to clear blocks in a radius around you.' },
-  tunnel:    { name: 'Tunnel',     type: 'active',  desc: 'Press E to dig down two blocks.' },
-  blink:     { name: 'Blink',      type: 'active',  desc: 'Press E to teleport forward through open space.' },
-  fastMine:  { name: 'Fast Mine',  type: 'passive', desc: 'Breaking blocks takes a quarter of the time.' },
-  speed:     { name: 'Swift',      type: 'passive', desc: 'Walk 50% faster.' },
+  // movement
+  dash:        { name: 'Dash',          type: 'active',  desc: 'Burst forward. Hits monsters you run through.' },
+  glide:       { name: 'Glide',         type: 'active',  desc: 'Hold the power key while falling to drift slowly.' },
+  superJump:   { name: 'Super Jump',    type: 'active',  desc: 'Leap high from the ground.' },
+  flight:      { name: 'Flight',        type: 'active',  desc: 'Toggle flying. Space up, Shift down.' },
+  blink:       { name: 'Blink',         type: 'active',  desc: 'Teleport forward through open space.' },
+  tidalRush:   { name: 'Tidal Rush',    type: 'active',  desc: 'Move much faster for a few seconds, even in water.' },
+  tunnel:      { name: 'Tunnel',        type: 'active',  desc: 'Dig down two blocks.' },
+  // destruction and crowd control
+  blast:       { name: 'Blast',         type: 'active',  desc: 'Clear blocks in a radius around you.' },
+  earthquake:  { name: 'Earthquake',    type: 'active',  desc: 'Shake the ground. Hurts and throws nearby monsters.' },
+  gust:        { name: 'Gust',          type: 'active',  desc: 'A blast of wind that pushes monsters away.' },
+  howl:        { name: 'Howl',          type: 'active',  desc: 'Scare nearby monsters so they stop chasing you.' },
+  frostNova:   { name: 'Frost Nova',    type: 'active',  desc: 'Freeze nearby monsters so they move slowly.' },
+  // magic and attacks
+  fireBreath:  { name: 'Fire Breath',   type: 'active',  desc: 'Breathe fire in a cone in front of you.' },
+  lightning:   { name: 'Lightning',     type: 'active',  desc: 'Strike the nearest monster with lightning.' },
+  lifeDrain:   { name: 'Life Drain',    type: 'active',  desc: 'Drain life from the nearest monster and heal a little.' },
+  raiseDead:   { name: 'Raise the Dead', type: 'active', desc: 'Raise two undead allies that fight monsters for you.' },
+  healingLight:{ name: 'Healing Light', type: 'active',  desc: 'Heal yourself.' },
+  invisibility:{ name: 'Invisibility',  type: 'active',  desc: 'Monsters lose track of you for a while.' },
+  // passive
+  fastMine:    { name: 'Fast Mine',     type: 'passive', desc: 'Breaking blocks takes a quarter of the time.' },
+  speed:       { name: 'Swift',         type: 'passive', desc: 'Walk 50% faster.' },
 };
 export const POWER_KEYS = Object.keys(POWERS);

@@ -2,7 +2,7 @@
 import { BLOCKS, blockIcon } from './blocks.js';
 
 export const I = {
-  STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106,
+  STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
 };
 
 const ITEMS = {
@@ -13,6 +13,7 @@ const ITEMS = {
   [I.IRON_INGOT]: { name: 'Iron Ingot',  shape: 'bar',  color: '#e0e0e0' },
   [I.ARROW]:      { name: 'Arrow',       shape: 'arrow' },
   [I.MAP]:        { name: 'Map',         shape: 'map' },
+  [I.REDSTONE]:   { name: 'Redstone Dust', shape: 'blob', color: '#d0201f' },
 };
 
 export function itemName(id) {

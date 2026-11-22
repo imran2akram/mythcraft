@@ -62,8 +62,10 @@ const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
 const BIG_GROUND = ['hydra', 'basilisk', 'wendigo'];
+const ALLY_KINDS = ['zombie', 'skeleton'];
+const ALLY_LIFE = 30;
 
-function buildModel(def) {
+function buildModel(def, tint) {
   const group = new THREE.Group();
   const mats = [];
   for (const [w, h, d, x, y, z, c] of def.parts) {
@@ -73,6 +75,7 @@ function buildModel(def) {
     mesh.position.set(x, y, z);
     group.add(mesh);
   }
+  if (tint) for (const mat of mats) mat.emissive.setHex(tint);
   group.userData.mats = mats;
   return group;
 }
@@ -80,19 +83,35 @@ function buildModel(def) {
 const mobs = [];
 let spawnTimer = 0;
 let onKill = null;
-
-// Called with the monster's key when one is killed by the player.
-export function setKillListener(fn) { onKill = fn; }
 const rnd = Math.random;
+
+// Called with the monster's key when the player defeats one.
+export function setKillListener(fn) { onKill = fn; }
 
 export function clearMobs(scene) {
   for (const m of mobs) scene.remove(m.group);
   mobs.length = 0;
 }
 
-export function mobCount() { return mobs.length; }
+function makeMob(scene, key, pos, opts = {}) {
+  const def = MOBS[key];
+  const group = buildModel(def, opts.ally ? 0x003a44 : 0);
+  const scale = opts.scale || 1;
+  group.scale.setScalar(scale);
+  group.position.copy(pos);
+  scene.add(group);
+  const m = {
+    key, def, group, pos, vel: new THREE.Vector3(), half: def.w / 2, height: def.h,
+    onGround: false, bumpX: false, bumpZ: false,
+    hp: opts.hp || def.hp, atkCd: 0, fuse: 0, wanderT: 0, wanderDir: new THREE.Vector2(), hurt: 0,
+    baseScale: scale, ally: !!opts.ally, life: opts.ally ? ALLY_LIFE : 0,
+    slowT: 0, slowMul: 1, fearT: 0,
+  };
+  mobs.push(m);
+  return m;
+}
 
-function spawnOne(scene, playerPos) {
+function spawnOne(scene, playerPos, opts) {
   const roll = rnd();
   let key;
   if (roll < 0.1) key = FLYING[Math.floor(rnd() * FLYING.length)];
@@ -118,47 +137,132 @@ function spawnOne(scene, playerPos) {
     if (sy <= SEA) return; // no land mobs underwater
     pos.set(x + 0.5, sy + 1, z + 0.5);
   }
-
-  const group = buildModel(def);
-  group.position.copy(pos);
-  scene.add(group);
-  mobs.push({
-    key, def, group, pos, vel: new THREE.Vector3(), half: def.w / 2, height: def.h,
-    onGround: false, bumpX: false, bumpZ: false,
-    hp: def.hp, atkCd: 0, fuse: 0, wanderT: 0, wanderDir: new THREE.Vector2(), hurt: 0,
-  });
+  makeMob(scene, key, pos, opts);
 }
 
-// Keep a number of mobs around the player, more at night.
-export function spawnTick(scene, dt, playerPos, night) {
+// Keep a number of monsters around the player, more at night.
+// opts: { capMul, scale } from the active mods.
+export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   spawnTimer -= dt;
   if (spawnTimer > 0) return;
   spawnTimer = 1.2;
-  const cap = night ? 40 : 18;
-  if (mobs.length < cap) spawnOne(scene, playerPos);
+  const hostiles = mobs.filter(m => !m.ally).length;
+  const cap = (night ? 40 : 18) * (opts.capMul || 1);
+  if (hostiles < cap) spawnOne(scene, playerPos, { scale: opts.scale });
 }
 
-// Moves and attacks. onHurt(amount) damages the player. onBoom(x,y,z) handles creeper blasts.
-export function updateMobs(scene, dt, player, callbacks) {
+// Raise undead allies next to the player. They fight monsters for a while.
+export function raiseAllies(scene, pos, count) {
+  for (let i = 0; i < count; i++) {
+    const key = ALLY_KINDS[i % ALLY_KINDS.length];
+    const p = new THREE.Vector3(pos.x + (i ? 1.2 : -1.2), pos.y, pos.z);
+    makeMob(scene, key, p, { ally: true });
+  }
+}
+
+// Monsters within `r` of a point. Allies are left out.
+export function hostilesWithin(pos, r) {
+  return mobs.filter(m => !m.ally && Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y, m.pos.z - pos.z) <= r);
+}
+
+export function nearestHostile(pos, r) {
+  let best = null, bd = r;
+  for (const m of mobs) {
+    if (m.ally) continue;
+    const d = Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y, m.pos.z - pos.z);
+    if (d < bd) { bd = d; best = m; }
+  }
+  return best;
+}
+
+// Monsters inside a cone in front of `pos` looking along `dir`.
+export function hostilesInCone(pos, dir, range, cosLimit) {
+  const out = [];
+  for (const m of mobs) {
+    if (m.ally) continue;
+    const dx = m.pos.x - pos.x, dy = m.pos.y + m.height / 2 - pos.y, dz = m.pos.z - pos.z;
+    const d = Math.hypot(dx, dy, dz);
+    if (d === 0 || d > range) continue;
+    if ((dx * dir.x + dy * dir.y + dz * dir.z) / d >= cosLimit) out.push(m);
+  }
+  return out;
+}
+
+export function freezeMobs(pos, r, seconds, mul) {
+  for (const m of hostilesWithin(pos, r)) { m.slowT = seconds; m.slowMul = mul; }
+}
+
+export function fearMobs(pos, r, seconds) {
+  for (const m of hostilesWithin(pos, r)) m.fearT = seconds;
+}
+
+export function pushMobs(pos, r, force) {
+  for (const m of hostilesWithin(pos, r)) {
+    const dx = m.pos.x - pos.x, dz = m.pos.z - pos.z;
+    const l = Math.hypot(dx, dz) || 1;
+    m.vel.x += dx / l * force;
+    m.vel.z += dz / l * force;
+    m.vel.y = Math.max(m.vel.y, 4);
+  }
+}
+
+// Moves and attacks. `callbacks`: onHurt(amount), onBoom(x, y, z).
+// `opts`: { invisible, dmgMul }.
+export function updateMobs(scene, dt, player, callbacks, opts = {}) {
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i];
     const def = m.def;
+    m.atkCd = Math.max(0, m.atkCd - dt);
+    m.hurt = Math.max(0, m.hurt - dt);
+    m.slowT = Math.max(0, m.slowT - dt);
+    m.fearT = Math.max(0, m.fearT - dt);
+    const speedMul = m.slowT > 0 ? m.slowMul : 1;
+
+    // allies: fight the nearest monster, otherwise follow the player
+    if (m.ally) {
+      m.life -= dt;
+      if (m.life <= 0 || m.hp <= 0) { scene.remove(m.group); mobs.splice(i, 1); continue; }
+      let target = null, bd = 16;
+      for (const o of mobs) {
+        if (o.ally) continue;
+        const d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
+        if (d < bd) { bd = d; target = o; }
+      }
+      const tx = target ? target.pos.x : player.pos.x, tz = target ? target.pos.z : player.pos.z;
+      const dx = tx - m.pos.x, dz = tz - m.pos.z, hd = Math.hypot(dx, dz);
+      const want = target ? hd > 1.2 : hd > 4;
+      m.wanderDir.set(want && hd > 0 ? dx / hd : 0, want && hd > 0 ? dz / hd : 0);
+      if (target && hd <= 1.2 && m.atkCd <= 0) {
+        hitMob(target, 3, m.pos);
+        m.atkCd = 0.8;
+      }
+      m.vel.x = m.wanderDir.x * def.speed;
+      m.vel.z = m.wanderDir.y * def.speed;
+      m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
+      moveBody(m, dt);
+      if (m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;
+      if (m.onGround && m.vel.y < 0) m.vel.y = 0;
+      if (hd > 0.01) m.group.rotation.y = Math.atan2(dx, dz);
+      m.group.position.copy(m.pos);
+      continue;
+    }
+
     const dx = player.pos.x - m.pos.x, dz = player.pos.z - m.pos.z, dy = player.pos.y - m.pos.y;
     const hd = Math.hypot(dx, dz);
     const dist = Math.hypot(hd, dy);
-    if (m.hp <= 0 && onKill) onKill(m.key);
-    if (dist > 70 || m.hp <= 0) { scene.remove(m.group); mobs.splice(i, 1); continue; }
-
-    const chase = dist < 22;
-    m.atkCd = Math.max(0, m.atkCd - dt);
-    m.hurt = Math.max(0, m.hurt - dt);
+    if (dist > 70 || m.hp <= 0) {
+      if (m.hp <= 0 && onKill) onKill(m.key);
+      scene.remove(m.group); mobs.splice(i, 1); continue;
+    }
+    // invisible players are only noticed up close
+    const chase = dist < 22 && m.fearT <= 0 && !(opts.invisible && dist > 3);
 
     if (def.fly) {
       if (chase) {
         const tx = player.pos.x, ty = player.pos.y + 1.5, tz = player.pos.z;
         const ddx = tx - m.pos.x, ddy = ty - m.pos.y, ddz = tz - m.pos.z;
         const l = Math.hypot(ddx, ddy, ddz) || 1;
-        m.vel.set(ddx / l * def.speed, ddy / l * def.speed, ddz / l * def.speed);
+        m.vel.set(ddx / l * def.speed * speedMul, ddy / l * def.speed * speedMul, ddz / l * def.speed * speedMul);
       } else {
         m.vel.set(Math.sin(m.pos.x * 0.1) * 1.5, Math.sin(m.pos.z * 0.1) * 0.5, Math.cos(m.pos.z * 0.1) * 1.5);
       }
@@ -166,7 +270,7 @@ export function updateMobs(scene, dt, player, callbacks) {
     } else if (def.water) {
       if (chase) {
         const l = hd || 1;
-        m.vel.set(dx / l * def.speed, dy * 0.5, dz / l * def.speed);
+        m.vel.set(dx / l * def.speed * speedMul, dy * 0.5, dz / l * def.speed * speedMul);
       } else {
         m.vel.set(0, 0, 0);
       }
@@ -182,11 +286,12 @@ export function updateMobs(scene, dt, player, callbacks) {
         if (m.wanderT <= 0) {
           m.wanderT = 1 + rnd() * 3;
           const a = rnd() * Math.PI * 2;
-          m.wanderDir.set(rnd() < 0.3 ? 0 : Math.cos(a), rnd() < 0.3 ? 0 : Math.sin(a));
+          const scared = m.fearT > 0;
+          m.wanderDir.set(!scared && rnd() < 0.3 ? 0 : Math.cos(a), !scared && rnd() < 0.3 ? 0 : Math.sin(a));
         }
       }
-      m.vel.x = m.wanderDir.x * def.speed;
-      m.vel.z = m.wanderDir.y * def.speed;
+      m.vel.x = m.wanderDir.x * def.speed * speedMul;
+      m.vel.z = m.wanderDir.y * def.speed * speedMul;
       m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
       moveBody(m, dt);
       if (m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;
@@ -196,7 +301,7 @@ export function updateMobs(scene, dt, player, callbacks) {
     // Creeper fuse
     if (def.creeper) {
       if (chase && hd < 2.5) m.fuse += dt; else m.fuse = Math.max(0, m.fuse - dt);
-      m.group.scale.setScalar(1 + Math.sin(m.fuse * 30) * 0.05 * (m.fuse > 0 ? 1 : 0));
+      m.group.scale.setScalar(m.baseScale * (1 + Math.sin(m.fuse * 30) * 0.05 * (m.fuse > 0 ? 1 : 0)));
       if (m.fuse > 1.5) {
         const bx = Math.floor(m.pos.x), by = Math.floor(m.pos.y), bz = Math.floor(m.pos.z);
         scene.remove(m.group); mobs.splice(i, 1);
@@ -205,21 +310,22 @@ export function updateMobs(scene, dt, player, callbacks) {
       }
     } else if (chase && m.atkCd <= 0 && hd < def.w / 2 + 0.5 && Math.abs(dy) < def.h + 1) {
       m.atkCd = 1;
-      callbacks.onHurt(def.dmg);
+      callbacks.onHurt(def.dmg * (opts.dmgMul || 1));
     }
 
     // face movement direction and sync
     if (hd > 0.01) m.group.rotation.y = Math.atan2(dx, dz);
     m.group.position.copy(m.pos);
     const flash = m.hurt > 0 ? 0xff3333 : 0x000000;
-    for (const mat of m.group.userData.mats) mat.emissive.setHex(flash);
+    for (const mat of m.group.userData.mats) mat.emissive.setHex(m.ally ? 0x003a44 : flash);
   }
 }
 
-// Ray vs mob box. Returns nearest hit {mob, t} within maxD, or null.
+// Ray vs monster box. Returns nearest hit {mob, t} within maxD, or null.
 export function raycastMobs(o, d, maxD) {
   let best = null;
   for (const m of mobs) {
+    if (m.ally) continue;
     const min = [m.pos.x - m.half, m.pos.y, m.pos.z - m.half];
     const max = [m.pos.x + m.half, m.pos.y + m.height, m.pos.z + m.half];
     const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z];
@@ -253,8 +359,7 @@ export function hitMob(mob, dmg, from) {
 }
 
 export function blastMobs(cx, cy, cz, radius, dmg) {
-  for (const m of mobs) {
-    const d = Math.hypot(m.pos.x - cx, m.pos.y - cy, m.pos.z - cz);
-    if (d < radius) hitMob(m, dmg, { x: cx, z: cz });
-  }
+  for (const m of hostilesWithin({ x: cx, y: cy, z: cz }, radius)) hitMob(m, dmg, { x: cx, z: cz });
 }
+
+export function mobCount() { return mobs.length; }

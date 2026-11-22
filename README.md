@@ -1,7 +1,7 @@
 # Block Realms 🧱
 
-A Minecraft-style block game for the browser. Pick a character, unlock powers, build things, and
-don't fall into lava. (There is no lava. We checked. Mostly.)
+A Minecraft-style block game for the browser. Pick a creature, unlock its powers, build things,
+flip some redstone, and try not to get eaten by a hydra.
 
 ## Run 🚀
 
@@ -16,60 +16,93 @@ python3 -m http.server 8000
 
 ## Menu 🎮
 
-- **Character:** the normal Minecraft Player (no powers, all the pickaxe) or a mythical character with
-  two powers: a dragon, a necromancer, a lich, a phoenix, and so on.
-- **Your name:** optional.
+- **Character:** the normal Minecraft Player (no powers) or one of 22 creatures. Each creature comes
+  with two powers that suit it. You don't pick the powers; the creature does.
+- **Mods:** tick boxes that change the rules (see below).
 - **World seed:** type any text. The same text always makes the same world.
 - **Achievements:** each one unlocks one power. Progress is saved in this browser only.
-  "Wipe progress" starts over, like deleting a world, but quicker.
+  "Wipe progress" starts over.
 
 ## Powers 🔓
 
-Every power is locked until you earn the achievement that goes with it:
+Each power unlocks with one achievement. E uses a creature's first power, Q uses the second.
 
 | Achievement | How to earn it | Power |
 | --- | --- | --- |
 | Getting Wood | Collect some wood | Dash |
 | Benchmarking | Craft a Crafting Table | Glide |
 | Stone Age | Mine some stone | Super Jump |
-| Diamonds! | Find a diamond | Fast Mine |
-| Monster Hunter | Defeat a monster | Blink |
+| Diamonds! | Find a diamond | Fast Mine (always on) |
+| Monster Hunter | Defeat any monster | Blink |
 | Hidden in the Depths | Dig below height 14 | Tunnel |
 | Sky High | Climb up to height 36 | Flight |
 | Home Sweet Home | Craft a piece of furniture | Blast |
-| Going Places | Walk 300 blocks | Swift |
+| Going Places | Walk 300 blocks | Swift (always on) |
+| Brr | Mine some snow | Frost Nova |
+| Undead Problem | Defeat a zombie | Life Drain |
+| Bone Collector | Defeat a skeleton | Raise the Dead |
+| Dragon Slayer | Defeat a dragon | Fire Breath |
+| Heads Up | Defeat a hydra | Earthquake |
+| Tall Order | Defeat an enderman | Lightning |
+| Slime Time | Defeat a slime | Healing Light |
+| Feathered Friend | Defeat a griffin | Gust |
+| Do Not Blink | Defeat a basilisk | Invisibility |
+| Deep Sea Fishing | Defeat a kraken | Tidal Rush |
+| Web Dweller | Defeat a spider | Howl |
 
-Active powers use **E** (first power) or **Q** (second power). Fast Mine and Swift are always on.
+Creatures and their powers: Dragon (Fire Breath, Flight), Phoenix (Fire Breath, Healing Light),
+Hydra (Fire Breath, Earthquake), Necromancer (Raise the Dead, Life Drain), Lich (Frost Nova,
+Raise the Dead), Vampire (Life Drain, Invisibility), Werewolf (Howl, Dash), Wendigo (Frost Nova,
+Howl), Yeti (Frost Nova, Super Jump), Griffin (Gust, Glide), Valkyrie (Lightning, Gust), Djinn
+(Lightning, Blink), Pixie (Glide, Healing Light), Centaur (Dash, Super Jump), Unicorn (Healing
+Light, Dash), Mermaid (Tidal Rush, Swift), Kraken (Tidal Rush, Earthquake), Troll (Earthquake,
+Tunnel), Minotaur (Earthquake, Blast), Golem (Earthquake, Fast Mine), Sphinx (Blast,
+Invisibility), Kitsune (Invisibility, Blink).
 
 ## Controls 🕹️
 
 - WASD move, mouse look, Space jump (or fly up), Shift sneak (or fly down)
 - Hold left click to mine. Click a monster to hit it.
-- Right click to place a block, or open a table
+- Right click to place a block, open a table, or flip a lever
 - 1-9 pick a hotbar slot
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
+- **V** switches between first and third person
 - E and Q use your powers
 
 ## Crafting 🛠️
 
 Press I for the 2x2 grid. Stand at a table and right click it for the 3x3 grid.
 
-- Inventory: planks from wood, sticks from planks, and a Crafting Table from 4 planks
-- Crafting Table: chest, bed, bookshelf, barrel, and the other tables
+- Inventory: planks, sticks, a Crafting Table, and a Lever
+- Crafting Table: chest, bed, bookshelf, barrel, the other tables, Wireless Transmitter, Wireless Receiver
 - Cartography Table: map
 - Fletching Table: arrows
 - Smithing Table: iron ingot (from raw iron and coal)
 
 Tables: Crafting, Cartography, Fletching, Smithing.
-Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels are decoration for now and don't store
-anything yet.
+Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels don't store anything yet.
+
+## Wireless redstone 📡
+
+- Lever: right click to switch it on or off
+- Wireless Transmitter: powers every receiver in the world while a lever next to it is on
+- Wireless Receiver: a lamp that lights up when powered
+
+All transmitters and receivers share one channel. Separate frequencies are not built yet.
+
+## Mods 🔧
+
+Eight mods change the rules. Turn them on in the menu. They are saved in this browser.
+
+Big Monsters, Low Gravity, Hardcore, Bright Nights, Speedy Feet, Quick Hands, Monster Party,
+Feather Feet.
 
 ## What's in the world 🌍
 
 - Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean
-- Water, sand beaches, caves, coal, iron and diamond ore
+- Water, sand beaches, caves, coal, iron, diamond and redstone ore
 - Trees and cacti, with different shapes per biome
-- Painted block textures, and a day and night cycle (about 4 minutes each). Night brings more monsters.
+- Painted block textures (original, not copied from Minecraft), and a day and night cycle
 - Health: 10 hearts. Monsters and falls hurt you, and your health slowly comes back.
 - Monsters: Zombie, Skeleton, Spider, Creeper, Slime, Enderman. Mythic: Dragon, Griffin, Phoenix,
   Hydra, Kraken (lives in the sea), Basilisk, Wendigo.
@@ -77,16 +110,18 @@ anything yet.
 ## Not in it yet 🚧
 
 Hunger and food, saving the world, sound, multiplayer, the Nether and the End, chests that store
-things, and items dropped by explosions.
+things, items dropped by explosions, and redstone beyond levers, transmitters and lamps.
 
 ## Files 📁
 
 - `index.html`: the menu, hotbar, inventory and page styles
-- `main.js`: player, powers, mining, inventory, crafting screens, achievements and the menu
+- `main.js`: player, powers, mining, inventory, crafting screens, redstone, achievements and the menu
+- `playermodel.js`: the blocky player model used in third person
+- `mods.js`: the mod list and how mods change the rules
+- `powers.js`: all 20 powers
+- `progress.js`: achievements, the creature list and saved progress
+- `mobs.js`: monster models, spawning, AI, allies and combat
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
-- `progress.js`: achievements, the character list and saved progress
 - `world.js`: terrain, biomes, caves, trees, physics and block meshes
-- `mobs.js`: monster models, spawning, AI and combat
-- `powers.js`: the powers

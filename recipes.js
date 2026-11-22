@@ -35,6 +35,7 @@ export const RECIPES = [
   { station: 'hand', shapeless: [B.WOOD], out: [B.PLANKS, 4] },
   { station: 'hand', pattern: ['P', 'P'], key: { P: B.PLANKS }, out: [I.STICK, 4] },
   { station: 'hand', pattern: ['PP', 'PP'], key: { P: B.PLANKS }, out: [B.CRAFTING, 1] },
+  { station: 'hand', pattern: ['S', 'R'], key: { S: I.STICK, R: I.REDSTONE }, out: [B.LEVER_OFF, 1] },
 
   // 3x3 Crafting Table
   { station: 'crafting', pattern: ['PPP', 'P.P', 'PPP'], key: { P: B.PLANKS }, out: [B.CHEST, 1] },
@@ -44,6 +45,8 @@ export const RECIPES = [
   { station: 'crafting', pattern: ['PPP', 'PSP'], key: { P: B.PLANKS, S: I.STICK }, out: [B.CARTOGRAPHY, 1] },
   { station: 'crafting', pattern: ['PP', 'CC'], key: { P: B.PLANKS, C: I.COAL }, out: [B.FLETCHING, 1] },
   { station: 'crafting', pattern: ['II', 'PP'], key: { I: I.IRON_INGOT, P: B.PLANKS }, out: [B.SMITHING, 1] },
+  { station: 'crafting', pattern: ['RIR'], key: { R: I.REDSTONE, I: I.IRON_INGOT }, out: [B.WIRELESS_TX, 1] },
+  { station: 'crafting', pattern: ['RRR', 'IPI'], key: { R: I.REDSTONE, I: I.IRON_INGOT, P: B.PLANKS }, out: [B.WIRELESS_RX_OFF, 1] },
 
   // Cartography Table
   { station: 'cartography', pattern: ['PPP', 'PSP', 'PPP'], key: { P: B.PLANKS, S: I.STICK }, out: [I.MAP, 1] },

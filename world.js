@@ -16,6 +16,15 @@ export const inBounds = (x, y, z) => x >= 0 && x < W && y >= 0 && y < H && z >= 
 export const getBlock = (x, y, z) => (inBounds(x, y, z) ? data[idx(x, y, z)] : 0);
 export const isSolid = (x, y, z) => isSolidId(getBlock(x, y, z));
 export const setBlock = (x, y, z, id) => { if (inBounds(x, y, z)) data[idx(x, y, z)] = id; };
+// Positions of every block with one of these ids. Used for redstone.
+export function findBlocks(ids) {
+  const out = [];
+  for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    if (ids.includes(data[idx(x, y, z)])) out.push([x, y, z]);
+  }
+  return out;
+}
+
 export const biomeAt = (x, z) => (inBounds(x, 0, z) ? biomeMap[x + z * W] : BIOME.PLAINS);
 
 // ---------- noise ----------
