@@ -22,35 +22,42 @@ python3 -m http.server 8000
   with two powers that suit it. You don't pick the powers; the creature does.
 - **Mods:** tick boxes that change the rules (see below).
 - **World seed:** type any text. The same text always makes the same world.
-- **Achievements:** each one unlocks one power. Progress is saved in this browser only.
-  "Wipe progress" starts over.
+- **Power challenges:** 100 powers to unlock through challenges and trials (see below).
 
 ## Powers 🔓
 
-Each power unlocks with one achievement. E uses a creature's first power, Q uses the second.
+There are 100 powers to unlock: 20 powers, each with 5 levels (I to V). Each level makes the power
+stronger: more damage, bigger reach, longer effects and a faster recharge.
 
-| Achievement | How to earn it | Power |
-| --- | --- | --- |
-| Getting Wood | Collect some wood | Dash |
-| Benchmarking | Craft a Crafting Table | Glide |
-| Stone Age | Mine some stone | Super Jump |
-| Diamonds! | Find a diamond | Fast Mine (always on) |
-| Monster Hunter | Defeat any monster | Blink |
-| Hidden in the Depths | Dig below height 14 | Tunnel |
-| Sky High | Climb up to height 36 | Flight |
-| Home Sweet Home | Craft a piece of furniture | Blast |
-| Going Places | Walk 300 blocks | Swift (always on) |
-| Brr | Mine some snow | Frost Nova |
-| Undead Problem | Defeat a zombie | Life Drain |
-| Bone Collector | Defeat a skeleton | Raise the Dead |
-| Dragon Slayer | Defeat a dragon | Fire Breath |
-| Heads Up | Defeat a hydra | Earthquake |
-| Tall Order | Defeat an enderman | Lightning |
-| Slime Time | Defeat a slime | Healing Light |
-| Feathered Friend | Defeat a griffin | Gust |
-| Do Not Blink | Defeat a basilisk | Invisibility |
-| Deep Sea Fishing | Defeat a kraken | Tidal Rush |
-| Web Dweller | Defeat a spider | Howl |
+- Levels I to IV come from challenges that get harder, like "Collect 1 wood", then 16, 64 and 256.
+- Level V is a timed **Trial**, like "Defeat 5 monsters within 60 seconds" or
+  "Climb to height 40 within 120 seconds of pressing Play".
+
+The menu lists every power with its level (●●○○○), the next challenge and how far along you are.
+E uses a creature's first power, Q uses the second. A power works once it reaches level I.
+
+| Power | What counts | Levels I-IV | Level V Trial |
+| --- | --- | --- | --- |
+| Dash | Collect wood | 1, 16, 64, 256 | 20 in 60 s |
+| Glide | Craft Crafting Tables | 1, 3, 6, 10 | 3 in 90 s |
+| Super Jump | Mine stone | 1, 32, 128, 512 | 40 in 60 s |
+| Fast Mine | Find diamonds | 1, 5, 15, 40 | 3 in 180 s |
+| Blink | Defeat any monsters | 1, 10, 40, 100 | 5 in 60 s |
+| Tunnel | Go down to height | 14, 10, 6, 3 | height 6 within 120 s of Play |
+| Flight | Climb to height | 36, 39, 42, 45 | height 40 within 120 s of Play |
+| Blast | Craft furniture | 1, 5, 15, 30 | 4 in 120 s |
+| Swift | Walk blocks | 300, 1000, 3000, 8000 | 120 in 30 s |
+| Frost Nova | Mine snow | 1, 16, 64, 128 | 20 in 60 s |
+| Life Drain | Defeat zombies | 1, 5, 15, 40 | 3 in 60 s |
+| Raise the Dead | Defeat skeletons | 1, 5, 15, 40 | 3 in 60 s |
+| Fire Breath | Defeat dragons | 1, 2, 5, 10 | 2 in 300 s |
+| Earthquake | Defeat hydras | 1, 2, 5, 10 | 2 in 300 s |
+| Lightning | Defeat endermen | 1, 3, 8, 15 | 2 in 180 s |
+| Healing Light | Defeat slimes | 1, 5, 15, 40 | 3 in 60 s |
+| Gust | Defeat griffins | 1, 2, 5, 10 | 2 in 300 s |
+| Invisibility | Defeat basilisks | 1, 2, 5, 10 | 2 in 300 s |
+| Tidal Rush | Defeat krakens | 1, 2, 5, 10 | 2 in 300 s |
+| Howl | Defeat spiders | 1, 5, 15, 40 | 3 in 60 s |
 
 Creatures and their powers: Dragon (Fire Breath, Flight), Phoenix (Fire Breath, Healing Light),
 Hydra (Fire Breath, Earthquake), Necromancer (Raise the Dead, Life Drain), Lich (Frost Nova,
@@ -60,6 +67,8 @@ Howl), Yeti (Frost Nova, Super Jump), Griffin (Gust, Glide), Valkyrie (Lightning
 Light, Dash), Mermaid (Tidal Rush, Swift), Kraken (Tidal Rush, Earthquake), Troll (Earthquake,
 Tunnel), Minotaur (Earthquake, Blast), Golem (Earthquake, Fast Mine), Sphinx (Blast,
 Invisibility), Kitsune (Invisibility, Blink).
+
+Progress is saved in this browser only. "Wipe progress" in the menu starts over.
 
 ## Controls 🕹️
 
@@ -121,7 +130,7 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `playermodel.js`: the blocky player model used in third person
 - `mods.js`: the mod list and how mods change the rules
 - `powers.js`: all 20 powers
-- `progress.js`: achievements, the creature list and saved progress
+- `progress.js`: power challenges and trials, the creature list and saved progress
 - `mobs.js`: monster models, spawning, AI, allies and combat
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons

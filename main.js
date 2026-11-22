@@ -3,7 +3,9 @@ import { POWERS, POWER_KEYS } from './powers.js';
 import { BLOCKS, B, makeAtlas, blockColor } from './blocks.js';
 import { I, itemIcon } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
-import { ACHIEVEMENTS, CHARACTERS, loadUnlocked, saveUnlocked, unlockedPowers } from './progress.js';
+import {
+  TRACKS, CHARACTERS, ROMAN, JOKES, challengeText, progressText, loadLevels, saveLevels, loadStats, saveStats,
+} from './progress.js';
 import { MODS, loadMods, saveMods, combineMods } from './mods.js';
 import { buildPlayer } from './playermodel.js';
 import {
@@ -26,9 +28,6 @@ const HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
 const SKY_DAY = new THREE.Color(0x87bfff);
 const NIGHT_SKY = new THREE.Color(0x060a1f);
 const STACK = 64;
-const WALK_GOAL = 300;               // blocks for the 'travel' achievement
-const SKY_HEIGHT = 36;               // feet height for the 'sky' achievement
-const DIG_DEPTH = 14;                // feet height for the 'dig' achievement
 const NEIGH = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 // ---------- state ----------
@@ -46,8 +45,12 @@ let cursorItem = null;
 let view3 = false;                   // third-person view (V key)
 let redTimer = 0;                    // redstone checks twice a second
 const inv = new Array(36).fill(null);  // slots 0-8 are the hotbar, 9-35 the rest
-let unlocked = loadUnlocked();       // achievement keys
-let powersOK = unlockedPowers(unlocked);
+let levels = loadLevels();           // power -> level 0-5
+let stats = loadStats();             // lifetime counters for the challenges
+const recent = {};                   // stat -> [[time, amount]] for timed trials
+let runBest = {};                    // best height/depth since pressing Play (race trials)
+let runTime = 0;                     // seconds since pressing Play
+let statsDirty = false, statsSaveT = 0;
 let activeMods = loadMods();
 let mods = combineMods(activeMods);
 
@@ -74,25 +77,63 @@ function toast(title, text) {
   toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 5000);
 }
 
-function achieve(key) {
-  if (unlocked.has(key)) return;
-  unlocked.add(key);
-  saveUnlocked(unlocked);
-  powersOK = unlockedPowers(unlocked);
-  const a = ACHIEVEMENTS.find(x => x.key === key);
-  toast(`🏆 ${a.title}`, `Power unlocked: ${POWERS[a.power].name}. ${a.joke}`);
+const lvl = k => levels[k] || 0;
+const hasPower = k => !!char && char.powers.includes(k) && lvl(k) > 0;
+
+function unlockLevel(track, n) {
+  levels[track.power] = n;
+  saveLevels(levels);
+  const joke = n === 1 ? track.joke : JOKES[(n + track.power.length) % JOKES.length];
+  toast(`🏆 ${POWERS[track.power].name} ${ROMAN[n]} unlocked!`, `${challengeText(track, n)}. ${joke}`);
   refreshMenuAchievements();
 }
 
-// Something happened. Unlock every achievement that waits for it.
-function fire(kind, value) {
-  for (const a of ACHIEVEMENTS) {
-    if (a.when[0] !== kind) continue;
-    if (a.when[1] === value || a.when[1] === '*') achieve(a.key);
+// Has the challenge for `n` (1-5) been done?
+function challengeDone(track, n) {
+  if (n <= 4) {
+    const v = stats[track.stat];
+    if (v === undefined) return false;
+    return track.lower ? v <= track.goals[n - 1] : v >= track.goals[n - 1];
   }
+  const t = track.trial;
+  if (t.type === 'window') {
+    const now = performance.now() / 1000;
+    let sum = 0;
+    for (const [ts, amount] of recent[track.stat] || []) if (now - ts <= t.secs) sum += amount;
+    return sum >= t.count;
+  }
+  // race: reach the value within `secs` of pressing Play
+  const v = runBest[track.stat];
+  if (v === undefined || runTime > t.secs) return false;
+  return track.lower ? v <= t.count : v >= t.count;
 }
 
-const hasPower = k => !!char && char.powers.includes(k) && powersOK.has(k);
+// Unlock every level in a row that is now done. Levels go in order, I then II and so on.
+function checkTrack(track) {
+  while (lvl(track.power) < 5 && challengeDone(track, lvl(track.power) + 1)) unlockLevel(track, lvl(track.power) + 1);
+}
+
+// Count something that happened, then check the challenges that count it.
+function record(stat, amount = 1) {
+  stats[stat] = (stats[stat] || 0) + amount;
+  const now = performance.now() / 1000;
+  const list = recent[stat] || (recent[stat] = []);
+  list.push([now, amount]);
+  while (list.length && now - list[0][0] > 300) list.shift();
+  statsDirty = true;
+  for (const t of TRACKS) if (t.stat === stat) checkTrack(t);
+}
+
+// Keep the best (highest or lowest) value of a stat, ever and since pressing Play.
+function recordBest(stat, value, lower) {
+  const better = (a, b) => (b === undefined || (lower ? a < b : a > b));
+  if (better(value, stats[stat])) { stats[stat] = value; statsDirty = true; }
+  if (better(value, runBest[stat])) runBest[stat] = value;
+  for (const t of TRACKS) if (t.stat === stat) checkTrack(t);
+}
+
+// Something happened, like 'kill' + 'zombie'. Count it towards the challenges.
+function fire(kind, value) { record(`${kind}:${value}`); }
 
 // ---------- inventory ----------
 // What a broken block gives you. 0 means nothing.
@@ -317,7 +358,7 @@ function revive() {
 function activatePower(slotIdx) {
   const k = char.powers[slotIdx];
   if (!k) return;
-  if (!powersOK.has(k)) { toast('🔒 Locked', `${POWERS[k].name} unlocks with an achievement.`); return; }
+  if (lvl(k) === 0) { toast('🔒 Locked', `${POWERS[k].name} unlocks with a challenge. Check the menu to see which.`); return; }
   if (POWERS[k].type !== 'active') return;
   const cd = player.cd;
   if ((cd[k] || 0) > 0) return;
@@ -325,6 +366,10 @@ function activatePower(slotIdx) {
   const eye = eyePos();
   const dir = lookDir();
   const at = body.pos;
+  // Higher levels: more damage, bigger reach, longer effects, faster recharge.
+  const L = lvl(k);
+  const dmgMul = 1 + 0.25 * (L - 1), rMul = 1 + 0.15 * (L - 1), durMul = 1 + 0.2 * (L - 1), cdMul = 1 - 0.1 * (L - 1);
+  const hit = (m, d, from) => hitMob(m, d * dmgMul, from);
   switch (k) {
     case 'dash':
       player.dashT = 0.2;
@@ -357,7 +402,7 @@ function activatePower(slotIdx) {
       break;
     }
     case 'tidalRush':
-      player.rushT = 4;
+      player.rushT = 4 * durMul;
       cd[k] = 10;
       break;
     case 'tunnel': {
@@ -372,59 +417,60 @@ function activatePower(slotIdx) {
     }
     case 'blast': {
       const cx = Math.floor(at.x), cy = Math.floor(at.y + 1), cz = Math.floor(at.z);
-      explode(cx, cy, cz, 2.5);
-      blastMobs(cx, cy, cz, 4, 10);
+      explode(cx, cy, cz, 2.5 * rMul);
+      blastMobs(cx, cy, cz, 4 * rMul, 10 * dmgMul);
       rebuildMesh();
       cd[k] = 3;
       break;
     }
     case 'earthquake':
-      for (const m of hostilesWithin(at, 5)) hitMob(m, 6, at);
-      pushMobs(at, 5, 10);
+      for (const m of hostilesWithin(at, 5 * rMul)) hit(m, 6, at);
+      pushMobs(at, 5 * rMul, 10);
       cd[k] = 6;
       break;
     case 'gust':
-      pushMobs(at, 7, 14);
+      pushMobs(at, 7 * rMul, 14);
       cd[k] = 4;
       break;
     case 'howl':
-      fearMobs(at, 12, 5);
+      fearMobs(at, 12 * rMul, 5 * durMul);
       cd[k] = 12;
       break;
     case 'frostNova':
-      freezeMobs(at, 5, 4, 0.3);
-      for (const m of hostilesWithin(at, 5)) hitMob(m, 2, at);
+      freezeMobs(at, 5 * rMul, 4 * durMul, 0.3);
+      for (const m of hostilesWithin(at, 5)) hit(m, 2, at);
       cd[k] = 8;
       break;
     case 'fireBreath':
-      for (const m of hostilesInCone(eye, dir, 7, Math.cos(Math.PI / 6))) hitMob(m, 8, eye);
+      for (const m of hostilesInCone(eye, dir, 7 * rMul, Math.cos(Math.PI / 6))) hit(m, 8, eye);
       cd[k] = 4;
       break;
     case 'lightning': {
-      const t = nearestHostile(at, 14);
-      if (t) hitMob(t, 25, at);
+      const t = nearestHostile(at, 14 * rMul);
+      if (t) hit(t, 25, at);
       cd[k] = 5;
       break;
     }
     case 'lifeDrain': {
       const t = nearestHostile(at, 5);
-      if (t) { hitMob(t, 6, at); heal(3); }
+      if (t) { hit(t, 6, at); heal(3 * dmgMul); }
       cd[k] = 3;
       break;
     }
     case 'raiseDead':
-      raiseAllies(scene, at, 2);
+      raiseAllies(scene, at, 1 + Math.ceil(L / 2));
       cd[k] = 15;
       break;
     case 'healingLight':
-      heal(8);
+      heal(8 * dmgMul);
       cd[k] = 10;
       break;
     case 'invisibility':
-      player.invisT = 6;
+      player.invisT = 6 * durMul;
       cd[k] = 20;
       break;
   }
+  if (cd[k] > 0) cd[k] *= cdMul;
 }
 
 // ---------- block placing and using ----------
@@ -514,7 +560,7 @@ function update(dt) {
   if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20) p.health = Math.min(20, p.health + dt * 0.5);
 
   // movement input
-  const walkMul = (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
+  const walkMul = (hasPower('speed') ? 1.4 + 0.1 * lvl('speed') : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
   const water = inWater();
   const f = forwardFlat(), r = rightFlat();
   let wx = 0, wz = 0;
@@ -562,9 +608,12 @@ function update(dt) {
   if (p.lastX !== null) p.frameWalk = Math.hypot(body.pos.x - p.lastX, body.pos.z - p.lastZ);
   p.walked += p.frameWalk;
   p.lastX = body.pos.x; p.lastZ = body.pos.z;
-  if (p.walked >= WALK_GOAL) fire('event', 'travel');
-  if (body.pos.y >= SKY_HEIGHT) fire('event', 'sky');
-  if (body.pos.y < DIG_DEPTH) fire('event', 'dig');
+  if (p.frameWalk > 0 && p.frameWalk < 5) record('walk', p.frameWalk);   // < 5 skips teleports
+  recordBest('height', Math.floor(body.pos.y), false);
+  recordBest('depth', Math.floor(body.pos.y), true);
+  runTime += dt;
+  statsSaveT += dt;
+  if (statsDirty && statsSaveT > 3) { saveStats(stats); statsDirty = false; statsSaveT = 0; }
 
   // fall damage (not when flying, not into water, not with Feather Feet)
   if (p.flying || water) p.fallPeak = body.pos.y;
@@ -609,7 +658,7 @@ function update(dt) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     lookTarget = BLOCKS[id].name;
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
-    const time = (BLOCKS[id].hard || 1) * MINE_BASE * (hasPower('fastMine') ? 0.25 : 1) / mods.mineMul;
+    const time = (BLOCKS[id].hard || 1) * MINE_BASE * (hasPower('fastMine') ? 0.25 / (1 + 0.25 * (lvl('fastMine') - 1)) : 1) / mods.mineMul;
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
@@ -656,12 +705,12 @@ function powerLine(i) {
   const p = POWERS[k];
   const key = i === 0 ? 'E' : 'Q';
   let state;
-  if (!powersOK.has(k)) state = '🔒 locked';
+  if (lvl(k) === 0) state = '🔒 locked';
   else if (p.type === 'passive') state = 'always on';
   else if ((player.cd[k] || 0) > 0) state = `${player.cd[k].toFixed(1)}s`;
   else state = 'ready';
   if (k === 'flight' && player.flying) state += ' [flying]';
-  return `${key}: ${p.name} (${state})`;
+  return `${key}: ${p.name}${lvl(k) ? ' ' + ROMAN[lvl(k)] : ''} (${state})`;
 }
 
 function updateHud() {
@@ -760,6 +809,8 @@ function startGame(c) {
   player.dead = false;
   player.walked = 0;
   player.lastX = null;
+  runTime = 0;
+  runBest = {};
   clearMobs(scene);
   respawn();
   renderScreen();
@@ -834,14 +885,18 @@ function refreshMenuAchievements() {
   const list = $('achList');
   if (!list) return;
   list.innerHTML = '';
-  for (const a of ACHIEVEMENTS) {
+  let total = 0;
+  for (const t of TRACKS) {
+    const L = lvl(t.power);
+    total += L;
     const li = document.createElement('li');
-    const done = unlocked.has(a.key);
-    li.textContent = `${done ? '✅' : '⬜'} ${a.title}: ${a.text} → ${POWERS[a.power].name}`;
-    if (done) li.classList.add('done');
+    const dots = '●'.repeat(L) + '○'.repeat(5 - L);
+    const next = L >= 5 ? 'All 5 levels done!' : `Next: ${challengeText(t, L + 1)} ${progressText(t, L + 1, stats)}`;
+    li.textContent = `${POWERS[t.power].name} ${dots} ${next}`;
+    if (L >= 5) li.classList.add('done');
     list.appendChild(li);
   }
-  $('unlockCount').textContent = `${unlocked.size} of ${ACHIEVEMENTS.length} achievements unlocked`;
+  $('unlockCount').textContent = `${total} of ${TRACKS.length * 5} powers unlocked`;
 }
 
 function showCharacter(c) {
@@ -853,10 +908,9 @@ function showCharacter(c) {
     li.textContent = 'No powers. Just you, a pickaxe, and a lot of determination.';
     list.appendChild(li);
   }
-  const have = unlockedPowers(unlocked);
   c.powers.forEach((k, i) => {
     const li = document.createElement('li');
-    li.textContent = `${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name}. ${POWERS[k].desc} ${have.has(k) ? '✅ unlocked' : '🔒 locked'}`;
+    li.textContent = `${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name}. ${POWERS[k].desc} ${lvl(k) ? `✅ level ${ROMAN[lvl(k)]}` : '🔒 locked'}`;
     list.appendChild(li);
   });
 }
@@ -900,16 +954,17 @@ function setupMenu() {
   $('name').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   $('resetProgress').addEventListener('click', () => {
-    unlocked = new Set();
-    saveUnlocked(unlocked);
-    powersOK = unlockedPowers(unlocked);
+    levels = {};
+    stats = {};
+    saveLevels(levels);
+    saveStats(stats);
     refreshMenuAchievements();
     showCharacter(current());
     toast('🧹 Progress wiped', 'Back to zero. Like a fresh Minecraft world, but with more snacks.');
   });
 }
 
-setKillListener(key => fire('kill', key));
+setKillListener(key => { fire('kill', key); fire('kill', '*'); });
 setupMenu();
 initThree();
 setupSlots();

@@ -1,31 +1,70 @@
-// Achievements unlock powers. Progress is saved in this browser only (localStorage).
-// `when` is [kind, value]. Kinds: 'item' (got an item), 'craft' (made something), 'mine' (broke a block),
-// 'kill' (defeated a monster; '*' means any), 'event' (named event).
+// Power challenges. Every power has 5 levels, so 20 powers x 5 levels = 100 powers to unlock.
+// Levels 1-4 are challenges that get harder. Level 5 is a timed Trial.
+// Progress is saved in this browser only (localStorage).
 import { B } from './blocks.js';
 import { I } from './items.js';
 
-export const ACHIEVEMENTS = [
-  { key: 'wood',      title: 'Getting Wood',         text: 'Collect some wood.',                 power: 'dash',         when: ['item', B.WOOD],     joke: 'Trees have been waiting for you to ask. 🌳' },
-  { key: 'bench',     title: 'Benchmarking',         text: 'Craft a Crafting Table.',            power: 'glide',        when: ['craft', B.CRAFTING], joke: 'Now you can make things. Bring snacks. 🍪' },
-  { key: 'stone',     title: 'Stone Age',            text: 'Mine some stone.',                   power: 'superJump',    when: ['mine', B.STONE],    joke: 'Ug. Rock. Good. 🪨' },
-  { key: 'diamond',   title: 'Diamonds!',            text: 'Find a diamond.',                    power: 'fastMine',     when: ['item', I.DIAMOND],  joke: 'Shiny! Do not lick it. 💎' },
-  { key: 'monster',   title: 'Monster Hunter',       text: 'Defeat any monster.',                power: 'blink',        when: ['kill', '*'],        joke: 'It was a creeper, wasn\'t it? 💥' },
-  { key: 'dig',       title: 'Hidden in the Depths', text: 'Dig down below height 14.',          power: 'tunnel',       when: ['event', 'dig'],     joke: 'It is dark down here. Bring a torch. 🕯️' },
-  { key: 'sky',       title: 'Sky High',             text: 'Climb up to the clouds.',            power: 'flight',       when: ['event', 'sky'],     joke: 'Do not look down. Seriously. 🐦' },
-  { key: 'furnish',   title: 'Home Sweet Home',      text: 'Craft a piece of furniture.',        power: 'blast',        when: ['craft', 'furniture'], joke: 'Now the monsters have something to knock over. 🛏️' },
-  { key: 'travel',    title: 'Going Places',         text: 'Walk 300 blocks in total.',          power: 'speed',        when: ['event', 'travel'],  joke: 'Your legs are doing great. 🦵' },
-  { key: 'snow',      title: 'Brr',                  text: 'Mine some snow.',                    power: 'frostNova',    when: ['mine', B.SNOW],     joke: 'Cold! Like a Yeti\'s bath. ❄️' },
-  { key: 'zombie',    title: 'Undead Problem',       text: 'Defeat a zombie.',                   power: 'lifeDrain',    when: ['kill', 'zombie'],   joke: 'Its brains were not very good anyway. 🧟' },
-  { key: 'skeleton',  title: 'Bone Collector',       text: 'Defeat a skeleton.',                 power: 'raiseDead',    when: ['kill', 'skeleton'], joke: 'Rattle, rattle. Nice work. 💀' },
-  { key: 'dragon',    title: 'Dragon Slayer',        text: 'Defeat a dragon.',                   power: 'fireBreath',   when: ['kill', 'dragon'],   joke: 'Now the dragon is a rug. Sorry, dragon. 🐉' },
-  { key: 'hydra',     title: 'Heads Up',             text: 'Defeat a hydra.',                    power: 'earthquake',   when: ['kill', 'hydra'],    joke: 'Cut one head off, two grow back. Keep stomping. 🐍' },
-  { key: 'enderman',  title: 'Tall Order',           text: 'Defeat an enderman.',                power: 'lightning',    when: ['kill', 'enderman'], joke: 'Stop looking at it! It gets angry. ⚡' },
-  { key: 'slime',     title: 'Slime Time',           text: 'Defeat a slime.',                    power: 'healingLight', when: ['kill', 'slime'],    joke: 'Gross, but you feel better already. 🟢' },
-  { key: 'griffin',   title: 'Feathered Friend',     text: 'Defeat a griffin.',                  power: 'gust',         when: ['kill', 'griffin'],  joke: 'It was a good fight. Puff, puff. 🪶' },
-  { key: 'basilisk',  title: 'Do Not Blink',         text: 'Defeat a basilisk.',                 power: 'invisibility', when: ['kill', 'basilisk'], joke: 'You looked away. Clever. 👁️' },
-  { key: 'kraken',    title: 'Deep Sea Fishing',     text: 'Defeat a kraken.',                   power: 'tidalRush',    when: ['kill', 'kraken'],   joke: 'Eight arms, zero hugs. 🐙' },
-  { key: 'spider',    title: 'Web Dweller',          text: 'Defeat a spider.',                   power: 'howl',         when: ['kill', 'spider'],   joke: 'Eight legs and still they ran away. 🕷️' },
+export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+// stat: what is counted. 'item:<id>', 'craft:<id>', 'mine:<id>', 'kill:<monster>' or 'kill:*' (any),
+//       'walk' (blocks walked), 'height' (highest point), 'depth' (lowest point, lower is better).
+// goals: the targets for levels 1-4.
+// trial: level 5. 'window' = do `count` within `secs` seconds; 'race' = reach `count` within `secs` of pressing Play.
+export const TRACKS = [
+  { power: 'dash',         stat: `item:${B.WOOD}`,      verb: 'Collect',   noun: ['wood', 'wood'],                goals: [1, 16, 64, 256],    trial: { type: 'window', count: 20, secs: 60 },  joke: 'Trees have been waiting for you to ask. 🌳' },
+  { power: 'glide',        stat: `craft:${B.CRAFTING}`, verb: 'Craft',     noun: ['Crafting Table', 'Crafting Tables'], goals: [1, 3, 6, 10],  trial: { type: 'window', count: 3, secs: 90 },   joke: 'Now you can make things. Bring snacks. 🍪' },
+  { power: 'superJump',    stat: `mine:${B.STONE}`,     verb: 'Mine',      noun: ['stone', 'stone'],              goals: [1, 32, 128, 512],   trial: { type: 'window', count: 40, secs: 60 },  joke: 'Ug. Rock. Good. 🪨' },
+  { power: 'fastMine',     stat: `item:${I.DIAMOND}`,   verb: 'Find',      noun: ['diamond', 'diamonds'],         goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 180 },  joke: 'Shiny! Do not lick it. 💎' },
+  { power: 'blink',        stat: 'kill:*',              verb: 'Defeat',    noun: ['monster', 'monsters'],         goals: [1, 10, 40, 100],    trial: { type: 'window', count: 5, secs: 60 },   joke: 'It was a creeper, wasn\'t it? 💥' },
+  { power: 'tunnel',       stat: 'depth', lower: true,  verb: 'Go down to height', noun: ['', ''],                goals: [14, 10, 6, 3],      trial: { type: 'race', count: 6, secs: 120 },    joke: 'It is dark down here. Bring a torch. 🕯️' },
+  { power: 'flight',       stat: 'height',              verb: 'Climb to height', noun: ['', ''],                  goals: [36, 39, 42, 45],    trial: { type: 'race', count: 40, secs: 120 },   joke: 'Do not look down. Seriously. 🐦' },
+  { power: 'blast',        stat: 'craft:furniture',     verb: 'Craft',     noun: ['piece of furniture', 'pieces of furniture'], goals: [1, 5, 15, 30], trial: { type: 'window', count: 4, secs: 120 }, joke: 'Now the monsters have something to knock over. 🛏️' },
+  { power: 'speed',        stat: 'walk',                verb: 'Walk',      noun: ['block', 'blocks'],             goals: [300, 1000, 3000, 8000], trial: { type: 'window', count: 120, secs: 30 }, joke: 'Your legs are doing great. 🦵' },
+  { power: 'frostNova',    stat: `mine:${B.SNOW}`,      verb: 'Mine',      noun: ['snow', 'snow'],                goals: [1, 16, 64, 128],    trial: { type: 'window', count: 20, secs: 60 },  joke: 'Cold! Like a Yeti\'s bath. ❄️' },
+  { power: 'lifeDrain',    stat: 'kill:zombie',         verb: 'Defeat',    noun: ['zombie', 'zombies'],           goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 60 },   joke: 'Its brains were not very good anyway. 🧟' },
+  { power: 'raiseDead',    stat: 'kill:skeleton',       verb: 'Defeat',    noun: ['skeleton', 'skeletons'],       goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 60 },   joke: 'Rattle, rattle. Nice work. 💀' },
+  { power: 'fireBreath',   stat: 'kill:dragon',         verb: 'Defeat',    noun: ['dragon', 'dragons'],           goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'Now the dragon is a rug. Sorry, dragon. 🐉' },
+  { power: 'earthquake',   stat: 'kill:hydra',          verb: 'Defeat',    noun: ['hydra', 'hydras'],             goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'Cut one head off, two grow back. Keep stomping. 🐍' },
+  { power: 'lightning',    stat: 'kill:enderman',       verb: 'Defeat',    noun: ['enderman', 'endermen'],        goals: [1, 3, 8, 15],       trial: { type: 'window', count: 2, secs: 180 },  joke: 'Stop looking at it! It gets angry. ⚡' },
+  { power: 'healingLight', stat: 'kill:slime',          verb: 'Defeat',    noun: ['slime', 'slimes'],             goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 60 },   joke: 'Gross, but you feel better already. 🟢' },
+  { power: 'gust',         stat: 'kill:griffin',        verb: 'Defeat',    noun: ['griffin', 'griffins'],         goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'It was a good fight. Puff, puff. 🪶' },
+  { power: 'invisibility', stat: 'kill:basilisk',       verb: 'Defeat',    noun: ['basilisk', 'basilisks'],       goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'You looked away. Clever. 👁️' },
+  { power: 'tidalRush',    stat: 'kill:kraken',         verb: 'Defeat',    noun: ['kraken', 'krakens'],           goals: [1, 2, 5, 10],       trial: { type: 'window', count: 2, secs: 300 },  joke: 'Eight arms, zero hugs. 🐙' },
+  { power: 'howl',         stat: 'kill:spider',         verb: 'Defeat',    noun: ['spider', 'spiders'],           goals: [1, 5, 15, 40],      trial: { type: 'window', count: 3, secs: 60 },   joke: 'Eight legs and still they ran away. 🕷️' },
 ];
+
+// Jokes for levels 2-5.
+export const JOKES = [
+  'Level up! Your mum would be proud. 🎉',
+  'Stronger, faster, slightly smellier. 💪',
+  'The monsters have held an emergency meeting about you. 📋',
+  'That was so good the trees clapped. 👏',
+  'Achievement unlocked: being awesome. 🏅',
+  'Somewhere, a creeper is crying. 😢',
+  'Power level: way too high. 📈',
+];
+
+const plural = (n, noun) => (n === 1 ? noun[0] : noun[1]);
+
+// The challenge for reaching `level` (1-5) of a track, as a sentence.
+export function challengeText(track, level) {
+  if (level <= 4) {
+    const g = track.goals[level - 1];
+    return `${track.verb} ${g}${track.noun[0] ? ' ' + plural(g, track.noun) : ''}`;
+  }
+  const t = track.trial;
+  if (t.type === 'race') return `Trial: ${track.verb.toLowerCase()} ${t.count} within ${t.secs} seconds of pressing Play`;
+  return `Trial: ${track.verb.toLowerCase()} ${t.count}${track.noun[0] ? ' ' + plural(t.count, track.noun) : ''} within ${t.secs} seconds`;
+}
+
+// How far along the next challenge is, e.g. "(12/64)". Trials show nothing.
+export function progressText(track, level, stats) {
+  if (level > 4) return '';
+  const v = stats[track.stat];
+  if (track.lower) return v === undefined ? '' : `(lowest so far: ${v})`;
+  if (track.stat === 'height') return v === undefined ? '' : `(highest so far: ${v})`;
+  return `(${Math.min(Math.floor(v || 0), track.goals[level - 1])}/${track.goals[level - 1]})`;
+}
 
 // Creatures. Each has two powers that suit it. E uses the first, Q uses the second.
 export const CHARACTERS = [
@@ -54,28 +93,48 @@ export const CHARACTERS = [
   { id: 'kitsune',     name: 'Kitsune',          powers: ['invisibility', 'blink'],       blurb: 'A fox spirit with many tails and zero patience. 🦊' },
 ];
 
-const STORE_KEY = 'blockRealms.achievements';
+const LEVELS_KEY = 'blockRealms.levels';
+const STATS_KEY = 'blockRealms.stats';
+const OLD_KEY = 'blockRealms.achievements';
+// Older versions saved one achievement per power. Each one counts as level 1.
+const OLD_TO_POWER = {
+  wood: 'dash', bench: 'glide', stone: 'superJump', diamond: 'fastMine', monster: 'blink', dig: 'tunnel',
+  sky: 'flight', furnish: 'blast', travel: 'speed', snow: 'frostNova', zombie: 'lifeDrain', skeleton: 'raiseDead',
+  dragon: 'fireBreath', hydra: 'earthquake', enderman: 'lightning', slime: 'healingLight', griffin: 'gust',
+  basilisk: 'invisibility', kraken: 'tidalRush', spider: 'howl',
+};
 
-export function loadUnlocked() {
+function read(key, fallback) {
   try {
-    const raw = localStorage.getItem(STORE_KEY);
-    return new Set(raw ? JSON.parse(raw) : []);
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
   } catch (e) {
-    return new Set();
+    return fallback;
   }
 }
 
-export function saveUnlocked(set) {
+function write(key, value) {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify([...set]));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch (e) {
     // Storage can be blocked (private windows). Progress then lasts for this visit only.
   }
 }
 
-// Powers you have unlocked, from the achievements you have earned.
-export function unlockedPowers(unlocked) {
-  const out = new Set();
-  for (const a of ACHIEVEMENTS) if (unlocked.has(a.key)) out.add(a.power);
-  return out;
+// power -> unlocked level (0-5)
+export function loadLevels() {
+  const levels = read(LEVELS_KEY, {});
+  for (const key of read(OLD_KEY, [])) {
+    const p = OLD_TO_POWER[key];
+    if (p) levels[p] = Math.max(levels[p] || 0, 1);
+  }
+  return levels;
 }
+
+export function saveLevels(levels) {
+  write(LEVELS_KEY, levels);
+  write(OLD_KEY, []);
+}
+
+export const loadStats = () => read(STATS_KEY, {});
+export const saveStats = stats => write(STATS_KEY, stats);
