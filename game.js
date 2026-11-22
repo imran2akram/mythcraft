@@ -1,205 +1,95 @@
 import * as THREE from 'three';
 import { CHARACTERS, POWERS, WORLDS, WORLD_KEYS, POWER_KEYS } from './characters.js';
+import { BLOCKS, B, makeAtlas } from './blocks.js';
+import {
+  W, D, SEA, BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, isSolid,
+  setBlock, inBounds, biomeAt, raycast, moveBody, collidesBox, explode,
+} from './world.js';
+import { spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs } from './mobs.js';
 
 // ---------- config ----------
-const W = 64, D = 64, H = 32;          // world size in blocks
-const REACH = 6;                       // block reach in units
-const MINE_TIME = 0.6;                 // seconds to break a block at normal speed
+const REACH = 5;
+const DAY_LENGTH = 240;              // seconds for a full day and night
+const MINE_BASE = 0.6;               // seconds per hardness point
 const GRAVITY = 28;
 const JUMP = 9;
 const WALK = 5.5;
-const PLAYER_HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
+const HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
+const NIGHT_SKY = new THREE.Color(0x060a1f);
+const HOTBAR = [B.GRASS, B.DIRT, B.STONE, B.SAND, B.WOOD, B.LEAVES, B.PLANKS, B.SNOW, B.COBBLE];
 
-const BLOCKS = [
-  null,
-  { name: 'Grass',  color: 0x4f9a32 },
-  { name: 'Dirt',   color: 0x8a5a33 },
-  { name: 'Stone',  color: 0x7d7d7d },
-  { name: 'Sand',   color: 0xdcc68a },
-  { name: 'Wood',   color: 0x6b4a2b },
-  { name: 'Leaves', color: 0x2f7d32 },
-  { name: 'Planks', color: 0xb58a4e },
-];
-const GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, WOOD = 5, LEAVES = 6, PLANKS = 7;
+// ---------- state ----------
+const $ = id => document.getElementById(id);
+const keys = {};
+let mouseLeft = false, attackQueued = false;
+let scene, camera, held, solidMat, waterMat, sun, ambient;
+let char = null, worldBuilt = false;
+let selectedSlot = 0;
+let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
+let mineKey = null, mineProgress = 0, attackCd = 0, lookTarget = '';
 
-// ---------- world ----------
-const world = new Uint8Array(W * H * D);
-const idx = (x, y, z) => x + z * W + y * W * D;
-const inBounds = (x, y, z) => x >= 0 && x < W && y >= 0 && y < H && z >= 0 && z < D;
-const getBlock = (x, y, z) => (inBounds(x, y, z) ? world[idx(x, y, z)] : 0);
-const isSolid = (x, y, z) => getBlock(x, y, z) !== 0;
-
-function hash(x, z, s) {
-  let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 982451653);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-}
-function noise2(x, z, s) {
-  const xi = Math.floor(x), zi = Math.floor(z);
-  const xf = x - xi, zf = z - zi;
-  const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
-  const a = hash(xi, zi, s), b = hash(xi + 1, zi, s), c = hash(xi, zi + 1, s), d = hash(xi + 1, zi + 1, s);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-
-const heights = new Array(W * D);
-function generateWorld() {
-  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    const h = 8 + Math.floor(noise2(x / 14, z / 14, 1) * 10 + noise2(x / 5, z / 5, 2) * 3);
-    heights[x + z * W] = h;
-    for (let y = 0; y <= h; y++) {
-      let t = STONE;
-      if (y === h) t = h < 11 ? SAND : GRASS;
-      else if (y >= h - 3) t = h < 11 ? SAND : DIRT;
-      world[idx(x, y, z)] = t;
-    }
-  }
-  // trees
-  for (let z = 3; z < D - 3; z++) for (let x = 3; x < W - 3; x++) {
-    const h = heights[x + z * W];
-    if (h < 11 || hash(x, z, 7) > 0.025) continue;
-    if (world[idx(x, h, z)] !== GRASS) continue;
-    for (let y = h + 1; y <= h + 4; y++) world[idx(x, y, z)] = WOOD;
-    for (let dy = 3; dy <= 5; dy++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
-      const r = Math.abs(dx) + Math.abs(dz);
-      if (r === 4 && dy === 5) continue;
-      if (r > 3) continue;
-      const px = x + dx, py = h + dy, pz = z + dz;
-      if (inBounds(px, py, pz) && world[idx(px, py, pz)] === 0) world[idx(px, py, pz)] = LEAVES;
-    }
-  }
-}
-
-function surfaceY(x, z) {
-  for (let y = H - 1; y >= 0; y--) if (isSolid(x, y, z)) return y;
-  return 0;
-}
-
-// ---------- mesh ----------
-const FACES = [
-  { n: [1, 0, 0],  shade: 0.8,  c: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
-  { n: [-1, 0, 0], shade: 0.8,  c: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
-  { n: [0, 1, 0],  shade: 1.0,  c: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
-  { n: [0, -1, 0], shade: 0.55, c: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]] },
-  { n: [0, 0, 1],  shade: 0.7,  c: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
-  { n: [0, 0, -1], shade: 0.7,  c: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
-];
-
-let scene, camera, worldMesh, mat;
-const blockColors = BLOCKS.map(b => (b ? new THREE.Color(b.color) : null));
-
-function buildMesh() {
-  const pos = [], nor = [], col = [], ind = [];
-  let vi = 0;
-  for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    const t = world[idx(x, y, z)];
-    if (!t) continue;
-    const c = blockColors[t];
-    for (const f of FACES) {
-      if (isSolid(x + f.n[0], y + f.n[1], z + f.n[2])) continue;
-      for (const o of f.c) {
-        pos.push(x + o[0], y + o[1], z + o[2]);
-        nor.push(...f.n);
-        col.push(c.r * f.shade, c.g * f.shade, c.b * f.shade);
-      }
-      ind.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
-      vi += 4;
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(ind);
-  if (worldMesh) {
-    worldMesh.geometry.dispose();
-    worldMesh.geometry = geo;
-  } else {
-    worldMesh = new THREE.Mesh(geo, mat);
-    scene.add(worldMesh);
-  }
-}
-
-// ---------- player ----------
 const player = {
-  pos: new THREE.Vector3(),
-  vel: new THREE.Vector3(),
+  body: { pos: new THREE.Vector3(), vel: new THREE.Vector3(), half: HALF, height: PLAYER_H,
+          onGround: false, bumpX: false, bumpZ: false },
   yaw: 0, pitch: 0,
-  onGround: false,
   flying: false,
   dashT: 0, dashDir: new THREE.Vector3(),
   cd: { dash: 0, superJump: 0, blast: 0, tunnel: 0, blink: 0 },
+  health: 20, invuln: 0, sinceHurt: 99, hurtFlash: 0,
+  fallPeak: 0, wasOnGround: true, dead: false,
 };
-let char = null;
-let selectedBlock = GRASS;
-const keys = {};
-let mouseLeft = false;
-let mineTarget = null, mineProgress = 0;
 
-function collides(px, py, pz) {
-  const x0 = Math.floor(px - PLAYER_HALF), x1 = Math.floor(px + PLAYER_HALF - 1e-4);
-  const y0 = Math.floor(py), y1 = Math.floor(py + PLAYER_H - 1e-4);
-  const z0 = Math.floor(pz - PLAYER_HALF), z1 = Math.floor(pz + PLAYER_HALF - 1e-4);
-  for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-    if (isSolid(x, y, z)) return true;
-  }
-  return false;
-}
-
-function forwardFlat() {
-  return new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-}
-function rightFlat() {
-  return new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-}
+// ---------- movement helpers ----------
+const forwardFlat = () => new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+const rightFlat = () => new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
 function lookDir() {
   const cp = Math.cos(player.pitch);
   return new THREE.Vector3(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
 }
-
-function moveBody(dt) {
-  const v = player.vel, p = player.pos;
-  const maxV = Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z));
-  const steps = Math.max(1, Math.ceil((maxV * dt) / 0.2));
-  const h = dt / steps;
-  player.onGround = false;
-  for (let i = 0; i < steps; i++) {
-    for (const ax of ['x', 'y', 'z']) {
-      const d = v[ax] * h;
-      if (d === 0) continue;
-      const old = p[ax];
-      p[ax] += d;
-      if (collides(p.x, p.y, p.z)) {
-        p[ax] = old;
-        if (ax === 'y' && d < 0) player.onGround = true;
-        v[ax] = 0;
-      }
-    }
-  }
-}
+const inWater = () => {
+  const p = player.body.pos;
+  return getBlock(Math.floor(p.x), Math.floor(p.y + 0.9), Math.floor(p.z)) === B.WATER;
+};
 
 function respawn() {
-  const cx = Math.floor(W / 2), cz = Math.floor(D / 2);
-  player.pos.set(cx + 0.5, surfaceY(cx, cz) + 1, cz + 0.5);
-  player.vel.set(0, 0, 0);
+  const s = findSpawn();
+  player.body.pos.set(s.x + 0.5, s.y, s.z + 0.5);
+  player.body.vel.set(0, 0, 0);
   player.flying = false;
+  player.fallPeak = s.y;
+}
+
+// ---------- damage ----------
+function damage(n) {
+  if (player.dead || player.invuln > 0 || n <= 0) return;
+  player.health = Math.max(0, player.health - n);
+  player.invuln = 0.5;
+  player.sinceHurt = 0;
+  player.hurtFlash = 0.35;
+  if (player.health <= 0) die();
+}
+
+function die() {
+  player.dead = true;
+  $('dead').style.display = 'flex';
+  document.exitPointerLock();
+}
+
+function revive() {
+  $('dead').style.display = 'none';
+  player.health = 20;
+  player.dead = false;
+  player.cd = { dash: 0, superJump: 0, blast: 0, tunnel: 0, blink: 0 };
+  clearMobs(scene);
+  respawn();
 }
 
 // ---------- powers ----------
-function blockAt(x, y, z) { return getBlock(x, y, z); }
-
-function removeBlocks(list) {
-  let changed = false;
-  for (const [x, y, z] of list) {
-    if (inBounds(x, y, z) && world[idx(x, y, z)]) { world[idx(x, y, z)] = 0; changed = true; }
-  }
-  if (changed) buildMesh();
-}
-
 function activatePower() {
   const k = char.power;
   if (POWERS[k].type !== 'active') return;
   const cd = player.cd;
+  const body = player.body;
   switch (k) {
     case 'dash':
       if (cd.dash > 0) return;
@@ -208,30 +98,30 @@ function activatePower() {
       cd.dash = 1.2;
       break;
     case 'superJump':
-      if (!player.onGround || cd.superJump > 0) return;
-      player.vel.y = 18;
+      if (!body.onGround || cd.superJump > 0) return;
+      body.vel.y = 18;
       cd.superJump = 1;
       break;
     case 'flight':
       player.flying = !player.flying;
-      player.vel.set(0, 0, 0);
+      body.vel.set(0, 0, 0);
       break;
     case 'blast': {
       if (cd.blast > 0) return;
-      const cx = Math.floor(player.pos.x), cy = Math.floor(player.pos.y + 1), cz = Math.floor(player.pos.z);
-      const list = [];
-      const R = 2.5;
-      for (let dy = -2; dy <= 2; dy++) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
-        if (dx * dx + dy * dy + dz * dz <= R * R) list.push([cx + dx, cy + dy, cz + dz]);
-      }
-      removeBlocks(list);
+      const cx = Math.floor(body.pos.x), cy = Math.floor(body.pos.y + 1), cz = Math.floor(body.pos.z);
+      explode(cx, cy, cz, 2.5);
+      blastMobs(cx, cy, cz, 4, 10);
+      rebuildMesh();
       cd.blast = 3;
       break;
     }
     case 'tunnel': {
       if (cd.tunnel > 0) return;
-      const x = Math.floor(player.pos.x), z = Math.floor(player.pos.z), y = Math.floor(player.pos.y);
-      removeBlocks([[x, y - 1, z], [x, y - 2, z]]);
+      const x = Math.floor(body.pos.x), z = Math.floor(body.pos.z), y = Math.floor(body.pos.y);
+      for (const dy of [1, 2]) {
+        if (getBlock(x, y - dy, z) !== 0 && getBlock(x, y - dy, z) !== B.WATER) setBlock(x, y - dy, z, 0);
+      }
+      rebuildMesh();
       cd.tunnel = 1;
       break;
     }
@@ -240,13 +130,13 @@ function activatePower() {
       const dir = lookDir();
       let best = null;
       for (let d = 0.5; d <= 8; d += 0.5) {
-        const cx = player.pos.x + dir.x * d, cy = player.pos.y + dir.y * d, cz = player.pos.z + dir.z * d;
-        if (collides(cx, cy, cz)) break;
+        const cx = body.pos.x + dir.x * d, cy = body.pos.y + dir.y * d, cz = body.pos.z + dir.z * d;
+        if (collidesBox(cx, cy, cz, HALF, PLAYER_H)) break;
         best = [cx, cy, cz];
       }
       if (best) {
-        player.pos.set(best[0], best[1], best[2]);
-        player.vel.set(0, 0, 0);
+        body.pos.set(best[0], best[1], best[2]);
+        body.vel.set(0, 0, 0);
         cd.blink = 2.5;
       }
       break;
@@ -254,32 +144,56 @@ function activatePower() {
   }
 }
 
-// ---------- targeting ----------
-function raycast(maxD) {
-  const o = camera.position;
-  const d = lookDir();
-  let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
-  const sx = d.x > 0 ? 1 : -1, sy = d.y > 0 ? 1 : -1, sz = d.z > 0 ? 1 : -1;
-  const dx = Math.abs(1 / (d.x || 1e-9)), dy = Math.abs(1 / (d.y || 1e-9)), dz = Math.abs(1 / (d.z || 1e-9));
-  let tx = (d.x > 0 ? x + 1 - o.x : o.x - x) * dx;
-  let ty = (d.y > 0 ? y + 1 - o.y : o.y - y) * dy;
-  let tz = (d.z > 0 ? z + 1 - o.z : o.z - z) * dz;
-  let nx = 0, ny = 0, nz = 0, t = 0;
-  while (t <= maxD) {
-    if (isSolid(x, y, z)) return { x, y, z, nx, ny, nz };
-    if (tx < ty && tx < tz) { t = tx; tx += dx; x += sx; nx = -sx; ny = 0; nz = 0; }
-    else if (ty < tz) { t = ty; ty += dy; y += sy; ny = -sy; nx = 0; nz = 0; }
-    else { t = tz; tz += dz; z += sz; nz = -sz; nx = 0; ny = 0; }
-  }
-  return null;
+// ---------- block placing and mining ----------
+function placeBlock() {
+  const hit = raycast(camera.position, lookDir(), REACH);
+  if (!hit) return;
+  const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
+  if (!inBounds(x, y, z)) return;
+  const cur = getBlock(x, y, z);
+  if (cur !== 0 && cur !== B.WATER) return;
+  if (overlapsPlayer(x, y, z)) return;
+  setBlock(x, y, z, HOTBAR[selectedSlot]);
+  rebuildMesh();
+}
+
+function overlapsPlayer(x, y, z) {
+  const p = player.body.pos;
+  return p.x + HALF > x && p.x - HALF < x + 1 &&
+         p.y + PLAYER_H > y && p.y < y + 1 &&
+         p.z + HALF > z && p.z - HALF < z + 1;
 }
 
 // ---------- update ----------
+function updateLight() {
+  const sunH = Math.sin(dayTime * Math.PI * 2);
+  const L = Math.max(0, Math.min(1, (sunH + 0.15) / 0.4));
+  const day = new THREE.Color(0x87bfff).lerp(new THREE.Color(WORLDS[char.world].sky), 0.35);
+  scene.background = day.clone().lerp(NIGHT_SKY, 1 - L);
+  scene.fog.color.copy(scene.background);
+  ambient.intensity = 0.25 + 0.5 * L;
+  sun.intensity = 0.05 + 0.6 * L;
+  const a = dayTime * Math.PI * 2;
+  sun.position.set(Math.cos(a) * 100, Math.sin(a) * 100, 30);
+  return L;
+}
+
 function update(dt) {
   const p = player;
-  for (const k of Object.keys(p.cd)) p.cd[k] = Math.max(0, p.cd[k] - dt);
+  const body = p.body;
+  dayTime = (dayTime + dt / DAY_LENGTH) % 1;
+  const light = updateLight();
 
+  for (const k of Object.keys(p.cd)) p.cd[k] = Math.max(0, p.cd[k] - dt);
+  attackCd = Math.max(0, attackCd - dt);
+  p.invuln = Math.max(0, p.invuln - dt);
+  p.hurtFlash = Math.max(0, p.hurtFlash - dt);
+  p.sinceHurt += dt;
+  if (p.sinceHurt > 5 && p.health > 0 && p.health < 20) p.health = Math.min(20, p.health + dt * 0.5);
+
+  // movement input
   const walkMul = char.power === 'speed' ? 1.5 : 1;
+  const water = inWater();
   const f = forwardFlat(), r = rightFlat();
   let wx = 0, wz = 0;
   if (keys.KeyW) { wx += f.x; wz += f.z; }
@@ -288,58 +202,102 @@ function update(dt) {
   if (keys.KeyD) { wx += r.x; wz += r.z; }
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
+  const waterMul = water ? 0.6 : 1;
 
   if (p.dashT > 0) {
     p.dashT -= dt;
-    p.vel.x = p.dashDir.x * 22;
-    p.vel.z = p.dashDir.z * 22;
-    if (!p.flying) p.vel.y = Math.max(p.vel.y - GRAVITY * dt, -30);
+    body.vel.x = p.dashDir.x * 22;
+    body.vel.z = p.dashDir.z * 22;
+    if (!p.flying) body.vel.y = Math.max(body.vel.y - GRAVITY * dt, -30);
   } else if (p.flying) {
     const speed = WALK * 1.6;
-    p.vel.x = wx * speed;
-    p.vel.z = wz * speed;
-    p.vel.y = (keys.Space ? 8 : 0) - (keys.ShiftLeft || keys.ShiftRight ? 8 : 0);
+    body.vel.x = wx * speed;
+    body.vel.z = wz * speed;
+    body.vel.y = (keys.Space ? 8 : 0) - (keys.ShiftLeft || keys.ShiftRight ? 8 : 0);
   } else {
-    p.vel.x = wx * WALK * walkMul;
-    p.vel.z = wz * WALK * walkMul;
-    p.vel.y -= GRAVITY * dt;
-    if (char.power === 'glide' && keys.KeyE && p.vel.y < -3) p.vel.y = -3;
-    if (keys.Space && p.onGround) p.vel.y = JUMP;
-  }
-
-  moveBody(dt);
-  if (p.pos.y < -10) respawn();
-
-  camera.position.set(p.pos.x, p.pos.y + EYE, p.pos.z);
-  camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
-
-  // mining (hold left button)
-  mineTarget = null;
-  if (mouseLeft && document.pointerLockElement) {
-    const hit = raycast(REACH);
-    if (hit) {
-      const key = `${hit.x},${hit.y},${hit.z}`;
-      if (mineTarget !== key) { mineProgress = 0; }
-      mineTarget = key;
-      mineProgress += dt / (MINE_TIME / (char.power === 'fastMine' ? 4 : 1));
-      if (mineProgress >= 1) {
-        world[idx(hit.x, hit.y, hit.z)] = 0;
-        buildMesh();
-        mineProgress = 0;
-        mineTarget = null;
-      }
+    body.vel.x = wx * WALK * walkMul * waterMul;
+    body.vel.z = wz * WALK * walkMul * waterMul;
+    if (water) {
+      body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
+      if (keys.Space) body.vel.y = 3;
+    } else {
+      body.vel.y -= GRAVITY * dt;
+      if (char.power === 'glide' && keys.KeyE && body.vel.y < -3) body.vel.y = -3;
+      if (keys.Space && body.onGround) body.vel.y = JUMP;
     }
   }
-  if (!mineTarget) mineProgress = 0;
+
+  moveBody(body, dt);
+  if (body.pos.y < -10) respawn();
+
+  // fall damage (not when flying, not into water)
+  if (p.flying || water) p.fallPeak = body.pos.y;
+  if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
+  if (body.onGround && !p.wasOnGround) {
+    const fall = p.fallPeak - body.pos.y;
+    if (fall > 3.5) damage(Math.floor(fall - 3));
+    p.fallPeak = body.pos.y;
+  }
+  if (body.onGround) p.fallPeak = body.pos.y;
+  p.wasOnGround = body.onGround;
+
+  // camera first, so raycasts use this frame's view
+  camera.position.set(body.pos.x, body.pos.y + EYE, body.pos.z);
+  camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+
+  // attack or mine
+  const eye = camera.position, dir = lookDir();
+  const blockHit = raycast(eye, dir, REACH);
+  const mobHit = raycastMobs(eye, dir, REACH - 1);
+  mineKey = null;
+  lookTarget = '';
+  if (mobHit && (!blockHit || mobHit.t <= blockHit.t)) {
+    lookTarget = mobHit.mob.def.name;
+    if (attackQueued && attackCd <= 0) {
+      hitMob(mobHit.mob, 5, eye);
+      attackCd = 0.4;
+    }
+    mineProgress = 0;
+  } else if (mouseLeft && blockHit && document.pointerLockElement) {
+    const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
+    lookTarget = BLOCKS[id].name;
+    mineKey = `${blockHit.x},${blockHit.y},${blockHit.z}`;
+    const key = mineKey;
+    const time = (BLOCKS[id].hard || 1) * MINE_BASE * (char.power === 'fastMine' ? 0.25 : 1);
+    if (key !== p.lastMineKey) mineProgress = 0;
+    p.lastMineKey = key;
+    mineProgress += dt / time;
+    if (mineProgress >= 1) {
+      setBlock(blockHit.x, blockHit.y, blockHit.z, 0);
+      rebuildMesh();
+      mineProgress = 0;
+      p.lastMineKey = null;
+    }
+  } else {
+    mineProgress = 0;
+    p.lastMineKey = null;
+  }
+  attackQueued = false;
+
+  // mobs
+  spawnTick(scene, dt, body.pos, light < 0.4);
+  updateMobs(scene, dt, body, {
+    onHurt: n => damage(n),
+    onBoom: (x, y, z) => {
+      explode(x, y, z, 2);
+      rebuildMesh();
+      const d = Math.hypot(body.pos.x - (x + 0.5), body.pos.y - y, body.pos.z - (z + 0.5));
+      if (d < 4) damage(Math.round(12 * (1 - d / 4)));
+    },
+  });
 
   updateHud();
 }
 
 // ---------- HUD ----------
-const $ = id => document.getElementById(id);
 function updateHud() {
   $('hudName').textContent = char.name;
-  $('hudWorld').textContent = WORLDS[char.world].name;
+  $('hudWorld').textContent = WORLDS[char.world].name + ' · ' + BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
   const pw = POWERS[char.power];
   let line = pw.name;
   if (pw.type === 'active') {
@@ -348,21 +306,21 @@ function updateHud() {
     if (char.power === 'flight') line += player.flying ? ' [flying]' : '';
   }
   $('hudPower').textContent = line;
-  $('hudMine').textContent = mineTarget && mineProgress > 0 ? `Mining ${Math.round(mineProgress * 100)}%` : '';
-  $('hudBlock').textContent = `Block: ${BLOCKS[selectedBlock].name}`;
-  document.querySelectorAll('#hotbar span').forEach((el, i) => {
-    el.classList.toggle('sel', i + 1 === selectedBlock);
-  });
+  const full = Math.ceil(player.health / 2);
+  $('hearts').textContent = '♥'.repeat(full) + '♡'.repeat(10 - full);
+  $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
+  $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
+  document.querySelectorAll('#hotbar span').forEach((el, i) => el.classList.toggle('sel', i === selectedSlot));
 }
 
 // ---------- input ----------
 function setupInput() {
   const canvas = $('game');
   canvas.addEventListener('click', () => {
-    if (!document.pointerLockElement) canvas.requestPointerLock();
+    if (!document.pointerLockElement && !player.dead) canvas.requestPointerLock();
   });
   document.addEventListener('pointerlockchange', () => {
-    $('clickHint').style.display = document.pointerLockElement ? 'none' : 'flex';
+    $('clickHint').style.display = document.pointerLockElement || player.dead ? 'none' : 'flex';
   });
   document.addEventListener('mousemove', e => {
     if (!document.pointerLockElement) return;
@@ -371,7 +329,7 @@ function setupInput() {
   });
   document.addEventListener('mousedown', e => {
     if (!document.pointerLockElement) return;
-    if (e.button === 0) mouseLeft = true;
+    if (e.button === 0) { mouseLeft = true; attackQueued = true; }
     if (e.button === 2) placeBlock();
   });
   document.addEventListener('mouseup', e => { if (e.button === 0) mouseLeft = false; });
@@ -379,71 +337,59 @@ function setupInput() {
   document.addEventListener('keydown', e => {
     if (!char || !document.pointerLockElement) return;
     if (!e.repeat && e.code === 'KeyE') activatePower();
-    if (!e.repeat && /^Digit[1-7]$/.test(e.code)) selectedBlock = Number(e.code.slice(5));
+    const m = /^Digit([1-9])$/.exec(e.code);
+    if (m && Number(m[1]) <= HOTBAR.length) selectedSlot = Number(m[1]) - 1;
     keys[e.code] = true;
     if (e.code === 'Space') e.preventDefault();
   });
   document.addEventListener('keyup', e => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseLeft = false; });
-}
-
-function placeBlock() {
-  const hit = raycast(REACH);
-  if (!hit) return;
-  const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
-  if (!inBounds(x, y, z) || isSolid(x, y, z)) return;
-  if (boxOverlapsCell(x, y, z)) return;
-  world[idx(x, y, z)] = selectedBlock;
-  buildMesh();
-}
-
-function boxOverlapsCell(x, y, z) {
-  const p = player.pos;
-  return p.x + PLAYER_HALF > x && p.x - PLAYER_HALF < x + 1 &&
-         p.y + PLAYER_H > y && p.y < y + 1 &&
-         p.z + PLAYER_HALF > z && p.z - PLAYER_HALF < z + 1;
+  $('respawn').addEventListener('click', revive);
 }
 
 // ---------- start ----------
-let started = false;
 function startGame(c) {
   char = c;
   $('select').style.display = 'none';
   $('hud').style.display = 'block';
-  $('clickHint').style.display = 'flex';
+  $('hotbar').style.display = 'flex';
+  $('crosshair').style.display = 'block';
   $('clickHint').querySelector('p').textContent = `Playing as ${c.name}. Click to start.`;
-
-  scene.background = new THREE.Color(WORLDS[c.world].sky);
-  scene.fog = new THREE.Fog(WORLDS[c.world].sky, 40, 90);
+  $('clickHint').style.display = 'flex';
   held.material.color.set(c.color);
 
-  if (!started) {
-    generateWorld();
-    buildMesh();
-    started = true;
+  if (!worldBuilt) {
+    generateWorld(7);
+    rebuildMesh();
+    worldBuilt = true;
   }
-  respawn();
   player.cd = { dash: 0, superJump: 0, blast: 0, tunnel: 0, blink: 0 };
-  $('clickHint').querySelector('p').textContent = `Playing as ${c.name}. Click to start.`;
+  player.health = 20;
+  player.dead = false;
+  clearMobs(scene);
+  respawn();
 }
 
-let held;
 function initThree() {
   const canvas = $('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 200);
+  scene.fog = new THREE.Fog(0x87bfff, 50, 110);
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 220);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 0.6);
-  sun.position.set(1, 2, 1);
+  ambient = new THREE.AmbientLight(0xffffff, 0.7);
+  scene.add(ambient);
+  sun = new THREE.DirectionalLight(0xffffff, 0.6);
   scene.add(sun);
 
-  mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const atlas = makeAtlas();
+  solidMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true });
+  waterMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false });
+  initRender(scene, solidMat, waterMat);
 
   held = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.5), new THREE.MeshLambertMaterial({ color: 0xffffff }));
   held.position.set(0.35, -0.3, -0.5);
@@ -459,17 +405,15 @@ function initThree() {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (char) {
-      update(dt);
-      renderer.render(scene, camera);
-    }
+    if (char && !player.dead) update(dt);
+    if (char) renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 }
 
 // ---------- character select ----------
-function powerLabel(c) { return POWERS[c.power].name; }
+let picked = null;
 
 function renderList() {
   const q = $('search').value.trim().toLowerCase();
@@ -484,10 +428,10 @@ function renderList() {
   for (const c of shown) {
     const el = document.createElement('button');
     el.className = 'card';
-    el.innerHTML = `<i style="background:#${c.color.toString(16).padStart(6, '0')}"></i>
-      <b></b><small></small>`;
+    el.innerHTML = '<i></i><b></b><small></small>';
+    el.querySelector('i').style.background = '#' + c.color.toString(16).padStart(6, '0');
     el.querySelector('b').textContent = c.name;
-    el.querySelector('small').textContent = `${c.group} · ${WORLDS[c.world].name} · ${powerLabel(c)}`;
+    el.querySelector('small').textContent = `${c.group} · ${WORLDS[c.world].name} · ${POWERS[c.power].name}`;
     el.addEventListener('click', () => showDetail(c));
     list.appendChild(el);
   }
@@ -499,7 +443,6 @@ function renderList() {
   }
 }
 
-let picked = null;
 function showDetail(c) {
   picked = c;
   const pw = POWERS[c.power];
@@ -527,10 +470,9 @@ function setupSelect() {
   });
 
   const hot = $('hotbar');
-  BLOCKS.forEach((b, i) => {
-    if (!b) return;
+  HOTBAR.forEach((id, i) => {
     const s = document.createElement('span');
-    s.textContent = `${i} ${b.name}`;
+    s.textContent = `${i + 1} ${BLOCKS[id].name}`;
     hot.appendChild(s);
   });
   renderList();

@@ -1,0 +1,255 @@
+import * as THREE from 'three';
+import { getBlock, moveBody, surfaceY, W, D, SEA } from './world.js';
+import { B } from './blocks.js';
+
+// Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
+function humanoid(skin, shirt, pants, arm = skin) {
+  return [
+    [0.5, 0.5, 0.5, 0, 1.7, 0, skin],
+    [0.5, 0.75, 0.25, 0, 1.125, 0, shirt],
+    [0.2, 0.75, 0.2, -0.35, 1.125, 0, arm],
+    [0.2, 0.75, 0.2, 0.35, 1.125, 0, arm],
+    [0.22, 0.75, 0.22, -0.13, 0.375, 0, pants],
+    [0.22, 0.75, 0.22, 0.13, 0.375, 0, pants],
+  ];
+}
+
+export const MOBS = {
+  // Ordinary monsters
+  zombie:    { name: 'Zombie',    w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.3, jump: true, parts: humanoid(0x5b8f3a, 0x2f7fa8, 0x3b3f8a) },
+  skeleton:  { name: 'Skeleton',  w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.5, jump: true, parts: humanoid(0xd9d9d9, 0xd0d0d0, 0xc8c8c8, 0xd9d9d9) },
+  spider:    { name: 'Spider',    w: 1.2, h: 0.9,  hp: 16, dmg: 2, speed: 3.2, jump: true, parts: [
+    [0.6, 0.5, 0.6, 0, 0.5, 0.6, 0x2b2b2b], [0.9, 0.6, 0.8, 0, 0.45, -0.3, 0x2b2b2b],
+    [1.6, 0.08, 0.08, 0, 0.3, 0, 0x1a1a1a], [0.08, 0.08, 1.4, -0.4, 0.3, 0, 0x1a1a1a]] },
+  creeper:   { name: 'Creeper',   w: 0.6, h: 1.7,  hp: 20, dmg: 0, speed: 2.2, jump: true, creeper: true, parts: [
+    [0.6, 1.2, 0.4, 0, 0.9, 0, 0x4caf50], [0.6, 0.6, 0.6, 0, 1.5, 0, 0x5fc962],
+    [0.3, 0.4, 0.3, -0.15, 0.2, 0.15, 0x2f7a32], [0.3, 0.4, 0.3, 0.15, 0.2, 0.15, 0x2f7a32],
+    [0.3, 0.4, 0.3, -0.15, 0.2, -0.15, 0x2f7a32], [0.3, 0.4, 0.3, 0.15, 0.2, -0.15, 0x2f7a32]] },
+  slime:     { name: 'Slime',     w: 1.0, h: 1.0,  hp: 10, dmg: 2, speed: 2.0, jump: true, parts: [
+    [1, 1, 1, 0, 0.5, 0, 0x7ed957]] },
+  enderman:  { name: 'Enderman',  w: 0.6, h: 2.9,  hp: 40, dmg: 7, speed: 4.5, jump: true, parts: [
+    [0.5, 0.5, 0.5, 0, 2.6, 0, 0x111111], [0.5, 0.9, 0.25, 0, 1.85, 0, 0x151515],
+    [0.15, 1.4, 0.15, -0.35, 1.7, 0, 0x111111], [0.15, 1.4, 0.15, 0.35, 1.7, 0, 0x111111],
+    [0.2, 1.3, 0.2, -0.12, 0.65, 0, 0x111111], [0.2, 1.3, 0.2, 0.12, 0.65, 0, 0x111111],
+    [0.08, 0.08, 0.08, 0.1, 2.65, 0.26, 0xc35cff]] },
+
+  // Mythic monsters
+  dragon:    { name: 'Dragon',    w: 3, h: 2.2, hp: 80, dmg: 6, speed: 5, fly: true, parts: [
+    [2.4, 1.2, 1.2, 0, 1.1, 0, 0xb3261e], [0.8, 0.7, 0.7, 0, 1.4, 1.3, 0xc9372c],
+    [3, 0.1, 1.4, -1.7, 1.5, 0, 0x8b1a14], [3, 0.1, 1.4, 1.7, 1.5, 0, 0x8b1a14],
+    [1.2, 0.3, 0.3, 0, 1, -1.5, 0xb3261e]] },
+  griffin:   { name: 'Griffin',   w: 2, h: 1.6, hp: 50, dmg: 5, speed: 6, fly: true, parts: [
+    [1.4, 0.8, 0.8, 0, 1.0, 0, 0xb88a3b], [0.6, 0.6, 0.6, 0, 1.4, 0.6, 0xefe6d0],
+    [2.6, 0.1, 1, -1.5, 1.3, 0, 0xf2d26b], [2.6, 0.1, 1, 1.5, 1.3, 0, 0xf2d26b],
+    [0.6, 0.2, 0.4, 0, 0.9, -0.8, 0x8a6a2b]] },
+  phoenix:   { name: 'Phoenix',   w: 1.5, h: 1.5, hp: 40, dmg: 4, speed: 6, fly: true, parts: [
+    [0.8, 0.7, 0.7, 0, 1.0, 0, 0xff7a1a], [2.4, 0.1, 0.8, -1.2, 1.2, 0, 0xffc040],
+    [2.4, 0.1, 0.8, 1.2, 1.2, 0, 0xffc040], [0.4, 0.8, 0.2, 0, 0.9, -0.6, 0xd63a00]] },
+  hydra:     { name: 'Hydra',     w: 2.6, h: 2.4, hp: 90, dmg: 8, speed: 2.2, jump: true, parts: [
+    [2.2, 1.2, 1.6, 0, 0.9, 0, 0x2e6b2e], [0.6, 0.6, 0.6, -0.7, 2, 0.5, 0x3f8f3f],
+    [0.6, 0.6, 0.6, 0, 2.2, 0.6, 0x3f8f3f], [0.6, 0.6, 0.6, 0.7, 2, 0.5, 0x3f8f3f]] },
+  kraken:    { name: 'Kraken',    w: 2, h: 1, hp: 60, dmg: 6, speed: 3, water: true, parts: [
+    [1.6, 0.9, 1.6, 0, 0.5, 0, 0x6a2a8a], [0.2, 0.2, 1.2, -0.8, 0.2, -0.8, 0x4b1f63],
+    [0.2, 0.2, 1.2, 0.8, 0.2, -0.8, 0x4b1f63], [0.2, 0.2, 1.2, -0.8, 0.2, 0.8, 0x4b1f63],
+    [0.2, 0.2, 1.2, 0.8, 0.2, 0.8, 0x4b1f63]] },
+  basilisk:  { name: 'Basilisk',  w: 1.4, h: 1, hp: 40, dmg: 5, speed: 3.5, jump: true, parts: [
+    [1.4, 0.8, 2.2, 0, 0.5, 0, 0x9aa83a], [0.9, 0.6, 0.8, 0, 0.7, 1.3, 0x7d8a2a],
+    [0.4, 0.3, 1.2, 0, 0.25, -1.6, 0x7d8a2a]] },
+  wendigo:   { name: 'Wendigo',   w: 0.9, h: 2.8, hp: 70, dmg: 9, speed: 4.2, jump: true, parts: humanoid(0x7a6a58, 0x5b4a3a, 0x4a3a2a) },
+};
+const MOB_KEYS = Object.keys(MOBS);
+const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
+const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
+const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
+const BIG_GROUND = ['hydra', 'basilisk', 'wendigo'];
+
+function buildModel(def) {
+  const group = new THREE.Group();
+  const mats = [];
+  for (const [w, h, d, x, y, z, c] of def.parts) {
+    const mat = new THREE.MeshLambertMaterial({ color: c });
+    mats.push(mat);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+  }
+  group.userData.mats = mats;
+  return group;
+}
+
+const mobs = [];
+let spawnTimer = 0;
+const rnd = Math.random;
+
+export function clearMobs(scene) {
+  for (const m of mobs) scene.remove(m.group);
+  mobs.length = 0;
+}
+
+export function mobCount() { return mobs.length; }
+
+function spawnOne(scene, playerPos) {
+  const roll = rnd();
+  let key;
+  if (roll < 0.1) key = FLYING[Math.floor(rnd() * FLYING.length)];
+  else if (roll < 0.17) key = WATERY[Math.floor(rnd() * WATERY.length)];
+  else if (roll < 0.22) key = BIG_GROUND[Math.floor(rnd() * BIG_GROUND.length)];
+  else key = GROUND[Math.floor(rnd() * GROUND.length)];
+  const def = MOBS[key];
+
+  const angle = rnd() * Math.PI * 2;
+  const dist = 24 + rnd() * 16;
+  const x = Math.floor(playerPos.x + Math.cos(angle) * dist);
+  const z = Math.floor(playerPos.z + Math.sin(angle) * dist);
+  if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1) return;
+
+  const pos = new THREE.Vector3();
+  if (def.water) {
+    if (getBlock(x, SEA, z) !== B.WATER) return;
+    pos.set(x + 0.5, SEA - 2, z + 0.5);
+  } else if (def.fly) {
+    pos.set(x + 0.5, surfaceY(x, z) + 7 + rnd() * 4, z + 0.5);
+  } else {
+    const sy = surfaceY(x, z);
+    if (sy <= SEA) return; // no land mobs underwater
+    pos.set(x + 0.5, sy + 1, z + 0.5);
+  }
+
+  const group = buildModel(def);
+  group.position.copy(pos);
+  scene.add(group);
+  mobs.push({
+    key, def, group, pos, vel: new THREE.Vector3(), half: def.w / 2, height: def.h,
+    onGround: false, bumpX: false, bumpZ: false,
+    hp: def.hp, atkCd: 0, fuse: 0, wanderT: 0, wanderDir: new THREE.Vector2(), hurt: 0,
+  });
+}
+
+// Keep a number of mobs around the player, more at night.
+export function spawnTick(scene, dt, playerPos, night) {
+  spawnTimer -= dt;
+  if (spawnTimer > 0) return;
+  spawnTimer = 1.2;
+  const cap = night ? 40 : 18;
+  if (mobs.length < cap) spawnOne(scene, playerPos);
+}
+
+// Moves and attacks. onHurt(amount) damages the player. onBoom(x,y,z) handles creeper blasts.
+export function updateMobs(scene, dt, player, callbacks) {
+  for (let i = mobs.length - 1; i >= 0; i--) {
+    const m = mobs[i];
+    const def = m.def;
+    const dx = player.pos.x - m.pos.x, dz = player.pos.z - m.pos.z, dy = player.pos.y - m.pos.y;
+    const hd = Math.hypot(dx, dz);
+    const dist = Math.hypot(hd, dy);
+    if (dist > 70 || m.hp <= 0) { scene.remove(m.group); mobs.splice(i, 1); continue; }
+
+    const chase = dist < 22;
+    m.atkCd = Math.max(0, m.atkCd - dt);
+    m.hurt = Math.max(0, m.hurt - dt);
+
+    if (def.fly) {
+      if (chase) {
+        const tx = player.pos.x, ty = player.pos.y + 1.5, tz = player.pos.z;
+        const ddx = tx - m.pos.x, ddy = ty - m.pos.y, ddz = tz - m.pos.z;
+        const l = Math.hypot(ddx, ddy, ddz) || 1;
+        m.vel.set(ddx / l * def.speed, ddy / l * def.speed, ddz / l * def.speed);
+      } else {
+        m.vel.set(Math.sin(m.pos.x * 0.1) * 1.5, Math.sin(m.pos.z * 0.1) * 0.5, Math.cos(m.pos.z * 0.1) * 1.5);
+      }
+      m.pos.add(m.vel.clone().multiplyScalar(dt));
+    } else if (def.water) {
+      if (chase) {
+        const l = hd || 1;
+        m.vel.set(dx / l * def.speed, dy * 0.5, dz / l * def.speed);
+      } else {
+        m.vel.set(0, 0, 0);
+      }
+      const next = m.pos.clone().add(m.vel.clone().multiplyScalar(dt));
+      if (getBlock(Math.floor(next.x), Math.floor(next.y), Math.floor(next.z)) === B.WATER) m.pos.copy(next);
+    } else {
+      if (chase) {
+        const l = hd || 1;
+        m.wanderDir.set(dx / l, dz / l);
+        if (def.creeper && hd < 2.5) m.wanderDir.set(0, 0);
+      } else {
+        m.wanderT -= dt;
+        if (m.wanderT <= 0) {
+          m.wanderT = 1 + rnd() * 3;
+          const a = rnd() * Math.PI * 2;
+          m.wanderDir.set(rnd() < 0.3 ? 0 : Math.cos(a), rnd() < 0.3 ? 0 : Math.sin(a));
+        }
+      }
+      m.vel.x = m.wanderDir.x * def.speed;
+      m.vel.z = m.wanderDir.y * def.speed;
+      m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
+      moveBody(m, dt);
+      if (m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;
+      if (m.onGround && m.vel.y < 0) m.vel.y = 0;
+    }
+
+    // Creeper fuse
+    if (def.creeper) {
+      if (chase && hd < 2.5) m.fuse += dt; else m.fuse = Math.max(0, m.fuse - dt);
+      m.group.scale.setScalar(1 + Math.sin(m.fuse * 30) * 0.05 * (m.fuse > 0 ? 1 : 0));
+      if (m.fuse > 1.5) {
+        const bx = Math.floor(m.pos.x), by = Math.floor(m.pos.y), bz = Math.floor(m.pos.z);
+        scene.remove(m.group); mobs.splice(i, 1);
+        callbacks.onBoom(bx, by, bz, dist);
+        continue;
+      }
+    } else if (chase && m.atkCd <= 0 && hd < def.w / 2 + 0.5 && Math.abs(dy) < def.h + 1) {
+      m.atkCd = 1;
+      callbacks.onHurt(def.dmg);
+    }
+
+    // face movement direction and sync
+    if (hd > 0.01) m.group.rotation.y = Math.atan2(dx, dz);
+    m.group.position.copy(m.pos);
+    const flash = m.hurt > 0 ? 0xff3333 : 0x000000;
+    for (const mat of m.group.userData.mats) mat.emissive.setHex(flash);
+  }
+}
+
+// Ray vs mob box. Returns nearest hit {mob, t} within maxD, or null.
+export function raycastMobs(o, d, maxD) {
+  let best = null;
+  for (const m of mobs) {
+    const min = [m.pos.x - m.half, m.pos.y, m.pos.z - m.half];
+    const max = [m.pos.x + m.half, m.pos.y + m.height, m.pos.z + m.half];
+    const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z];
+    let t0 = 0, t1 = maxD;
+    let ok = true;
+    for (let k = 0; k < 3; k++) {
+      if (Math.abs(da[k]) < 1e-9) {
+        if (oa[k] < min[k] || oa[k] > max[k]) { ok = false; break; }
+      } else {
+        let a = (min[k] - oa[k]) / da[k], b = (max[k] - oa[k]) / da[k];
+        if (a > b) [a, b] = [b, a];
+        t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+        if (t0 > t1) { ok = false; break; }
+      }
+    }
+    if (ok && (!best || t0 < best.t)) best = { mob: m, t: t0 };
+  }
+  return best;
+}
+
+export function hitMob(mob, dmg, from) {
+  mob.hp -= dmg;
+  mob.hurt = 0.25;
+  const dx = mob.pos.x - from.x, dz = mob.pos.z - from.z;
+  const l = Math.hypot(dx, dz) || 1;
+  if (!mob.def.fly) {
+    mob.vel.x += dx / l * 6;
+    mob.vel.z += dz / l * 6;
+    mob.vel.y = 5;
+  }
+}
+
+export function blastMobs(cx, cy, cz, radius, dmg) {
+  for (const m of mobs) {
+    const d = Math.hypot(m.pos.x - cx, m.pos.y - cy, m.pos.z - cz);
+    if (d < radius) hitMob(m, dmg, { x: cx, z: cz });
+  }
+}

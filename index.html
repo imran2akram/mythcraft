@@ -50,6 +50,14 @@
     background: rgba(0,0,0,.45); text-align: center; padding: 16px; }
   #clickHint p { background: var(--panel); padding: 16px 20px; border-radius: 10px; margin: 0; max-width: 90vw; }
 
+  #hurt { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0;
+    background: radial-gradient(transparent 40%, #c00); }
+  #hearts { color: #ff4d6d; letter-spacing: 1px; margin-top: 4px; }
+  #dead { display: none; position: fixed; inset: 0; z-index: 40; background: rgba(60,0,0,.7);
+    align-items: center; justify-content: center; text-align: center; }
+  #dead > div { background: var(--panel); padding: 24px; border-radius: 12px; }
+  #dead h2 { margin: 0 0 12px; }
+
   @media (max-width: 760px) {
     .layout { grid-template-columns: 1fr; }
     .detail { position: static; }
@@ -85,26 +93,23 @@
 </div>
 
 <canvas id="game"></canvas>
+<div id="hurt"></div>
 <div id="crosshair"></div>
 <div id="hud">
   <div class="name" id="hudName"></div>
   <div id="hudWorld"></div>
   <div id="hudPower"></div>
   <div id="hudMine"></div>
-  <div id="hudBlock"></div>
+  <div id="hearts"></div>
 </div>
 <div id="hotbar"></div>
-<div id="clickHint"><p>Click to start. WASD move, mouse look, Space jump, Shift sneak, hold left click to mine, right click to place, 1-7 pick block, E use power, Esc to pause.</p></div>
-
-<script>
-  // Show crosshair and HUD only once a game has started.
-  const obs = new MutationObserver(() => {
-    const on = document.getElementById('hud').style.display === 'block';
-    document.getElementById('crosshair').style.display = on ? 'block' : 'none';
-    document.getElementById('hotbar').style.display = on ? 'flex' : 'none';
-  });
-  obs.observe(document.getElementById('hud'), { attributes: true, attributeFilter: ['style'] });
-</script>
+<div id="clickHint"><p>Click to start. WASD move, mouse look, Space jump, Shift sneak, hold left click to mine or hit monsters, right click to place, 1-9 pick block, E use power, Esc to pause.</p></div>
+<div id="dead">
+  <div>
+    <h2>You were defeated</h2>
+    <p><button id="respawn">Respawn</button></p>
+  </div>
+</div>
 <script type="module" src="game.js"></script>
 </body>
 </html>
