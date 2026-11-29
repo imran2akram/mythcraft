@@ -16,6 +16,20 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
+## Manhunt and levels 🏃⭐
+
+- **Multiplayer Manhunt:** choose Player or Hunter. Hunters chase players (a tracker shows the nearest
+  one); players survive their goal (1, 3, 10 or 100 days) and can fight back. Players on the same
+  side can't hurt each other.
+- **Robot Hunter:** if nobody is a Hunter, a robot chases the players. Turn it on in Create New World
+  to play Manhunt on your own. It comes back 30 seconds after being beaten.
+- **Super Hunter:** a human Hunter facing more than 5 players hits twice as hard, runs faster, takes
+  half damage and has all their creature's powers.
+- **Player list:** hold Tab (or tap List) to see everyone, their side and their hearts.
+- **Levels:** the green bar above the hotbar. Experience comes from defeating monsters, mining ores,
+  finishing Trials and surviving Manhunt days. There is no top level. `/xp add <n>` (cheats) adds points
+  or levels.
+
 ## Title screen 🎮
 
 - **Singleplayer:** Select World lists your saved worlds (Play, Delete). Create New World has a

@@ -22,6 +22,7 @@ export const HELP = [
   '/heal   /clear   /locate   /seed',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
+  '/xp add <points>   (or /xp add <n> levels)',
 ];
 
 // Run one command. `ctx` gives access to the game. Returns lines to show in the chat.
@@ -91,6 +92,14 @@ export function runCommand(text, ctx) {
       if (!name) return ['Usage: /difficulty peaceful|easy|normal|hard'];
       ctx.setDifficulty(name);
       return [`The difficulty is now ${name}`];
+    }
+    case 'xp':
+    case 'experience': {
+      const n = Math.floor(Number(parts[1]));
+      if ((parts[0] || '').toLowerCase() !== 'add' || !(n > 0)) return ['Usage: /xp add <points>  or  /xp add <n> levels'];
+      const levels = (parts[2] || '').toLowerCase().startsWith('level');
+      ctx.addXp(Math.min(n, 100000), levels);
+      return [levels ? `Gave ${n} levels` : `Gave ${n} experience points`];
     }
     case 'unlock': {
       const p = parts[0] || '';
