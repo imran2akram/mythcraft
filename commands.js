@@ -13,7 +13,7 @@ for (const id of Object.values(I)) ID_OF[slug(itemName(id))] = id;
 ID_OF.redstone = I.REDSTONE;
 
 export const HELP = [
-  '/powers   (your powers and the ones still locked; works with cheats off)',
+  '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
   '/gamemode survival|creative',
   '/give <item> [count]   e.g. /give diamond 64',
   '/time set day|noon|night|midnight',

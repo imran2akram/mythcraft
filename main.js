@@ -1238,7 +1238,8 @@ function setupInput() {
   $('chatInput').addEventListener('keydown', e => {
     e.stopPropagation();
     if (e.key === 'Enter') {
-      const text = e.target.value.trim();
+      // "command powers" works the same as "/powers"
+      const text = e.target.value.trim().replace(/^command\s+/i, '/');
       if (text && !text.startsWith('/')) MP.sendChat(text);
       if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
       chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
