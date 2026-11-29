@@ -105,7 +105,7 @@ Progress is saved in this browser only. "Wipe progress" in the menu starts over.
 
 ## Controls 🕹️
 
-Press **How to Play** on the title or pause screen (or **H** in the game) for the full list.
+Press **How to Play** on the title or pause screen (or **H** in the game) for the full list. A small controls box also shows on the left while you play on a computer; **C** hides or shows it.
 
 - WASD or arrow keys move (double-tap W or hold Ctrl to sprint; Run button on phones), mouse look, Space jump (or fly up), Shift sneak (or fly down)
 - Hold left click to mine. Click a monster to hit it.

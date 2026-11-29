@@ -222,6 +222,13 @@
   .player-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 3px 6px; background: rgba(255,255,255,.08); margin-top: 2px; }
   .player-row .hp { color: #ff4d4d; letter-spacing: 1px; }
   #hudGoal { color: #ffd27a; }
+  /* controls box, on the left while playing (C hides it) */
+  #controlsBox { position: fixed; left: calc(12px + env(safe-area-inset-left, 0px)); top: 130px; z-index: 10; pointer-events: none;
+    background: rgba(0,0,0,.45); padding: 10px 12px; font-size: 9px; line-height: 2; text-shadow: 1px 1px #000; }
+  #controlsBox b { color: #9fe68a; font-weight: normal; }
+  .cb-title { color: #ffff55; font-size: 10px; margin-bottom: 4px; }
+  .cb-title span { color: #aaa; font-size: 8px; }
+  body.is-touch #controlsBox, body.hud-hidden #controlsBox { display: none !important; }
   /* pinned quests, in the corner while you play */
   #questList { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
     z-index: 10; pointer-events: none; width: min(260px, 40vw); background: rgba(0,0,0,.45); padding: 8px 10px;
@@ -413,6 +420,20 @@
 <div id="xpbar" hidden><div id="xpLevel"></div><div id="xpTrack"><div id="xpFill"></div></div></div>
 <div id="bubbles" hidden></div>
 <div id="hotbar"></div>
+<div id="controlsBox" hidden>
+  <div class="cb-title">Controls <span>(C hides this)</span></div>
+  <div><b>WASD / arrows</b> walk</div>
+  <div><b>Double-tap W / Ctrl</b> sprint</div>
+  <div><b>Space</b> jump · <b>Shift</b> sneak</div>
+  <div><b>Hold left click</b> mine / hit</div>
+  <div><b>Right click</b> place / use</div>
+  <div><b>1-9</b> pick a slot</div>
+  <div><b>E / Q</b> your powers</div>
+  <div><b>I</b> inventory and crafting</div>
+  <div><b>V</b> camera · <b>T</b> chat</div>
+  <div><b>Tab</b> players · <b>H</b> help</div>
+  <div><b>Esc</b> pause</div>
+</div>
 <div id="questList" hidden><div class="ql-title">Quests</div><div id="questRows"></div></div>
 <div id="playerList" hidden>
   <div class="pl-title" id="playerCount"></div>
@@ -482,6 +503,7 @@
           <tr><td>V</td><td>See your character</td></tr>
           <tr><td>T or /</td><td>Chat and commands</td></tr>
           <tr><td>H</td><td>This help</td></tr>
+          <tr><td>C</td><td>Show or hide the controls box</td></tr>
           <tr><td>Hold Tab</td><td>Player list</td></tr>
           <tr><td>F1 / F3</td><td>Hide HUD / debug screen</td></tr>
           <tr><td>Esc</td><td>Pause</td></tr>

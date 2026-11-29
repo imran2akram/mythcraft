@@ -1105,6 +1105,7 @@ function updateHud() {
   if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
   $('debugInfo').textContent = info.join('\n');
   $('hudGoal').textContent = manhuntLine();
+  $('controlsBox').hidden = !settings.showControls;
   renderQuests();
   const lv = levelInfo(player.xp);
   $('xpbar').hidden = gamemode === 'creative';
@@ -1165,6 +1166,7 @@ function setupInput() {
     if (screen && e.code === 'Escape') { closeScreen(); return; }
     if (screen || !active()) return;
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
+    if (!e.repeat && e.code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
     if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
@@ -1534,6 +1536,7 @@ function quitToTitle() {
   listOpen = false;
   $('playerList').hidden = true;
   $('questList').hidden = true;
+  $('controlsBox').hidden = true;
   $('hudGoal').textContent = '';
   showMenu('titleScreen');
 }
