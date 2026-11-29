@@ -175,6 +175,12 @@ function placeTrialChambers(seed, minH) {
     const z = 6 + Math.floor(hash2(k, 13, seed + 22) * (D - 12));
     const h = heightMap[x + z * W];
     if (h < minH || h > H - 6) continue;
+    // only on flat ground, so the floor is never a pit you can't climb out of
+    let flat = true;
+    for (let dx = -3; dx <= 3 && flat; dx++) for (let dz = -3; dz <= 3; dz++) {
+      if (Math.abs(heightMap[(x + dx) + (z + dz) * W] - h) > 1) { flat = false; break; }
+    }
+    if (!flat) continue;
     for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
       data[idx(x + dx, h, z + dz)] = B.COBBLE;
       for (let dy = 1; dy <= 4; dy++) data[idx(x + dx, h + dy, z + dz)] = 0;

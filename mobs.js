@@ -119,6 +119,8 @@ function makeMob(scene, key, pos, opts = {}) {
     baseScale: scale, ally: !!opts.ally, life: opts.ally ? ALLY_LIFE : 0,
     slowT: 0, slowMul: 1, fearT: 0,
     trial: !!opts.trial, boss: !!def.boss, maxHp: opts.hp || def.hp, breakT: 3,
+    knockT: 0, kx: 0, kz: 0,              // knockback after being hit
+    playerHit: 0,                         // seconds since the player (or their powers) last hit it
   };
   mobs.push(m);
   return m;
@@ -159,9 +161,9 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   spawnTimer -= dt;
   if (spawnTimer > 0) return;
   spawnTimer = 1.2;
-  if (opts.peaceful) return;
+  if (opts.peaceful || !night) return;     // like Minecraft: monsters only spawn at night
   const hostiles = mobs.filter(m => !m.ally).length;
-  const cap = (night ? 40 : 18) * (opts.capMul || 1);
+  const cap = 40 * (opts.capMul || 1);
   if (hostiles < cap) spawnOne(scene, playerPos, { scale: opts.scale });
 }
 
@@ -240,13 +242,14 @@ export function pushMobs(pos, r, force) {
   for (const m of hostilesWithin(pos, r)) {
     const dx = m.pos.x - pos.x, dz = m.pos.z - pos.z;
     const l = Math.hypot(dx, dz) || 1;
-    m.vel.x += dx / l * force;
-    m.vel.z += dz / l * force;
-    m.vel.y = Math.max(m.vel.y, 4);
+    m.kx = dx / l * force;
+    m.kz = dz / l * force;
+    m.knockT = 0.5;
+    if (!m.def.fly && !m.def.water) m.vel.y = Math.max(m.vel.y, 4);
   }
 }
 
-// Moves and attacks. `callbacks`: onHurt(amount), onBoom(x, y, z).
+// Moves and attacks. `callbacks`: onHurt(amount, fromPos), onBoom(x, y, z), onBreak(x, y, z).
 // `opts`: { invisible, dmgMul }.
 export function updateMobs(scene, dt, player, callbacks, opts = {}) {
   for (let i = mobs.length - 1; i >= 0; i--) {
@@ -255,6 +258,10 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     m.atkCd = Math.max(0, m.atkCd - dt);
     m.hurt = Math.max(0, m.hurt - dt);
     m.slowT = Math.max(0, m.slowT - dt);
+    m.knockT = Math.max(0, m.knockT - dt);
+    m.playerHit = Math.max(0, m.playerHit - dt);
+    // zombies and skeletons burn in daylight, like in Minecraft
+    if (opts.day && (m.key === 'zombie' || m.key === 'skeleton') && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; }
     m.fearT = Math.max(0, m.fearT - dt);
     const speedMul = m.slowT > 0 ? m.slowMul : 1;
 
@@ -292,7 +299,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const dist = Math.hypot(hd, dy);
     const stays = m.trial || m.boss;            // trial monsters and bosses never wander off
     if ((dist > 70 && !stays) || m.hp <= 0) {
-      if (m.hp <= 0 && onKill) onKill(m.key);
+      if (m.hp <= 0 && onKill && m.playerHit > 0) onKill(m.key);   // burning up in the sun doesn't count
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
     // invisible players are only noticed up close
@@ -313,6 +320,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       } else {
         m.vel.set(Math.sin(m.pos.x * 0.1) * 1.5, Math.sin(m.pos.z * 0.1) * 0.5, Math.cos(m.pos.z * 0.1) * 1.5);
       }
+      if (m.knockT > 0) { m.vel.x = m.kx; m.vel.z = m.kz; }
       m.pos.add(m.vel.clone().multiplyScalar(dt));
     } else if (def.water) {
       if (chase) {
@@ -337,11 +345,15 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
           m.wanderDir.set(!scared && rnd() < 0.3 ? 0 : Math.cos(a), !scared && rnd() < 0.3 ? 0 : Math.sin(a));
         }
       }
-      m.vel.x = m.wanderDir.x * def.speed * speedMul;
-      m.vel.z = m.wanderDir.y * def.speed * speedMul;
+      if (m.knockT > 0) {                     // being knocked back: no walking until it ends
+        m.vel.x = m.kx; m.vel.z = m.kz;
+      } else {
+        m.vel.x = m.wanderDir.x * def.speed * speedMul;
+        m.vel.z = m.wanderDir.y * def.speed * speedMul;
+      }
       m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
       moveBody(m, dt);
-      if (m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;
+      if (m.knockT <= 0 && m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;
       if (m.onGround && m.vel.y < 0) m.vel.y = 0;
     }
 
@@ -357,7 +369,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       }
     } else if (chase && m.atkCd <= 0 && hd < def.w / 2 + 0.5 && Math.abs(dy) < def.h + 1) {
       m.atkCd = 1;
-      callbacks.onHurt(def.dmg * (opts.dmgMul || 1));
+      callbacks.onHurt(def.dmg * (opts.dmgMul || 1), m.pos);
     }
 
     // face movement direction and sync
@@ -393,16 +405,18 @@ export function raycastMobs(o, d, maxD) {
   return best;
 }
 
+// Damage a monster and knock it back, away from `from`. Big monsters are pushed less.
 export function hitMob(mob, dmg, from) {
   mob.hp -= dmg;
   mob.hurt = 0.25;
+  mob.playerHit = 5;
   const dx = mob.pos.x - from.x, dz = mob.pos.z - from.z;
   const l = Math.hypot(dx, dz) || 1;
-  if (!mob.def.fly) {
-    mob.vel.x += dx / l * 6;
-    mob.vel.z += dz / l * 6;
-    mob.vel.y = 5;
-  }
+  const push = mob.boss ? 3 : mob.def.w > 1.5 ? 6 : 9;
+  mob.kx = dx / l * push;
+  mob.kz = dz / l * push;
+  mob.knockT = 0.3;
+  if (!mob.def.fly && !mob.def.water) mob.vel.y = 5;
 }
 
 export function blastMobs(cx, cy, cz, radius, dmg) {

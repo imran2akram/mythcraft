@@ -16,7 +16,18 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-## Menu 🎮
+## Title screen 🎮
+
+- **Singleplayer:** Select World lists your saved worlds (Play, Delete). Create New World has a
+  Game tab (World Name, Game Mode: Survival, Hardcore or Creative, Difficulty, Allow Cheats), a World
+  tab (World Type: Default, Superflat, Amplified or Large Biomes, Seed, Generate Structures,
+  Bonus Chest) and a Character tab. Worlds save in this browser, every minute and on Save and Quit.
+- **Multiplayer:** type a world name. Everyone who types the same name plays in the same world: you
+  see each other, share block changes and chat. Friends need the game shared with them. A
+  multiplayer world lasts while people are in it; monsters are not shared.
+- **Mods:** a mod list with details; switch each one on or off.
+
+## Menu (older notes) 🎮
 
 - **Character:** the normal Minecraft Player (no powers) or one of 22 creatures. Each creature comes
   with two powers that suit it. You don't pick the powers; the creature does.
@@ -158,7 +169,8 @@ Like Minecraft's achievements, nothing done in Creative Mode counts towards the 
 - Water, sand beaches, caves, coal, iron, diamond and redstone ore
 - Trees and cacti, with different shapes per biome
 - Painted block textures (original, not copied from Minecraft), and a day and night cycle
-- Health: 10 hearts. Monsters and falls hurt you, and your health slowly comes back.
+- Health: 10 hearts. Monsters and falls hurt you, and your health slowly comes back. Monsters hit half as hard as before, and hitting anything knocks it back (monsters knock you back too).
+- Monsters only spawn at night. Zombies and skeletons burn in daylight.
 - Breath: underwater, 10 bubbles show how much air is left (about 15 seconds). When they run out you lose a heart every second until you come up. Creative mode doesn't drown.
 - Monsters: Zombie, Skeleton, Spider, Creeper, Slime, Enderman. Mythic: Dragon, Griffin, Phoenix,
   Hydra, Kraken (lives in the sea), Basilisk, Wendigo.

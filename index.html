@@ -298,7 +298,27 @@
     </div>
   </div>
 
-  <!-- Multiplayer and Realms -->
+  <!-- Multiplayer: everyone who types the same world name plays together -->
+  <div class="box" id="mpScreen" hidden>
+    <h2>Multiplayer</h2>
+    <div class="panel">
+      <label for="mpWorld">World name</label>
+      <input id="mpWorld" maxlength="32" placeholder="e.g. dragon-island" autocomplete="off">
+      <div class="note" style="margin-top:6px">Everyone who types the same world name joins the same world.</div>
+      <label for="mpName" style="margin-top:12px">Your name</label>
+      <input id="mpName" maxlength="16" placeholder="Shown above your head" autocomplete="off">
+      <label for="mpCharacter" style="margin-top:12px">Character</label>
+      <select id="mpCharacter"></select>
+      <div class="note" style="margin-top:10px">Friends need this game shared with them (Share menu, at least "can interact") to see you and build with you. A multiplayer world lasts while people are in it.</div>
+      <div class="note" id="mpStatus" style="margin-top:8px; color:#ffff55"></div>
+    </div>
+    <div class="pair">
+      <button id="mpJoin" type="button">Join World</button>
+      <button id="mpBack" type="button">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Realms -->
   <div class="box" id="infoScreen" hidden>
     <h2 id="infoTitle"></h2>
     <div class="panel note" id="infoText"></div>

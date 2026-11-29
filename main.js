@@ -6,6 +6,7 @@ import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from 
 import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
+import * as MP from './mp.js';
 import { MODS, MOD_AUTHOR, MOD_VERSION, loadMods, saveMods, combineMods } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld } from './saves.js';
 import { buildPlayer } from './playermodel.js';
@@ -53,7 +54,8 @@ let screen = null;                   // null, or 'hand' / 'crafting' / 'cartogra
 let craft = [];                      // crafting grid cells: null or {id, count}
 let cursorItem = null;
 let view3 = false;                   // third-person view (V key)
-let redTimer = 0;                    // redstone checks twice a second
+let redTimer = 0;
+let redstoneDirty = true;            // look for redstone blocks again only after a block changes                    // redstone checks twice a second
 const inv = new Array(36).fill(null);  // slots 0-8 are the hotbar, 9-35 the rest
 let unlocked = loadUnlocked();       // powers unlocked by challenges
 let stats = loadStats();             // lifetime counters for the challenges
@@ -73,6 +75,8 @@ let wasNight = null, nightAlive = false;  // for "Survive a whole night"
 let bobT = 0;
 let fps = 0, fpsT = 0, fpsN = 0;
 const DIFFICULTY_DMG = { Peaceful: 0, Easy: 0.5, Normal: 1, Hard: 1.5 };
+const MONSTER_HIT = 0.5;              // monsters hit half as hard as their listed damage
+let meshDirty = false;               // a block changed somewhere else (multiplayer): rebuild once this frame
 
 // Phones and tablets: no mouse lock, so the game runs while `touchPlaying` is true.
 const TOUCH = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
@@ -104,6 +108,7 @@ const player = {
   health: 20, invuln: 0, sinceHurt: 99, hurtFlash: 0,
   fallPeak: 0, wasOnGround: true, dead: false, lastMineKey: null,
   walked: 0, lastX: null, lastZ: null, frameWalk: 0,
+  knockT: 0, kx: 0, kz: 0,
   air: AIR_MAX, drownT: 0,             // breath underwater, in seconds
 };
 
@@ -379,6 +384,18 @@ function damage(n) {
   if (player.health <= 0) die();
 }
 
+// Push the player away from a point, like being hit in Minecraft.
+function knockPlayer(from, force) {
+  if (player.flying || player.dead) return;
+  const p = player.body.pos;
+  const dx = p.x - from.x, dz = p.z - from.z;
+  const l = Math.hypot(dx, dz) || 1;
+  player.kx = dx / l * force;
+  player.kz = dz / l * force;
+  player.knockT = 0.25;
+  player.body.vel.y = Math.max(player.body.vel.y, 5);
+}
+
 function heal(n) {
   if (player.dead) return;
   player.health = Math.min(20, player.health + n);
@@ -463,7 +480,7 @@ function activatePower(slotIdx) {
       const x = Math.floor(at.x), z = Math.floor(at.z), y = Math.floor(at.y);
       for (const dy of [1, 2]) {
         const id = getBlock(x, y - dy, z);
-        if (id !== 0 && id !== B.WATER) setBlock(x, y - dy, z, 0);
+        if (id !== 0 && id !== B.WATER) changeBlock(x, y - dy, z, 0);
       }
       rebuildMesh();
       cd[k] = 1;
@@ -471,7 +488,7 @@ function activatePower(slotIdx) {
     }
     case 'blast': {
       const cx = Math.floor(at.x), cy = Math.floor(at.y + 1), cz = Math.floor(at.z);
-      explode(cx, cy, cz, 2.5);
+      blastBlocks(cx, cy, cz, 2.5);
       blastMobs(cx, cy, cz, 4, 10);
       rebuildMesh();
       cd[k] = 3;
@@ -527,6 +544,21 @@ function activatePower(slotIdx) {
 }
 
 // ---------- block placing and using ----------
+// Change a block because of something this player did, and share it with other players.
+function changeBlock(x, y, z, id) {
+  setBlock(x, y, z, id);
+  redstoneDirty = true;
+  MP.sendBlock(x, y, z, id);
+}
+
+// Blast power: clear a ball of blocks, shared with other players.
+function blastBlocks(cx, cy, cz, R) {
+  for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+    if (dx * dx + dy * dy + dz * dz > R * R) continue;
+    const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
+    if (y > 0 && inBounds(x, y, z) && getBlock(x, y, z) !== 0) changeBlock(x, y, z, 0);
+  }
+}
 function placeBlock() {
   const id = inv[slot] && inv[slot].id;
   if (!id || id >= 100) return;          // only blocks can be placed
@@ -537,7 +569,7 @@ function placeBlock() {
   const cur = getBlock(x, y, z);
   if (cur !== 0 && cur !== B.WATER) return;
   if (overlapsPlayer(x, y, z)) return;
-  setBlock(x, y, z, id);
+  changeBlock(x, y, z, id);
   if (gamemode !== 'creative') consumeSelected();
   rebuildMesh();
 }
@@ -552,7 +584,7 @@ function useBlock() {
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
     if (id === B.WITHER_ALTAR) { summonBoss('wither'); return; }
     if (id === B.LEVER_OFF || id === B.LEVER_ON) {
-      setBlock(hit.x, hit.y, hit.z, id === B.LEVER_OFF ? B.LEVER_ON : B.LEVER_OFF);
+      changeBlock(hit.x, hit.y, hit.z, id === B.LEVER_OFF ? B.LEVER_ON : B.LEVER_OFF);
       rebuildMesh();
       redTimer = 0;                      // check the wireless network now
       return;
@@ -624,8 +656,9 @@ function summonBoss(key) {
 // There is one shared channel for now.
 function updateRedstone(dt) {
   redTimer -= dt;
-  if (redTimer > 0) return;
+  if (redTimer > 0 || !redstoneDirty) return;
   redTimer = 0.5;
+  redstoneDirty = false;
   let powered = false;
   for (const [x, y, z] of findBlocks([B.WIRELESS_TX])) {
     for (const [dx, dy, dz] of NEIGH) if (getBlock(x + dx, y + dy, z + dz) === B.LEVER_ON) powered = true;
@@ -722,8 +755,13 @@ function update(dt) {
     body.vel.z = wz * speed;
     body.vel.y = (keys.Space ? 8 : 0) - (keys.ShiftLeft || keys.ShiftRight ? 8 : 0);
   } else {
-    body.vel.x = wx * WALK * walkMul * waterMul;
-    body.vel.z = wz * WALK * walkMul * waterMul;
+    if (p.knockT > 0) {                       // knocked back: the push wins over walking for a moment
+      p.knockT -= dt;
+      body.vel.x = p.kx; body.vel.z = p.kz;
+    } else {
+      body.vel.x = wx * WALK * walkMul * waterMul;
+      body.vel.z = wz * WALK * walkMul * waterMul;
+    }
     if (water) {
       body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
       if (keys.Space) body.vel.y = 3;
@@ -807,7 +845,7 @@ function update(dt) {
     p.lastMineKey = key;
     mineProgress += dt / time;
     if (mineProgress >= 1) {
-      setBlock(blockHit.x, blockHit.y, blockHit.z, 0);
+      changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
       const drop = dropOf(id);
       if (drop) addItem(drop);
@@ -823,20 +861,26 @@ function update(dt) {
 
   // monsters
   updateRedstone(dt);
+  if (meshDirty) { meshDirty = false; rebuildMesh(); }
+  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw });
   updateTrial(dt);
   const peaceful = settings.difficulty === 'Peaceful';
   spawnTick(scene, dt, body.pos, light < 0.4,
     { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful });
   updateMobs(scene, dt, body, {
-    onHurt: n => damage(n),
+    onHurt: (n, from) => {
+      const before = player.health;
+      damage(n);
+      if (player.health < before && from) knockPlayer(from, 8);
+    },
     onBoom: (x, y, z) => {
       explode(x, y, z, 2);
       rebuildMesh();
       const d = Math.hypot(body.pos.x - (x + 0.5), body.pos.y - y, body.pos.z - (z + 0.5));
-      if (d < 4) damage(Math.round(12 * (1 - d / 4)));
+      if (d < 4) { damage(Math.round(12 * (1 - d / 4) * MONSTER_HIT * DIFFICULTY_DMG[settings.difficulty])); knockPlayer({ x: x + 0.5, z: z + 0.5 }, 12); }
     },
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
-  }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] });
+  }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: light >= 0.4 });
 
   // the block in hand (first person only)
   const it = inv[slot];
@@ -863,7 +907,8 @@ function powerLine(i) {
 
 function updateHud() {
   $('hudName').textContent = char.name;
-  $('hudWorld').textContent = BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
+  $('hudWorld').textContent = BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))]
+    + (MP.active() ? `  ·  ${MP.playerCount()} player${MP.playerCount() === 1 ? '' : 's'} here` : '');
   const lines = [powerLine(0), powerLine(1)].filter(Boolean);
   $('hudPower').textContent = lines.length ? lines.join('\n') : 'No powers yet. Go unlock some!';
   const full = Math.ceil(player.health / 2);
@@ -961,6 +1006,7 @@ function setupInput() {
     e.stopPropagation();
     if (e.key === 'Enter') {
       const text = e.target.value.trim();
+      if (text && !text.startsWith('/')) MP.sendChat(text);
       if (text) chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
       closeChat();
     } else if (e.key === 'Escape') {
@@ -1190,6 +1236,7 @@ function startWorld(meta, save) {
   generateWorld(meta.seed, { type: meta.type, structures: meta.structures });
   if (save && save.blocks) importBlocks(save.blocks);
   rebuildMesh();
+  redstoneDirty = true;
   builtSeed = meta.seed;
   settings.difficulty = meta.difficulty;
   applySettings();
@@ -1245,7 +1292,7 @@ function giveBonusChest() {
 
 // Save the world being played (blocks, inventory, where you are). Hardcore worlds that ended are not saved.
 function saveWorld() {
-  if (!world || world.gameOver) return;
+  if (!world || world.gameOver || world.multiplayer) return;   // multiplayer worlds live with their players
   world.lastPlayed = Date.now();
   const p = player.body.pos;
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
@@ -1259,6 +1306,7 @@ function saveWorld() {
 
 // Save and Quit to Title, like Minecraft's pause menu.
 function quitToTitle() {
+  MP.leave();
   if (screen) closeScreen();
   if (chatOpen) closeChat();
   saveWorld();
@@ -1488,10 +1536,47 @@ function setupMenu() {
   // title screen
   $('toSingleplayer').addEventListener('click', () => showMenu('worldsScreen'));
   const info = (title, text) => { $('infoTitle').textContent = title; $('infoText').textContent = text; showMenu('infoScreen'); };
-  $('toMultiplayer').addEventListener('click', () => info('Multiplayer',
-    'Playing together needs a game server, and Mythcraft does not have one yet. For now every world is single player.'));
+  $('toMultiplayer').addEventListener('click', () => {
+    $('mpStatus').textContent = MP.available() ? '' : 'Multiplayer needs the game open on claude.ai while signed in.';
+    showMenu('mpScreen');
+  });
+  for (const c of CHARACTERS) {
+    const o = document.createElement('option');
+    o.value = c.id;
+    o.textContent = c.name;
+    $('mpCharacter').appendChild(o);
+  }
+  $('mpBack').addEventListener('click', () => showMenu('titleScreen'));
+  const mpJoin = async () => {
+    if (!MP.available()) { $('mpStatus').textContent = 'Multiplayer needs the game open on claude.ai while signed in.'; return; }
+    const worldName = $('mpWorld').value.trim();
+    if (!worldName) { $('mpStatus').textContent = 'Type a world name first.'; return; }
+    const c = CHARACTERS.find(x => x.id === $('mpCharacter').value) || CHARACTERS[0];
+    const meta = {
+      id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
+      mode: 'survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false,
+      seed: seedFrom(MP.roomName(worldName)),      // same world name, same world
+      charId: c.id, playerName: ($('mpName').value.trim() || c.name).slice(0, 16),
+      created: Date.now(), lastPlayed: Date.now(),
+    };
+    startWorld(meta, null);
+    try {
+      await MP.join(worldName, {
+        scene,
+        applyBlock: (x, y, z, id) => { if (inBounds(x, y, z)) { setBlock(x, y, z, id); meshDirty = true; redstoneDirty = true; } },
+        chat: text => chatLines([text]),
+        notice: text => chatLines([text]),
+        maxBlockId: BLOCKS.length - 1,
+      });
+      chatLines([`Joined the multiplayer world "${meta.name}". Anyone who types the same world name plays here with you.`]);
+    } catch (e) {
+      chatLines(['Could not join the multiplayer world, so you are playing on your own.']);
+    }
+  };
+  $('mpJoin').addEventListener('click', mpJoin);
+  $('mpWorld').addEventListener('keydown', e => { if (e.key === 'Enter') mpJoin(); });
   $('toRealms').addEventListener('click', () => info('Realms',
-    'Realms are worlds kept on a server so friends can join any time. Mythcraft does not have servers yet, so there are no Realms to join.'));
+    'Mythcraft has no Realms servers. To play with friends, use Multiplayer: everyone types the same world name. A multiplayer world lasts while people are in it.'));
   $('infoBack').addEventListener('click', () => showMenu('titleScreen'));
   $('toMods').addEventListener('click', () => showMenu('modsScreen'));
   $('modsDone').addEventListener('click', () => showMenu('titleScreen'));
@@ -1600,6 +1685,7 @@ function setupMenu() {
 
 setKillListener(key => { fire('kill', key); fire('kill', '*'); });
 setupMenu();
+MP.connect();
 initThree();
 setupSlots();
 setupInput();
