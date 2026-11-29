@@ -802,7 +802,7 @@ function update(dt) {
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
-    if (fall > 3.5 && !mods.noFall) damage(Math.floor(fall - 3));
+    if (fall > 3.5 && !mods.noFall) damage(Math.floor((fall - 3) / 2));   // half of Minecraft's fall damage
     p.fallPeak = body.pos.y;
   }
   if (body.onGround) p.fallPeak = body.pos.y;
