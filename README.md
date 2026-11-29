@@ -1,4 +1,4 @@
-# Mythcraft 0.3 🐉
+# Mythcraft 0.2.1 🐉
 
 **▶️ Play now: https://claude.ai/artifact/VW2Sikk2UQNHcoPoaRTsMs** (works on computers, phones and tablets; the link is private until you share it)
 
