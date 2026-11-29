@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBlock, moveBody, surfaceY, W, D, SEA } from './world.js';
+import { getBlock, moveBody, surfaceY, SEA } from './world.js';
 import { B } from './blocks.js';
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
@@ -139,7 +139,6 @@ function spawnOne(scene, playerPos, opts) {
   const dist = 24 + rnd() * 16;
   const x = Math.floor(playerPos.x + Math.cos(angle) * dist);
   const z = Math.floor(playerPos.z + Math.sin(angle) * dist);
-  if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1) return;
 
   const pos = new THREE.Vector3();
   if (def.water) {

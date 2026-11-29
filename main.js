@@ -13,6 +13,7 @@ import { buildPlayer } from './playermodel.js';
 import {
   BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
   biomeAt, raycast, moveBody, collidesBox, explode, findBlocks, surfaceY, exportBlocks, importBlocks,
+  updateChunks, setViewRadius, CHUNK,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
@@ -361,9 +362,10 @@ function eyePos() {
   const p = player.body.pos;
   return new THREE.Vector3(p.x, p.y + EYE, p.z);
 }
+// In water if your feet or your middle are in it (landing in even shallow water breaks a fall, like Minecraft).
 const inWater = () => {
-  const p = player.body.pos;
-  return getBlock(Math.floor(p.x), Math.floor(p.y + 0.9), Math.floor(p.z)) === B.WATER;
+  const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
+  return getBlock(x, Math.floor(p.y + 0.9), z) === B.WATER || getBlock(x, Math.floor(p.y + 0.1), z) === B.WATER;
 };
 
 function respawn() {
@@ -860,6 +862,7 @@ function update(dt) {
   attackQueued = false;
 
   // monsters
+  updateChunks(body.pos.x, body.pos.z, 2);
   updateRedstone(dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw });
@@ -1191,7 +1194,8 @@ function changeSetting(id, value) {
 
 function applySettings() {
   if (!camera) return;
-  const far = 14 * settings.renderDistance;
+  setViewRadius(settings.renderDistance);
+  const far = CHUNK * settings.renderDistance;
   scene.fog.near = far * 0.45;
   scene.fog.far = far;
   camera.fov = settings.fov;
@@ -1235,7 +1239,6 @@ function startWorld(meta, save) {
 
   generateWorld(meta.seed, { type: meta.type, structures: meta.structures });
   if (save && save.blocks) importBlocks(save.blocks);
-  rebuildMesh();
   redstoneDirty = true;
   builtSeed = meta.seed;
   settings.difficulty = meta.difficulty;
@@ -1275,6 +1278,8 @@ function startWorld(meta, save) {
   } else if (meta.bonus) {
     giveBonusChest();
   }
+  // draw everything around the player before play starts; later chunks load a few per frame
+  updateChunks(player.body.pos.x, player.body.pos.z, 9999);
   saveT = 0;
   renderScreen();
   saveWorld();

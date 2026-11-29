@@ -5,7 +5,7 @@ export const SETTINGS = [
     show: v => (v === 70 ? 'Normal' : v === 110 ? 'Quake Pro' : String(v)) },
   { id: 'sensitivity',    name: 'Mouse Sensitivity', type: 'range',  min: 10, max: 200, step: 5, def: 100, show: v => `${v}%` },
   { id: 'invertMouse',    name: 'Invert Mouse',      type: 'toggle', def: false },
-  { id: 'renderDistance', name: 'Render Distance',   type: 'range',  min: 2, max: 12, step: 1, def: 8, show: v => `${v} chunks` },
+  { id: 'renderDistance', name: 'Render Distance',   type: 'range',  min: 2, max: 8, step: 1, def: 5, show: v => `${v} chunks` },
   { id: 'brightness',     name: 'Brightness',        type: 'range',  min: 0, max: 100, step: 5, def: 50,
     show: v => (v === 0 ? 'Moody' : v === 100 ? 'Bright' : `${v}%`) },
   { id: 'difficulty',     name: 'Difficulty',        type: 'choice', options: ['Peaceful', 'Easy', 'Normal', 'Hard'], def: 'Normal' },
@@ -24,6 +24,7 @@ export function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
     for (const s of SETTINGS) if (saved[s.id] !== undefined) out[s.id] = saved[s.id];
+    out.renderDistance = Math.min(8, Math.max(2, Number(out.renderDistance) || 5));
   } catch (e) {
     // Storage blocked: use the defaults.
   }

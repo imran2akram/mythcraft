@@ -1,31 +1,80 @@
 import * as THREE from 'three';
 import { BLOCKS, B, isSolidId, tileUV } from './blocks.js';
 
-export const W = 96, D = 96, H = 48, SEA = 20;
+// The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
+// something looks at them and dropped again when the player is far away. Blocks the player changed are
+// kept in `edits`, so a dropped chunk comes back exactly as it was left.
+export const H = 48, SEA = 20, CHUNK = 16;
+// The spot new worlds are centred on (the old 96 x 96 world's middle), so old seeds spawn in the same place.
+export const W = 96, D = 96;
 
 export const BIOME = { PLAINS: 0, FOREST: 1, DESERT: 2, SNOW: 3, JUNGLE: 4, MOUNTAINS: 5, OCEAN: 6 };
 export const BIOME_NAMES = ['Plains', 'Forest', 'Desert', 'Snowy Tundra', 'Jungle', 'Mountains', 'Ocean'];
 const GRASS_TINT = [0x8ac55a, 0x6aaa45, 0xc2b060, 0x9fc47a, 0x3fbf3a, 0x8aa070, 0x8ac55a];
 const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0x6fb04a];
 
-const data = new Uint8Array(W * D * H);
-const biomeMap = new Uint8Array(W * D);
-const heightMap = new Uint8Array(W * D);
-export const idx = (x, y, z) => x + z * W + y * W * D;
-export const inBounds = (x, y, z) => x >= 0 && x < W && y >= 0 && y < H && z >= 0 && z < D;
-export const getBlock = (x, y, z) => (inBounds(x, y, z) ? data[idx(x, y, z)] : 0);
+let SEED = 1, TYPE = 'default', STRUCTURES = true;
+const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water }
+const edits = new Map();          // "cx,cz" -> Map("x,y,z" -> block id): every block changed after the world was made
+const ckey = (cx, cz) => `${cx},${cz}`;
+const lidx = (lx, y, lz) => lx + lz * CHUNK + y * CHUNK * CHUNK;
+const chunkOf = v => Math.floor(v / CHUNK);
+
+// Only height is limited; sideways the world goes on for ever.
+export const inBounds = (x, y, z) => y >= 0 && y < H;
+
+function chunkAt(x, z) {
+  const cx = chunkOf(x), cz = chunkOf(z);
+  return chunks.get(ckey(cx, cz)) || genChunk(cx, cz);
+}
+
+export function getBlock(x, y, z) {
+  if (y < 0 || y >= H) return 0;
+  const c = chunkAt(x, z);
+  return c.data[lidx(x - c.cx * CHUNK, y, z - c.cz * CHUNK)];
+}
 export const isSolid = (x, y, z) => isSolidId(getBlock(x, y, z));
-export const setBlock = (x, y, z, id) => { if (inBounds(x, y, z)) data[idx(x, y, z)] = id; };
-// Positions of every block with one of these ids. Used for redstone.
+
+function markDirty(cx, cz) {
+  const c = chunks.get(ckey(cx, cz));
+  if (c) c.dirty = true;
+}
+
+// Change a block. It is remembered, so it survives the chunk being dropped and the world being saved.
+export function setBlock(x, y, z, id) {
+  if (y < 0 || y >= H) return;
+  const c = chunkAt(x, z);
+  const lx = x - c.cx * CHUNK, lz = z - c.cz * CHUNK;
+  c.data[lidx(lx, y, lz)] = id;
+  const k = ckey(c.cx, c.cz);
+  if (!edits.has(k)) edits.set(k, new Map());
+  edits.get(k).set(`${x},${y},${z}`, id);
+  c.dirty = true;
+  if (lx === 0) markDirty(c.cx - 1, c.cz);
+  if (lx === CHUNK - 1) markDirty(c.cx + 1, c.cz);
+  if (lz === 0) markDirty(c.cx, c.cz - 1);
+  if (lz === CHUNK - 1) markDirty(c.cx, c.cz + 1);
+}
+
+// Positions of every block with one of these ids in the chunks that are loaded. Used for redstone.
 export function findBlocks(ids) {
   const out = [];
-  for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    if (ids.includes(data[idx(x, y, z)])) out.push([x, y, z]);
+  for (const c of chunks.values()) {
+    const d = c.data;
+    for (let i = 0; i < d.length; i++) {
+      if (d[i] && ids.includes(d[i])) {
+        const lx = i % CHUNK, lz = Math.floor(i / CHUNK) % CHUNK, y = Math.floor(i / (CHUNK * CHUNK));
+        out.push([c.cx * CHUNK + lx, y, c.cz * CHUNK + lz]);
+      }
+    }
   }
   return out;
 }
 
-export const biomeAt = (x, z) => (inBounds(x, 0, z) ? biomeMap[x + z * W] : BIOME.PLAINS);
+export function biomeAt(x, z) {
+  const c = chunkAt(x, z);
+  return c.biome[(x - c.cx * CHUNK) + (z - c.cz * CHUNK) * CHUNK];
+}
 
 // ---------- noise ----------
 function hash2(x, z, s) {
@@ -53,11 +102,10 @@ function noise3(x, y, z, s) {
 }
 
 // ---------- generation ----------
-function placeTree(x, y, z, kind, seed) {
-  const r = hash2(x, z, seed);
-  const setAir = (px, py, pz, id) => {
-    if (inBounds(px, py, pz) && data[idx(px, py, pz)] === 0) data[idx(px, py, pz)] = id;
-  };
+// `put(x, y, z, id, onlyIntoAir)` writes into the chunk being made and ignores anything outside it.
+function placeTree(x, y, z, kind, put) {
+  const r = hash2(x, z, SEED);
+  const setAir = (px, py, pz, id) => put(px, py, pz, id, true);
   if (kind === 'cactus') {
     const h = 2 + Math.floor(r * 3);
     for (let i = 1; i <= h; i++) setAir(x, y + i, z, B.CACTUS);
@@ -85,58 +133,87 @@ function placeTree(x, y, z, kind, seed) {
   }
 }
 
-// Superflat: a thin layer of dirt and grass on stone, like Minecraft's Classic Flat preset.
-function generateFlat(seed, structures) {
-  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    const col = x + z * W;
-    biomeMap[col] = BIOME.PLAINS;
-    heightMap[col] = 3;
-    data[idx(x, 0, z)] = B.STONE;
-    data[idx(x, 1, z)] = B.DIRT;
-    data[idx(x, 2, z)] = B.DIRT;
-    data[idx(x, 3, z)] = B.GRASS;
-  }
-  if (structures) placeTrialChambers(seed, 0);
+// Height, biome and surface blocks of one column. Works anywhere, so neighbouring chunks always agree.
+function columnInfo(x, z) {
+  if (TYPE === 'flat') return { h: 3, biome: BIOME.PLAINS, top: B.GRASS, sub: B.DIRT };
+  const seed = SEED;
+  const biomeScale = TYPE === 'large' ? 170 : 70;
+  const n1 = noise2(x / 50, z / 50, seed), n2 = noise2(x / 14, z / 14, seed + 1);
+  const n3 = noise2(x / 45, z / 45, seed + 2);
+  const t = noise2(x / biomeScale, z / biomeScale, seed + 3), m = noise2(x / biomeScale, z / biomeScale, seed + 4);
+  let h = TYPE === 'amplified'
+    ? 8 + Math.floor(n1 * 20 + n2 * 9) + Math.floor(Math.max(0, n3 - 0.35) * 2 * 32)
+    : 15 + Math.floor(n1 * 12 + n2 * 4) + Math.floor(Math.max(0, n3 - 0.5) * 2 * 20);
+  h = Math.max(4, Math.min(H - 8, h));
+  let biome;
+  if (h < SEA - 1) biome = BIOME.OCEAN;
+  else if (h >= 34) biome = BIOME.MOUNTAINS;
+  else if (t > 0.62 && m < 0.42) biome = BIOME.DESERT;
+  else if (t < 0.32) biome = BIOME.SNOW;
+  else if (t > 0.6 && m > 0.62) biome = BIOME.JUNGLE;
+  else if (m > 0.6) biome = BIOME.FOREST;
+  else biome = BIOME.PLAINS;
+  let top = B.GRASS, sub = B.DIRT;
+  if (biome === BIOME.OCEAN || h <= SEA + 1 || biome === BIOME.DESERT) { top = B.SAND; sub = B.SAND; }
+  else if (biome === BIOME.SNOW) top = B.SNOW;
+  else if (biome === BIOME.MOUNTAINS) { top = h >= 40 ? B.SNOW : B.STONE; sub = B.STONE; }
+  return { h, biome, top, sub };
 }
 
-// opts.type: 'default', 'flat' (Superflat), 'amplified' (huge mountains) or 'large' (Large Biomes).
-// opts.structures: place Trial Chambers (default true).
-export function generateWorld(seed = 1, opts = {}) {
-  const type = opts.type || 'default';
-  const structures = opts.structures !== false;
-  data.fill(0);
-  if (type === 'flat') { generateFlat(seed, structures); return; }
-  const biomeScale = type === 'large' ? 170 : 70;
-  const columnTop = new Uint8Array(W * D);
-  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    const n1 = noise2(x / 50, z / 50, seed), n2 = noise2(x / 14, z / 14, seed + 1);
-    const n3 = noise2(x / 45, z / 45, seed + 2);
-    const t = noise2(x / biomeScale, z / biomeScale, seed + 3), m = noise2(x / biomeScale, z / biomeScale, seed + 4);
-    let h = type === 'amplified'
-      ? 8 + Math.floor(n1 * 20 + n2 * 9) + Math.floor(Math.max(0, n3 - 0.35) * 2 * 32)
-      : 15 + Math.floor(n1 * 12 + n2 * 4) + Math.floor(Math.max(0, n3 - 0.5) * 2 * 20);
-    h = Math.max(4, Math.min(H - 8, h));
-    let biome;
-    if (h < SEA - 1) biome = BIOME.OCEAN;
-    else if (h >= 34) biome = BIOME.MOUNTAINS;
-    else if (t > 0.62 && m < 0.42) biome = BIOME.DESERT;
-    else if (t < 0.32) biome = BIOME.SNOW;
-    else if (t > 0.6 && m > 0.62) biome = BIOME.JUNGLE;
-    else if (m > 0.6) biome = BIOME.FOREST;
-    else biome = BIOME.PLAINS;
-    const col = x + z * W;
-    biomeMap[col] = biome;
-    heightMap[col] = h;
+// What grows on a column, if anything: 'oak', 'jungle', 'pine', 'cactus' or null.
+function plantAt(x, z, info) {
+  if (TYPE === 'flat') return null;
+  const r = hash2(x, z, 555);
+  if (info.biome === BIOME.DESERT && info.top === B.SAND && r < 0.012) return 'cactus';
+  if (info.top === B.GRASS && info.biome === BIOME.FOREST && r < 0.05) return 'oak';
+  if (info.top === B.GRASS && info.biome === BIOME.PLAINS && r < 0.004) return 'oak';
+  if (info.top === B.GRASS && info.biome === BIOME.JUNGLE && r < 0.05) return 'jungle';
+  if (info.top === B.SNOW && info.biome === BIOME.SNOW && r < 0.025) return 'pine';
+  return null;
+}
 
-    let top = B.GRASS, sub = B.DIRT;
-    if (biome === BIOME.OCEAN || h <= SEA + 1 || biome === BIOME.DESERT) { top = B.SAND; sub = B.SAND; }
-    else if (biome === BIOME.SNOW) top = B.SNOW;
-    else if (biome === BIOME.MOUNTAINS) { top = h >= 40 ? B.SNOW : B.STONE; sub = B.STONE; }
+// Trial chambers: at most one in each 64 x 64 area, only on flat ground (so they are never pits).
+const REGION = 64;
+function trialChamberIn(rx, rz) {
+  if (hash2(rx, rz, SEED + 20) > 0.7) return null;
+  const x = rx * REGION + 8 + Math.floor(hash2(rx, rz, SEED + 21) * (REGION - 16));
+  const z = rz * REGION + 8 + Math.floor(hash2(rx, rz, SEED + 22) * (REGION - 16));
+  const h = columnInfo(x, z).h;
+  const minH = TYPE === 'flat' ? 0 : SEA + 2;
+  if (h < minH || h > H - 6) return null;
+  for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+    if (Math.abs(columnInfo(x + dx, z + dz).h - h) > 1) return null;
+  }
+  return { x, z, h };
+}
 
+function genChunk(cx, cz) {
+  const c = { cx, cz, data: new Uint8Array(CHUNK * CHUNK * H), biome: new Uint8Array(CHUNK * CHUNK),
+              dirty: true, built: false, solid: null, water: null };
+  chunks.set(ckey(cx, cz), c);
+  const x0 = cx * CHUNK, z0 = cz * CHUNK, seed = SEED;
+  const put = (x, y, z, id, onlyIntoAir) => {
+    const lx = x - x0, lz = z - z0;
+    if (lx < 0 || lz < 0 || lx >= CHUNK || lz >= CHUNK || y < 0 || y >= H) return;
+    const i = lidx(lx, y, lz);
+    if (onlyIntoAir && c.data[i] !== 0) return;
+    c.data[i] = id;
+  };
+
+  // ground, ores, caves and water
+  for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
+    const x = x0 + lx, z = z0 + lz;
+    const info = columnInfo(x, z);
+    c.biome[lx + lz * CHUNK] = info.biome;
+    if (TYPE === 'flat') {
+      put(x, 0, z, B.STONE); put(x, 1, z, B.DIRT); put(x, 2, z, B.DIRT); put(x, 3, z, B.GRASS);
+      continue;
+    }
+    const h = info.h;
     for (let y = 0; y <= h; y++) {
       let id = B.STONE;
-      if (y === h) id = top;
-      else if (y >= h - 3) id = sub;
+      if (y === h) id = info.top;
+      else if (y >= h - 3) id = info.sub;
       if (y > 0 && y < h - 3) {
         const r = hash3(x, y, z, seed + 9);
         if (r < 0.02 && y < 14 && hash3(x, y, z, 77) < 0.2) id = B.DIAMOND;
@@ -145,49 +222,48 @@ export function generateWorld(seed = 1, opts = {}) {
       }
       if (y > 2 && y < h - 3 && noise3(x / 8, y / 6, z / 8, seed + 7) > 0.66) id = B.AIR;
       if (y === 0) id = B.STONE;
-      data[idx(x, y, z)] = id;
+      put(x, y, z, id);
     }
-    for (let y = h + 1; y <= SEA && h < SEA; y++) data[idx(x, y, z)] = B.WATER;
-    columnTop[col] = h;
+    for (let y = h + 1; y <= SEA && h < SEA; y++) put(x, y, z, B.WATER);
   }
 
-  // trees and cacti
-  for (let z = 4; z < D - 4; z++) for (let x = 4; x < W - 4; x++) {
-    const col = x + z * W;
-    const h = heightMap[col], biome = biomeMap[col];
-    const top = data[idx(x, h, z)];
-    const r = hash2(x, z, 555);
-    if (biome === BIOME.DESERT && top === B.SAND && r < 0.012) placeTree(x, h, z, 'cactus', seed);
-    else if (top === B.GRASS && biome === BIOME.FOREST && r < 0.05) placeTree(x, h, z, 'oak', seed);
-    else if (top === B.GRASS && biome === BIOME.PLAINS && r < 0.004) placeTree(x, h, z, 'oak', seed);
-    else if (top === B.GRASS && biome === BIOME.JUNGLE && r < 0.05) placeTree(x, h, z, 'jungle', seed);
-    else if (top === B.SNOW && biome === BIOME.SNOW && r < 0.025) placeTree(x, h, z, 'pine', seed);
+  // trees and cacti, including ones that grow in from the next chunk over
+  for (let z = z0 - 3; z < z0 + CHUNK + 3; z++) for (let x = x0 - 3; x < x0 + CHUNK + 3; x++) {
+    const info = columnInfo(x, z);
+    const kind = plantAt(x, z, info);
+    if (kind) placeTree(x, info.h, z, kind, put);
   }
-  if (structures) placeTrialChambers(seed, SEA + 2);
+
+  // trial chambers whose floor reaches into this chunk
+  if (STRUCTURES) {
+    for (let rz = Math.floor((z0 - 3) / REGION); rz <= Math.floor((z0 + CHUNK + 3) / REGION); rz++) {
+      for (let rx = Math.floor((x0 - 3) / REGION); rx <= Math.floor((x0 + CHUNK + 3) / REGION); rx++) {
+        const t = trialChamberIn(rx, rz);
+        if (!t) continue;
+        for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+          put(t.x + dx, t.h, t.z + dz, B.COBBLE);
+          for (let dy = 1; dy <= 4; dy++) put(t.x + dx, t.h + dy, t.z + dz, 0);
+        }
+        put(t.x, t.h + 1, t.z, B.TRIAL_SPAWNER);
+      }
+    }
+  }
+
+  // the player's own changes
+  const mine = edits.get(ckey(cx, cz));
+  if (mine) for (const [k, id] of mine) { const [x, y, z] = k.split(',').map(Number); put(x, y, z, id); }
+  return c;
 }
 
-// A few trial chambers per world: a cobblestone floor with a Trial Spawner in the middle.
-// `minH`: lowest ground height allowed (keeps them out of the sea).
-function placeTrialChambers(seed, minH) {
-  let placed = 0;
-  for (let k = 0; k < 40 && placed < 4; k++) {
-    const x = 6 + Math.floor(hash2(k, 11, seed + 21) * (W - 12));
-    const z = 6 + Math.floor(hash2(k, 13, seed + 22) * (D - 12));
-    const h = heightMap[x + z * W];
-    if (h < minH || h > H - 6) continue;
-    // only on flat ground, so the floor is never a pit you can't climb out of
-    let flat = true;
-    for (let dx = -3; dx <= 3 && flat; dx++) for (let dz = -3; dz <= 3; dz++) {
-      if (Math.abs(heightMap[(x + dx) + (z + dz) * W] - h) > 1) { flat = false; break; }
-    }
-    if (!flat) continue;
-    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
-      data[idx(x + dx, h, z + dz)] = B.COBBLE;
-      for (let dy = 1; dy <= 4; dy++) data[idx(x + dx, h + dy, z + dz)] = 0;
-    }
-    data[idx(x, h + 1, z)] = B.TRIAL_SPAWNER;
-    placed++;
-  }
+// opts.type: 'default', 'flat' (Superflat), 'amplified' (huge mountains) or 'large' (Large Biomes).
+// opts.structures: place Trial Chambers (default true).
+export function generateWorld(seed = 1, opts = {}) {
+  for (const c of chunks.values()) disposeChunk(c);
+  chunks.clear();
+  edits.clear();
+  SEED = seed;
+  TYPE = opts.type || 'default';
+  STRUCTURES = opts.structures !== false;
 }
 
 export function surfaceY(x, z) {
@@ -203,8 +279,8 @@ export function explode(cx, cy, cz, R) {
   let changed = false;
   for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy + dz * dz > R * R) continue;
-    const x = cx + dx, y = cy + dy, z = cz + dz;
-    if (y > 0 && inBounds(x, y, z) && data[idx(x, y, z)] !== 0) { data[idx(x, y, z)] = 0; changed = true; }
+    const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
+    if (y > 0 && y < H && getBlock(x, y, z) !== 0) { setBlock(x, y, z, 0); changed = true; }
   }
   return changed;
 }
@@ -311,42 +387,82 @@ function toGeometry(bk) {
   return geo;
 }
 
-let scene = null, solidMesh = null, waterMesh = null, solidMat = null, waterMat = null;
+let scene = null, solidMat = null, waterMat = null;
+let viewRadius = 5;               // chunks drawn around the player
 export function initRender(s, sMat, wMat) { scene = s; solidMat = sMat; waterMat = wMat; }
+export function setViewRadius(r) { viewRadius = r; }
 
-export function rebuildMesh() {
+function disposeChunk(c) {
+  for (const m of [c.solid, c.water]) if (m) { m.geometry.dispose(); if (scene) scene.remove(m); }
+  c.solid = c.water = null;
+}
+
+function buildChunk(c) {
   const solid = newBucket(), water = newBucket();
-  for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    const id = data[idx(x, y, z)];
+  const x0 = c.cx * CHUNK, z0 = c.cz * CHUNK;
+  for (let y = 0; y < H; y++) for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
+    const id = c.data[lidx(lx, y, lz)];
     if (!id) continue;
-    const biome = biomeMap[x + z * W];
-    const bk = BLOCKS[id].liquid ? water : solid;
+    const x = x0 + lx, z = z0 + lz;
+    const biome = c.biome[lx + lz * CHUNK];
+    const liquid = BLOCKS[id].liquid;
+    const bk = liquid ? water : solid;
     for (const f of FACES) {
-      const nb = getBlock(x + f.n[0], y + f.n[1], z + f.n[2]);
-      if (BLOCKS[id].liquid) {
+      const nx = lx + f.n[0], ny = y + f.n[1], nz = lz + f.n[2];
+      // look inside this chunk directly; only the edges ask the neighbouring chunk
+      const nb = nx >= 0 && nx < CHUNK && nz >= 0 && nz < CHUNK
+        ? (ny >= 0 && ny < H ? c.data[lidx(nx, ny, nz)] : 0)
+        : getBlock(x + f.n[0], ny, z + f.n[2]);
+      if (liquid) {
         if (nb === id || isSolidId(nb)) continue;
       } else if (isSolidId(nb)) continue;
       addFace(bk, x, y, z, f, id, biome);
     }
   }
-  const replace = (old, bk, mat) => {
-    if (old) { old.geometry.dispose(); scene.remove(old); }
+  disposeChunk(c);
+  const make = (bk, mat) => {
     if (bk.ind.length === 0) return null;
     const m = new THREE.Mesh(toGeometry(bk), mat);
     scene.add(m);
     return m;
   };
-  solidMesh = replace(solidMesh, solid, solidMat);
-  waterMesh = replace(waterMesh, water, waterMat);
+  c.solid = make(solid, solidMat);
+  c.water = make(water, waterMat);
+  c.dirty = false;
+  c.built = true;
+}
+
+// Rebuild the drawn chunks a block change touched. Called right after the player changes blocks.
+export function rebuildMesh() {
+  for (const c of chunks.values()) if (c.built && c.dirty) buildChunk(c);
+}
+
+// Every frame: make and draw the chunks around (px, pz), nearest first, at most `budget` per call
+// so walking never freezes the game, and drop chunks that are far away.
+export function updateChunks(px, pz, budget = 2) {
+  const pcx = chunkOf(px), pcz = chunkOf(pz);
+  for (const [k, c] of chunks) {
+    if (Math.max(Math.abs(c.cx - pcx), Math.abs(c.cz - pcz)) > viewRadius + 2) { disposeChunk(c); chunks.delete(k); }
+  }
+  let built = 0;
+  for (let ring = 0; ring <= viewRadius; ring++) {
+    for (let dz = -ring; dz <= ring; dz++) for (let dx = -ring; dx <= ring; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+      const c = chunks.get(ckey(pcx + dx, pcz + dz)) || genChunk(pcx + dx, pcz + dz);
+      if (c.dirty || !c.built) {
+        buildChunk(c);
+        if (++built >= budget) return;
+      }
+    }
+  }
 }
 
 export function findSpawn() {
   const c = Math.floor(W / 2), cz = Math.floor(D / 2);
-  for (let r = 0; r < 48; r += 2) {
+  for (let r = 0; r < 200; r += 2) {
     for (let a = 0; a < 16; a++) {
       const x = Math.round(c + Math.cos(a / 16 * Math.PI * 2) * r);
       const z = Math.round(cz + Math.sin(a / 16 * Math.PI * 2) * r);
-      if (!inBounds(x, 0, z) || x < 2 || z < 2 || x >= W - 2 || z >= D - 2) continue;
       const y = surfaceY(x, z);
       if (y > SEA && getBlock(x, y, z) !== B.LEAVES) return { x, y: y + 1, z };
     }
@@ -355,22 +471,23 @@ export function findSpawn() {
 }
 
 // ---------- saving ----------
-// Blocks as run-length pairs [id, count, id, count, ...]. A world is mostly air, so this is small.
+// Only the blocks the player changed are saved, as [x, y, z, id]. The rest comes back from the seed.
 export function exportBlocks() {
   const out = [];
-  let prev = data[0], run = 0;
-  for (let i = 0; i < data.length; i++) {
-    if (data[i] === prev) run++;
-    else { out.push(prev, run); prev = data[i]; run = 1; }
-  }
-  out.push(prev, run);
+  for (const m of edits.values()) for (const [k, id] of m) out.push([...k.split(',').map(Number), id]);
   return out;
 }
 
-export function importBlocks(pairs) {
-  let i = 0;
-  for (let k = 0; k < pairs.length; k += 2) {
-    data.fill(pairs[k], i, i + pairs[k + 1]);
-    i += pairs[k + 1];
+// Load saved changes. Saves from before the endless world (a flat list of numbers) can't be used and are skipped.
+export function importBlocks(list) {
+  if (!Array.isArray(list)) return;
+  for (const e of list) {
+    if (!Array.isArray(e) || e.length !== 4) continue;
+    const [x, y, z, id] = e;
+    const k = ckey(chunkOf(x), chunkOf(z));
+    if (!edits.has(k)) edits.set(k, new Map());
+    edits.get(k).set(`${x},${y},${z}`, id);
+    const c = chunks.get(k);
+    if (c && y >= 0 && y < H) { c.data[lidx(x - c.cx * CHUNK, y, z - c.cz * CHUNK)] = id; c.dirty = true; }
   }
 }
