@@ -67,7 +67,7 @@ let statsDirty = false, statsSaveT = 0;
 let settings = loadSettings();
 let gamemode = 'survival';           // 'survival' or 'creative'
 let lastSpace = 0;                   // double-tap Space to fly in Creative
-// Manhunt: players try to survive `goalDays` days; hunters (or a Robot Hunter) try to defeat them.
+// Manhunt: players try to survive `goalDays` days; hunters (or an AI Hunter) try to defeat them.
 let manhunt = null;                  // null, or { role: 'player' | 'hunter', goalDays, days, robot, won, robotT }
 let lastAttacker = '';               // who hit this player last (for "defeated by" messages)
 let listOpen = false;                // player list (hold Tab, or the List button)
@@ -685,7 +685,7 @@ function newDay() {
   }
 }
 
-// The Robot Hunter: chases players when nobody is a hunter. It comes back 30 seconds after being beaten.
+// The AI Hunter: chases players when nobody is a hunter, like another player would. It comes back 30 seconds after being beaten.
 function updateManhunt(dt) {
   const want = manhunt.robot && manhunt.role === 'player' && !MP.humanHunterHere() && !player.dead && !manhunt.won;
   const r = robots(player.body.pos);
@@ -697,7 +697,7 @@ function updateManhunt(dt) {
   const a = Math.random() * Math.PI * 2;
   const x = Math.floor(player.body.pos.x + Math.cos(a) * 28), z = Math.floor(player.body.pos.z + Math.sin(a) * 28);
   spawnMob(scene, 'robot_hunter', { x: x + 0.5, y: surfaceY(x, z) + 1, z: z + 0.5 });
-  toast('🤖 A Robot Hunter is coming!', 'Run, hide or fight. Sprinting is faster than the robot.');
+  toast('🤖 An AI Hunter is coming!', 'It runs, digs and builds like a player. Sprint to get away!');
 }
 
 // Which way to turn to face a spot, as an arrow, from where the player is looking.
@@ -1052,6 +1052,12 @@ function update(dt) {
       if (d < 4) { damage(Math.round(12 * (1 - d / 4) * MONSTER_HIT * DIFFICULTY_DMG[settings.difficulty])); knockPlayer({ x: x + 0.5, z: z + 0.5 }, 12); }
     },
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
+    // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
+    aiBreak: (x, y, z) => {
+      const id = getBlock(x, y, z);
+      if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER) { changeBlock(x, y, z, 0); meshDirty = true; }
+    },
+    aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
   }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: light >= 0.4 });
 
   // the block in hand (first person only)
