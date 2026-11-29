@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { POWERS, POWER_KEYS } from './powers.js';
 import { BLOCKS, B, makeAtlas, blockColor } from './blocks.js';
-import { I, itemIcon } from './items.js';
+import { I, itemIcon, itemName, toolOf } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
 import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
@@ -242,6 +242,34 @@ function recordBest(stat, value, lower) {
 
 // Something happened, like 'kill' + 'zombie'. Count it towards the challenges.
 function fire(kind, value) { record(`${kind}:${value}`); }
+
+// ---------- tools ----------
+// Blocks that need a pickaxe, and the lowest pickaxe tier (1 wood, 2 stone, 3 iron, 4 diamond).
+// Without it a block breaks very slowly and drops nothing, like in Minecraft.
+const NEEDS_PICKAXE = {
+  [B.STONE]: 1, [B.COBBLE]: 1, [B.COAL]: 1, [B.REDSTONE_ORE]: 1,
+  [B.IRON]: 2,
+  [B.DIAMOND]: 3,
+};
+const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
+// What each other tool is good at.
+const AXE_BLOCKS = new Set([B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON]);
+const SHOVEL_BLOCKS = new Set([B.GRASS, B.DIRT, B.SAND, B.SNOW]);
+const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
+
+// How long a block takes to break with what's in your hand, and whether it drops anything.
+function mineInfo(id) {
+  const tool = heldTool();
+  const need = NEEDS_PICKAXE[id] || 0;
+  let time = (BLOCKS[id].hard || 1) * MINE_BASE;
+  let drops = true;
+  const tier = tool ? tool.tier : 0;
+  const right = tool && ((tool.kind === 'pickaxe' && (need || id === B.SMITHING)) ||
+    (tool.kind === 'axe' && AXE_BLOCKS.has(id)) || (tool.kind === 'shovel' && SHOVEL_BLOCKS.has(id)));
+  if (need && !(tool && tool.kind === 'pickaxe' && tier >= need)) { time *= 5; drops = false; }
+  else if (right) time /= 1 + tier * 0.5;          // better tools are faster
+  return { time, drops, need };
+}
 
 // ---------- inventory ----------
 // What a broken block gives you. 0 means nothing.
@@ -998,25 +1026,27 @@ function update(dt) {
   } else if (mobHit && (!blockHit || mobHit.t <= blockHit.t)) {
     lookTarget = mobHit.mob.def.name;
     if (attackQueued && attackCd <= 0) {
-      hitMob(mobHit.mob, 5, eye);
+      const sword = heldTool();
+      hitMob(mobHit.mob, sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5, eye);   // swords hit harder
       attackCd = 0.4;
     }
     mineProgress = 0;
     p.lastMineKey = null;
   } else if (mouseLeft && blockHit && active()) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
-    lookTarget = BLOCKS[id].name;
+    const mi = mineInfo(id);
+    lookTarget = BLOCKS[id].name + (mi.drops || gamemode === 'creative' ? '' : ` (needs a ${PICKAXE_NAMES[mi.need]})`);
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
     const time = gamemode === 'creative' ? 0.05
-      : (BLOCKS[id].hard || 1) * MINE_BASE * (hasPower('fastMine') ? 0.25 : 1) / mods.mineMul;
+      : mi.time * (hasPower('fastMine') ? 0.25 : 1) / mods.mineMul;
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
     if (mineProgress >= 1) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
-      addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7 }[id] || 0);
-      const drop = dropOf(id);
+      if (mi.drops) addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7 }[id] || 0);
+      const drop = mi.drops || gamemode === 'creative' ? dropOf(id) : 0;
       if (drop) addItem(drop);
       rebuildMesh();
       mineProgress = 0;
@@ -1498,8 +1528,8 @@ function giveBonusChest() {
   const x = Math.floor(p.x) + 2, z = Math.floor(p.z);
   const y = surfaceY(x, z) + 1;
   if (inBounds(x, y, z) && getBlock(x, y, z) === 0) { setBlock(x, y, z, B.CHEST); rebuildMesh(); }
-  for (const [id, n] of [[B.WOOD, 8], [B.PLANKS, 16], [I.STICK, 8], [I.COAL, 4]]) for (let k = 0; k < n; k++) addItem(id);
-  toast('🎁 Bonus Chest', 'You start with wood, planks, sticks and coal.');
+  for (const [id, n] of [[I.WOOD_PICKAXE, 1], [I.WOOD_AXE, 1], [B.WOOD, 8], [B.PLANKS, 16], [I.STICK, 8], [I.COAL, 4]]) for (let k = 0; k < n; k++) addItem(id);
+  toast('🎁 Bonus Chest', 'You start with a wooden pickaxe and axe, wood, planks, sticks and coal.');
 }
 
 // Save the world being played (blocks, inventory, where you are). Hardcore worlds that ended are not saved.

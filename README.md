@@ -128,6 +128,19 @@ The game spots a touch screen and shows touch controls:
 
 Turning the phone sideways gives the most room.
 
+## Tools ⛏️
+
+Craft pickaxes, swords, axes and shovels at a Crafting Table, in wood (planks), stone (cobblestone),
+iron and diamond, in Minecraft's shapes (a pickaxe is 3 of the material across the top and 2 sticks
+down the middle).
+
+- Stone, cobblestone, coal and redstone ore need a **wooden pickaxe** or better
+- Iron ore needs a **stone pickaxe** or better
+- Diamond ore needs an **iron pickaxe** or better
+
+With the wrong tool a block breaks very slowly and drops nothing. Better tools are faster; axes speed up
+wood, shovels speed up dirt, sand and snow, and swords hit harder.
+
 ## Crafting 🛠️
 
 Press I for the 2x2 grid. Stand at a table and right click it for the 3x3 grid.
