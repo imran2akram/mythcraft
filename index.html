@@ -28,11 +28,34 @@
   input::placeholder { color: #8a8a8a; }
   button { background: #7a7a7a; border-color: #c6c6c6 #373737 #373737 #c6c6c6; cursor: pointer; text-shadow: 2px 2px #3a3a3a; }
   button:hover:not(:disabled) { background: #8c8c8c; }
-  #play { padding: 16px 10px; font-size: 12px; }
+  #menu h2 { font-size: 14px; text-align: center; margin: 16px 0 6px; text-shadow: 2px 2px #222; }
+  #menu .box.wide { width: min(760px, 100%); }
+  .splash { color: #ffff55; text-align: center; transform: rotate(-6deg); margin: -6px 0 10px; text-shadow: 2px 2px #3f3f00; font-size: 9px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; margin-top: 12px; text-shadow: 1px 1px #222; }
+  .row2 button { padding: 10px; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tab-btn { padding: 10px 6px; font-size: 9px; }
+  .tab-btn.on { background: #a0a0a0; border-color: #fff #555 #555 #fff; }
+  .tab .note { margin-top: 6px; }
+  .tab label { margin-top: 12px; }
+  .worldlist { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; background: rgba(0,0,0,.45); padding: 8px; min-height: 80px; }
+  .world-row { text-align: left; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: #1f1f1f; border-color: #0b0b0b #555 #555 #0b0b0b; }
+  .world-row.sel { outline: 2px solid #fff; }
+  .world-row small { color: #9a9a9a; font-size: 8px; }
+  .modscreen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; }
+  .modscreen .modlist { gap: 6px; }
+  .mod-row { text-align: left; font-size: 9px; padding: 10px; display: flex; justify-content: space-between; gap: 8px; }
+  .mod-row.sel { outline: 2px solid #fff; }
+  .mod-row .state { color: #9fe68a; }
+  .mod-row .state.off { color: #9a9a9a; }
+  #modInfo { font-size: 9px; line-height: 1.8; text-shadow: 1px 1px #222; }
+  #modInfo h3 { margin: 0 0 8px; font-size: 11px; }
+  @media (max-width: 560px) { .modscreen { grid-template-columns: 1fr; } }
+  #play { padding: 12px 10px; }
   #resetProgress { font-size: 8px; padding: 8px; }
   .modlist { display: flex; flex-direction: column; gap: 10px; font-size: 8px; line-height: 1.7; text-shadow: 1px 1px #222; }
-  .modlist label { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
-  .modlist input { width: auto; flex: 0 0 auto; margin-top: 2px; }
+
 
   /* crosshair */
   #crosshair { position: fixed; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
@@ -79,6 +102,11 @@
   #invGrid .slot:nth-child(28) { margin-top: 0; }
   #invGrid .slot:nth-child(27) { margin-bottom: 0; }
   #invHint { margin: 10px 0 0; font-size: 7px; color: #555; }
+  #creativeArea { margin-bottom: 12px; }
+  #creativeArea .note { font-size: 7px; color: #555; margin-bottom: 6px; }
+  #creativeGrid { display: grid; grid-template-columns: repeat(9, 40px); gap: 2px; max-height: 130px; overflow: auto; width: max-content; }
+  #creativeGrid .slot { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
+  @media (max-height: 520px), (max-width: 640px) { #creativeGrid { grid-template-columns: repeat(9, 30px); max-height: 70px; } #creativeGrid .slot { width: 30px; height: 30px; } #creativeGrid .slot img { width: 22px; height: 22px; } }
   #cursor { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%); }
   #cursor .slot { background: transparent; border: 0; width: 36px; height: 36px; }
   #cursor em { position: absolute; right: 0; bottom: 0; }
@@ -99,6 +127,8 @@
   #dead > div { background: #2a2a2a; border: 3px solid #000; padding: 24px; }
   #dead h2 { margin: 0 0 16px; font-size: 14px; color: #ff5555; }
   #dead button { width: auto; }
+  #dead .row { display: flex; gap: 10px; justify-content: center; }
+  #dead .note { font-size: 9px; line-height: 1.8; max-width: 360px; }
 
   [hidden] { display: none !important; }
   body.hud-hidden #hud, body.hud-hidden #hotbar, body.hud-hidden #hearts, body.hud-hidden #crosshair,
@@ -194,37 +224,103 @@
 <body>
 
 <div id="menu">
-  <div class="box">
+  <!-- Title screen -->
+  <div class="box" id="titleScreen">
     <h1>Block Realms</h1>
-    <div class="panel">
+    <p class="splash">Now with dragons!</p>
+    <button id="toSingleplayer" type="button">Singleplayer</button>
+    <button id="toMultiplayer" type="button">Multiplayer</button>
+    <button id="toRealms" type="button">Block Realms Realms</button>
+    <div class="pair">
+      <button id="openSettings" type="button">Options...</button>
+      <button id="toMods" type="button">Mods</button>
+    </div>
+    <button id="toChallenges" type="button">Power Challenges</button>
+    <div class="note keys-hint">WASD move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. V switches third-person view. T or / opens chat. F1 hides the HUD, F3 shows debug info. Esc pauses.</div>
+  </div>
+
+  <!-- Select World -->
+  <div class="box" id="worldsScreen" hidden>
+    <h2>Select World</h2>
+    <div id="worldList" class="worldlist"></div>
+    <div class="pair">
+      <button id="playWorld" type="button">Play Selected World</button>
+      <button id="toCreate" type="button">Create New World</button>
+    </div>
+    <div class="pair">
+      <button id="deleteWorld" type="button">Delete</button>
+      <button id="worldsBack" type="button">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Create New World -->
+  <div class="box" id="createScreen" hidden>
+    <h2>Create New World</h2>
+    <div class="tabs">
+      <button type="button" class="tab-btn on" data-tab="game">Game</button>
+      <button type="button" class="tab-btn" data-tab="world">World</button>
+      <button type="button" class="tab-btn" data-tab="player">Character</button>
+    </div>
+    <div class="tab panel" data-tab="game">
+      <label for="worldName">World Name</label>
+      <input id="worldName" maxlength="32" value="New World" autocomplete="off">
+      <div class="row2"><span>Game Mode</span><button id="cwMode" type="button">Survival</button></div>
+      <div class="note" id="cwModeDesc"></div>
+      <div class="row2"><span>Difficulty</span><button id="cwDifficulty" type="button">Normal</button></div>
+      <div class="row2"><span>Allow Cheats</span><button id="cwCheats" type="button">OFF</button></div>
+      <div class="note">Cheats let you use commands like /gamemode, /give and /summon.</div>
+    </div>
+    <div class="tab panel" data-tab="world" hidden>
+      <div class="row2"><span>World Type</span><button id="cwType" type="button">Default</button></div>
+      <div class="note" id="cwTypeDesc"></div>
+      <label for="seed">Seed for the World Generator</label>
+      <input id="seed" maxlength="40" placeholder="Leave blank for a random seed" autocomplete="off">
+      <div class="row2"><span>Generate Structures</span><button id="cwStructures" type="button">ON</button></div>
+      <div class="note">Trial Chambers with Trial Spawners.</div>
+      <div class="row2"><span>Bonus Chest</span><button id="cwBonus" type="button">OFF</button></div>
+      <div class="note">Start with a chest of wood, planks, sticks and coal.</div>
+    </div>
+    <div class="tab panel" data-tab="player" hidden>
       <label for="name">Your name</label>
       <input id="name" maxlength="16" placeholder="Optional" autocomplete="off">
-    </div>
-    <div class="panel">
-      <label for="character">Character</label>
+      <label for="character" style="margin-top:12px">Character</label>
       <select id="character"></select>
       <ul id="charPowers"></ul>
       <div class="note" id="charBlurb" style="margin-top:8px"></div>
     </div>
-    <div class="panel">
-      <label for="seed">World seed</label>
-      <input id="seed" maxlength="40" placeholder="Type anything, or leave empty" autocomplete="off">
-      <div class="note" style="margin-top:8px">The same text always makes the same world.</div>
+    <div class="pair">
+      <button id="play" type="button">Create New World</button>
+      <button id="cwCancel" type="button">Cancel</button>
     </div>
-    <button id="play">Play</button>
-    <button id="openSettings">Settings (and cheats)</button>
-    <div class="panel">
-      <label>Mods</label>
-      <div id="mods" class="modlist"></div>
+  </div>
+
+  <!-- Multiplayer and Realms -->
+  <div class="box" id="infoScreen" hidden>
+    <h2 id="infoTitle"></h2>
+    <div class="panel note" id="infoText"></div>
+    <button id="infoBack" type="button">Back</button>
+  </div>
+
+  <!-- Mods, like Minecraft's mod list -->
+  <div class="box wide" id="modsScreen" hidden>
+    <h2>Mods</h2>
+    <div class="modscreen">
+      <div id="modList" class="modlist"></div>
+      <div class="panel" id="modInfo"></div>
     </div>
+    <button id="modsDone" type="button">Done</button>
+  </div>
+
+  <!-- Power challenges -->
+  <div class="box" id="challengesScreen" hidden>
+    <h2>Power Challenges</h2>
     <div class="panel">
-      <label>Power challenges</label>
-      <div class="note">Every power has 5 levels. Levels I to IV come from challenges, level V from a timed Trial.</div>
+      <div class="note">Each power unlocks once, from one hard challenge. Nothing done in Creative counts.</div>
       <div class="note" id="unlockCount"></div>
       <ul id="achList"></ul>
-      <p><button id="resetProgress">Wipe progress</button></p>
+      <p><button id="resetProgress" type="button">Wipe progress</button></p>
     </div>
-    <div class="note keys-hint">WASD move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. V switches third-person view. T or / opens chat. F1 hides the HUD, F3 shows debug info. Esc closes or pauses.</div>
+    <button id="challengesDone" type="button">Done</button>
   </div>
 </div>
 
@@ -248,6 +344,10 @@
       <div id="craftArrow">➜</div>
       <div class="slot" id="craftOut"><img alt=""><em></em></div>
     </div>
+    <div id="creativeArea" hidden>
+      <div class="note">Creative: click an item to pick up a full stack.</div>
+      <div id="creativeGrid"></div>
+    </div>
     <div id="invGrid"></div>
     <p id="invHint">Click a slot to pick up or put down. Esc closes.</p>
     <button id="invClose" type="button">Close</button>
@@ -257,7 +357,7 @@
 
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings">Settings</button></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
 <div id="bossbar" hidden><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
 <div id="debugInfo"></div>
 <div id="chatLog"></div>
@@ -280,15 +380,15 @@
   <div class="box">
     <h2>Options</h2>
     <div id="settingsList"></div>
-    <div class="note">Allow Cheats turns on chat commands. Press T or / in the game and type /help.
-      Creative Mode (/gamemode creative) does not count towards power challenges.</div>
+    <div class="note">Allow Cheats is set for each world when you create it. With cheats on, press T or / in the game and type /help.</div>
     <button id="settingsDone">Done</button>
   </div>
 </div>
 <div id="dead">
   <div>
-    <h2>You died! 💀</h2>
-    <button id="respawn">Respawn</button>
+    <h2 id="deadTitle">You died! 💀</h2>
+    <p class="note" id="deadText"></p>
+    <div class="row"><button id="respawn" type="button">Respawn</button><button id="deadQuit" type="button">Title Screen</button></div>
   </div>
 </div>
 

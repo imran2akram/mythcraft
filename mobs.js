@@ -147,7 +147,7 @@ function spawnOne(scene, playerPos, opts) {
     pos.set(x + 0.5, surfaceY(x, z) + 7 + rnd() * 4, z + 0.5);
   } else {
     const sy = surfaceY(x, z);
-    if (sy <= SEA) return; // no land mobs underwater
+    if (sy < 1 || getBlock(x, sy + 1, z) === B.WATER) return; // no land mobs underwater
     pos.set(x + 0.5, sy + 1, z + 0.5);
   }
   makeMob(scene, key, pos, opts);

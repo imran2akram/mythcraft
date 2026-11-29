@@ -85,14 +85,36 @@ function placeTree(x, y, z, kind, seed) {
   }
 }
 
-export function generateWorld(seed = 1) {
+// Superflat: a thin layer of dirt and grass on stone, like Minecraft's Classic Flat preset.
+function generateFlat(seed, structures) {
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const col = x + z * W;
+    biomeMap[col] = BIOME.PLAINS;
+    heightMap[col] = 3;
+    data[idx(x, 0, z)] = B.STONE;
+    data[idx(x, 1, z)] = B.DIRT;
+    data[idx(x, 2, z)] = B.DIRT;
+    data[idx(x, 3, z)] = B.GRASS;
+  }
+  if (structures) placeTrialChambers(seed, 0);
+}
+
+// opts.type: 'default', 'flat' (Superflat), 'amplified' (huge mountains) or 'large' (Large Biomes).
+// opts.structures: place Trial Chambers (default true).
+export function generateWorld(seed = 1, opts = {}) {
+  const type = opts.type || 'default';
+  const structures = opts.structures !== false;
   data.fill(0);
+  if (type === 'flat') { generateFlat(seed, structures); return; }
+  const biomeScale = type === 'large' ? 170 : 70;
   const columnTop = new Uint8Array(W * D);
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
     const n1 = noise2(x / 50, z / 50, seed), n2 = noise2(x / 14, z / 14, seed + 1);
     const n3 = noise2(x / 45, z / 45, seed + 2);
-    const t = noise2(x / 70, z / 70, seed + 3), m = noise2(x / 70, z / 70, seed + 4);
-    let h = 15 + Math.floor(n1 * 12 + n2 * 4) + Math.floor(Math.max(0, n3 - 0.5) * 2 * 20);
+    const t = noise2(x / biomeScale, z / biomeScale, seed + 3), m = noise2(x / biomeScale, z / biomeScale, seed + 4);
+    let h = type === 'amplified'
+      ? 8 + Math.floor(n1 * 20 + n2 * 9) + Math.floor(Math.max(0, n3 - 0.35) * 2 * 32)
+      : 15 + Math.floor(n1 * 12 + n2 * 4) + Math.floor(Math.max(0, n3 - 0.5) * 2 * 20);
     h = Math.max(4, Math.min(H - 8, h));
     let biome;
     if (h < SEA - 1) biome = BIOME.OCEAN;
@@ -141,17 +163,18 @@ export function generateWorld(seed = 1) {
     else if (top === B.GRASS && biome === BIOME.JUNGLE && r < 0.05) placeTree(x, h, z, 'jungle', seed);
     else if (top === B.SNOW && biome === BIOME.SNOW && r < 0.025) placeTree(x, h, z, 'pine', seed);
   }
-  placeTrialChambers(seed);
+  if (structures) placeTrialChambers(seed, SEA + 2);
 }
 
 // A few trial chambers per world: a cobblestone floor with a Trial Spawner in the middle.
-function placeTrialChambers(seed) {
+// `minH`: lowest ground height allowed (keeps them out of the sea).
+function placeTrialChambers(seed, minH) {
   let placed = 0;
   for (let k = 0; k < 40 && placed < 4; k++) {
     const x = 6 + Math.floor(hash2(k, 11, seed + 21) * (W - 12));
     const z = 6 + Math.floor(hash2(k, 13, seed + 22) * (D - 12));
     const h = heightMap[x + z * W];
-    if (h <= SEA + 1 || h > H - 6) continue;
+    if (h < minH || h > H - 6) continue;
     for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
       data[idx(x + dx, h, z + dz)] = B.COBBLE;
       for (let dy = 1; dy <= 4; dy++) data[idx(x + dx, h + dy, z + dz)] = 0;
@@ -323,4 +346,25 @@ export function findSpawn() {
     }
   }
   return { x: c, y: surfaceY(c, cz) + 1, z: cz };
+}
+
+// ---------- saving ----------
+// Blocks as run-length pairs [id, count, id, count, ...]. A world is mostly air, so this is small.
+export function exportBlocks() {
+  const out = [];
+  let prev = data[0], run = 0;
+  for (let i = 0; i < data.length; i++) {
+    if (data[i] === prev) run++;
+    else { out.push(prev, run); prev = data[i]; run = 1; }
+  }
+  out.push(prev, run);
+  return out;
+}
+
+export function importBlocks(pairs) {
+  let i = 0;
+  for (let k = 0; k < pairs.length; k += 2) {
+    data.fill(pairs[k], i, i + pairs[k + 1]);
+    i += pairs[k + 1];
+  }
 }

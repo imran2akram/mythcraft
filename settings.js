@@ -14,7 +14,6 @@ export const SETTINGS = [
   { id: 'autoJump',       name: 'Auto-Jump',         type: 'toggle', def: false },
   { id: 'showCoords',     name: 'Show Coordinates',  type: 'toggle', def: false },
   { id: 'debug',          name: 'Debug Screen (F3)', type: 'toggle', def: false },
-  { id: 'allowCheats',    name: 'Allow Cheats',      type: 'toggle', def: false },
 ];
 
 const STORE_KEY = 'blockRealms.settings';
