@@ -163,7 +163,18 @@
   .setting button { padding: 8px; font-size: 9px; }
   .setting input[type=range] { padding: 0; border: 0; background: transparent; }
   .setting-value { min-width: 70px; text-align: right; font-size: 8px; }
-  #clickHint .row { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+  #clickHint .row { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  /* How to Play panel */
+  #helpPanel { position: fixed; inset: 0; z-index: 49; background: #141414; overflow: auto;
+    display: flex; justify-content: center; padding: 16px; }
+  #helpPanel .box { width: min(860px, 100%); display: flex; flex-direction: column; gap: 12px; }
+  #helpPanel h2 { font-size: 14px; text-align: center; margin: 8px 0; }
+  #helpPanel h3 { font-size: 10px; margin: 0 0 10px; color: #ffff55; }
+  .help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  #helpPanel table { width: 100%; border-collapse: collapse; font-size: 8px; line-height: 1.6; }
+  #helpPanel td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.1); vertical-align: top; }
+  #helpPanel td:first-child { color: #9fe68a; white-space: nowrap; width: 45%; }
+  #helpPanel p { font-size: 8px; line-height: 1.8; margin: 0; }
   #clickHint button { width: auto; font-size: 9px; padding: 8px 12px; }
   #invClose { margin-top: 12px; padding: 8px; font-size: 9px; }
 
@@ -195,6 +206,7 @@
   #tView  { right: calc(116px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tChat  { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tRun   { right: calc(220px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tHelp  { right: calc(272px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
 
   body.is-touch #debugInfo { top: calc(64px + env(safe-area-inset-top, 0px)); }
   /* short screens (phones held sideways): let the inventory scroll and shrink its slots */
@@ -240,7 +252,10 @@
       <button id="openSettings" type="button">Options...</button>
       <button id="toMods" type="button">Mods</button>
     </div>
-    <button id="toChallenges" type="button">Power Challenges</button>
+    <div class="pair">
+      <button id="toChallenges" type="button">Power Challenges</button>
+      <button id="toHelp" type="button">How to Play</button>
+    </div>
     <div class="note keys-hint">WASD or arrow keys move (double-tap W or hold Ctrl to sprint), mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. V switches third-person view. T or / opens chat. F1 hides the HUD, F3 shows debug info. Esc pauses.</div>
   </div>
 
@@ -383,7 +398,7 @@
 
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
 <div id="bossbar" hidden><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
 <div id="debugInfo"></div>
 <div id="chatLog"></div>
@@ -401,8 +416,55 @@
   <button class="tbtn small" id="tView" type="button">View</button>
   <button class="tbtn small" id="tChat" type="button">Chat</button>
   <button class="tbtn small" id="tRun" type="button">Run</button>
+  <button class="tbtn small" id="tHelp" type="button">Help</button>
 </div>
 <div id="chat" hidden><input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or a /command. Enter sends, Esc closes."></div>
+<div id="helpPanel" hidden>
+  <div class="box">
+    <h2>How to Play</h2>
+    <div class="help-grid">
+      <div class="panel">
+        <h3>💻 Computer</h3>
+        <table>
+          <tr><td>W A S D or arrows</td><td>Walk</td></tr>
+          <tr><td>Double-tap W, or Ctrl</td><td>Sprint</td></tr>
+          <tr><td>Mouse</td><td>Look around</td></tr>
+          <tr><td>Space</td><td>Jump (swim up, fly up)</td></tr>
+          <tr><td>Shift</td><td>Sneak (fly down)</td></tr>
+          <tr><td>Hold left click</td><td>Mine a block, hit a monster</td></tr>
+          <tr><td>Right click</td><td>Place a block, open a table, flip a lever</td></tr>
+          <tr><td>1 to 9</td><td>Pick a hotbar slot</td></tr>
+          <tr><td>E and Q</td><td>Use your two powers</td></tr>
+          <tr><td>I</td><td>Inventory and crafting</td></tr>
+          <tr><td>V</td><td>See your character</td></tr>
+          <tr><td>T or /</td><td>Chat and commands</td></tr>
+          <tr><td>H</td><td>This help</td></tr>
+          <tr><td>F1 / F3</td><td>Hide HUD / debug screen</td></tr>
+          <tr><td>Esc</td><td>Pause</td></tr>
+        </table>
+      </div>
+      <div class="panel">
+        <h3>📱 Phone and tablet</h3>
+        <table>
+          <tr><td>Left stick</td><td>Walk</td></tr>
+          <tr><td>Drag on the right</td><td>Look around</td></tr>
+          <tr><td>Quick tap on the right</td><td>Hit</td></tr>
+          <tr><td>Jump / Down</td><td>Jump, swim and fly</td></tr>
+          <tr><td>Mine / Hit</td><td>Hold to mine</td></tr>
+          <tr><td>Place / Use</td><td>Place, open, flip</td></tr>
+          <tr><td>Power E / Q</td><td>Your two powers</td></tr>
+          <tr><td>Run</td><td>Sprint on or off</td></tr>
+          <tr><td>Items</td><td>Inventory and crafting</td></tr>
+          <tr><td>View, Chat, Pause</td><td>Camera, chat, pause</td></tr>
+          <tr><td>Hotbar</td><td>Tap a slot to pick it</td></tr>
+        </table>
+        <h3 style="margin-top:14px">⛏️ Getting started</h3>
+        <p>Punch a tree for wood. Press I and put wood in the grid to make planks. Four planks make a Crafting Table. Build a shelter before night, when monsters come out.</p>
+      </div>
+    </div>
+    <button id="helpDone" type="button">Done</button>
+  </div>
+</div>
 <div id="settingsPanel" hidden>
   <div class="box">
     <h2>Options</h2>

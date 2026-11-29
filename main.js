@@ -802,7 +802,7 @@ function update(dt) {
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
-    if (fall > 3.5 && !mods.noFall) damage(Math.floor((fall - 3) / 2));   // half of Minecraft's fall damage
+    if (fall > 3.5 && !mods.noFall) damage(Math.floor(fall - 3));   // same as Minecraft: a heart for every 2 blocks past 3
     p.fallPeak = body.pos.y;
   }
   if (body.onGround) p.fallPeak = body.pos.y;
@@ -992,6 +992,7 @@ function setupInput() {
     if (screen && e.code === 'Escape') { closeScreen(); return; }
     if (screen || !active()) return;
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
+    if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
     if (!e.repeat && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
@@ -1111,6 +1112,7 @@ function setupTouch() {
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
   tap('tRun', () => { sprinting = !sprinting; });
+  tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
   tap('tChat', () => openChat('/'));
   tap('tPause', () => {
     touchPlaying = false;
@@ -1602,6 +1604,9 @@ function setupMenu() {
   $('pauseQuit').addEventListener('click', e => { e.stopPropagation(); quitToTitle(); });
   $('deadQuit').addEventListener('click', quitToTitle);
   $('settingsDone').addEventListener('click', () => { $('settingsPanel').hidden = true; });
+  $('toHelp').addEventListener('click', () => { $('helpPanel').hidden = false; });
+  $('pauseHelp').addEventListener('click', e => { e.stopPropagation(); $('helpPanel').hidden = false; });
+  $('helpDone').addEventListener('click', () => { $('helpPanel').hidden = true; });
 
   // Select World
   $('playWorld').addEventListener('click', playSelectedWorld);
