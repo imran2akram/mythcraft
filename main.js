@@ -986,7 +986,8 @@ function update(dt) {
   const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
   lookTarget = '';
   if (playerHit && (!blockHit || playerHit.t <= blockHit.t) && (!mobHit || playerHit.t <= mobHit.t)) {
-    lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'})`;
+    const hearts = Math.ceil(playerHit.hp / 2);
+    lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'}) ${'♥'.repeat(hearts)}${'♡'.repeat(10 - hearts)}`;
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
       if (manhunt && playerHit.role !== manhunt.role) MP.sendHit(playerHit.peer, superHunter() ? 8 : 4);

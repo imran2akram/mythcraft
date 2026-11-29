@@ -133,7 +133,7 @@ export function players() {
 // Is anyone else here playing as a hunter?
 export const humanHunterHere = () => players().some(p => !p.isMe && p.role === 'hunter');
 
-// The other player a ray from `o` along `d` hits first, within `maxD`: { peer, role, name, t } or null.
+// The other player a ray from `o` along `d` hits first, within `maxD`: { peer, role, name, hp, t } or null.
 export function raycastPlayers(o, d, maxD) {
   let best = null;
   for (const p of players()) {
@@ -148,13 +148,16 @@ export function raycastPlayers(o, d, maxD) {
       t0 = Math.max(t0, a); t1 = Math.min(t1, b);
       if (t0 > t1) ok = false;
     }
-    if (ok && (!best || t0 < best.t)) best = { peer: p.peer, role: p.role, name: p.name, t: t0 };
+    if (ok && (!best || t0 < best.t)) best = { peer: p.peer, role: p.role, name: p.name, hp: p.hp, t: t0 };
   }
   return best;
 }
 
 export function sendHit(peer, dmg) {
-  if (world) world.emit('hit', { target: peer, dmg }).catch(() => {});
+  if (!world) return;
+  world.emit('hit', { target: peer, dmg }).catch(() => {});
+  const r = remotes.get(peer);
+  if (r) r.flashT = 0.3;                // show the hit straight away
 }
 
 export function sendDied(byName) {
@@ -221,6 +224,13 @@ export function update(dt, me) {
       model.group.position.set(pr.x, pr.y, pr.z);
     }
     const g = r.model.group;
+    // flash red when hit
+    r.flashT = Math.max(0, (r.flashT || 0) - dt);
+    const red = r.flashT > 0;
+    if (red !== r.red) {
+      r.red = red;
+      g.traverse(o => { if (o.material && o.material.emissive) o.material.emissive.setHex(red ? 0xaa0000 : 0x000000); });
+    }
     const before = g.position.clone();
     g.position.lerp(new THREE.Vector3(pr.x, pr.y, pr.z), Math.min(1, dt * 10));
     if (typeof pr.yw === 'number') g.rotation.y = pr.yw + Math.PI;
