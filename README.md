@@ -38,7 +38,9 @@ python3 -m http.server 8000
   Game tab (World Name, Game Mode: Survival, Hardcore or Creative, Difficulty, Allow Cheats), a World
   tab (World Type: Default, Superflat, Amplified or Large Biomes, Seed, Generate Structures,
   Bonus Chest) and a Character tab. Worlds save in this browser, every minute and on Save and Quit.
-- **Multiplayer:** type a world name. Everyone who types the same name plays in the same world: you
+- **Multiplayer:** has the same world options as Singleplayer (game mode, difficulty, cheats, world type,
+  seed, structures, bonus chest, character). The first player in a world picks them; anyone who joins later
+  gets that world's settings. Type a world name. Everyone who types the same name plays in the same world: you
   see each other, share block changes and chat. Friends need the game shared with them. A
   multiplayer world lasts while people are in it; monsters are not shared.
 - **Mods:** a mod list with details; switch each one on or off.

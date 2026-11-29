@@ -1816,36 +1816,75 @@ function setupMenu() {
   $('mpRobot').addEventListener('click', () => { mpOpts.robot = !mpOpts.robot; paintMp(); });
   $('mpGoal').addEventListener('click', () => { mpOpts.goal = GOALS[(GOALS.indexOf(mpOpts.goal) + 1) % GOALS.length]; paintMp(); });
   paintMp();
+  // the same world settings as Create New World
+  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false };
+  const paintMpWorld = () => {
+    const hardcore = mpW.mode === 'Hardcore';
+    $('mpMode').textContent = mpW.mode;
+    $('mpModeDesc').textContent = MODE_DESC[mpW.mode];
+    $('mpDifficulty').textContent = hardcore ? 'Hard' : mpW.difficulty;
+    $('mpDifficulty').disabled = hardcore;
+    $('mpCheats').textContent = !hardcore && mpW.cheats ? 'ON' : 'OFF';
+    $('mpCheats').disabled = hardcore;
+    $('mpType').textContent = TYPE_NAMES[mpW.type];
+    $('mpStructures').textContent = mpW.structures ? 'ON' : 'OFF';
+    $('mpBonus').textContent = mpW.bonus ? 'ON' : 'OFF';
+  };
+  const cyc = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+  $('mpMode').addEventListener('click', () => { mpW.mode = cyc(['Survival', 'Hardcore', 'Creative'], mpW.mode); mpW.cheats = mpW.mode === 'Creative'; paintMpWorld(); });
+  $('mpDifficulty').addEventListener('click', () => { mpW.difficulty = cyc(['Peaceful', 'Easy', 'Normal', 'Hard'], mpW.difficulty); paintMpWorld(); });
+  $('mpCheats').addEventListener('click', () => { mpW.cheats = !mpW.cheats; paintMpWorld(); });
+  $('mpType').addEventListener('click', () => { mpW.type = cyc(['default', 'flat', 'amplified', 'large'], mpW.type); paintMpWorld(); });
+  $('mpStructures').addEventListener('click', () => { mpW.structures = !mpW.structures; paintMpWorld(); });
+  $('mpBonus').addEventListener('click', () => { mpW.bonus = !mpW.bonus; paintMpWorld(); });
+  paintMpWorld();
+
   const mpJoin = async () => {
     if (!MP.available()) { $('mpStatus').textContent = 'Multiplayer needs the game open on claude.ai while signed in.'; return; }
     const worldName = $('mpWorld').value.trim();
     if (!worldName) { $('mpStatus').textContent = 'Type a world name first.'; return; }
+    $('mpStatus').textContent = 'Joining...';
     const c = CHARACTERS.find(x => x.id === $('mpCharacter').value) || CHARACTERS[0];
+    const hardcore = mpW.mode === 'Hardcore';
+    const seedText = $('mpSeed').value.trim();
+    const mine = {
+      mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
+      type: mpW.type, structures: mpW.structures,
+      seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
+    };
+    const hooks = {
+      scene,
+      applyBlock: (x, y, z, id) => { if (inBounds(x, y, z)) { setBlock(x, y, z, id); meshDirty = true; redstoneDirty = true; } },
+      chat: text => chatLines([text]),
+      notice: text => chatLines([text]),
+      onHit: (dmg, from, name) => {
+        lastAttacker = name;
+        const before = player.health;
+        damage(dmg);
+        if (player.health < before) knockPlayer(from, 8);
+      },
+      maxBlockId: BLOCKS.length - 1,
+    };
+    let joined = null;
+    try { joined = await MP.join(worldName, hooks, mine); } catch (e) { joined = null; }
+    const o = joined ? joined.opts : mine;
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
-      mode: 'survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false,
-      seed: seedFrom(MP.roomName(worldName)),      // same world name, same world
+      mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
+      bonus: mpW.bonus, seed: o.seed,
       charId: c.id, playerName: ($('mpName').value.trim() || c.name).slice(0, 16),
       role: mpOpts.role, robot: mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
     };
+    $('mpStatus').textContent = '';
     startWorld(meta, null);
-    try {
-      await MP.join(worldName, {
-        scene,
-        applyBlock: (x, y, z, id) => { if (inBounds(x, y, z)) { setBlock(x, y, z, id); meshDirty = true; redstoneDirty = true; } },
-        chat: text => chatLines([text]),
-        notice: text => chatLines([text]),
-        onHit: (dmg, from, name) => {
-          lastAttacker = name;
-          const before = player.health;
-          damage(dmg);
-          if (player.health < before) knockPlayer(from, 8);
-        },
-        maxBlockId: BLOCKS.length - 1,
-      });
-      chatLines([`Joined the multiplayer world "${meta.name}". Anyone who types the same world name plays here with you.`]);
-    } catch (e) {
+    if (joined) {
+      MP.markReady();
+      const how = `${o.mode[0].toUpperCase() + o.mode.slice(1)}, ${o.difficulty}, ${TYPE_NAMES[o.type]}${o.cheats ? ', cheats on' : ''}`;
+      chatLines([joined.host
+        ? `You started the multiplayer world "${meta.name}" (${how}). Friends who type the same world name join you.`
+        : `Joined "${meta.name}". Its settings: ${how}.`]);
+    } else {
       chatLines(['Could not join the multiplayer world, so you are playing on your own.']);
     }
   };
