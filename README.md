@@ -208,3 +208,11 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
 - `world.js`: terrain, biomes, caves, trees, physics and block meshes
+
+## Tests
+
+A zero-dependency smoke test catches bad merges (conflict markers, syntax errors, broken imports, missing HTML ids). Run it before every push; CI runs it too:
+
+```
+node test/smoke.mjs
+```
