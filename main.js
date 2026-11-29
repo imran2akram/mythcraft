@@ -115,6 +115,7 @@ const player = {
   health: 20, invuln: 0, sinceHurt: 99, hurtFlash: 0,
   fallPeak: 0, wasOnGround: true, dead: false, lastMineKey: null,
   walked: 0, lastX: null, lastZ: null, frameWalk: 0,
+  xp: 0,                               // experience points; the level comes from these
   knockT: 0, kx: 0, kz: 0,
   air: AIR_MAX, drownT: 0,             // breath underwater, in seconds
 };
@@ -129,7 +130,30 @@ function toast(title, text) {
   toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 5000);
 }
 
-const hasPower = k => !!char && char.powers.includes(k) && unlocked.has(k);
+// A Super Hunter: a human hunter facing more than 5 players starts with extra strong powers.
+const superHunter = () => !!manhunt && manhunt.role === 'hunter' && MP.players().filter(o => o.role === 'player').length > 5;
+const hasPower = k => !!char && char.powers.includes(k) && (unlocked.has(k) || superHunter());
+
+// ---------- levels (experience) ----------
+// Points needed to go from level L to L + 1, the same steps as Minecraft. There is no top level.
+const xpToNext = L => (L < 16 ? 2 * L + 7 : L < 31 ? 5 * L - 38 : 9 * L - 158);
+function levelInfo(xp) {
+  let L = 0;
+  while (xp >= xpToNext(L)) { xp -= xpToNext(L); L++; }
+  return { level: L, frac: xp / xpToNext(L) };
+}
+// Experience for defeating each monster.
+const XP_FOR = {
+  zombie: 5, skeleton: 5, spider: 5, creeper: 5, slime: 3, enderman: 8, dragon: 30, griffin: 25, phoenix: 25,
+  hydra: 40, kraken: 30, basilisk: 20, wendigo: 30, robot_hunter: 50, ender_dragon: 500, wither: 300,
+};
+function addXp(n) {
+  if (gamemode === 'creative' || !n) return;
+  const before = levelInfo(player.xp).level;
+  player.xp += n;
+  const after = levelInfo(player.xp).level;
+  if (after > before) toast(`⭐ Level ${after}!`, after % 10 === 0 ? 'Ten more levels. Amazing!' : 'Keep going!');
+}
 
 function unlockPower(power, title, text) {
   if (unlocked.has(power)) return;
@@ -385,6 +409,7 @@ function respawn() {
 // ---------- health ----------
 function damage(n) {
   if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative') return;
+  if (superHunter()) n /= 2;              // Super Hunters take half damage
   player.health = Math.max(0, player.health - n);
   player.invuln = 0.5;
   player.sinceHurt = 0;
@@ -444,7 +469,7 @@ function revive() {
 function activatePower(slotIdx) {
   const k = char.powers[slotIdx];
   if (!k) return;
-  if (!unlocked.has(k)) { toast('🔒 Locked', `${POWERS[k].name} unlocks with a challenge. Check the menu to see which.`); return; }
+  if (!unlocked.has(k) && !superHunter()) { toast('🔒 Locked', `${POWERS[k].name} unlocks with a challenge. Check the menu to see which.`); return; }
   if (POWERS[k].type !== 'active') return;
   const cd = player.cd;
   if ((cd[k] || 0) > 0) return;
@@ -614,6 +639,7 @@ function overlapsPlayer(x, y, z) {
 // ---------- Manhunt ----------
 function newDay() {
   manhunt.days++;
+  if (manhunt.role === 'player' && !player.dead) addXp(20);
   if (manhunt.role !== 'player' || manhunt.won) return;
   if (manhunt.days >= manhunt.goalDays) {
     manhunt.won = true;
@@ -658,7 +684,8 @@ function manhuntLine() {
       const d = Math.hypot(o.x - p.x, o.z - p.z);
       if (d < bd) { bd = d; best = o; }
     }
-    return best ? `🎯 Hunter · ${best.name}: ${Math.round(bd)} blocks ${arrowTo(best.x, best.z)}` : '🎯 Hunter · No players here yet';
+    const sup = superHunter() ? ' · ⚡ Super Hunter' : '';
+    return (best ? `🎯 Hunter · ${best.name}: ${Math.round(bd)} blocks ${arrowTo(best.x, best.z)}` : '🎯 Hunter · No players here yet') + sup;
   }
   let line = manhunt.won ? '🏆 You won! Keep playing' : `🏃 Player · Day ${manhunt.days + 1} of ${manhunt.goalDays}`;
   const r = robots(p);
@@ -726,6 +753,7 @@ function updateTrial(dt) {
   for (let i = 0; i < 4; i++) addItem(I.IRON_INGOT);
   toast('🏆 Trial complete!', 'You beat all 3 waves. Reward: 2 diamonds and 4 iron ingots.');
   record('trial');
+  addXp(50);
 }
 
 // Summon a boss at its altar. Only one boss at a time.
@@ -804,7 +832,7 @@ function update(dt) {
   // sprinting stops when you stop moving forward, like Minecraft
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
-  const walkMul = (sprinting ? 1.3 : 1) * (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
+  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 : 1) * (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
   const water = inWater();
 
   // Breath: runs out while your head is underwater, then you lose a heart every second.
@@ -926,7 +954,7 @@ function update(dt) {
     lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'})`;
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
-      if (manhunt && playerHit.role !== manhunt.role) MP.sendHit(playerHit.peer, 4);
+      if (manhunt && playerHit.role !== manhunt.role) MP.sendHit(playerHit.peer, superHunter() ? 8 : 4);
       attackCd = 0.4;
     }
     mineProgress = 0;
@@ -951,6 +979,7 @@ function update(dt) {
     if (mineProgress >= 1) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
+      addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7 }[id] || 0);
       const drop = dropOf(id);
       if (drop) addItem(drop);
       rebuildMesh();
@@ -1040,6 +1069,10 @@ function updateHud() {
   if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
   $('debugInfo').textContent = info.join('\n');
   $('hudGoal').textContent = manhuntLine();
+  const lv = levelInfo(player.xp);
+  $('xpbar').hidden = gamemode === 'creative';
+  $('xpFill').style.width = `${(lv.frac * 100).toFixed(1)}%`;
+  $('xpLevel').textContent = lv.level > 0 ? String(lv.level) : '';
   renderPlayerList();
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
@@ -1289,6 +1322,13 @@ const commandCtx = {
   },
   setDifficulty: d => changeSetting('difficulty', d),
   unlock: k => { unlocked.add(k); saveUnlocked(unlocked); refreshMenuAchievements(); },
+  addXp: (n, levels) => {
+    if (!levels) { addXp(n); return; }
+    let pts = 0;
+    const L = levelInfo(player.xp).level;
+    for (let i = 0; i < n; i++) pts += xpToNext(L + i);
+    addXp(pts);
+  },
   unlockAll: () => { for (const k of Object.keys(POWERS)) unlocked.add(k); saveUnlocked(unlocked); refreshMenuAchievements(); },
 };
 
@@ -1360,6 +1400,7 @@ function startWorld(meta, save) {
   settings.difficulty = meta.difficulty;
   applySettings();
 
+  player.xp = 0;
   inv.fill(null);
   if (save && save.inv) save.inv.forEach((it, i) => { inv[i] = it; });
   craft = [];
@@ -1389,6 +1430,7 @@ function startWorld(meta, save) {
     player.yaw = save.yaw || 0;
     player.pitch = save.pitch || 0;
     player.health = save.health || 20;
+    player.xp = save.xp || 0;
     player.fallPeak = save.pos[1];
     dayTime = save.dayTime ?? dayTime;
   } else if (meta.bonus) {
@@ -1424,7 +1466,7 @@ function saveWorld() {
     blocks: exportBlocks(),
     inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
-    health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0,
+    health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
 }
@@ -1843,7 +1885,7 @@ function setupMenu() {
   showMenu('titleScreen');
 }
 
-setKillListener(key => { fire('kill', key); fire('kill', '*'); });
+setKillListener(key => { fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5); });
 setupMenu();
 MP.connect();
 initThree();

@@ -72,10 +72,17 @@
   #hudMine { color: #ffff55; }
 
   /* breath bubbles, above the right side of the hotbar like Minecraft */
-  #bubbles { position: fixed; z-index: 10; pointer-events: none; bottom: 58px; right: calc(50% - 206px);
+  /* experience bar, the green bar above the hotbar */
+  #xpbar { position: fixed; z-index: 10; pointer-events: none; bottom: 60px; left: 50%; transform: translateX(-50%);
+    width: min(412px, 92vw); }
+  #xpTrack { height: 6px; background: #1c2a12; border: 1px solid #000; }
+  #xpFill { height: 100%; width: 0; background: #80ff20; }
+  #xpLevel { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); color: #80ff20; font-size: 11px;
+    text-shadow: 2px 2px #000, -1px -1px #000; }
+  #bubbles { position: fixed; z-index: 10; pointer-events: none; bottom: 72px; right: calc(50% - 206px);
     color: #8fd3ff; font-size: 13px; letter-spacing: 2px; text-shadow: 2px 2px #000, -1px -1px #000; }
-  @media (max-width: 640px) { #bubbles { right: calc(50% - 165px); bottom: 48px; font-size: 10px; } }
-  #hearts { display: none; position: fixed; z-index: 10; pointer-events: none; bottom: 58px;
+  @media (max-width: 640px) { #bubbles { right: calc(50% - 165px); bottom: 70px; font-size: 10px; } }
+  #hearts { display: none; position: fixed; z-index: 10; pointer-events: none; bottom: 72px;
     left: calc(50% - 206px); color: #ff3b3b; font-size: 14px; letter-spacing: 2px;
     text-shadow: 2px 2px #000, -1px -1px #000; }
 
@@ -238,7 +245,7 @@
     #invGrid { grid-template-columns: repeat(9, 32px); }
     #invGrid .slot, #craftGrid .slot { width: 32px; height: 32px; }
     #craftOut { width: 40px; height: 40px; }
-    #hearts { left: calc(50% - 165px); bottom: 48px; font-size: 11px; }
+    #hearts { left: calc(50% - 165px); bottom: 70px; font-size: 11px; }
     #invPanel { padding: 10px; }
   }
 </style>
@@ -391,6 +398,7 @@
   <div id="hudMine"></div>
 </div>
 <div id="hearts"></div>
+<div id="xpbar" hidden><div id="xpLevel"></div><div id="xpTrack"><div id="xpFill"></div></div></div>
 <div id="bubbles" hidden></div>
 <div id="hotbar"></div>
 <div id="playerList" hidden>
