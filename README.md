@@ -193,6 +193,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
 | `/locate` | Where the nearest Trial Spawner is |
+| `/powers` | Show your powers and the ones still locked (works with cheats off) |
 | `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
 | `/seed`, `/help` | Work without cheats too |
 

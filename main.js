@@ -1380,6 +1380,15 @@ function chatLines(lines) {
 const commandCtx = {
   cheats: () => !!world && world.cheats,
   seed: () => builtSeed,
+  powers: () => {
+    const lines = [`Powers unlocked: ${unlocked.size} of ${CHALLENGES.length}`];
+    if (char.powers.length === 0) lines.push(`${char.name} has no powers of its own.`);
+    char.powers.forEach((k, i) => lines.push(`${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ you can use it' : '🔒 locked'}`));
+    lines.push('Still locked:');
+    for (const ch of CHALLENGES) if (!unlocked.has(ch.power)) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
+    if (unlocked.size === CHALLENGES.length) lines.push('Nothing. You unlocked them all! 🎉');
+    return lines;
+  },
   setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (screen) renderScreen(); },
   give: (id, n) => { let g = 0; for (let i = 0; i < n; i++) if (addItem(id)) g++; return g; },
   setTime: t => { dayTime = t; },
