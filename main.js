@@ -134,6 +134,41 @@ function toast(title, text) {
 const superHunter = () => !!manhunt && manhunt.role === 'hunter' && MP.players().filter(o => o.role === 'player').length > 5;
 const hasPower = k => !!char && char.powers.includes(k) && (unlocked.has(k) || superHunter());
 
+// ---------- quest tracker ----------
+// Challenges pinned on the Power Challenges screen show in a list in the corner while you play.
+const TRACK_KEY = 'blockRealms.tracked';
+const MAX_TRACKED = 5;
+let tracked = (() => {
+  try { return new Set(JSON.parse(localStorage.getItem(TRACK_KEY) || '[]')); } catch (e) { return new Set(); }
+})();
+function saveTracked() {
+  try { localStorage.setItem(TRACK_KEY, JSON.stringify([...tracked])); } catch (e) { /* storage blocked */ }
+}
+function toggleTracked(power) {
+  if (tracked.has(power)) tracked.delete(power);
+  else if (tracked.size >= MAX_TRACKED) { toast('📌 Quest list is full', `You can pin up to ${MAX_TRACKED}. Unpin one first.`); return; }
+  else tracked.add(power);
+  saveTracked();
+  refreshMenuAchievements();
+}
+function renderQuests() {
+  const box = $('questList');
+  const pinned = CHALLENGES.filter(ch => tracked.has(ch.power));
+  box.hidden = pinned.length === 0;
+  if (!pinned.length) return;
+  const rows = $('questRows');
+  rows.innerHTML = '';
+  for (const ch of pinned) {
+    const done = unlocked.has(ch.power);
+    const row = document.createElement('div');
+    row.className = 'quest' + (done ? ' done' : '');
+    row.innerHTML = '<b></b><span></span>';
+    row.children[0].textContent = `${done ? '✅' : '📌'} ${ch.title} → ${POWERS[ch.power].name}`;
+    row.children[1].textContent = done ? 'Unlocked!' : `${ch.text} ${progressText(ch, stats)}`.trim();
+    rows.appendChild(row);
+  }
+}
+
 // ---------- levels (experience) ----------
 // Points needed to go from level L to L + 1, the same steps as Minecraft. There is no top level.
 const xpToNext = L => (L < 16 ? 2 * L + 7 : L < 31 ? 5 * L - 38 : 9 * L - 158);
@@ -1069,6 +1104,7 @@ function updateHud() {
   if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
   $('debugInfo').textContent = info.join('\n');
   $('hudGoal').textContent = manhuntLine();
+  renderQuests();
   const lv = levelInfo(player.xp);
   $('xpbar').hidden = gamemode === 'creative';
   $('xpFill').style.width = `${(lv.frac * 100).toFixed(1)}%`;
@@ -1496,6 +1532,7 @@ function quitToTitle() {
   manhunt = null;
   listOpen = false;
   $('playerList').hidden = true;
+  $('questList').hidden = true;
   $('hudGoal').textContent = '';
   showMenu('titleScreen');
 }
@@ -1573,11 +1610,17 @@ function refreshMenuAchievements() {
   for (const ch of CHALLENGES) {
     const li = document.createElement('li');
     const done = unlocked.has(ch.power);
-    li.textContent = `${done ? '✅' : '⬜'} ${ch.title}: ${ch.text} ${done ? '' : progressText(ch, stats)} → ${POWERS[ch.power].name}`;
+    const pin = tracked.has(ch.power) ? '📌 ' : '';
+    li.textContent = `${pin}${done ? '✅' : '⬜'} ${ch.title}: ${ch.text} ${done ? '' : progressText(ch, stats)} → ${POWERS[ch.power].name}`;
     if (done) li.classList.add('done');
+    li.classList.add('pinnable');
+    li.tabIndex = 0;
+    li.title = 'Click to pin this quest to your screen';
+    li.addEventListener('click', () => toggleTracked(ch.power));
+    li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTracked(ch.power); } });
     list.appendChild(li);
   }
-  $('unlockCount').textContent = `${unlocked.size} of ${CHALLENGES.length} powers unlocked`;
+  $('unlockCount').textContent = `${unlocked.size} of ${CHALLENGES.length} powers unlocked · click a quest to pin it to your screen (${tracked.size}/${MAX_TRACKED})`;
 }
 
 function showCharacter(c) {

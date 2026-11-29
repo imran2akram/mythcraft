@@ -26,6 +26,8 @@ python3 -m http.server 8000
 - **Super Hunter:** a human Hunter facing more than 5 players hits twice as hard, runs faster, takes
   half damage and has all their creature's powers.
 - **Player list:** hold Tab (or tap List) to see everyone, their side and their hearts.
+- **Quest tracker:** click a challenge on the Power Challenges screen to pin it. Pinned quests (up to 5)
+  stay in a list on the side of the screen with what to do and how far along you are.
 - **Levels:** the green bar above the hotbar. Experience comes from defeating monsters, mining ores,
   finishing Trials and surviving Manhunt days. There is no top level. `/xp add <n>` (cheats) adds points
   or levels.

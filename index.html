@@ -222,6 +222,18 @@
   .player-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 3px 6px; background: rgba(255,255,255,.08); margin-top: 2px; }
   .player-row .hp { color: #ff4d4d; letter-spacing: 1px; }
   #hudGoal { color: #ffd27a; }
+  /* pinned quests, in the corner while you play */
+  #questList { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
+    z-index: 10; pointer-events: none; width: min(260px, 40vw); background: rgba(0,0,0,.45); padding: 8px 10px;
+    font-size: 8px; line-height: 1.6; text-shadow: 1px 1px #000; }
+  .ql-title { color: #ffff55; font-size: 9px; margin-bottom: 4px; }
+  .quest { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .quest b { font-weight: normal; color: #fff; }
+  .quest span { color: #cfcfcf; }
+  .quest.done b, .quest.done span { color: #9fe68a; }
+  body.is-touch #questList { left: calc(12px + env(safe-area-inset-left, 0px)); right: auto; top: calc(110px + env(safe-area-inset-top, 0px)); transform: none; }
+  #menu ul li.pinnable { cursor: pointer; padding: 4px; }
+  #menu ul li.pinnable:hover, #menu ul li.pinnable:focus { background: rgba(255,255,255,.08); outline: none; }
 
   body.is-touch #debugInfo { top: calc(64px + env(safe-area-inset-top, 0px)); }
   /* short screens (phones held sideways): let the inventory scroll and shrink its slots */
@@ -401,6 +413,7 @@
 <div id="xpbar" hidden><div id="xpLevel"></div><div id="xpTrack"><div id="xpFill"></div></div></div>
 <div id="bubbles" hidden></div>
 <div id="hotbar"></div>
+<div id="questList" hidden><div class="ql-title">Quests</div><div id="questRows"></div></div>
 <div id="playerList" hidden>
   <div class="pl-title" id="playerCount"></div>
   <div id="playerRows"></div>
