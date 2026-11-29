@@ -159,6 +159,7 @@ Like Minecraft's achievements, nothing done in Creative Mode counts towards the 
 - Trees and cacti, with different shapes per biome
 - Painted block textures (original, not copied from Minecraft), and a day and night cycle
 - Health: 10 hearts. Monsters and falls hurt you, and your health slowly comes back.
+- Breath: underwater, 10 bubbles show how much air is left (about 15 seconds). When they run out you lose a heart every second until you come up. Creative mode doesn't drown.
 - Monsters: Zombie, Skeleton, Spider, Creeper, Slime, Enderman. Mythic: Dragon, Griffin, Phoenix,
   Hydra, Kraken (lives in the sea), Basilisk, Wendigo.
 

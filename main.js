@@ -30,6 +30,7 @@ const HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
 const SKY_DAY = new THREE.Color(0x87bfff);
 const NIGHT_SKY = new THREE.Color(0x060a1f);
 const STACK = 64;
+const AIR_MAX = 15;                  // seconds of breath underwater, like Minecraft's 10 bubbles
 const NEIGH = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 // ---------- state ----------
@@ -103,6 +104,7 @@ const player = {
   health: 20, invuln: 0, sinceHurt: 99, hurtFlash: 0,
   fallPeak: 0, wasOnGround: true, dead: false, lastMineKey: null,
   walked: 0, lastX: null, lastZ: null, frameWalk: 0,
+  air: AIR_MAX, drownT: 0,             // breath underwater, in seconds
 };
 
 // ---------- achievements and toasts ----------
@@ -399,6 +401,8 @@ function revive() {
   $('dead').style.display = 'none';
   player.health = 20;
   player.dead = false;
+  player.air = AIR_MAX;
+  player.drownT = 0;
   player.cd = {};
   player.rushT = 0;
   player.invisT = 0;
@@ -675,6 +679,19 @@ function update(dt) {
   // movement input
   const walkMul = (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
   const water = inWater();
+
+  // Breath: runs out while your head is underwater, then you lose a heart every second.
+  const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
+  if (headUnder && gamemode !== 'creative') {
+    p.air = Math.max(0, p.air - dt);
+    if (p.air === 0) {
+      p.drownT += dt;
+      if (p.drownT >= 1) { p.drownT = 0; damage(2); }
+    }
+  } else {
+    p.air = Math.min(AIR_MAX, p.air + dt * 5);
+    p.drownT = 0;
+  }
   const f = forwardFlat(), r = rightFlat();
   let wx = 0, wz = 0;
   if (keys.KeyW || keys.ArrowUp) { wx += f.x; wz += f.z; }
@@ -851,6 +868,10 @@ function updateHud() {
   $('hudPower').textContent = lines.length ? lines.join('\n') : 'No powers yet. Go unlock some!';
   const full = Math.ceil(player.health / 2);
   $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full);
+  // 10 bubbles, shown only while some breath is used up
+  const bubbles = Math.ceil(player.air / AIR_MAX * 10);
+  $('bubbles').hidden = player.air >= AIR_MAX || gamemode === 'creative';
+  $('bubbles').textContent = '●'.repeat(bubbles) + '○'.repeat(10 - bubbles);
   const boss = bossStatus();
   $('bossbar').hidden = !boss;
   if (boss) {
@@ -1184,6 +1205,8 @@ function startWorld(meta, save) {
   player.invisT = 0;
   player.health = 20;
   player.dead = false;
+  player.air = AIR_MAX;
+  player.drownT = 0;
   player.walked = 0;
   player.lastX = null;
   runTime = 0;
@@ -1250,6 +1273,7 @@ function quitToTitle() {
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
   $('bossbar').hidden = true;
+  $('bubbles').hidden = true;
   $('debugInfo').textContent = '';
   $('clickHint').style.display = 'none';
   $('dead').style.display = 'none';
