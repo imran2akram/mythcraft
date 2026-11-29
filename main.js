@@ -17,7 +17,7 @@ import {
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
-  hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs,
+  hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots,
   spawnMob, bossStatus, trialAlive, clearTrial, clearHostiles, MOBS,
 } from './mobs.js';
 
@@ -67,6 +67,11 @@ let statsDirty = false, statsSaveT = 0;
 let settings = loadSettings();
 let gamemode = 'survival';           // 'survival' or 'creative'
 let lastSpace = 0;                   // double-tap Space to fly in Creative
+// Manhunt: players try to survive `goalDays` days; hunters (or a Robot Hunter) try to defeat them.
+let manhunt = null;                  // null, or { role: 'player' | 'hunter', goalDays, days, robot, won, robotT }
+let lastAttacker = '';               // who hit this player last (for "defeated by" messages)
+let listOpen = false;                // player list (hold Tab, or the List button)
+const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 let sprinting = false, lastForward = 0;   // sprint: double-tap W (or Up), hold Ctrl, or the Run button
 let hudHidden = false;               // F1
 let chatOpen = false;
@@ -413,6 +418,9 @@ function die() {
   $('deadText').textContent = hardcore ? 'Hardcore mode: you only get one life. This world is over.' : '';
   $('respawn').hidden = hardcore;
   if (hardcore) { world.gameOver = true; saveWorldMeta(world); }
+  if (MP.active()) MP.sendDied(lastAttacker);
+  if (manhunt && manhunt.role === 'player') $('deadText').textContent = lastAttacker ? `${lastAttacker} got you. The hunters win this round!` : 'The hunters win this round!';
+  lastAttacker = '';
   $('dead').style.display = 'flex';
   document.exitPointerLock();
 }
@@ -603,6 +611,83 @@ function overlapsPlayer(x, y, z) {
          p.z + HALF > z && p.z - HALF < z + 1;
 }
 
+// ---------- Manhunt ----------
+function newDay() {
+  manhunt.days++;
+  if (manhunt.role !== 'player' || manhunt.won) return;
+  if (manhunt.days >= manhunt.goalDays) {
+    manhunt.won = true;
+    toast('🏆 Players win!', `You survived ${manhunt.goalDays} day${manhunt.goalDays === 1 ? '' : 's'}!`);
+    if (MP.active()) MP.sendChat(`${char.name} survived ${manhunt.goalDays} days! Players win!`);
+  } else {
+    toast(`☀️ Day ${manhunt.days + 1}`, `${manhunt.goalDays - manhunt.days} to go. Keep surviving!`);
+  }
+}
+
+// The Robot Hunter: chases players when nobody is a hunter. It comes back 30 seconds after being beaten.
+function updateManhunt(dt) {
+  const want = manhunt.robot && manhunt.role === 'player' && !MP.humanHunterHere() && !player.dead && !manhunt.won;
+  const r = robots(player.body.pos);
+  if (!want) { if (r.n) removeRobots(scene); return; }
+  if (r.n) return;
+  manhunt.robotT -= dt;
+  if (manhunt.robotT > 0) return;
+  manhunt.robotT = 30;
+  const a = Math.random() * Math.PI * 2;
+  const x = Math.floor(player.body.pos.x + Math.cos(a) * 28), z = Math.floor(player.body.pos.z + Math.sin(a) * 28);
+  spawnMob(scene, 'robot_hunter', { x: x + 0.5, y: surfaceY(x, z) + 1, z: z + 0.5 });
+  toast('🤖 A Robot Hunter is coming!', 'Run, hide or fight. Sprinting is faster than the robot.');
+}
+
+// Which way to turn to face a spot, as an arrow, from where the player is looking.
+function arrowTo(x, z) {
+  const p = player.body.pos;
+  const bearing = Math.atan2(-(x - p.x), -(z - p.z));
+  let diff = bearing - player.yaw;
+  diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  return ARROWS[((Math.round(-diff / (Math.PI / 4)) % 8) + 8) % 8];
+}
+
+function manhuntLine() {
+  if (!manhunt) return '';
+  const p = player.body.pos;
+  if (manhunt.role === 'hunter') {
+    let best = null, bd = Infinity;
+    for (const o of MP.players()) {
+      if (o.isMe || o.role !== 'player' || !Number.isFinite(o.x)) continue;
+      const d = Math.hypot(o.x - p.x, o.z - p.z);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best ? `🎯 Hunter · ${best.name}: ${Math.round(bd)} blocks ${arrowTo(best.x, best.z)}` : '🎯 Hunter · No players here yet';
+  }
+  let line = manhunt.won ? '🏆 You won! Keep playing' : `🏃 Player · Day ${manhunt.days + 1} of ${manhunt.goalDays}`;
+  const r = robots(p);
+  if (r.n) line += ` · 🤖 ${Math.round(r.nearest)} blocks away`;
+  return line;
+}
+
+// The player list: everyone here, their side and their hearts. Hold Tab, or tap List.
+function renderPlayerList() {
+  const box = $('playerList');
+  box.hidden = !listOpen;
+  if (!listOpen) return;
+  const rows = MP.active() ? MP.players() : [{ name: char.name, isMe: true, role: manhunt ? manhunt.role : 'player', hp: player.health }];
+  rows.sort((a, b) => (b.isMe - a.isMe) || a.name.localeCompare(b.name));
+  const list = $('playerRows');
+  list.innerHTML = '';
+  for (const r of rows) {
+    const row = document.createElement('div');
+    row.className = 'player-row';
+    row.innerHTML = '<span></span><span></span><span class="hp"></span>';
+    row.children[0].textContent = r.isMe ? `${r.name} (you)` : r.name;
+    row.children[1].textContent = manhunt || MP.active() ? (r.role === 'hunter' ? 'Hunter' : 'Player') : '';
+    const full = Math.ceil((r.isMe ? player.health : r.hp) / 2);
+    row.children[2].textContent = '♥'.repeat(full) + '♡'.repeat(10 - full);
+    list.appendChild(row);
+  }
+  $('playerCount').textContent = `${rows.length} playing${world ? ` in ${world.name}` : ''}`;
+}
+
 // ---------- trials and bosses ----------
 // A Trial: three waves of monsters around the spawner. Beat them all within 4 minutes.
 function startTrial(x, y, z) {
@@ -691,7 +776,10 @@ function updateLight() {
 function update(dt) {
   const p = player;
   const body = p.body;
+  const prevTime = dayTime;
   dayTime = (dayTime + dt / DAY_LENGTH) % 1;
+  if (manhunt && dayTime < prevTime) newDay();
+  if (manhunt) updateManhunt(dt);
   const light = updateLight();
   fpsT += dt; fpsN++;
   if (fpsT >= 0.5) { fps = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
@@ -832,8 +920,18 @@ function update(dt) {
   const dir = lookDir();
   const blockHit = raycast(eye, dir, REACH);
   const mobHit = raycastMobs(eye, dir, REACH - 1);
+  const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
   lookTarget = '';
-  if (mobHit && (!blockHit || mobHit.t <= blockHit.t)) {
+  if (playerHit && (!blockHit || playerHit.t <= blockHit.t) && (!mobHit || playerHit.t <= mobHit.t)) {
+    lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'})`;
+    if (attackQueued && attackCd <= 0) {
+      // hunters and players can hit each other; players on the same side can't
+      if (manhunt && playerHit.role !== manhunt.role) MP.sendHit(playerHit.peer, 4);
+      attackCd = 0.4;
+    }
+    mineProgress = 0;
+    p.lastMineKey = null;
+  } else if (mobHit && (!blockHit || mobHit.t <= blockHit.t)) {
     lookTarget = mobHit.mob.def.name;
     if (attackQueued && attackCd <= 0) {
       hitMob(mobHit.mob, 5, eye);
@@ -869,13 +967,15 @@ function update(dt) {
   updateChunks(body.pos.x, body.pos.z, 2);
   updateRedstone(dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
-  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw });
+  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
+    hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw });
   updateTrial(dt);
   const peaceful = settings.difficulty === 'Peaceful';
   spawnTick(scene, dt, body.pos, light < 0.4,
     { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful });
   updateMobs(scene, dt, body, {
     onHurt: (n, from) => {
+      lastAttacker = '';
       const before = player.health;
       damage(n);
       if (player.health < before && from) knockPlayer(from, 8);
@@ -939,6 +1039,8 @@ function updateHud() {
   if (settings.debug || settings.showCoords) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
   if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
   $('debugInfo').textContent = info.join('\n');
+  $('hudGoal').textContent = manhuntLine();
+  renderPlayerList();
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
   renderHotbar();
@@ -986,6 +1088,7 @@ function setupInput() {
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
+    if (e.code === 'Tab') { e.preventDefault(); listOpen = true; return; }
     if (e.code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
     if (e.code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
     if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
@@ -1011,7 +1114,7 @@ function setupInput() {
     keys[e.code] = true;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
   });
-  document.addEventListener('keyup', e => { keys[e.code] = false; });
+  document.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') listOpen = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseLeft = false; });
   $('respawn').addEventListener('click', revive);
   $('invClose').addEventListener('click', () => closeScreen());
@@ -1112,6 +1215,7 @@ function setupTouch() {
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
   tap('tRun', () => { sprinting = !sprinting; });
+  tap('tList', () => { listOpen = !listOpen; });
   tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
   tap('tChat', () => openChat('/'));
   tap('tPause', () => {
@@ -1292,6 +1396,10 @@ function startWorld(meta, save) {
   }
   // draw everything around the player before play starts; later chunks load a few per frame
   updateChunks(player.body.pos.x, player.body.pos.z, 9999);
+  manhunt = meta.multiplayer || meta.robot
+    ? { role: meta.role || 'player', goalDays: meta.goalDays || 100, days: (save && save.days) || 0, robot: !!meta.robot, won: false, robotT: 10 }
+    : null;
+  lastAttacker = '';
   saveT = 0;
   renderScreen();
   saveWorld();
@@ -1316,7 +1424,7 @@ function saveWorld() {
     blocks: exportBlocks(),
     inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
-    health: player.health, dayTime, gamemode,
+    health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0,
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
 }
@@ -1343,6 +1451,10 @@ function quitToTitle() {
   $('clickHint').style.display = 'none';
   $('dead').style.display = 'none';
   $('menu').style.display = 'block';
+  manhunt = null;
+  listOpen = false;
+  $('playerList').hidden = true;
+  $('hudGoal').textContent = '';
   showMenu('titleScreen');
 }
 
@@ -1564,6 +1676,21 @@ function setupMenu() {
     $('mpCharacter').appendChild(o);
   }
   $('mpBack').addEventListener('click', () => showMenu('titleScreen'));
+  // Manhunt choices on the Multiplayer screen
+  const GOALS = [1, 3, 10, 100];
+  const mpOpts = { role: 'player', robot: true, goal: 100 };
+  const paintMp = () => {
+    $('mpRole').textContent = mpOpts.role === 'hunter' ? 'Hunter' : 'Player';
+    $('mpRoleDesc').textContent = mpOpts.role === 'hunter'
+      ? 'Hunt down the players. A tracker shows which way the nearest one is.'
+      : 'Survive, and fight the hunters if they find you.';
+    $('mpRobot').textContent = mpOpts.robot ? 'ON' : 'OFF';
+    $('mpGoal').textContent = `Survive ${mpOpts.goal} day${mpOpts.goal === 1 ? '' : 's'}`;
+  };
+  $('mpRole').addEventListener('click', () => { mpOpts.role = mpOpts.role === 'player' ? 'hunter' : 'player'; paintMp(); });
+  $('mpRobot').addEventListener('click', () => { mpOpts.robot = !mpOpts.robot; paintMp(); });
+  $('mpGoal').addEventListener('click', () => { mpOpts.goal = GOALS[(GOALS.indexOf(mpOpts.goal) + 1) % GOALS.length]; paintMp(); });
+  paintMp();
   const mpJoin = async () => {
     if (!MP.available()) { $('mpStatus').textContent = 'Multiplayer needs the game open on claude.ai while signed in.'; return; }
     const worldName = $('mpWorld').value.trim();
@@ -1574,6 +1701,7 @@ function setupMenu() {
       mode: 'survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false,
       seed: seedFrom(MP.roomName(worldName)),      // same world name, same world
       charId: c.id, playerName: ($('mpName').value.trim() || c.name).slice(0, 16),
+      role: mpOpts.role, robot: mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
     };
     startWorld(meta, null);
@@ -1583,6 +1711,12 @@ function setupMenu() {
         applyBlock: (x, y, z, id) => { if (inBounds(x, y, z)) { setBlock(x, y, z, id); meshDirty = true; redstoneDirty = true; } },
         chat: text => chatLines([text]),
         notice: text => chatLines([text]),
+        onHit: (dmg, from, name) => {
+          lastAttacker = name;
+          const before = player.health;
+          damage(dmg);
+          if (player.health < before) knockPlayer(from, 8);
+        },
         maxBlockId: BLOCKS.length - 1,
       });
       chatLines([`Joined the multiplayer world "${meta.name}". Anyone who types the same world name plays here with you.`]);
@@ -1635,10 +1769,13 @@ function setupMenu() {
     $('cwTypeDesc').textContent = TYPE_DESC[cw.type];
     $('cwStructures').textContent = cw.structures ? 'ON' : 'OFF';
     $('cwBonus').textContent = cw.bonus ? 'ON' : 'OFF';
+    $('cwRobot').textContent = cw.robot ? 'ON' : 'OFF';
+    $('cwGoal').textContent = `Survive ${cw.goal} day${cw.goal === 1 ? '' : 's'}`;
+    $('cwGoal').disabled = !cw.robot;
   };
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   function resetCreate() {
-    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false });
+    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, robot: false, goal: 100 });
     const n = listWorlds().length;
     $('worldName').value = n ? `New World (${n})` : 'New World';
     $('seed').value = '';
@@ -1661,6 +1798,8 @@ function setupMenu() {
   $('cwType').addEventListener('click', () => { cw.type = cycle(['default', 'flat', 'amplified', 'large'], cw.type); paint(); });
   $('cwStructures').addEventListener('click', () => { cw.structures = !cw.structures; paint(); });
   $('cwBonus').addEventListener('click', () => { cw.bonus = !cw.bonus; paint(); });
+  $('cwRobot').addEventListener('click', () => { cw.robot = !cw.robot; paint(); });
+  $('cwGoal').addEventListener('click', () => { const G = [1, 3, 10, 100]; cw.goal = G[(G.indexOf(cw.goal) + 1) % G.length]; paint(); });
   $('cwCancel').addEventListener('click', () => showMenu('worldsScreen'));
 
   const create = () => {
@@ -1676,6 +1815,7 @@ function setupMenu() {
       type: cw.type,
       structures: cw.structures,
       bonus: cw.bonus,
+      robot: cw.robot, goalDays: cw.goal, role: 'player',
       seed: seedFrom(seedText),
       charId: c.id,
       playerName: $('name').value.trim().slice(0, 16),
