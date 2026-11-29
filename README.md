@@ -118,7 +118,7 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
 - **V** switches between first and third person
 - E and Q use your powers
-- T or / opens the chat for commands
+- T or / opens the chat. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
 - F1 hides the HUD, F3 shows the debug screen
 
 ### Phones and tablets 📱

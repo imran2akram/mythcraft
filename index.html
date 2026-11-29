@@ -156,8 +156,11 @@
 
   /* chat and commands */
   #chatLog { position: fixed; left: 12px; bottom: 120px; z-index: 12; pointer-events: none; font-size: 9px;
-    line-height: 1.8; max-width: min(560px, 90vw); }
+    line-height: 1.8; max-width: min(560px, 90vw); max-height: calc(100vh - 220px); overflow: hidden; }
   #chatLog div { background: rgba(0,0,0,.5); padding: 2px 6px; margin-top: 2px; }
+  #chatLog div.old { display: none; }
+  body.chatting #chatLog { pointer-events: auto; max-height: calc(100vh - 220px); overflow-y: auto; }
+  body.chatting #chatLog div.old { display: block; }
   #chat { position: fixed; left: 12px; right: 12px; bottom: 76px; z-index: 46; }
   #chatInput { background: rgba(0,0,0,.7); border: 2px solid #555; }
 
@@ -492,7 +495,7 @@
   <button class="tbtn small" id="tHelp" type="button">Help</button>
   <button class="tbtn small" id="tList" type="button">List</button>
 </div>
-<div id="chat" hidden><input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or a /command. Enter sends, Esc closes."></div>
+<div id="chat" hidden><input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or a /command. Enter sends. Enter on an empty box or Esc closes."></div>
 <div id="helpPanel" hidden>
   <div class="box">
     <h2>How to Play</h2>

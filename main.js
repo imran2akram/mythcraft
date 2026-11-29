@@ -1240,8 +1240,9 @@ function setupInput() {
     if (e.key === 'Enter') {
       const text = e.target.value.trim();
       if (text && !text.startsWith('/')) MP.sendChat(text);
-      if (text) chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
-      closeChat();
+      if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
+      chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
+      e.target.value = '';                      // stay open so you can read the answer
     } else if (e.key === 'Escape') {
       closeChat();
     }
@@ -1352,6 +1353,8 @@ function openChat(prefix) {
   mouseLeft = false;
   document.exitPointerLock();
   $('chat').hidden = false;
+  document.body.classList.add('chatting');
+  $('chatLog').scrollTop = 1e9;
   $('clickHint').style.display = 'none';
   const input = $('chatInput');
   input.value = prefix;
@@ -1361,6 +1364,7 @@ function openChat(prefix) {
 function closeChat() {
   chatOpen = false;
   $('chat').hidden = true;
+  document.body.classList.remove('chatting');
   $('chatInput').blur();
   resume();
 }
@@ -1371,9 +1375,10 @@ function chatLines(lines) {
     const line = document.createElement('div');
     line.textContent = text;
     log.appendChild(line);
-    setTimeout(() => line.remove(), 10000);
+    setTimeout(() => line.classList.add('old'), 10000);   // old lines show only while the chat is open
   }
-  while (log.children.length > 12) log.firstChild.remove();
+  while (log.children.length > 50) log.firstChild.remove();
+  log.scrollTop = 1e9;
 }
 
 // What the chat commands are allowed to change.
