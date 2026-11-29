@@ -58,6 +58,8 @@ python3 -m http.server 8000
 
 Every power is locked until you beat its challenge. There are no levels: one hard challenge
 unlocks one power for good. E uses a creature's first power, Q the second.
+When you unlock a power, the message says whether your creature can use it, and if not, which
+creatures can. To check your unlocked powers during a game, press Esc and click **Power Challenges**.
 
 | Challenge | How to beat it | Power |
 | --- | --- | --- |

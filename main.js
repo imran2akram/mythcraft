@@ -127,7 +127,7 @@ function toast(title, text) {
   $('toastText').textContent = text;
   $('toast').style.display = 'block';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 5000);
+  toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, text.length > 90 ? 9000 : 5000);
 }
 
 // A Super Hunter: a human hunter facing more than 5 players starts with extra strong powers.
@@ -194,7 +194,15 @@ function unlockPower(power, title, text) {
   if (unlocked.has(power)) return;
   unlocked.add(power);
   saveUnlocked(unlocked);
-  toast(`🏆 ${title}`, `${text} Power unlocked: ${POWERS[power].name}.`);
+  const name = POWERS[power].name;
+  let how;
+  if (char && char.powers.includes(power)) {
+    how = `You can use it now: press ${char.powers.indexOf(power) === 0 ? 'E' : 'Q'}.`;
+  } else {
+    const who = CHARACTERS.filter(c => c.powers.includes(power)).map(c => c.name);
+    how = `${char ? char.name : 'Your character'} doesn't have this power. Play as ${who.join(' or ')} to use it.`;
+  }
+  toast(`🏆 ${title}`, `${text} Power unlocked: ${name}. ${how} (${unlocked.size} of ${CHALLENGES.length} unlocked)`);
   refreshMenuAchievements();
 }
 
@@ -1118,7 +1126,8 @@ function updateHud() {
   $('hudWorld').textContent = BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))]
     + (MP.active() ? `  ·  ${MP.playerCount()} player${MP.playerCount() === 1 ? '' : 's'} here` : '');
   const lines = [powerLine(0), powerLine(1)].filter(Boolean);
-  $('hudPower').textContent = lines.length ? lines.join('\n') : 'No powers yet. Go unlock some!';
+  $('hudPower').textContent = lines.length ? lines.join('\n')
+    : `${char.name} has no powers. ${unlocked.size} of ${CHALLENGES.length} powers unlocked: see Power Challenges on the pause screen.`;
   const full = Math.ceil(player.health / 2);
   $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full);
   // 10 bubbles, shown only while some breath is used up
@@ -1396,7 +1405,7 @@ const commandCtx = {
     return best;
   },
   setDifficulty: d => changeSetting('difficulty', d),
-  unlock: k => { unlocked.add(k); saveUnlocked(unlocked); refreshMenuAchievements(); },
+  unlock: k => unlockPower(k, 'Power unlocked', 'Unlocked with a command.'),
   addXp: (n, levels) => {
     if (!levels) { addXp(n); return; }
     let pts = 0;
@@ -1689,6 +1698,7 @@ function showMenu(id) {
 }
 
 let selectedWorld = null;
+let challengesInGame = false;
 let deleteArmed = false;
 
 function renderWorldList() {
@@ -1896,7 +1906,23 @@ function setupMenu() {
   $('toMods').addEventListener('click', () => showMenu('modsScreen'));
   $('modsDone').addEventListener('click', () => showMenu('titleScreen'));
   $('toChallenges').addEventListener('click', () => showMenu('challengesScreen'));
-  $('challengesDone').addEventListener('click', () => showMenu('titleScreen'));
+  $('challengesDone').addEventListener('click', () => {
+    if (challengesInGame) {
+      challengesInGame = false;
+      $('menu').style.display = 'none';
+      $('resetProgress').hidden = false;
+      $('clickHint').style.display = 'flex';
+      showMenu('titleScreen');
+    } else showMenu('titleScreen');
+  });
+  $('pauseChallenges').addEventListener('click', e => {
+    e.stopPropagation();
+    challengesInGame = true;
+    $('resetProgress').hidden = true;
+    $('menu').style.display = 'block';
+    $('clickHint').style.display = 'none';
+    showMenu('challengesScreen');
+  });
   $('openSettings').addEventListener('click', openSettings);
   $('pauseSettings').addEventListener('click', e => { e.stopPropagation(); openSettings(); });
   $('pauseQuit').addEventListener('click', e => { e.stopPropagation(); quitToTitle(); });
