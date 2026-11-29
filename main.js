@@ -677,10 +677,10 @@ function update(dt) {
   const water = inWater();
   const f = forwardFlat(), r = rightFlat();
   let wx = 0, wz = 0;
-  if (keys.KeyW) { wx += f.x; wz += f.z; }
-  if (keys.KeyS) { wx -= f.x; wz -= f.z; }
-  if (keys.KeyA) { wx -= r.x; wz -= r.z; }
-  if (keys.KeyD) { wx += r.x; wz += r.z; }
+  if (keys.KeyW || keys.ArrowUp) { wx += f.x; wz += f.z; }
+  if (keys.KeyS || keys.ArrowDown) { wx -= f.x; wz -= f.z; }
+  if (keys.KeyA || keys.ArrowLeft) { wx -= r.x; wz -= r.z; }
+  if (keys.KeyD || keys.ArrowRight) { wx += r.x; wz += r.z; }
   if (touchMove.x || touchMove.y) {
     wx += f.x * -touchMove.y + r.x * touchMove.x;
     wz += f.z * -touchMove.y + r.z * touchMove.x;
@@ -930,7 +930,7 @@ function setupInput() {
     const m = /^Digit([1-9])$/.exec(e.code);
     if (m) slot = Number(m[1]) - 1;
     keys[e.code] = true;
-    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
   });
   document.addEventListener('keyup', e => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseLeft = false; });
