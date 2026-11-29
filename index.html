@@ -194,6 +194,7 @@
   #tInv   { right: calc(64px + env(safe-area-inset-right, 0px));  top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tView  { right: calc(116px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tChat  { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tRun   { right: calc(220px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
 
   body.is-touch #debugInfo { top: calc(64px + env(safe-area-inset-top, 0px)); }
   /* short screens (phones held sideways): let the inventory scroll and shrink its slots */
@@ -240,7 +241,7 @@
       <button id="toMods" type="button">Mods</button>
     </div>
     <button id="toChallenges" type="button">Power Challenges</button>
-    <div class="note keys-hint">WASD or arrow keys move, mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. V switches third-person view. T or / opens chat. F1 hides the HUD, F3 shows debug info. Esc pauses.</div>
+    <div class="note keys-hint">WASD or arrow keys move (double-tap W or hold Ctrl to sprint), mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. V switches third-person view. T or / opens chat. F1 hides the HUD, F3 shows debug info. Esc pauses.</div>
   </div>
 
   <!-- Select World -->
@@ -399,6 +400,7 @@
   <button class="tbtn small" id="tInv" type="button">Items</button>
   <button class="tbtn small" id="tView" type="button">View</button>
   <button class="tbtn small" id="tChat" type="button">Chat</button>
+  <button class="tbtn small" id="tRun" type="button">Run</button>
 </div>
 <div id="chat" hidden><input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or a /command. Enter sends, Esc closes."></div>
 <div id="settingsPanel" hidden>

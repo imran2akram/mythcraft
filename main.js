@@ -67,6 +67,7 @@ let statsDirty = false, statsSaveT = 0;
 let settings = loadSettings();
 let gamemode = 'survival';           // 'survival' or 'creative'
 let lastSpace = 0;                   // double-tap Space to fly in Creative
+let sprinting = false, lastForward = 0;   // sprint: double-tap W (or Up), hold Ctrl, or the Run button
 let hudHidden = false;               // F1
 let chatOpen = false;
 let trial = null;                    // the running Trial: { pos, wave, time }
@@ -712,7 +713,10 @@ function update(dt) {
   if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20) p.health = Math.min(20, p.health + dt * 0.5);
 
   // movement input
-  const walkMul = (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
+  // sprinting stops when you stop moving forward, like Minecraft
+  if (keys.ControlLeft || keys.ControlRight) sprinting = true;
+  if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
+  const walkMul = (sprinting ? 1.3 : 1) * (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
   const water = inWater();
 
   // Breath: runs out while your head is underwater, then you lose a heart every second.
@@ -990,6 +994,11 @@ function setupInput() {
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
+    if (!e.repeat && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
+      const now = performance.now();
+      if (now - lastForward < 300) sprinting = true;
+      lastForward = now;
+    }
     if (!e.repeat && (e.code === 'KeyT' || e.code === 'Slash')) { e.preventDefault(); openChat(e.code === 'Slash' ? '/' : ''); return; }
     if (!e.repeat && e.code === 'Space' && gamemode === 'creative') {
       const now = performance.now();
@@ -1101,6 +1110,7 @@ function setupTouch() {
   tap('tPlace', () => useBlock());
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
+  tap('tRun', () => { sprinting = !sprinting; });
   tap('tChat', () => openChat('/'));
   tap('tPause', () => {
     touchPlaying = false;

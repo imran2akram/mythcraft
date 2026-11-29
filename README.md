@@ -89,7 +89,7 @@ Progress is saved in this browser only. "Wipe progress" in the menu starts over.
 
 ## Controls 🕹️
 
-- WASD or arrow keys move, mouse look, Space jump (or fly up), Shift sneak (or fly down)
+- WASD or arrow keys move (double-tap W or hold Ctrl to sprint; Run button on phones), mouse look, Space jump (or fly up), Shift sneak (or fly down)
 - Hold left click to mine. Click a monster to hit it.
 - Right click to place a block, open a table, or flip a lever
 - 1-9 pick a hotbar slot
