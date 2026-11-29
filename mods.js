@@ -1,10 +1,14 @@
 // Mods change the rules of the game. Turn them on in the menu. Each mod sets one or more modifiers.
 // Modifiers are combined: numbers multiply, booleans turn things on.
 
+// Shown on the Mods screen like Minecraft's mod list.
+export const MOD_AUTHOR = 'Block Realms team';
+export const MOD_VERSION = '1.0.0';
+
 export const MODS = [
   { id: 'big_monsters', name: 'Big Monsters',  desc: 'Monsters are 50% bigger and hit 50% harder.', mods: { mobScale: 1.5, dmgMul: 1.5 } },
   { id: 'low_gravity',  name: 'Low Gravity',   desc: 'Jump higher and fall more slowly.',           mods: { gravityMul: 0.5 } },
-  { id: 'hardcore',     name: 'Hardcore',      desc: 'Health does not come back by itself.',        mods: { noRegen: true } },
+  { id: 'no_regen',     name: 'No Regeneration', desc: 'Health does not come back by itself.',        mods: { noRegen: true } },
   { id: 'bright_nights',name: 'Bright Nights', desc: 'Nights are not so dark.',                     mods: { nightLight: 0.5 } },
   { id: 'speedy_feet',  name: 'Speedy Feet',   desc: 'Walk 30% faster.',                            mods: { walkMul: 1.3 } },
   { id: 'quick_hands',  name: 'Quick Hands',   desc: 'Mining takes half the time.',                 mods: { mineMul: 2 } },

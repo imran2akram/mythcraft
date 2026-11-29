@@ -6,11 +6,12 @@ import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from 
 import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
-import { MODS, loadMods, saveMods, combineMods } from './mods.js';
+import { MODS, MOD_AUTHOR, MOD_VERSION, loadMods, saveMods, combineMods } from './mods.js';
+import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld } from './saves.js';
 import { buildPlayer } from './playermodel.js';
 import {
   BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
-  biomeAt, raycast, moveBody, collidesBox, explode, findBlocks, surfaceY,
+  biomeAt, raycast, moveBody, collidesBox, explode, findBlocks, surfaceY, exportBlocks, importBlocks,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
@@ -37,6 +38,13 @@ const keys = {};
 let mouseLeft = false, attackQueued = false;
 let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel;
 let char = null, builtSeed = null;
+let world = null;                    // the world being played: its saved details (name, mode, cheats, ...)
+let saveT = 0;                       // autosave timer
+// Every block and item, for the Creative inventory. Lit levers and lamps are left out.
+const CREATIVE_ITEMS = [
+  ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON),
+  ...Object.values(I),
+];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
 let attackCd = 0, mineProgress = 0, lookTarget = '';
 let slot = 0;                        // selected hotbar slot, 0-8
@@ -292,6 +300,17 @@ function renderScreen() {
   const invGrid = $('invGrid');
   [...invGrid.children].forEach(el => setSlot(el, inv[Number(el.dataset.i)]));
 
+  // Creative: a palette of everything, like Minecraft's creative inventory
+  const creative = gamemode === 'creative' && screen === 'hand';
+  $('creativeArea').hidden = !creative;
+  if (creative && !$('creativeGrid').children.length) {
+    for (const id of CREATIVE_ITEMS) {
+      const el = makeSlot(() => { cursorItem = { id, count: STACK }; renderScreen(); });
+      setSlot(el, { id, count: 1 });
+      $('creativeGrid').appendChild(el);
+    }
+  }
+
   const c = $('cursor');
   if (cursorItem) {
     c.hidden = false;
@@ -367,6 +386,11 @@ function die() {
   player.dead = true;
   nightAlive = false;
   if (trial) { clearTrial(scene); trial = null; toast('💀 Trial failed', 'You died. Try the Trial Spawner again!'); }
+  const hardcore = world && world.mode === 'hardcore';
+  $('deadTitle').textContent = hardcore ? 'Game over! 💀' : 'You died! 💀';
+  $('deadText').textContent = hardcore ? 'Hardcore mode: you only get one life. This world is over.' : '';
+  $('respawn').hidden = hardcore;
+  if (hardcore) { world.gameOver = true; saveWorldMeta(world); }
   $('dead').style.display = 'flex';
   document.exitPointerLock();
 }
@@ -707,6 +731,8 @@ function update(dt) {
   recordBest('height', Math.floor(body.pos.y), false);
   recordBest('depth', Math.floor(body.pos.y), true);
   runTime += dt;
+  saveT += dt;
+  if (saveT > 60) { saveT = 0; saveWorld(); }
   statsSaveT += dt;
   if (statsDirty && statsSaveT > 3) { saveStats(stats); statsDirty = false; statsSaveT = 0; }
 
@@ -1049,9 +1075,9 @@ function chatLines(lines) {
 
 // What the chat commands are allowed to change.
 const commandCtx = {
-  cheats: () => settings.allowCheats,
+  cheats: () => !!world && world.cheats,
   seed: () => builtSeed,
-  setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; },
+  setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (screen) renderScreen(); },
   give: (id, n) => { let g = 0; for (let i = 0; i < n; i++) if (addItem(id)) g++; return g; },
   setTime: t => { dayTime = t; },
   playerPos: () => player.body.pos,
@@ -1082,6 +1108,13 @@ const commandCtx = {
 
 // ---------- settings ----------
 function changeSetting(id, value) {
+  if (id === 'difficulty' && world && world.mode === 'hardcore' && value !== 'Hard') {
+    toast('🔒 Hardcore', 'Hardcore worlds stay on Hard.');
+    const btn = $('set-difficulty');
+    if (btn) btn.textContent = 'Hard';
+    return;
+  }
+  if (id === 'difficulty' && world) world.difficulty = value;
   settings[id] = value;
   saveSettings(settings);
   applySettings();
@@ -1117,26 +1150,31 @@ function seedFrom(text) {
   return h;
 }
 
-function startGame(c) {
-  char = c;
+// Start playing a world. `save` is its saved state, or null for a brand new world.
+function startWorld(meta, save) {
+  world = meta;
+  const c = CHARACTERS.find(x => x.id === meta.charId) || CHARACTERS[0];
+  char = { name: meta.playerName || c.name, powers: c.powers };
   $('menu').style.display = 'none';
   $('hud').style.display = 'block';
   $('hotbar').style.display = 'flex';
   $('hearts').style.display = 'block';
   $('crosshair').style.display = 'block';
   $('clickHint').querySelector('p').textContent = TOUCH
-    ? `Playing as ${c.name}. Tap to start. Left stick walks, drag on the right to look.`
-    : `Playing as ${c.name}. Click to start. I = inventory, V = third person.`;
+    ? `${meta.name}: playing as ${char.name}. Tap to start. Left stick walks, drag on the right to look.`
+    : `${meta.name}: playing as ${char.name}. Click to start. I = inventory, V = third person.`;
   touchPlaying = false;
   $('clickHint').style.display = 'flex';
 
-  const seed = seedFrom($('seed').value);
-  if (builtSeed !== seed) {
-    generateWorld(seed);
-    rebuildMesh();
-    builtSeed = seed;
-  }
+  generateWorld(meta.seed, { type: meta.type, structures: meta.structures });
+  if (save && save.blocks) importBlocks(save.blocks);
+  rebuildMesh();
+  builtSeed = meta.seed;
+  settings.difficulty = meta.difficulty;
+  applySettings();
+
   inv.fill(null);
+  if (save && save.inv) save.inv.forEach((it, i) => { inv[i] = it; });
   craft = [];
   screen = null;
   cursorItem = null;
@@ -1153,11 +1191,70 @@ function startGame(c) {
   trial = null;
   wasNight = null;
   nightAlive = false;
-  gamemode = 'survival';
+  gamemode = (save && save.gamemode) || (meta.mode === 'creative' ? 'creative' : 'survival');
   player.flying = false;
   clearMobs(scene);
   respawn();
+  if (save && save.pos) {
+    player.body.pos.set(save.pos[0], save.pos[1], save.pos[2]);
+    player.yaw = save.yaw || 0;
+    player.pitch = save.pitch || 0;
+    player.health = save.health || 20;
+    player.fallPeak = save.pos[1];
+    dayTime = save.dayTime ?? dayTime;
+  } else if (meta.bonus) {
+    giveBonusChest();
+  }
+  saveT = 0;
   renderScreen();
+  saveWorld();
+}
+
+// Bonus Chest: a chest next to you, and its starting items in your inventory.
+function giveBonusChest() {
+  const p = player.body.pos;
+  const x = Math.floor(p.x) + 2, z = Math.floor(p.z);
+  const y = surfaceY(x, z) + 1;
+  if (inBounds(x, y, z) && getBlock(x, y, z) === 0) { setBlock(x, y, z, B.CHEST); rebuildMesh(); }
+  for (const [id, n] of [[B.WOOD, 8], [B.PLANKS, 16], [I.STICK, 8], [I.COAL, 4]]) for (let k = 0; k < n; k++) addItem(id);
+  toast('🎁 Bonus Chest', 'You start with wood, planks, sticks and coal.');
+}
+
+// Save the world being played (blocks, inventory, where you are). Hardcore worlds that ended are not saved.
+function saveWorld() {
+  if (!world || world.gameOver) return;
+  world.lastPlayed = Date.now();
+  const p = player.body.pos;
+  const ok = saveWorldMeta(world) && saveWorldData(world.id, {
+    blocks: exportBlocks(),
+    inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
+    pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
+    health: player.health, dayTime, gamemode,
+  });
+  if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
+}
+
+// Save and Quit to Title, like Minecraft's pause menu.
+function quitToTitle() {
+  if (screen) closeScreen();
+  if (chatOpen) closeChat();
+  saveWorld();
+  world = null;
+  char = null;
+  trial = null;
+  touchPlaying = false;
+  for (const k of Object.keys(keys)) keys[k] = false;
+  mouseLeft = false;
+  clearMobs(scene);
+  document.exitPointerLock();
+  for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
+  $('touch').hidden = true;
+  $('bossbar').hidden = true;
+  $('debugInfo').textContent = '';
+  $('clickHint').style.display = 'none';
+  $('dead').style.display = 'none';
+  $('menu').style.display = 'block';
+  showMenu('titleScreen');
 }
 
 function initThree() {
@@ -1256,7 +1353,103 @@ function showCharacter(c) {
   });
 }
 
+// Show one menu screen (title, worlds, create, info, mods, challenges).
+function showMenu(id) {
+  for (const el of $('menu').querySelectorAll(':scope > .box')) el.hidden = el.id !== id;
+  if (id === 'worldsScreen') renderWorldList();
+  if (id === 'modsScreen') renderMods();
+  if (id === 'challengesScreen') refreshMenuAchievements();
+  $('menu').scrollTop = 0;
+}
+
+let selectedWorld = null;
+let deleteArmed = false;
+
+function renderWorldList() {
+  const list = $('worldList');
+  list.innerHTML = '';
+  const worlds = listWorlds();
+  if (!worlds.length) {
+    const empty = document.createElement('div');
+    empty.className = 'note';
+    empty.textContent = 'No worlds yet. Press Create New World to make one.';
+    list.appendChild(empty);
+  }
+  if (!worlds.some(w => w.id === selectedWorld)) selectedWorld = worlds[0] ? worlds[0].id : null;
+  for (const w of worlds) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'world-row' + (w.id === selectedWorld ? ' sel' : '');
+    const mode = { survival: 'Survival', hardcore: 'Hardcore', creative: 'Creative' }[w.mode];
+    const when = new Date(w.lastPlayed || w.created).toLocaleString();
+    row.innerHTML = '<b></b><small></small><small></small>';
+    row.children[0].textContent = w.name;
+    row.children[1].textContent = `${when}`;
+    row.children[2].textContent = w.gameOver ? 'Hardcore: game over' : `${mode} Mode${w.cheats ? ', Cheats' : ''}, ${TYPE_NAMES[w.type]}`;
+    row.addEventListener('click', () => { selectedWorld = w.id; deleteArmed = false; $('deleteWorld').textContent = 'Delete'; renderWorldList(); });
+    row.addEventListener('dblclick', playSelectedWorld);
+    list.appendChild(row);
+  }
+  $('playWorld').disabled = !selectedWorld;
+  $('deleteWorld').disabled = !selectedWorld;
+}
+
+function playSelectedWorld() {
+  const meta = listWorlds().find(w => w.id === selectedWorld);
+  if (!meta) return;
+  if (meta.gameOver) { toast('💀 Game over', 'This Hardcore world is over. You can delete it.'); return; }
+  startWorld(meta, loadWorldData(meta.id));
+}
+
+// Mods screen: a list on the left, the chosen mod's details on the right.
+let selectedMod = MODS[0].id;
+function renderMods() {
+  const list = $('modList');
+  list.innerHTML = '';
+  for (const m of MODS) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'mod-row' + (m.id === selectedMod ? ' sel' : '');
+    const on = activeMods.has(m.id);
+    row.innerHTML = '<span></span><span class="state"></span>';
+    row.children[0].textContent = m.name;
+    row.children[1].textContent = on ? 'ON' : 'OFF';
+    row.children[1].classList.toggle('off', !on);
+    row.addEventListener('click', () => { selectedMod = m.id; renderMods(); });
+    list.appendChild(row);
+  }
+  const m = MODS.find(x => x.id === selectedMod);
+  const info = $('modInfo');
+  info.innerHTML = '<h3></h3><div></div><div></div><p></p><button type="button"></button>';
+  info.children[0].textContent = m.name;
+  info.children[1].textContent = `Version: ${MOD_VERSION}`;
+  info.children[2].textContent = `Made by: ${MOD_AUTHOR}`;
+  info.children[3].textContent = m.desc;
+  const btn = info.children[4];
+  btn.textContent = activeMods.has(m.id) ? 'Disable' : 'Enable';
+  btn.addEventListener('click', () => {
+    if (activeMods.has(m.id)) activeMods.delete(m.id); else activeMods.add(m.id);
+    saveMods(activeMods);
+    mods = combineMods(activeMods);
+    renderMods();
+  });
+}
+
+const MODE_DESC = {
+  Survival: 'Mine, craft, build, fight monsters and unlock powers.',
+  Hardcore: 'Like Survival, but stuck on Hard and you only get one life.',
+  Creative: 'Every block and item, no damage, fly with a double jump. Power challenges do not count.',
+};
+const TYPE_NAMES = { default: 'Default', flat: 'Superflat', amplified: 'Amplified', large: 'Large Biomes' };
+const TYPE_DESC = {
+  default: 'Hills, forests, deserts, snow, jungles, mountains and sea.',
+  flat: 'Completely flat. Great for building.',
+  amplified: 'Giant mountains and deep valleys.',
+  large: 'The same land, but each biome is much bigger.',
+};
+
 function setupMenu() {
+  // character picker (Create New World, Character tab)
   const sel = $('character');
   for (const c of CHARACTERS) {
     const o = document.createElement('option');
@@ -1267,36 +1460,105 @@ function setupMenu() {
   const current = () => CHARACTERS.find(c => c.id === sel.value);
   sel.addEventListener('change', () => showCharacter(current()));
   showCharacter(current());
-  refreshMenuAchievements();
 
-  // mods: tick boxes, saved in this browser
-  const modBox = $('mods');
-  for (const m of MODS) {
-    const label = document.createElement('label');
-    label.className = 'mod';
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.checked = activeMods.has(m.id);
-    box.addEventListener('change', () => {
-      if (box.checked) activeMods.add(m.id); else activeMods.delete(m.id);
-      saveMods(activeMods);
-      mods = combineMods(activeMods);
-    });
-    label.append(box, ` ${m.name}: ${m.desc}`);
-    modBox.appendChild(label);
-  }
-
-  const go = () => {
-    const c = current();
-    const name = ($('name').value.trim() || c.name).slice(0, 16);
-    startGame({ name, powers: c.powers });
-  };
-  $('play').addEventListener('click', go);
-  $('name').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  // title screen
+  $('toSingleplayer').addEventListener('click', () => showMenu('worldsScreen'));
+  const info = (title, text) => { $('infoTitle').textContent = title; $('infoText').textContent = text; showMenu('infoScreen'); };
+  $('toMultiplayer').addEventListener('click', () => info('Multiplayer',
+    'Playing together needs a game server, and Block Realms does not have one yet. For now every world is single player.'));
+  $('toRealms').addEventListener('click', () => info('Realms',
+    'Realms are worlds kept on a server so friends can join any time. Block Realms does not have servers yet, so there are no Realms to join.'));
+  $('infoBack').addEventListener('click', () => showMenu('titleScreen'));
+  $('toMods').addEventListener('click', () => showMenu('modsScreen'));
+  $('modsDone').addEventListener('click', () => showMenu('titleScreen'));
+  $('toChallenges').addEventListener('click', () => showMenu('challengesScreen'));
+  $('challengesDone').addEventListener('click', () => showMenu('titleScreen'));
   $('openSettings').addEventListener('click', openSettings);
   $('pauseSettings').addEventListener('click', e => { e.stopPropagation(); openSettings(); });
+  $('pauseQuit').addEventListener('click', e => { e.stopPropagation(); quitToTitle(); });
+  $('deadQuit').addEventListener('click', quitToTitle);
   $('settingsDone').addEventListener('click', () => { $('settingsPanel').hidden = true; });
+
+  // Select World
+  $('playWorld').addEventListener('click', playSelectedWorld);
+  $('toCreate').addEventListener('click', () => { resetCreate(); showMenu('createScreen'); });
+  $('worldsBack').addEventListener('click', () => showMenu('titleScreen'));
+  $('deleteWorld').addEventListener('click', () => {
+    if (!selectedWorld) return;
+    if (!deleteArmed) { deleteArmed = true; $('deleteWorld').textContent = 'Click again to delete'; return; }
+    deleteWorld(selectedWorld);
+    deleteArmed = false;
+    $('deleteWorld').textContent = 'Delete';
+    selectedWorld = null;
+    renderWorldList();
+  });
+
+  // Create New World
+  const cw = {};
+  const paint = () => {
+    $('cwMode').textContent = cw.mode;
+    $('cwModeDesc').textContent = MODE_DESC[cw.mode];
+    $('cwDifficulty').textContent = cw.mode === 'Hardcore' ? 'Hard' : cw.difficulty;
+    $('cwDifficulty').disabled = cw.mode === 'Hardcore';
+    $('cwCheats').textContent = cw.mode === 'Hardcore' ? 'OFF' : (cw.cheats ? 'ON' : 'OFF');
+    $('cwCheats').disabled = cw.mode === 'Hardcore';
+    $('cwType').textContent = TYPE_NAMES[cw.type];
+    $('cwTypeDesc').textContent = TYPE_DESC[cw.type];
+    $('cwStructures').textContent = cw.structures ? 'ON' : 'OFF';
+    $('cwBonus').textContent = cw.bonus ? 'ON' : 'OFF';
+  };
+  const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+  function resetCreate() {
+    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false });
+    const n = listWorlds().length;
+    $('worldName').value = n ? `New World (${n})` : 'New World';
+    $('seed').value = '';
+    showTab('game');
+    paint();
+  }
+  const showTab = name => {
+    for (const b of document.querySelectorAll('.tab-btn')) b.classList.toggle('on', b.dataset.tab === name);
+    for (const t of document.querySelectorAll('.tab')) t.hidden = t.dataset.tab !== name;
+  };
+  for (const b of document.querySelectorAll('.tab-btn')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  $('cwMode').addEventListener('click', () => {
+    cw.mode = cycle(['Survival', 'Hardcore', 'Creative'], cw.mode);
+    if (cw.mode === 'Creative') cw.cheats = true;      // Minecraft turns cheats on for Creative worlds
+    if (cw.mode === 'Survival') cw.cheats = false;
+    paint();
+  });
+  $('cwDifficulty').addEventListener('click', () => { cw.difficulty = cycle(['Peaceful', 'Easy', 'Normal', 'Hard'], cw.difficulty); paint(); });
+  $('cwCheats').addEventListener('click', () => { cw.cheats = !cw.cheats; paint(); });
+  $('cwType').addEventListener('click', () => { cw.type = cycle(['default', 'flat', 'amplified', 'large'], cw.type); paint(); });
+  $('cwStructures').addEventListener('click', () => { cw.structures = !cw.structures; paint(); });
+  $('cwBonus').addEventListener('click', () => { cw.bonus = !cw.bonus; paint(); });
+  $('cwCancel').addEventListener('click', () => showMenu('worldsScreen'));
+
+  const create = () => {
+    const c = current();
+    const hardcore = cw.mode === 'Hardcore';
+    const seedText = $('seed').value.trim();
+    const meta = {
+      id: `w${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`,
+      name: ($('worldName').value.trim() || 'New World').slice(0, 32),
+      mode: cw.mode.toLowerCase(),
+      difficulty: hardcore ? 'Hard' : cw.difficulty,
+      cheats: hardcore ? false : cw.cheats,
+      type: cw.type,
+      structures: cw.structures,
+      bonus: cw.bonus,
+      seed: seedFrom(seedText),
+      charId: c.id,
+      playerName: $('name').value.trim().slice(0, 16),
+      created: Date.now(),
+      lastPlayed: Date.now(),
+    };
+    startWorld(meta, null);
+  };
+  $('play').addEventListener('click', create);
+  $('worldName').addEventListener('keydown', e => { if (e.key === 'Enter') create(); });
+  $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') create(); });
+
   $('resetProgress').addEventListener('click', () => {
     unlocked = new Set();
     stats = {};
@@ -1306,6 +1568,10 @@ function setupMenu() {
     showCharacter(current());
     toast('🧹 Progress wiped', 'Back to zero. Like a fresh Minecraft world, but with more snacks.');
   });
+
+  // save when the page is hidden or closed
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveWorld(); });
+  showMenu('titleScreen');
 }
 
 setKillListener(key => { fire('kill', key); fire('kill', '*'); });
