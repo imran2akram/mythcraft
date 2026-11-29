@@ -860,7 +860,7 @@ function updateHud() {
   const info = [];
   const bp = player.body.pos;
   if (settings.debug) {
-    info.push(`Block Realms  ${fps} fps`, `Biome: ${BIOME_NAMES[biomeAt(Math.floor(bp.x), Math.floor(bp.z))]}`,
+    info.push(`Mythcraft 0.2  ${fps} fps`, `Biome: ${BIOME_NAMES[biomeAt(Math.floor(bp.x), Math.floor(bp.z))]}`,
       `Mode: ${gamemode}  Difficulty: ${settings.difficulty}`, `Seed: ${builtSeed}`);
   }
   if (settings.debug || settings.showCoords) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
@@ -1465,9 +1465,9 @@ function setupMenu() {
   $('toSingleplayer').addEventListener('click', () => showMenu('worldsScreen'));
   const info = (title, text) => { $('infoTitle').textContent = title; $('infoText').textContent = text; showMenu('infoScreen'); };
   $('toMultiplayer').addEventListener('click', () => info('Multiplayer',
-    'Playing together needs a game server, and Block Realms does not have one yet. For now every world is single player.'));
+    'Playing together needs a game server, and Mythcraft does not have one yet. For now every world is single player.'));
   $('toRealms').addEventListener('click', () => info('Realms',
-    'Realms are worlds kept on a server so friends can join any time. Block Realms does not have servers yet, so there are no Realms to join.'));
+    'Realms are worlds kept on a server so friends can join any time. Mythcraft does not have servers yet, so there are no Realms to join.'));
   $('infoBack').addEventListener('click', () => showMenu('titleScreen'));
   $('toMods').addEventListener('click', () => showMenu('modsScreen'));
   $('modsDone').addEventListener('click', () => showMenu('titleScreen'));

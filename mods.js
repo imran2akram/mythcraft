@@ -2,7 +2,7 @@
 // Modifiers are combined: numbers multiply, booleans turn things on.
 
 // Shown on the Mods screen like Minecraft's mod list.
-export const MOD_AUTHOR = 'Block Realms team';
+export const MOD_AUTHOR = 'Mythcraft team';
 export const MOD_VERSION = '1.0.0';
 
 export const MODS = [
