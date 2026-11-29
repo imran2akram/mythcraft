@@ -64,6 +64,21 @@ export async function join(worldName, gameHooks) {
     if (msg.sameTab || !msg.data || !Array.isArray(msg.data.e)) return;
     for (const e of msg.data.e) if (Array.isArray(e)) applyRemote({ x: e[0], y: e[1], z: e[2], id: e[3] });
   });
+  // another player hit someone; only the player who was hit takes the damage
+  world.on('hit', msg => {
+    if (msg.sameTab || !msg.data || msg.data.target !== myPeer()) return;
+    const dmg = Number(msg.data.dmg);
+    if (!(dmg > 0 && dmg <= 10)) return;
+    const from = world.peers().find(p => p.peer === msg.peer);
+    const pr = (from && from.presence) || {};
+    hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from));
+  });
+  world.on('died', msg => {
+    if (msg.sameTab || !msg.data) return;
+    const who = nameOf(world.peers().find(p => p.peer === msg.peer));
+    const by = typeof msg.data.by === 'string' ? msg.data.by.slice(0, 16) : '';
+    hooks.chat(by ? `${who} was defeated by ${by}` : `${who} was defeated`);
+  });
   world.on('chat', msg => {
     if (msg.sameTab || !msg.data || typeof msg.data.t !== 'string') return;
     const peer = world.peers().find(p => p.peer === msg.peer);
@@ -92,6 +107,58 @@ export function sendBlock(x, y, z, id) {
   if (!world) return;
   edits.set(`${x},${y},${z}`, id);
   world.emit('block', { x, y, z, id }).catch(() => {});
+}
+
+// This page's own peer label in the world, once the room has answered.
+export function myPeer() {
+  if (!world) return null;
+  const me = world.peers().find(p => p.isMe && p.sameTab);
+  return me ? me.peer : null;
+}
+
+// Everyone in the world for the player list: { peer, name, role, hp, isMe, x, y, z }.
+export function players() {
+  if (!world) return [];
+  return world.peers().map(p => {
+    const pr = p.presence || {};
+    return {
+      peer: p.peer, name: nameOf(p), isMe: p.isMe && p.sameTab,
+      role: pr.r === 'hunter' ? 'hunter' : 'player',
+      hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(20, pr.hp)) : 20,
+      x: Number(pr.x), y: Number(pr.y), z: Number(pr.z),
+    };
+  });
+}
+
+// Is anyone else here playing as a hunter?
+export const humanHunterHere = () => players().some(p => !p.isMe && p.role === 'hunter');
+
+// The other player a ray from `o` along `d` hits first, within `maxD`: { peer, role, name, t } or null.
+export function raycastPlayers(o, d, maxD) {
+  let best = null;
+  for (const p of players()) {
+    if (p.isMe || ![p.x, p.y, p.z].every(Number.isFinite)) continue;
+    const min = [p.x - 0.35, p.y, p.z - 0.35], max = [p.x + 0.35, p.y + 1.85, p.z + 0.35];
+    const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z];
+    let t0 = 0, t1 = maxD, ok = true;
+    for (let k = 0; k < 3 && ok; k++) {
+      if (Math.abs(da[k]) < 1e-9) { if (oa[k] < min[k] || oa[k] > max[k]) ok = false; continue; }
+      let a = (min[k] - oa[k]) / da[k], b = (max[k] - oa[k]) / da[k];
+      if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+      if (t0 > t1) ok = false;
+    }
+    if (ok && (!best || t0 < best.t)) best = { peer: p.peer, role: p.role, name: p.name, t: t0 };
+  }
+  return best;
+}
+
+export function sendHit(peer, dmg) {
+  if (world) world.emit('hit', { target: peer, dmg }).catch(() => {});
+}
+
+export function sendDied(byName) {
+  if (world) world.emit('died', { by: byName || '' }).catch(() => {});
 }
 
 export function sendChat(text) {
@@ -125,14 +192,14 @@ function dropRemote(peer) {
 }
 
 // Every frame: send where we are (a few times a second) and move the other players.
-// `me`: { name, charId, x, y, z, yaw }
+// `me`: { name, charId, role, hp, x, y, z, yaw }
 export function update(dt, me) {
   if (!world) return;
   presenceT -= dt;
   if (presenceT <= 0) {
     presenceT = 0.1;
     world.presence({
-      n: me.name.slice(0, 16), c: me.charId,
+      n: me.name.slice(0, 16), c: me.charId, r: me.role || 'player', hp: Math.round(me.hp ?? 20),
       x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, z: Math.round(me.z * 100) / 100,
       yw: Math.round(me.yaw * 100) / 100,
     }).catch(() => {});

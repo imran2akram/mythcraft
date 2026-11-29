@@ -57,6 +57,10 @@ export const MOBS = {
     [0.4, 0.3, 1.2, 0, 0.25, -1.6, 0x7d8a2a]] },
   wendigo:   { name: 'Wendigo',   w: 0.9, h: 2.8, hp: 70, dmg: 9, speed: 4.2, jump: true, parts: humanoid(0x7a6a58, 0x5b4a3a, 0x4a3a2a) },
 
+  // The Robot Hunter: chases players in Manhunt when nobody is a hunter. Never spawns on its own.
+  robot_hunter: { name: 'Robot Hunter', hunter: true, w: 0.6, h: 1.95, hp: 60, dmg: 4, speed: 5.2, jump: true,
+    parts: [...humanoid(0xb8c0c8, 0x5a6470, 0x3a4048, 0x8a929a), [0.3, 0.08, 0.05, 0, 1.75, 0.26, 0xff3030]] },
+
   // Bosses: never spawn on their own. Summon them at an End Altar or a Wither Altar.
   ender_dragon: { name: 'Ender Dragon', boss: true, w: 4, h: 3, hp: 400, dmg: 10, speed: 7, fly: true, parts: [
     [3.6, 1.6, 1.6, 0, 1.5, 0, 0x1a1a1f], [1.2, 1, 1, 0, 1.9, 2.2, 0x22222a],
@@ -69,7 +73,7 @@ export const MOBS = {
     [0.5, 0.5, 0.5, 0.8, 2.55, 0, 0x1e1e1e], [0.12, 0.1, 0.05, -0.15, 2.8, 0.36, 0x9fe6ff],
     [0.12, 0.1, 0.05, 0.15, 2.8, 0.36, 0x9fe6ff], [0.6, 0.15, 0.4, 0, 1.0, 0, 0x2b2b2b]] },
 };
-const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss);
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss && !MOBS[k].hunter);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -192,6 +196,20 @@ export function clearHostiles(scene) {
 
 export const MOB_IDS = Object.keys(MOBS);
 
+// Robot Hunters alive, and the nearest one's distance to `pos` (Infinity if none).
+export function robots(pos) {
+  let n = 0, nearest = Infinity;
+  for (const m of mobs) if (m.def.hunter && m.hp > 0) {
+    n++;
+    nearest = Math.min(nearest, Math.hypot(m.pos.x - pos.x, m.pos.z - pos.z));
+  }
+  return { n, nearest };
+}
+
+export function removeRobots(scene) {
+  for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].def.hunter) { scene.remove(mobs[i].group); mobs.splice(i, 1); }
+}
+
 // Raise undead allies next to the player. They fight monsters for a while.
 export function raiseAllies(scene, pos, count) {
   for (let i = 0; i < count; i++) {
@@ -296,13 +314,13 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const dx = player.pos.x - m.pos.x, dz = player.pos.z - m.pos.z, dy = player.pos.y - m.pos.y;
     const hd = Math.hypot(dx, dz);
     const dist = Math.hypot(hd, dy);
-    const stays = m.trial || m.boss;            // trial monsters and bosses never wander off
+    const stays = m.trial || m.boss || def.hunter;   // trial monsters, bosses and the robot never wander off
     if ((dist > 70 && !stays) || m.hp <= 0) {
       if (m.hp <= 0 && onKill && m.playerHit > 0) onKill(m.key);   // burning up in the sun doesn't count
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
     // invisible players are only noticed up close
-    const chase = (dist < 22 || (stays && dist < 80)) && m.fearT <= 0 && !(opts.invisible && dist > 3);
+    const chase = (dist < 22 || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3);
 
     // the Wither breaks blocks around itself every few seconds
     if (def.wither) {
