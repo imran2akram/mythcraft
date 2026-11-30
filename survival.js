@@ -15,7 +15,7 @@ export const setClock = t => { clockNow = Number.isFinite(t) && t >= 0 ? t : 0; 
 export const advanceClock = dt => { clockNow += dt; };
 
 // ---------- smelting ----------
-export const SMELT_TIME = 5;                       // seconds per item
+export const SMELT_TIME = 7;                       // seconds per item
 // What each input turns into: [output id, count]. Ore blocks work too, like the raw items.
 export const SMELTS = {
   [I.RAW_IRON]: [I.IRON_INGOT, 1], [B.IRON]: [I.IRON_INGOT, 1],

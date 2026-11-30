@@ -540,14 +540,14 @@ function fillOverworld(c, x0, z0, put) {
       else if (y >= h - 3) id = info.sub;
       if (y > 0 && y < h - 3) {
         const r = hash3(x, y, z, seed + 9);
-        if (r < 0.02 && y < 14 && hash3(x, y, z, 77) < 0.2) id = B.DIAMOND;
-        else if (r < 0.03 && y < 40) id = B.IRON;
-        else if (r < 0.07) id = B.COAL;
-        else if (r < 0.085 && y < 34) id = B.COPPER_ORE;
-        else if (r > 0.99 && y < 16) id = B.GOLD_ORE;          // gold: deeper than most iron
+        if (r < 0.02 && y < 10 && hash3(x, y, z, 77) < 0.07) id = B.DIAMOND;   // ores are rare on purpose: diamonds ~1/3 of before, deep only
+        else if (r < 0.025 && y < 40) id = B.IRON;
+        else if (r < 0.045) id = B.COAL;
+        else if (r < 0.0525 && y < 34) id = B.COPPER_ORE;
+        else if (r > 0.995 && y < 16) id = B.GOLD_ORE;          // gold: deeper than most iron
       }
       if (info.biome === BIOME.BADLANDS && y >= 10 && (id === B.STONE || id === info.top || id === info.sub)) id = stripeAt(y);
-      if (id === B.STONE && y > 2 && y < 15 && hash3(x, y, z, seed + 711) < 0.004) id = B.CRYSTAL_ORE;   // rare Magic Crystal ore
+      if (id === B.STONE && y > 2 && y < 15 && hash3(x, y, z, seed + 711) < 0.002) id = B.CRYSTAL_ORE;   // rare Magic Crystal ore
       if (id === B.STONE && isDeep(x, y, z)) id = B.DEEPSLATE;
       // gravel patches underground
       if ((id === B.STONE || id === B.DEEPSLATE) && y > 3 && noise3(x / 5, y / 4, z / 5, seed + 60) > 0.83) id = B.GRAVEL;
@@ -1221,7 +1221,7 @@ function fillNether(c, x0, z0, put) {
     for (let y = 0; y < H; y++) {
       let id = B.AIR;
       if (isNetherBedrock(x, y, z)) id = B.BEDROCK;
-      else if (netherSolid(x, y, z)) id = hash3(x, y, z, SEED + 84) < 0.018 ? B.NETHER_QUARTZ_ORE : B.NETHERRACK;
+      else if (netherSolid(x, y, z)) id = hash3(x, y, z, SEED + 84) < 0.009 ? B.NETHER_QUARTZ_ORE : B.NETHERRACK;
       else if (y <= NETHER_LAVA) id = B.LAVA;
       put(x, y, z, id);
     }

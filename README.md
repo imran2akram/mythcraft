@@ -479,6 +479,10 @@ as `blockData`. In multiplayer other players see the blocks move, but only the p
 the machines, and machine details are not shared. Not built yet: sloped rails, hopper minecarts, TNT in
 multiplayer, pressure plates.
 
+## Ores are rare 💎
+
+Ores are harder to find and slower to mine than in earlier versions: about half as many coal, iron, copper and gold ores, diamonds about a third as common and only below height 10, ore blocks take 1.5× as long to break, and smelting takes 7 seconds per item.
+
 ## Mods 🔧
 
 Mods change the rules. Open **Mods** in the menu, pick a category tab (All, Player, Monsters, World,

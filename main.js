@@ -359,10 +359,14 @@ const SHOVEL_BLOCKS = new Set([B.MYCELIUM, B.FROSTING, B.CHOCOLATE, B.MOSS, B.GR
 const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
 
 // How long a block takes to break with what's in your hand, and whether it drops anything.
+const ORE_BLOCKS = new Set(['COAL', 'IRON', 'DIAMOND', 'REDSTONE_ORE', 'GOLD_ORE', 'COPPER_ORE', 'CRYSTAL_ORE', 'NETHER_QUARTZ_ORE', 'ANCIENT_DEBRIS']
+  .map(k => B[k]).filter(v => v !== undefined));
+
 function mineInfo(id) {
   const tool = heldTool();
   const need = NEEDS_PICKAXE[id] || 0;
   let time = (BLOCKS[id].hard || 1) * MINE_BASE;
+  if (ORE_BLOCKS.has(id)) time *= 1.5;               // ores are slow to mine on purpose
   let drops = true;
   const tier = tool ? tool.tier : 0;
   const right = tool && ((tool.kind === 'pickaxe' && (need || id === B.SMITHING)) ||
@@ -1460,7 +1464,19 @@ function newDay() {
 }
 
 // The AI Hunter: chases players when nobody is a hunter, like another player would. It comes back 30 seconds after being beaten.
+// A Super Hunter gets no powers; instead they get the best gear once, when they first become one.
+function superHunterKit() {
+  if (!superHunter() || manhunt.kit) return;
+  manhunt.kit = true;
+  const gear = ['DIAMOND_SWORD', 'DIAMOND_PICKAXE', 'DIAMOND_AXE', 'DIAMOND_SHOVEL', 'PHOENIX_FEATHER'];
+  const lots = [['COOKED_BEEF', 32], ['GOLDEN_APPLE', 8], ['ENDER_PEARL', 16]];
+  for (const k of gear) if (I[k] !== undefined) addItem(I[k]);
+  for (const [k, n] of lots) if (I[k] !== undefined) for (let i = 0; i < n; i++) addItem(I[k]);
+  toast('⚡ Super Hunter gear', 'You face more than 5 players: best tools, food and supplies are in your inventory.');
+}
+
 function updateManhunt(dt) {
+  superHunterKit();
   const want = manhunt.robot && manhunt.role === 'player' && !MP.humanHunterHere() && !player.dead && !manhunt.won
     && dimension() === 'overworld';            // the AI Hunter stays in the Overworld
   const r = robots(player.body.pos);
@@ -3771,7 +3787,7 @@ function setupMenu() {
   $('mpBack').addEventListener('click', () => showMenu('titleScreen'));
   // Manhunt choices on the Multiplayer screen
   const GOALS = [1, 3, 10, 100];
-  const mpOpts = { role: 'player', robot: true, goal: 100 };
+  const mpOpts = { role: 'player', robot: false, goal: 100 };   // AI Hunter only if you pick it
   const paintMp = () => {
     $('mpRole').textContent = mpOpts.role === 'hunter' ? 'Hunter' : 'Player';
     $('mpRoleDesc').textContent = mpOpts.role === 'hunter'
