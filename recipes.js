@@ -7,6 +7,7 @@
 // A recipe is either shaped (a pattern, '.' = empty cell) or shapeless (any order).
 import { B } from './blocks.js';
 import { I } from './items.js';
+import { PET_RECIPES } from './petrecipes.js';
 
 export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3 };
 export const STATION_NAME = {
@@ -134,6 +135,9 @@ export const RECIPES = [
 
   // Tools, at the Crafting Table, in Minecraft's shapes. M is the material, S a stick.
   ...TOOL_RECIPES,
+
+  // Rides and pets
+  ...PET_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

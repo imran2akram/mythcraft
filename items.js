@@ -1,6 +1,7 @@
 // Items are things you can hold that are not blocks. Block ids are below ITEM_BASE (1000); item ids start at ITEM_BASE.
 import { BLOCKS, blockIcon, ITEM_BASE, isBlock } from './blocks.js';
 import { MI } from './machineblocks.js';
+import { PET_I, PET_ITEMS, drawPetItem } from './petitems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -27,6 +28,8 @@ export const I = {
   ...MI,                                   // redstone: Minecart, Jetpack (see machineblocks.js)
   AMETHYST_SHARD: 1081, RAW_COPPER: 1082, COPPER_INGOT: 1083,
 };
+
+Object.assign(I, PET_I);          // rides and pets items (133 and up)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond'];
@@ -103,6 +106,7 @@ const ITEMS = {
   [I.MINECART]:   { name: 'Minecart',    shape: 'cart' },
   [I.JETPACK]:    { name: 'Jetpack',     shape: 'jetpack' },
 };
+Object.assign(ITEMS, PET_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
@@ -125,6 +129,7 @@ export function itemIcon(id) {
   c.width = 32; c.height = 32;
   const g = c.getContext('2d');
   g.lineCap = 'round';
+  if (it.pet) { drawPetItem(g, it); cache[id] = c; return c; }
   switch (it.shape) {
     case 'stick':
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 4;

@@ -33,6 +33,8 @@ import {
   H, findBiome, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
   getData, setData, exportBlockData, importBlockData,
 } from './world.js';
+import * as Pets from './pets.js';
+import { PET_KEYS } from './petlogic.js';
 import {
   initDecor, clearDecor, updateDecor, decorCount, updateBursts, burst, initData, cleanData, hasData, cycleBanner, cyclePainting, openSignEditor,
   DYES, PATTERNS, COLOR_NAMES, PAINTINGS,
@@ -396,7 +398,8 @@ function dropOf(id) {
     case B.AMETHYST_CLUSTER: case B.BUDDING_AMETHYST: return I.AMETHYST_SHARD;
     case B.MYCELIUM: return B.DIRT;
     case B.END_PORTAL_FRAME_EYE: return B.END_PORTAL_FRAME;     // (Creative only: the frames can't be broken in Survival)
-    case B.LEAVES: case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.END_PORTAL: return 0;
+    case B.LEAVES: return Math.random() < 0.05 ? I.APPLE : 0;            // now and then an apple (horses like them)
+    case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.END_PORTAL: return 0;
     default: return id;
   }
 }
@@ -440,6 +443,36 @@ function consumeSelected() {
   s.count--;
   if (s.count <= 0) inv[slot] = null;
 }
+
+// What the rides-and-pets code can use from the game.
+const petCtx = {
+  get scene() { return scene; },
+  player,
+  held: () => inv[slot],
+  consume: () => { if (gamemode !== 'creative') consumeSelected(); },
+  addItem: id => addItem(id),
+  takeItem: id => {                       // remove one of an item from anywhere in the inventory
+    const i = inv.findIndex(s => s && s.id === id);
+    if (i < 0) return false;
+    if (--inv[i].count <= 0) inv[i] = null;
+    return true;
+  },
+  toast: (t, x) => toast(t, x),
+  heal: n => heal(n),
+  dim: () => dimension(),
+  night: () => dayTime > 0.5,
+  canHatch: () => endDefeated || !!(world && world.cheats),
+  setBlock: (x, y, z, id) => { changeBlock(x, y, z, id); rebuildMesh(); },
+  // the Robot Miner mined this ore: give its drop to the player. Returns the item's name.
+  mineBlock: (x, y, z) => {
+    const id = getBlock(x, y, z);
+    changeBlock(x, y, z, 0);
+    rebuildMesh();
+    const drop = dropOf(id);
+    if (drop && addItem(drop)) return itemName(drop);
+    return null;
+  },
+};
 
 // Click a slot in any grid (inventory or crafting). Picks up, puts down, merges or swaps.
 function clickIn(arr, i) {
@@ -688,6 +721,7 @@ const inWater = () => {
 };
 
 function respawn(announce = true) {
+  Pets.dropRider();
   endHook(); endBoard(false);
   if (dimension() !== 'overworld') { setDimension('overworld'); clearMobs(scene); portalT = 0; portalLocked = true; }   // you wake up at home
   const s = findSpawn();
@@ -735,7 +769,9 @@ function heal(n) {
   player.health = Math.min(20, player.health + n);
 }
 
-function die(reason) {
+function die(reason, force) {
+  if (!force && Pets.phoenixSave(petCtx)) return;       // a Phoenix Feather brings you back
+  Pets.dropRider();
   player.dead = true;
   nightAlive = false;
   stopFishing();
@@ -1149,6 +1185,7 @@ function useBlock() {
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
   const hit = raycast(eyePos(), lookDir(), REACH);
+  if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
@@ -1517,6 +1554,7 @@ function openAncientChest(x, y, z) {
   const r = n => chestRoll(x, y, z, n);
   const loot = [[I.DIAMOND, 2 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 3 + Math.floor(r(2) * 6)], [pickaxeOrSword(r(3)), 1]];
   if (r(4) < 0.5) loot.push([B.DEEPSLATE_BRICKS, 8]);
+  if (r(5) < 0.3) loot.push([I.PHOENIX_FEATHER, 1]);
   takeLoot(x, y, z, loot, '🧰 Ancient chest!');
 }
 
@@ -1807,6 +1845,7 @@ function travel(dim) {
   if (!setDimension(dim)) { toast('🚧 Not built yet', `${NETHER_NAME[dim]} does not exist yet.`); return; }
   if (trial) { clearTrial(scene); trial = null; }
   clearMobs(scene);
+  Pets.dropRider();
   const spot = dim === 'end' ? endArrival() : from === 'end' ? homeSpot() : arrivalSpot(dim, tx, tz);
   p.set(spot.x, spot.y, spot.z);
   player.body.vel.set(0, 0, 0);
@@ -2322,7 +2361,11 @@ function update(dt) {
   const climb = p.flying || p.dashT > 0 || hook || board ? 0 : climbing();
   const prevX = body.pos.x, prevZ = body.pos.z;
 
-  if (hook) {
+  // riding: the mount moves (and carries the player); see pets.js
+  const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx);
+  if (riding) {
+    body.vel.set(0, 0, 0);
+  } else if (hook) {
     pullHook(dt);
   } else if (board) {
     if (sneak) endBoard(true);
@@ -2386,7 +2429,7 @@ function update(dt) {
 
   // how far we walked this frame (for achievements and the walk animation)
   p.frameWalk = 0;
-  if (p.lastX !== null) p.frameWalk = Math.hypot(body.pos.x - p.lastX, body.pos.z - p.lastZ);
+  if (p.lastX !== null && !riding) p.frameWalk = Math.hypot(body.pos.x - p.lastX, body.pos.z - p.lastZ);
   p.walked += p.frameWalk;
   p.lastX = body.pos.x; p.lastZ = body.pos.z;
   if (p.frameWalk > 0 && p.frameWalk < 5) record('walk', p.frameWalk);   // < 5 skips teleports
@@ -2408,7 +2451,7 @@ function update(dt) {
   if (statsDirty && statsSaveT > 3) { saveStats(stats); statsDirty = false; statsSaveT = 0; }
 
   // fall damage (not when flying, not into water, not with Feather Feet)
-  if (p.flying || water || climb || hook || board || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
+  if (p.flying || water || climb || hook || board || riding || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
@@ -2443,6 +2486,7 @@ function update(dt) {
 
   // attack or mine
   const dir = lookDir();
+  if (attackQueued && (Pets.fire(eye, dir) || Pets.leftClick({ eye, dir, blockT: Infinity }, petCtx))) attackQueued = false;   // dragon fireball, or pick up a boat
   const blockHit = raycast(eye, dir, REACH);
   const mobHit = raycastMobs(eye, dir, REACH - 1);
   const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
@@ -2462,6 +2506,7 @@ function update(dt) {
   } else if (mobHit && (!blockHit || mobHit.t <= blockHit.t)) {
     lookTarget = mobHit.mob.def.name;
     if (attackQueued && attackCd <= 0) {
+      Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
       const sword = heldTool();
       hitMob(mobHit.mob, sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5, eye);   // swords hit harder
       attackCd = 0.4;
@@ -2551,6 +2596,7 @@ function update(dt) {
     onHurt: (n, from) => {
       lastAttacker = '';
       const before = player.health;
+      Pets.playerHurt(player.body.pos);      // tamed wolves defend you
       damage(n);
       if (player.health < before && from) knockPlayer(from, 8);
     },
@@ -2945,11 +2991,13 @@ const commandCtx = {
   summon: key => {
     const d = forwardFlat(), p = player.body.pos;
     const x = Math.floor(p.x + d.x * 6), z = Math.floor(p.z + d.z * 6);
-    const seaSpot = MOBS[key].water && getBlock(x, SEA - 1, z) === B.WATER;          // water monsters go in the sea
-    const y = seaSpot ? SEA - 2 : MOBS[key].fly ? p.y + 5 : spawnY(x, z, p.y + 3);
-    spawnMob(scene, key, { x: x + 0.5, y, z: z + 0.5 });
+    const seaSpot = MOBS[key] && MOBS[key].water && getBlock(x, SEA - 1, z) === B.WATER;          // water monsters go in the sea
+    const y = seaSpot ? SEA - 2 : MOBS[key] && MOBS[key].fly ? p.y + 5 : spawnY(x, z, p.y + 3);
+    if (PET_KEYS.includes(key)) Pets.summon(scene, key, { x: x + 0.5, y: Math.max(y, spawnY(x, z, p.y + 3)) + (['royal_griffin', 'pet_dragon', 'magic_carpet'].includes(key) ? 2 : 0), z: z + 0.5 });
+    else spawnMob(scene, key, { x: x + 0.5, y, z: z + 0.5 });
   },
-  killSelf: () => { player.health = 0; die(); },
+  pet: sub => Pets.petCommand(sub, petCtx),
+  killSelf: () => { player.health = 0; die(undefined, true); },
   killAll: () => clearHostiles(scene),
   heal: () => { player.health = 20; },
   clear: () => { inv.fill(null); },
@@ -3152,6 +3200,7 @@ function startWorld(meta, save) {
   fxClear();
   player.flying = false;
   clearMobs(scene);
+  Pets.clearPets(scene);
   respawn(false);
   if (save && save.pos) {
     player.body.pos.set(save.pos[0], save.pos[1], save.pos[2]);
@@ -3168,6 +3217,7 @@ function startWorld(meta, save) {
   } else if (meta.bonus) {
     giveBonusChest();
   }
+  if (save && save.pets) Pets.importPets(scene, save.pets, petCtx);      // tamed animals, pets, boats and what you were riding
   // draw everything around the player before play starts; later chunks load a few per frame
   updateChunks(player.body.pos.x, player.body.pos.z, 9999);
   manhunt = meta.multiplayer || meta.robot
@@ -3205,6 +3255,7 @@ function saveWorld() {
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen],
+    pets: Pets.exportPets(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
   });
@@ -3233,6 +3284,7 @@ function quitToTitle() {
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseLeft = false;
   clearMobs(scene);
+  Pets.clearPets(scene);
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
@@ -3942,6 +3994,7 @@ function animalDrops(key) {
 setKillListener(key => {
   fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5);
   Modes.onKill(key);
+  for (const id of Pets.dropsFor(key)) if (addItem(id)) toast(`✨ ${itemName(id)}`, 'The monster dropped something.');
   if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
   if (BOSS_LOOT[key]) bossDefeated(key);
   if (key === 'spider') for (let i = Math.floor(Math.random() * 3); i > 0; i--) addItem(I.STRING);   // spiders drop 0 to 2 string
