@@ -1,5 +1,6 @@
 // Items are things you can hold that are not blocks. Block ids are 0-99, item ids start at 100.
 import { BLOCKS, blockIcon } from './blocks.js';
+import { PET_I, PET_ITEMS, drawPetItem } from './petitems.js';
 
 export const I = {
   STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
@@ -10,6 +11,8 @@ export const I = {
   WOOD_AXE: 118, STONE_AXE: 119, IRON_AXE: 120, DIAMOND_AXE: 121,
   WOOD_SHOVEL: 122, STONE_SHOVEL: 123, IRON_SHOVEL: 124, DIAMOND_SHOVEL: 125,
 };
+
+Object.assign(I, PET_I);          // rides and pets items (133 and up)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond'];
@@ -38,6 +41,7 @@ const ITEMS = {
   [I.BLAZE_POWDER]: { name: 'Blaze Powder', shape: 'blob', color: '#f5b52a' },
   [I.EYE_OF_ENDER]: { name: 'Eye of Ender', shape: 'pearl', color: '#2fc99a', eye: true },
 };
+Object.assign(ITEMS, PET_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
@@ -56,6 +60,7 @@ export function itemIcon(id) {
   c.width = 32; c.height = 32;
   const g = c.getContext('2d');
   g.lineCap = 'round';
+  if (it.pet) { drawPetItem(g, it); cache[id] = c; return c; }
   switch (it.shape) {
     case 'stick':
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 4;

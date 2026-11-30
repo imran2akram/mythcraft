@@ -300,6 +300,51 @@ Not built: outer End islands, chorus plants and End Cities.
   Hydra, Kraken (lives in the sea), Basilisk, Wendigo. Nether: Blaze, Piglin, Magma Cube, Ghast.
   End: End Crystal. Endermen drop Ender Pearls and Blazes drop Blaze Rods.
 
+## Rides and pets 🐴🐺🐉
+
+Animals live in their own list, so monsters never touch them. Pets never despawn, and tamed animals, pets,
+boats and carpets are saved with the world (name, spot, saddle, wolf armor, dragon age, and what you were riding).
+Wild ones come and go (at most 14 around you).
+
+**Riding:** right-click a ride to climb on. The camera stays first person but is higher. WASD steers, Space jumps
+(or goes up on a flyer), Shift gets off (a flyer has to be on the ground; in the air Shift goes down).
+
+| Ride | Where | How to get it | Notes |
+| --- | --- | --- | --- |
+| Horse | Plains, 6 coats | Ride it bareback: it bucks you off 3 times, then it is tame. Apples help (2 apples). Then right-click with a Saddle | Fast, jumps 2 blocks |
+| Camel | Desert | Same as the horse | Tall, slow. Sprint dashes. It has two seats, but singleplayer uses one |
+| Unicorn | Plains (rare) | Feed a Golden Apple (or 3 Apples) | White, gold horn, rainbow mane. Fast, leaves a rainbow trail and slowly heals its rider. No saddle needed |
+| Royal Griffin | Mountains (rare, flying) | 2 Raw Meat, then a Saddle | Flies: Space up, Shift down |
+| T-Rex, Triceratops | Jungle | T-Rex 2 Raw Meat, Triceratops 2 Apples, then a Saddle | Original blocky dinosaurs |
+| Boat | Water | Craft it | Fast on water, stops at the shore. Left-click the empty boat to pick it up |
+| Magic Carpet | Anywhere | Craft it | Flies slowly, no fall damage. Left-click to pick it up |
+
+**Pets:** tame them, then right-click to make them sit or follow. They teleport to you if you get far away.
+- **Wolf** (forests, snow): 3 Bones. Fights what you hit and what hits you. A pet that is hurt too much rests for a bit.
+  Right-click with **Wolf Armor** (4 Scutes) and it takes half damage.
+- **Cat** (plains): 3 Raw Meat. Creepers keep away from a tamed cat.
+- **Pet Slime** (low ground, or rarely at night): a Slimeball, Apple or Raw Meat. Bounces after you and never hurts you.
+- **Armadillo** (desert): rolls into a ball when scared. Right-click it for a **Scute** (once every 45 seconds).
+- **Robot Miner:** craft it, place it, right-click: **Mine!** Every 10 seconds it mines one ore (coal, iron, diamond,
+  redstone, quartz) within 6 blocks and gives it to you. Right-click again to stop. It does not keep track of blocks
+  you placed, so it only looks at ore ids.
+- **Pet Dragon:** after the Ender Dragon is beaten, right-click the **Dragon Egg**. It wobbles for 60 seconds and a baby
+  dragon hatches and flies beside you. After 10 minutes of being your pet (or 20 Raw Meat) it grows up: ride it,
+  Space up, Shift down, left-click shoots a fireball (hurts monsters, never blocks).
+
+**Phoenix Feather:** flying monsters sometimes drop one (and Ancient Chests). If you would die while you have one,
+it burns up and you come back on the spot with 4 hearts.
+
+**New items:** Bone (skeletons, zombies), Raw Meat (zombies, spiders), Slimeball (slimes), Apple (5% from leaves),
+Saddle (3 planks + 2 iron ingots at a Crafting Table), Boat (5 planks in a U), Magic Carpet (3 planks over a diamond),
+Robot Miner (2 rows: iron, redstone, iron / three iron), Golden Apple (apple + diamond, there is no gold), Scute,
+Wolf Armor, Phoenix Feather.
+
+**Commands (cheats):** `/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner`,
+`/give <item>`, and `/pet grow|tame|saddle|come|hatch|list` for the newest pet within 15 blocks (`hatch` makes eggs hatch now). With cheats on, the Dragon Egg hatches even before the dragon is beaten.
+
+Not done: riders are not shown to other players in multiplayer, and the second camel seat is only a look.
+
 ## Not in it yet 🚧
 
 Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, outer End islands, chests that store
@@ -321,6 +366,7 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
+- `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, the End, portals, physics and block meshes
 
 ## Tests

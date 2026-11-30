@@ -4,6 +4,7 @@ import { BLOCKS } from './blocks.js';
 import { I, itemName } from './items.js';
 import { MOB_IDS, MOBS } from './mobs.js';
 import { POWERS } from './powers.js';
+import { KINDS, PET_KEYS } from './petlogic.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
@@ -20,6 +21,8 @@ export const HELP = [
   '/tp <x> <y> <z>   (~ means where you are)',
   '/setblock <x> <y> <z> <block>   e.g. /setblock ~ ~1 ~ obsidian  (air removes a block)',
   '/summon <monster>   e.g. /summon ender_dragon',
+  '/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner',
+  '/pet grow|tame|saddle|come|hatch|list   (the newest pet or ride within 15 blocks: grow the dragon, tame it, saddle it, call it over; hatch makes eggs hatch now)',
   '/kill   or   /kill @e (all monsters)',
   '/heal   /clear   /seed',
   '/locate [city|fortress|portal|stronghold]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal or Stronghold)',
@@ -82,14 +85,16 @@ export function runCommand(text, ctx) {
     }
     case 'summon': {
       const key = slug((parts[0] || '').replace(/^minecraft:/, ''));
-      if (!MOB_IDS.includes(key)) return [`Unknown monster. Try: ${MOB_IDS.join(', ')}`];
+      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key)) return [`Unknown monster. Try: ${[...MOB_IDS, ...PET_KEYS].join(', ')}`];
       ctx.summon(key);
-      return [`Summoned new ${MOBS[key].name}`];
+      return [`Summoned new ${(MOBS[key] || KINDS[key]).name}`];
     }
     case 'kill':
       if (parts[0] === '@e') { ctx.killAll(); return ['Removed every monster']; }
       ctx.killSelf();
       return ['Ouch. That looked like it hurt.'];
+    case 'pet':
+      return ctx.pet((parts[0] || '').toLowerCase());
     case 'heal':
       ctx.heal();
       return ['Healed to full health'];
