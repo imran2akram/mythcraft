@@ -144,7 +144,8 @@ down the middle).
 - Iron ore needs a **stone pickaxe** or better
 - Diamond ore needs an **iron pickaxe** or better
 - Obsidian needs a **diamond pickaxe**
-- Netherrack, Nether Bricks and Nether Quartz Ore need a **wooden pickaxe** or better
+- Netherrack, Nether Bricks, Nether Quartz Ore, Stone Bricks and End Stone need a **wooden pickaxe** or better
+- End Portal Frames and bedrock can't be broken in Survival
 
 With the wrong tool a block breaks very slowly and drops nothing. Better tools are faster; axes speed up
 wood, shovels speed up dirt, sand and snow, and swords hit harder.
@@ -153,7 +154,9 @@ wood, shovels speed up dirt, sand and snow, and swords hit harder.
 
 Press I for the 2x2 grid. Stand at a table and right click it for the 3x3 grid.
 
-- Inventory: planks, sticks, a Crafting Table, a Lever, and a Flint and Steel (Iron Ingot + Flint, in any order)
+- Inventory: planks, sticks, a Crafting Table, a Lever, a Flint and Steel (Iron Ingot + Flint, in any order),
+  Stone Bricks (4 Cobblestone in a square, makes 4), Blaze Powder (a Blaze Rod makes 2) and an Eye of Ender
+  (Ender Pearl + Blaze Powder, in any order)
 - Crafting Table: chest, bed, bookshelf, barrel, the other tables, Wireless Transmitter, Wireless Receiver
 - Cartography Table: map
 - Fletching Table: arrows
@@ -192,13 +195,13 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/give <item> [count]` | e.g. `/give diamond 64`, `/give end_altar` |
 | `/time set day`, `noon`, `night`, `midnight` | Change the time |
 | `/tp <x> <y> <z>` | Teleport (`~` means where you are) |
-| `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither` |
+| `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither`, `/summon end_crystal` |
 | `/kill`, `/kill @e` | Kill yourself, or remove every monster |
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
 | `/locate`, `/locate city` | Where the nearest Trial Spawner or Ancient City is |
-| `/locate fortress`, `/locate portal` | The nearest Nether Fortress (in the Nether) or Ruined Portal (in the Overworld) |
-| `/dimension overworld` or `nether` | Go there. You land in a portal, so you can walk back |
+| `/locate fortress`, `/locate portal`, `/locate stronghold` | The nearest Nether Fortress (in the Nether), Ruined Portal or Stronghold (in the Overworld) |
+| `/dimension overworld`, `nether` or `end` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
 | `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
 | `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
@@ -241,12 +244,48 @@ in the same dimension. Older pages that don't send a dimension are treated as th
 **Saves:** your changes in each dimension, which dimension you are in and where you stand are saved. Older saves load as
 Overworld worlds.
 
-The End is not built yet, but the game keeps three dimensions (`overworld`, `nether`, `end`) so it can be added.
+## The End 🌌
+
+A black void with one island of End Stone, a ring of tall obsidian pillars and the Ender Dragon. The sky is dark
+purple with stars and there is no day and night.
+
+**How to get there**
+
+1. Get **Ender Pearls** (an Enderman drops one when you defeat it) and **Blaze Rods** (from Blazes in the Nether).
+   Craft a Blaze Rod into 2 **Blaze Powder**, then Ender Pearl + Blaze Powder into an **Eye of Ender**.
+2. Find a **Stronghold**: right click an Eye of Ender in the Overworld and it shows which way the nearest one is
+   and how far (1 time in 5 the eye is used up; in Creative never). Or use `/locate stronghold`.
+3. A Stronghold is deep underground (floor at height 7). A spiral stair of stone bricks leads down from the
+   surface to a hall, then a corridor to the portal room: 12 **End Portal Frames** round a 3 x 3 hole over lava.
+   Some frames (about 1 in 10) already have an eye.
+4. Hold an Eye of Ender and right click each empty frame. When all 12 have an eye, the middle fills with black End
+   Portal. Step in and you are in the End at once. Any ring of 12 frames works, so you can build your own.
+
+**The island:** you arrive on a 5 x 5 obsidian platform at the island's edge. There are 8 obsidian pillars, each
+with a pink **End Crystal** on top and a stair of End Stone up its outer side. Crystals heal the Ender Dragon
+while they are alive (a little each, all the time), so break them first: one hit and a crystal explodes
+(it hurts a little if you are next to it). Endermen (never more than 4) wander the island. There is nothing under the
+island: if you fall below the world you die ("You fell out of the world", Creative just puts you back).
+
+**The dragon:** going into the End wakes the Ender Dragon (400 health) if you have not beaten it in this world.
+Beating it counts for the Flight power challenge, like before. It builds an **exit portal** in the middle of the
+island: a bedrock fountain round End Portal blocks, with the **Dragon Egg** on top. Step into the exit portal to
+go back to the Overworld spawn. Come back later and there is no dragon, and the exit portal is still there.
+Dying in the End wakes you in the Overworld.
+
+**Saves and multiplayer:** the End's changes, the dimension you are in and whether the dragon was beaten are saved with
+the world (`endDefeated`). In multiplayer the End works with the same dimension rules as the Nether (players in
+different dimensions can't see each other and blocks are shared per dimension), but "dragon beaten" belongs to each
+player and is not saved. Monsters, the dragon and the crystals are not saved: they come back when you enter the End
+if the dragon is still alive.
+
+Not built: outer End islands, chorus plants and End Cities.
 
 ## What's in the world 🌍
 
 - Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean
 - Ruined Portals: rare broken obsidian frames with a chest, in the Overworld
+- Strongholds: underground stone brick halls with an End Portal, one in most 256 x 256 areas
 - Gravel, Obsidian, Flint
 - Water, sand beaches, caves, coal, iron, diamond and redstone ore
 - Bedrock at the very bottom (it can't be broken in Survival, but Creative can break it), and Deepslate
@@ -259,10 +298,11 @@ The End is not built yet, but the game keeps three dimensions (`overworld`, `net
 - Breath: underwater, 10 bubbles show how much air is left (about 15 seconds). When they run out you lose a heart every second until you come up. Creative mode doesn't drown.
 - Monsters: Zombie, Skeleton, Spider, Creeper, Slime, Enderman. Mythic: Dragon, Griffin, Phoenix,
   Hydra, Kraken (lives in the sea), Basilisk, Wendigo. Nether: Blaze, Piglin, Magma Cube, Ghast.
+  End: End Crystal. Endermen drop Ender Pearls and Blazes drop Blaze Rods.
 
 ## Not in it yet 🚧
 
-Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, the End dimension, chests that store
+Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, outer End islands, chests that store
 things, items dropped by explosions, and redstone beyond levers, transmitters and lamps.
 
 ## Files 📁
@@ -281,7 +321,7 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
-- `world.js`: terrain, biomes, caves, trees, the Nether, portals, physics and block meshes
+- `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, the End, portals, physics and block meshes
 
 ## Tests
 
@@ -295,4 +335,8 @@ The Nether tests (generation, structures, portal frames, saves) need a local cop
 
 ```
 THREE_MODULE=/path/to/three.module.js node test/nether.test.mjs
+THREE_MODULE=/path/to/three.module.js node test/end.test.mjs
 ```
+
+`end.test.mjs` covers the Stronghold (frames, a walkable route to the surface), filling 11 and 12 frames, the End island,
+pillars, platform and exit portal, and the new recipes.

@@ -16,6 +16,7 @@ import {
   updateChunks, setViewRadius, CHUNK, findAncientCity, ancientCityWithin, SEA,
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
   buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
+  findStronghold, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
@@ -34,6 +35,8 @@ const HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
 const SKY_DAY = new THREE.Color(0x87bfff);
 const NETHER_SKY = new THREE.Color(0x3a0a0a);     // dark red fog, no sun
 const NETHER_LIGHT = new THREE.Color(0xff9a70);
+const END_SKY = new THREE.Color(0x0b0614);        // dark purple-black, no sun
+const END_LIGHT = new THREE.Color(0xc8b0ff);
 const PORTAL_TIME = 3;               // seconds standing in a portal before it takes you
 const NIGHT_SKY = new THREE.Color(0x060a1f);
 const STACK = 64;
@@ -50,7 +53,8 @@ let world = null;                    // the world being played: its saved detail
 let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
 const CREATIVE_ITEMS = [
-  ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON && id !== B.NETHER_PORTAL),
+  ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON && id !== B.NETHER_PORTAL
+    && id !== B.END_PORTAL && id !== B.END_PORTAL_FRAME_EYE),
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
@@ -187,6 +191,7 @@ function levelInfo(xp) {
 const XP_FOR = {
   zombie: 5, skeleton: 5, spider: 5, creeper: 5, slime: 3, enderman: 8, dragon: 30, griffin: 25, phoenix: 25,
   hydra: 40, kraken: 30, basilisk: 20, wendigo: 30, robot_hunter: 50, ender_dragon: 500, wither: 300,
+  blaze: 10, piglin: 6, magma_cube: 6, ghast: 15, end_crystal: 5,
 };
 function addXp(n) {
   if (gamemode === 'creative' || !n) return;
@@ -266,6 +271,7 @@ const NEEDS_PICKAXE = {
   [B.DIAMOND]: 3,
   [B.DEEPSLATE]: 1, [B.COBBLED_DEEPSLATE]: 1, [B.DEEPSLATE_BRICKS]: 1, [B.DEEPSLATE_TILES]: 1,
   [B.NETHERRACK]: 1, [B.NETHER_BRICKS]: 1, [B.NETHER_QUARTZ_ORE]: 1,
+  [B.STONE_BRICKS]: 1, [B.END_STONE]: 1,
   [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
 };
 const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
@@ -302,7 +308,8 @@ function dropOf(id) {
     case B.DIAMOND: return I.DIAMOND;
     case B.IRON: return I.RAW_IRON;
     case B.REDSTONE_ORE: return I.REDSTONE;
-    case B.LEAVES: case B.WATER: case B.LAVA: case B.NETHER_PORTAL: return 0;
+    case B.END_PORTAL_FRAME_EYE: return B.END_PORTAL_FRAME;     // (Creative only: the frames can't be broken in Survival)
+    case B.LEAVES: case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.END_PORTAL: return 0;
     default: return id;
   }
 }
@@ -519,7 +526,7 @@ function heal(n) {
   player.health = Math.min(20, player.health + n);
 }
 
-function die() {
+function die(reason) {
   player.dead = true;
   nightAlive = false;
   if (trial) { clearTrial(scene); trial = null; toast('💀 Trial failed', 'You died. Try the Trial Spawner again!'); }
@@ -531,6 +538,7 @@ function die() {
   if (MP.active()) MP.sendDied(lastAttacker);
   if (manhunt && manhunt.role === 'player') $('deadText').textContent = lastAttacker ? `${lastAttacker} got you. The hunters win this round!` : 'The hunters win this round!';
   lastAttacker = '';
+  if (reason && !hardcore) $('deadText').textContent = reason;
   $('dead').style.display = 'flex';
   document.exitPointerLock();
 }
@@ -709,6 +717,7 @@ function useBlock() {
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
     if (id === B.WITHER_ALTAR) { summonBoss('wither'); return; }
+    if (id === B.END_PORTAL_FRAME || id === B.END_PORTAL_FRAME_EYE) { fillFrame(hit.x, hit.y, hit.z, id); return; }
     if (id === B.LEVER_OFF || id === B.LEVER_ON) {
       changeBlock(hit.x, hit.y, hit.z, id === B.LEVER_OFF ? B.LEVER_ON : B.LEVER_OFF);
       rebuildMesh();
@@ -716,6 +725,7 @@ function useBlock() {
       return;
     }
   }
+  if (inv[slot] && inv[slot].id === I.EYE_OF_ENDER) { useEye(); return; }
   placeBlock();
 }
 
@@ -914,8 +924,17 @@ const inPortal = () => {
   return getBlock(x, Math.floor(p.y + 0.1), z) === B.NETHER_PORTAL || getBlock(x, Math.floor(p.y + 1), z) === B.NETHER_PORTAL;
 };
 
+const inEndPortal = () => {
+  const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
+  return getBlock(x, Math.floor(p.y + 0.1), z) === B.END_PORTAL || getBlock(x, Math.floor(p.y + 1), z) === B.END_PORTAL;
+};
+
 // Standing in a portal for a few seconds (no wait in Creative) takes you to the other dimension.
 function updatePortal(dt) {
+  if (inEndPortal()) {                                  // End portals take you at once
+    if (!portalLocked) travel(dimension() === 'end' ? 'overworld' : 'end');
+    return;
+  }
   if (!inPortal()) {
     portalLocked = false;
     portalT = Math.max(0, portalT - dt * 2);
@@ -954,7 +973,7 @@ function travel(dim) {
   if (!setDimension(dim)) { toast('🚧 Not built yet', `${NETHER_NAME[dim]} does not exist yet.`); return; }
   if (trial) { clearTrial(scene); trial = null; }
   clearMobs(scene);
-  const spot = arrivalSpot(dim, tx, tz);
+  const spot = dim === 'end' ? endArrival() : from === 'end' ? homeSpot() : arrivalSpot(dim, tx, tz);
   p.set(spot.x, spot.y, spot.z);
   player.body.vel.set(0, 0, 0);
   player.fallPeak = spot.y;
@@ -964,9 +983,101 @@ function travel(dim) {
   updateChunks(spot.x, spot.z, 9999);
   meshDirty = false;
   rebuildMesh();
-  toast(dim === 'nether' ? '🔥 The Nether' : '🌍 The Overworld', dim === 'nether'
+  if (dim === 'end') startEndFight();
+  else toast(dim === 'nether' ? '🔥 The Nether' : '🌍 The Overworld', dim === 'nether'
     ? 'Dark, hot and full of lava. Step back into the portal to go home.' : 'Welcome back.');
   saveWorld();
+}
+
+// ---------- the End ----------
+let endDefeated = false;       // has this world's Ender Dragon been beaten? (Saved with the world; per player in multiplayer.)
+let endVictory = false;        // the dragon just died: the exit portal is built after this frame's mob update
+
+// You arrive on the obsidian platform at the edge of the island. Home is the Overworld spawn.
+const endArrival = () => ({ x: END_PLATFORM.x + 0.5, y: END_PLATFORM.y + 1, z: END_PLATFORM.z + 0.5 });
+function homeSpot() {
+  const s = findSpawn();
+  return { x: s.x + 0.5, y: s.y, z: s.z + 0.5 };
+}
+
+// Entering the End wakes the dragon (unless it was beaten) and puts a crystal on every pillar.
+function startEndFight() {
+  if (endDefeated) { toast('🌌 The End', 'The dragon is gone. Step into the exit portal to go home.'); return; }
+  spawnMob(scene, 'ender_dragon', { x: 0.5, y: END_TOP + 14, z: 0.5 });
+  for (const p of endPillars()) spawnMob(scene, 'end_crystal', { x: p.x + 0.5, y: p.top + 1, z: p.z + 0.5 });
+  toast('🐲 The Ender Dragon!', 'Break the pink End Crystals on the pillars first: they heal the dragon. Climb the stairs on the pillars.');
+}
+
+// The dragon is beaten: the exit portal and the Dragon Egg appear in the middle of the island.
+function finishDragon() {
+  endDefeated = true;
+  clearHostiles(scene);                                // leftover crystals
+  for (const [x, y, z, id] of buildEndExit()) MP.sendBlock(x, y, z, id, 'end');
+  const p = player.body.pos;
+  if (collidesBox(p.x, p.y, p.z, HALF, PLAYER_H)) p.set(5.5, END_TOP + 1, 0.5);   // don't leave the player inside the fountain
+  rebuildMesh();
+  toast('🏆 The Ender Dragon is defeated!', 'An exit portal opened in the middle of the island. The Dragon Egg is yours if you can reach it.');
+  saveWorld();
+}
+
+// An End Crystal breaks with a small blast. It hurts a little if you are right next to it.
+function crystalBoom(x, y, z) {
+  if (explode(x, y, z, 1.5)) rebuildMesh();
+  const p = player.body.pos;
+  if (Math.hypot(p.x - x, p.y + 0.9 - y, p.z - z) < 2.5) damage(2);
+}
+
+// Right click an End Portal Frame with an Eye of Ender: the eye fits. When all 12 frames have one, the middle opens.
+function fillFrame(x, y, z, id) {
+  if (id === B.END_PORTAL_FRAME_EYE) { toast('👁️ Already has an eye', 'Find a frame that is still empty.'); return; }
+  if (!(inv[slot] && inv[slot].id === I.EYE_OF_ENDER)) {
+    toast('🟢 Needs an Eye of Ender', 'Craft one from an Ender Pearl and Blaze Powder, hold it and right click the frame.');
+    return;
+  }
+  changeBlock(x, y, z, B.END_PORTAL_FRAME_EYE);
+  if (gamemode !== 'creative') consumeSelected();
+  const ring = endPortalRing(x, y, z);
+  if (ring && ring.filled) {
+    for (const [px, py, pz] of ring.cells) changeBlock(px, py, pz, B.END_PORTAL);
+    toast('🌌 The End Portal opens!', 'Step into the black middle to go to the End.');
+  } else {
+    toast('👁️ The eye fits!', ring ? `${ring.eyes} of 12 frames are filled.` : 'Put eyes in a ring of 12 frames.');
+  }
+  rebuildMesh();
+}
+
+// Right click an Eye of Ender in the Overworld: it points at the nearest stronghold. Like a thrown eye, it
+// sometimes breaks (1 time in 5).
+function useEye() {
+  if (dimension() !== 'overworld') { toast('👁️ The eye is quiet', 'Eyes of Ender only find strongholds in the Overworld.'); return; }
+  const p = player.body.pos;
+  const s = findStronghold(p.x, p.z);
+  if (!s) { toast('👁️ Nothing here', 'No stronghold found nearby. Try somewhere else.'); return; }
+  const dist = Math.round(Math.hypot(s.x - p.x, s.z - p.z));
+  let text = `The nearest stronghold is ${dist} blocks away, deep underground. Follow the arrow!`;
+  if (dist < 45) text += ` The stairs down come out at ${s.entrance.x}, ${s.entrance.z}.`;
+  toast(`👁️ The eye points ${arrowTo(s.x, s.z)}`, text);
+  chatLines([`👁️ Stronghold: ${dist} blocks ${arrowTo(s.x, s.z)} (x ${s.x}, z ${s.z})`]);
+  if (gamemode !== 'creative' && Math.random() < 0.2) {
+    consumeSelected();
+    toast('💨 The eye crumbles', 'It broke after pointing the way.');
+  }
+}
+
+// Falling out of the End kills you (Creative just puts you back on the platform).
+function checkEndVoid() {
+  const body = player.body;
+  if (dimension() !== 'end' || body.pos.y >= -2 || player.dead) return false;
+  if (gamemode === 'creative') {
+    const a = endArrival();
+    body.pos.set(a.x, a.y, a.z);
+    body.vel.set(0, 0, 0);
+    player.fallPeak = a.y;
+  } else {
+    player.health = 0;
+    die('You fell out of the world.');
+  }
+  return true;
 }
 
 // Lava burns, and anything that sets you on fire keeps hurting for a few seconds. Water puts you out.
@@ -1043,6 +1154,7 @@ function updateRedstone(dt) {
 
 // ---------- update ----------
 let fogFar = 110;                    // how far the fog reaches in the Overworld (set from Render Distance)
+let stars = null;                    // the End's starry sky (made in initThree, shown only in the End)
 
 // The Nether has dark red fog and no sun, so no day and night there.
 function updateNetherLight() {
@@ -1056,7 +1168,22 @@ function updateNetherLight() {
   return 0.6;
 }
 
+// The End: dark purple-black sky with stars, no sun, so no day and night there.
+function updateEndLight() {
+  scene.background = END_SKY;
+  scene.fog.color.copy(END_SKY);
+  scene.fog.near = fogFar * 0.3;
+  scene.fog.far = fogFar * 0.95;
+  ambient.color.copy(END_LIGHT);
+  ambient.intensity = 0.5 + (settings.brightness - 50) / 250;
+  sun.intensity = 0;
+  return 0.6;
+}
+
 function updateLight() {
+  stars.visible = dimension() === 'end';
+  if (stars.visible) { stars.position.copy(camera.position); stars.scale.setScalar(camera.far * 0.9); }
+  if (dimension() === 'end') return updateEndLight();
   if (dimension() === 'nether') return updateNetherLight();
   ambient.color.setHex(0xffffff);
   scene.fog.near = fogFar * 0.45;
@@ -1170,6 +1297,7 @@ function update(dt) {
   }
 
   moveBody(body, dt);
+  if (checkEndVoid()) return;
   if (body.pos.y < -10) respawn();
   // Auto-Jump: hop up a block when walking into it
   if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) body.vel.y = JUMP;
@@ -1307,6 +1435,7 @@ function update(dt) {
       if (d < 4) { damage(Math.round(12 * (1 - d / 4) * MONSTER_HIT * DIFFICULTY_DMG[settings.difficulty])); knockPlayer({ x: x + 0.5, z: z + 0.5 }, 12); }
     },
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
+    onCrystal: crystalBoom,
     onIgnite: () => { if (gamemode !== 'creative' && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
     aiBreak: (x, y, z) => {
@@ -1315,6 +1444,7 @@ function update(dt) {
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
   }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
+  if (endVictory) { endVictory = false; finishDragon(); }
 
   // the block in hand (first person only)
   const it = inv[slot];
@@ -1339,9 +1469,17 @@ function powerLine(i) {
   return `${key}: ${p.name} (${state})`;
 }
 
+// The name shown in the corner: the dimension, or the biome in the Overworld.
+function placeName() {
+  const d = dimension();
+  if (d === 'nether') return 'The Nether';
+  if (d === 'end') return 'The End';
+  return BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
+}
+
 function updateHud() {
   $('hudName').textContent = char.name;
-  $('hudWorld').textContent = (dimension() === 'nether' ? 'The Nether' : BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))])
+  $('hudWorld').textContent = placeName()
     + (MP.active() ? `  ·  ${MP.playerCount()} player${MP.playerCount() === 1 ? '' : 's'} here` : '');
   const lines = [powerLine(0), powerLine(1)].filter(Boolean);
   $('hudPower').textContent = lines.length ? lines.join('\n')
@@ -1361,7 +1499,7 @@ function updateHud() {
   const info = [];
   const bp = player.body.pos;
   if (settings.debug) {
-    info.push(`Mythcraft 0.2.1  ${fps} fps`, `Dimension: ${dimension()}`, `Biome: ${dimension() === 'nether' ? 'The Nether' : BIOME_NAMES[biomeAt(Math.floor(bp.x), Math.floor(bp.z))]}`,
+    info.push(`Mythcraft 0.2.1  ${fps} fps`, `Dimension: ${dimension()}`, `Biome: ${placeName()}`,
       `Mode: ${gamemode}  Difficulty: ${settings.difficulty}`, `Seed: ${builtSeed}`);
   }
   if (settings.debug || settings.showCoords) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
@@ -1659,6 +1797,10 @@ const commandCtx = {
     const p = player.body.pos, k = dimension() === 'nether' ? 8 : 1;
     return findRuinedPortal(p.x * k, p.z * k);
   },
+  locateStronghold: () => {
+    const p = player.body.pos, k = dimension() === 'nether' ? 8 : 1;
+    return findStronghold(p.x * k, p.z * k);
+  },
   setDifficulty: d => changeSetting('difficulty', d),
   unlock: k => unlockPower(k, 'Power unlocked', 'Unlocked with a command.'),
   addXp: (n, levels) => {
@@ -1734,6 +1876,8 @@ function startWorld(meta, save) {
   touchPlaying = false;
   $('clickHint').style.display = 'flex';
 
+  endDefeated = !!(save && save.endDefeated);
+  endVictory = false;
   generateWorld(meta.seed, { type: meta.type, structures: meta.structures });
   // old saves only have `blocks`, which are Overworld changes; other dimensions are saved separately
   if (save && save.blocks) importBlocks(save.blocks);
@@ -1781,6 +1925,7 @@ function startWorld(meta, save) {
     player.fallPeak = save.pos[1];
     if (save.dim) setDimension(save.dim);          // missing (an old save) means the Overworld
     dayTime = save.dayTime ?? dayTime;
+    if (dimension() === 'end') startEndFight();    // mobs are not saved: the dragon and crystals come back
   } else if (meta.bonus) {
     giveBonusChest();
   }
@@ -1816,6 +1961,7 @@ function saveWorld() {
     inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
+    endDefeated,
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
 }
@@ -1866,6 +2012,19 @@ function initThree() {
   scene.add(ambient);
   sun = new THREE.DirectionalLight(0xffffff, 0.6);
   scene.add(sun);
+
+  // the End's stars: points on a sphere round the camera, scaled to the view distance each frame
+  const starPos = [];
+  for (let i = 0; i < 500; i++) {
+    const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+    starPos.push(r * Math.cos(a), z, r * Math.sin(a));
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+  stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xd8c8ff, size: 2, sizeAttenuation: false, fog: false }));
+  stars.visible = false;
+  stars.frustumCulled = false;
+  scene.add(stars);
 
   const atlas = makeAtlas();
   solidMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -2306,7 +2465,13 @@ function setupMenu() {
   showMenu('titleScreen');
 }
 
-setKillListener(key => { fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5); });
+// What a defeated monster drops (straight into your inventory): Ender Pearls from endermen, Blaze Rods from blazes.
+const MOB_DROPS = { enderman: I.ENDER_PEARL, blaze: I.BLAZE_ROD };
+setKillListener(key => {
+  fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5);
+  if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
+  if (key === 'ender_dragon' && dimension() === 'end') endVictory = true;
+});
 setupMenu();
 MP.connect();
 initThree();

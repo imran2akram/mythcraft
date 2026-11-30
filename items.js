@@ -4,6 +4,7 @@ import { BLOCKS, blockIcon } from './blocks.js';
 export const I = {
   STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
   FLINT: 126, FLINT_STEEL: 127, QUARTZ: 128,
+  ENDER_PEARL: 129, BLAZE_ROD: 130, BLAZE_POWDER: 131, EYE_OF_ENDER: 132,
   WOOD_PICKAXE: 110, STONE_PICKAXE: 111, IRON_PICKAXE: 112, DIAMOND_PICKAXE: 113,
   WOOD_SWORD: 114, STONE_SWORD: 115, IRON_SWORD: 116, DIAMOND_SWORD: 117,
   WOOD_AXE: 118, STONE_AXE: 119, IRON_AXE: 120, DIAMOND_AXE: 121,
@@ -32,6 +33,10 @@ const ITEMS = {
   [I.FLINT]:      { name: 'Flint',       shape: 'flint' },
   [I.FLINT_STEEL]: { name: 'Flint and Steel', shape: 'flintsteel' },
   [I.QUARTZ]:     { name: 'Nether Quartz', shape: 'gem', color: '#f2ede4' },
+  [I.ENDER_PEARL]: { name: 'Ender Pearl', shape: 'pearl', color: '#1f8f78' },
+  [I.BLAZE_ROD]:  { name: 'Blaze Rod',   shape: 'rod' },
+  [I.BLAZE_POWDER]: { name: 'Blaze Powder', shape: 'blob', color: '#f5b52a' },
+  [I.EYE_OF_ENDER]: { name: 'Eye of Ender', shape: 'pearl', color: '#2fc99a', eye: true },
 };
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
@@ -109,6 +114,22 @@ export function itemIcon(id) {
       g.beginPath(); g.moveTo(17, 6); g.lineTo(24, 8); g.lineTo(26, 16); g.lineTo(19, 18); g.closePath(); g.fill();
       g.fillStyle = '#ff9a2a';
       g.beginPath(); g.arc(25, 7, 3, 0, Math.PI * 2); g.fill();
+      break;
+    case 'pearl':
+      g.fillStyle = it.color;
+      g.beginPath(); g.arc(16, 16, 10, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.35)';
+      g.beginPath(); g.arc(12, 12, 3, 0, Math.PI * 2); g.fill();
+      if (it.eye) {                       // the Eye of Ender: a dark pupil with a green iris
+        g.fillStyle = '#0b3a2c'; g.beginPath(); g.arc(17, 17, 5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#c8ff9a'; g.beginPath(); g.arc(17, 17, 2, 0, Math.PI * 2); g.fill();
+      }
+      break;
+    case 'rod':
+      g.strokeStyle = '#e08a1e'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(8, 26); g.lineTo(25, 7); g.stroke();
+      g.strokeStyle = '#ffd24a'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(8, 26); g.lineTo(25, 7); g.stroke();
       break;
     case 'map':
       g.fillStyle = '#e8d49a';

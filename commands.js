@@ -22,8 +22,8 @@ export const HELP = [
   '/summon <monster>   e.g. /summon ender_dragon',
   '/kill   or   /kill @e (all monsters)',
   '/heal   /clear   /seed',
-  '/locate [city|fortress|portal]   (nearest Trial Spawner, Ancient City, Nether Fortress or Ruined Portal)',
-  '/dimension overworld|nether   (go there; you land at a portal so you can get back)',
+  '/locate [city|fortress|portal|stronghold]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal or Stronghold)',
+  '/dimension overworld|nether|end   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/xp add <points>   (or /xp add <n> levels)',
@@ -110,16 +110,20 @@ export function runCommand(text, ctx) {
         const r = ctx.locateRuinedPortal();
         return r ? [`The nearest Ruined Portal is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Ruined Portal found nearby.'];
       }
+      if (what === 'stronghold') {
+        const r = ctx.locateStronghold();
+        return r ? [`The nearest Stronghold is at ${r.x}, ${r.y}, ${r.z} in the Overworld (the stairs come out at ${r.entrance.x}, ${r.entrance.y}, ${r.entrance.z}).${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Stronghold found nearby.'];
+      }
       const p = ctx.locateTrial();
       return p ? [`The nearest Trial Spawner is at ${p.join(', ')}`] : ['No Trial Spawner in this world. Craft one!'];
     }
     case 'dimension': {
       const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '');
-      if (d === 'end') return ['The End is not built yet.'];
-      if (d !== 'overworld' && d !== 'nether') return ['Usage: /dimension overworld|nether'];
-      if (ctx.dimension() === d) return [`You are already in the ${d === 'nether' ? 'Nether' : 'Overworld'}`];
+      const names = { overworld: 'Overworld', nether: 'Nether', end: 'End' };
+      if (!names[d]) return ['Usage: /dimension overworld|nether|end'];
+      if (ctx.dimension() === d) return [`You are already in the ${names[d]}`];
       ctx.setDimension(d);
-      return [`Went to the ${d === 'nether' ? 'Nether' : 'Overworld'}`];
+      return [`Went to the ${names[d]}`];
     }
     case 'difficulty': {
       const d = (parts[0] || '').toLowerCase();

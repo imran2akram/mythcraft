@@ -14,7 +14,6 @@ const GRASS_TINT = [0x8ac55a, 0x6aaa45, 0xc2b060, 0x9fc47a, 0x3fbf3a, 0x8aa070, 
 const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0x6fb04a];
 
 // Three dimensions share one set of chunks: only the current one is loaded, and each keeps its own edits.
-// The End has no generator yet (a later task adds it), so setDimension('end') says no.
 export const DIMENSIONS = ['overworld', 'nether', 'end'];
 let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld';
 const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water, glow, portal }
@@ -215,8 +214,8 @@ const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];       // which way the shaft c
 const SHAFT_RING = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
 
 // The shaft is 3 x 3 with a pillar in the middle and steps spiralling round it. It needs flat ground on top.
-function shaftSpot(x, z, side) {
-  const sx = x + side[0] * CITY_SHAFT, sz = z + side[1] * CITY_SHAFT;
+function shaftSpot(x, z, side, dist = CITY_SHAFT) {
+  const sx = x + side[0] * dist, sz = z + side[1] * dist;
   const h = columnInfo(sx, sz).h;
   if (h < SEA + 2) return null;
   for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
@@ -343,7 +342,7 @@ function placeCities(x0, z0, put) {
 }
 
 // One generator per dimension. Each fills the chunk `c` through `put`.
-const GENERATORS = { overworld: fillOverworld, nether: fillNether };
+const GENERATORS = { overworld: fillOverworld, nether: fillNether, end: fillEnd };
 
 function genChunk(cx, cz) {
   const c = { cx, cz, data: new Uint8Array(CHUNK * CHUNK * H), biome: new Uint8Array(CHUNK * CHUNK),
@@ -421,6 +420,7 @@ function fillOverworld(c, x0, z0, put) {
 
   if (STRUCTURES) placeCities(x0, z0, put);
   if (STRUCTURES) placeRuinedPortals(x0, z0, put);
+  if (STRUCTURES) placeStrongholds(x0, z0, put);
 }
 
 // ---------- ruined portals (overworld) ----------
@@ -515,6 +515,243 @@ export function findRuinedPortal(x, z) {
     }
   }
   return best && { x: best.x, y: best.h + 1, z: best.z };
+}
+
+// ---------- strongholds (overworld) ----------
+// One candidate in each 256 x 256 area and most areas have one. Deep underground (floor at y=7): a 13 x 13
+// portal room with 12 End Portal Frames round a 3 x 3 hole over lava, a stone brick corridor, and a hall
+// with a spiral stair up to the surface (the same walk-in shaft the ancient cities use).
+const STRONG_REGION = 256, STRONG_FLOOR = 7, STRONG_ROOM = 6, STRONG_SHAFT = 22, STRONG_HALL = 5;
+const strongCache = new Map();
+// The 12 frame cells round the 3 x 3 hole, as [dx, dz]: a 5 x 5 ring without its corners.
+export const FRAME_RING = [];
+for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+  if (Math.max(Math.abs(dx), Math.abs(dz)) === 2 && !(Math.abs(dx) === 2 && Math.abs(dz) === 2)) FRAME_RING.push([dx, dz]);
+}
+
+// Is there rock above the room, the hall and the corridor between them (not an ocean floor)?
+function rockAbove(x, z, side) {
+  const mid = [x + side[0] * STRONG_SHAFT / 2, z + side[1] * STRONG_SHAFT / 2];
+  const spots = [[x, z], [x - 6, z - 6], [x + 6, z + 6], [x - 6, z + 6], [x + 6, z - 6], mid];
+  return spots.every(([px, pz]) => columnInfo(px, pz).h >= 18);
+}
+
+function strongholdIn(rx, rz) {
+  const k = ckey(rx, rz);
+  if (strongCache.has(k)) return strongCache.get(k);
+  let found = null;
+  if (TYPE !== 'flat' && hash2(rx, rz, SEED + 100) < 0.9) {
+    for (let t = 0; t < 12 && !found; t++) {          // a few tries, so most areas that want one get one
+      const x = rx * STRONG_REGION + 40 + Math.floor(hash2(rx, rz, SEED + 101 + t * 7) * (STRONG_REGION - 80));
+      const z = rz * STRONG_REGION + 40 + Math.floor(hash2(rx, rz, SEED + 102 + t * 7) * (STRONG_REGION - 80));
+      const start = Math.floor(hash2(rx, rz + t, SEED + 103) * 4);
+      for (let i = 0; i < 4 && !found; i++) {
+        const side = SIDES[(start + i) % 4];
+        const shaft = rockAbove(x, z, side) && shaftSpot(x, z, side, STRONG_SHAFT);
+        if (shaft) found = { x, z, shaft };
+      }
+    }
+  }
+  strongCache.set(k, found);
+  return found;
+}
+
+// Every stronghold whose area could reach x, z (within `pad` blocks).
+function strongholdsNear(x, z, pad) {
+  const out = [];
+  if (!STRUCTURES) return out;
+  const r = STRONG_SHAFT + 8 + pad;
+  for (let rz = Math.floor((z - r) / STRONG_REGION); rz <= Math.floor((z + r) / STRONG_REGION); rz++) {
+    for (let rx = Math.floor((x - r) / STRONG_REGION); rx <= Math.floor((x + r) / STRONG_REGION); rx++) {
+      const s = strongholdIn(rx, rz);
+      if (s) out.push(s);
+    }
+  }
+  return out;
+}
+
+// The portal room. dx, dz are from its middle. Gives a block id, or -1 for "not part of the room".
+function strongRoom(dx, y, dz, x, z) {
+  const e = Math.max(Math.abs(dx), Math.abs(dz)), v = y - STRONG_FLOOR;
+  if (e > STRONG_ROOM || v < -2 || v > 6) return -1;
+  if (v < 0) return e <= 1 ? B.LAVA : -1;                         // lava under the hole
+  if (e === STRONG_ROOM || v === 6) return B.STONE_BRICKS;        // walls and ceiling
+  if (v > 0) return B.AIR;
+  if (e <= 1) return B.AIR;                                       // the hole
+  if (e === 2 && !(Math.abs(dx) === 2 && Math.abs(dz) === 2)) {  // a frame, some already holding an eye
+    return hash2(x, z, SEED + 104) < 0.1 ? B.END_PORTAL_FRAME_EYE : B.END_PORTAL_FRAME;
+  }
+  return B.STONE_BRICKS;
+}
+
+// A 3 wide, 4 high corridor. u runs away from the room, v sideways.
+function strongCorridor(u, v, y) {
+  const h = y - STRONG_FLOOR;
+  if (u < STRONG_ROOM || u > STRONG_SHAFT - STRONG_HALL || Math.abs(v) > 2 || h < 0 || h > 5) return -1;
+  return Math.abs(v) === 2 || h === 0 || h === 5 ? B.STONE_BRICKS : B.AIR;
+}
+
+// The hall at the foot of the shaft: 9 x 9 inside, 5 high.
+function strongHall(u, v, y) {
+  const e = Math.max(Math.abs(u - STRONG_SHAFT), Math.abs(v)), h = y - STRONG_FLOOR;
+  if (e > STRONG_HALL || h < 0 || h > 6) return -1;
+  return e === STRONG_HALL || h === 0 || h === 6 ? B.STONE_BRICKS : B.AIR;
+}
+
+// The spiral stair up to the surface: a pillar in the middle and a step every block of height round it.
+function strongShaft(s, ru, v, y) {
+  if (Math.abs(ru) > 1 || Math.abs(v) > 1 || y < STRONG_FLOOR || y > s.shaft.h + 8) return -1;
+  if (ru === 0 && v === 0) return y <= s.shaft.h ? B.STONE_BRICKS : B.AIR;
+  if (y === STRONG_FLOOR) return B.STONE_BRICKS;
+  const k = SHAFT_RING.findIndex(p => p[0] === v && p[1] === ru), step = y - STRONG_FLOOR;
+  return step <= s.shaft.h - STRONG_FLOOR && step % 8 === k ? B.STONE_BRICKS : B.AIR;
+}
+
+// What block (or -1 for "leave it") the stronghold puts at offset dx, dz from its room's middle and height y.
+function strongBlock(s, dx, y, dz, x, z) {
+  const side = s.shaft.side;
+  const u = dx * side[0] + dz * side[1], v = dx * side[1] + dz * side[0];
+  const shaft = strongShaft(s, u - STRONG_SHAFT, v, y);
+  if (shaft !== -1) return shaft;
+  const room = strongRoom(dx, y, dz, x, z);
+  if (room !== -1 && room !== B.STONE_BRICKS && room !== B.AIR) return room;     // frames and lava win
+  const parts = [room, strongCorridor(u, v, y), strongHall(u, v, y)];
+  if (parts.includes(B.AIR)) return B.AIR;                                       // doors: air beats walls
+  return parts.find(p => p !== -1) ?? -1;
+}
+
+function placeStrongholds(x0, z0, put) {
+  const r = STRONG_SHAFT + 8;
+  for (const s of strongholdsNear(x0 + CHUNK / 2, z0 + CHUNK / 2, CHUNK)) {
+    for (let z = Math.max(z0, s.z - r); z < Math.min(z0 + CHUNK, s.z + r + 1); z++) {
+      for (let x = Math.max(x0, s.x - r); x < Math.min(x0 + CHUNK, s.x + r + 1); x++) {
+        for (let y = STRONG_FLOOR - 2; y < H; y++) {
+          const id = strongBlock(s, x - s.x, y, z - s.z, x, z);
+          if (id !== -1) put(x, y, z, id);
+        }
+      }
+    }
+  }
+}
+
+// The nearest stronghold to x, z, looking a few areas out. null if there is none.
+// Gives the middle of its portal room, and where the stair comes out on the surface.
+export function findStronghold(x, z) {
+  let best = null, bd = Infinity;
+  const rx0 = Math.floor(x / STRONG_REGION), rz0 = Math.floor(z / STRONG_REGION);
+  for (let ring = 0; ring <= 6 && !best; ring++) {
+    for (let rz = rz0 - ring; rz <= rz0 + ring; rz++) for (let rx = rx0 - ring; rx <= rx0 + ring; rx++) {
+      if (Math.max(Math.abs(rx - rx0), Math.abs(rz - rz0)) !== ring || !STRUCTURES) continue;
+      const s = strongholdIn(rx, rz);
+      const d = s ? Math.hypot(s.x - x, s.z - z) : Infinity;
+      if (d < bd) { bd = d; best = s; }
+    }
+  }
+  return best && { x: best.x, y: STRONG_FLOOR + 1, z: best.z, entrance: { x: best.shaft.sx, y: best.shaft.h + 1, z: best.shaft.sz } };
+}
+
+// The 12-frame ring (and its 3 x 3 middle) that the End Portal Frame at x, y, z belongs to, or null.
+// `filled` is true when every frame holds an eye. Any ring of 12 frames counts, so a player can build one too.
+export function endPortalRing(x, y, z) {
+  const isFrame = id => id === B.END_PORTAL_FRAME || id === B.END_PORTAL_FRAME_EYE;
+  if (!isFrame(getBlock(x, y, z))) return null;
+  for (let cx = x - 2; cx <= x + 2; cx++) for (let cz = z - 2; cz <= z + 2; cz++) {
+    let ok = true, eyes = 0;
+    for (const [dx, dz] of FRAME_RING) {
+      const id = getBlock(cx + dx, y, cz + dz);
+      if (!isFrame(id)) { ok = false; break; }
+      if (id === B.END_PORTAL_FRAME_EYE) eyes++;
+    }
+    if (!ok) continue;
+    const cells = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) cells.push([cx + dx, y, cz + dz]);
+    return { cx, cz, y, eyes, filled: eyes === FRAME_RING.length, cells };
+  }
+  return null;
+}
+
+// ---------- the End ----------
+// A void with one big End Stone island, a ring of obsidian pillars (each with a stair on its outer side) and
+// a 5 x 5 obsidian platform at the island's edge where you arrive. Nothing grows or spawns except endermen.
+export const END_R = 48, END_TOP = 24;
+export const END_PLATFORM = { x: 35, z: 0, y: END_TOP };           // middle of the obsidian platform
+const PILLAR_R = 22;
+let pillarCache = null;
+
+// Distance from the middle with a ragged edge, so the island is not a perfect circle.
+const endRadius = (x, z) => Math.hypot(x, z) + (noise2(x / 9, z / 9, SEED + 110) - 0.5) * 5;
+
+// Top and bottom of the island at a column, or null where there is only void.
+function endColumn(x, z) {
+  const r = endRadius(x, z);
+  if (r >= END_R) return null;
+  const bump = r > 12 ? Math.floor(noise2(x / 7, z / 7, SEED + 111) * 2) : 0;    // the middle stays flat
+  const top = END_TOP + bump - (r > 40 ? Math.floor((r - 40) / 3) : 0);
+  return { top, bottom: Math.max(1, top - 3 - Math.floor(13 * Math.sqrt(1 - r / END_R))) };
+}
+
+// The 8 pillars: { x, z, h (blocks above the island), top (y of the top block), dir (which way the stair goes) }.
+export function endPillars() {
+  if (pillarCache) return pillarCache;
+  pillarCache = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (22.5 + 45 * i) * Math.PI / 180;
+    const x = Math.round(Math.cos(a) * PILLAR_R), z = Math.round(Math.sin(a) * PILLAR_R);
+    const h = 8 + Math.floor(hash2(i, 7, SEED + 120) * 7);
+    pillarCache.push({ x, z, h, top: END_TOP + h, dir: Math.abs(x) > Math.abs(z) ? [Math.sign(x), 0] : [0, Math.sign(z)] });
+  }
+  return pillarCache;
+}
+
+// A pillar: obsidian, roughly round, and a 3 wide stair of End Stone up its outer side so it can be climbed.
+function placePillar(p, x0, z0, put) {
+  if (Math.abs(p.x - x0 - CHUNK / 2) > CHUNK / 2 + 2 + p.h + 3 || Math.abs(p.z - z0 - CHUNK / 2) > CHUNK / 2 + 2 + p.h + 3) return;
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    if (dx * dx + dz * dz > 6) continue;
+    for (let y = END_TOP - 2; y <= p.top; y++) put(p.x + dx, y, p.z + dz, B.OBSIDIAN);
+  }
+  for (let k = 1; k < p.h; k++) {
+    const d = 2 + (p.h - k);                                         // step k is d blocks out, k high
+    for (let w = -1; w <= 1; w++) {
+      put(p.x + p.dir[0] * d + p.dir[1] * w, END_TOP + k, p.z + p.dir[1] * d + p.dir[0] * w, B.END_STONE);
+    }
+  }
+}
+
+// The obsidian platform you arrive on, with room to stand.
+function placePlatform(x0, z0, put) {
+  const q = END_PLATFORM;
+  if (q.x + 3 < x0 || q.x - 2 >= x0 + CHUNK || q.z + 3 < z0 || q.z - 2 >= z0 + CHUNK) return;
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    put(q.x + dx, q.y, q.z + dz, B.OBSIDIAN);
+    for (let dy = 1; dy <= 3; dy++) put(q.x + dx, q.y + dy, q.z + dz, B.AIR);
+  }
+}
+
+function fillEnd(c, x0, z0, put) {
+  for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
+    const x = x0 + lx, z = z0 + lz;
+    const col = endColumn(x, z);
+    if (col) for (let y = col.bottom; y <= col.top; y++) put(x, y, z, B.END_STONE);
+  }
+  for (const p of endPillars()) placePillar(p, x0, z0, put);
+  placePlatform(x0, z0, put);
+}
+
+// The exit portal for when the dragon is beaten: a bedrock fountain in the middle of the island with End
+// Portal blocks round a bedrock pillar, and the Dragon Egg on top. Returns the [x, y, z, id] changes it made.
+export function buildEndExit() {
+  const placed = [], T = END_TOP;
+  const set = (x, y, z, id) => { if (getBlock(x, y, z) !== id) { setBlock(x, y, z, id); placed.push([x, y, z, id]); } };
+  for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+    if (dx * dx + dz * dz > 10) continue;
+    const inner = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
+    set(dx, T + 1, dz, inner ? B.END_PORTAL : B.BEDROCK);
+    for (let dy = 2; dy <= 5; dy++) set(dx, T + dy, dz, B.AIR);
+  }
+  for (let y = T + 1; y <= T + 3; y++) set(0, y, 0, B.BEDROCK);
+  set(0, T + 4, 0, B.DRAGON_EGG);
+  return placed;
 }
 
 // ---------- the Nether ----------
@@ -800,13 +1037,15 @@ export function generateWorld(seed = 1, opts = {}) {
   cityCache.clear();
   ruinCache.clear();
   fortCache.clear();
+  strongCache.clear();
+  pillarCache = null;
   SEED = seed;
   TYPE = opts.type || 'default';
   STRUCTURES = opts.structures !== false;
 }
 
 // Move to another dimension: the loaded chunks are dropped (they come back from that dimension's seed and
-// edits). Returns false if there is no such dimension yet.
+// edits). Returns false if there is no such dimension.
 export function setDimension(dim) {
   if (!GENERATORS[dim]) return false;
   for (const c of chunks.values()) disposeChunk(c);

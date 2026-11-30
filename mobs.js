@@ -93,6 +93,12 @@ export const MOBS = {
     [0.4, 1.4, 0.4, -1.2, 0.7, -1.2, 0xdcdcdc], [0.4, 1.4, 0.4, 1.2, 0.7, -1.2, 0xdcdcdc], [0.4, 1.4, 0.4, 0, 0.7, 0, 0xdcdcdc],
     [0.4, 1.4, 0.4, -1.2, 0.7, 1.2, 0xdcdcdc], [0.4, 1.4, 0.4, 1.2, 0.7, 1.2, 0xdcdcdc]] },
 
+  // The End Crystal: sits on top of an obsidian pillar in the End. It never moves, and heals the Ender Dragon
+  // for as long as it is alive. One hit breaks it, with a small explosion.
+  end_crystal: { name: 'End Crystal', endOnly: true, crystal: true, w: 1, h: 1.6, hp: 1, dmg: 0, speed: 0, parts: [
+    [0.9, 0.2, 0.9, 0, 0.1, 0, 0x2a2a3a], [0.7, 0.7, 0.7, 0, 0.9, 0, 0xff7be8], [0.35, 0.35, 0.35, 0, 0.9, 0, 0xffffff],
+    [0.9, 0.12, 0.12, 0, 0.9, 0, 0xc8a0ff], [0.12, 0.12, 0.9, 0, 0.9, 0, 0xc8a0ff]] },
+
   // Bosses: never spawn on their own. Summon them at an End Altar or a Wither Altar.
   ender_dragon: { name: 'Ender Dragon', boss: true, w: 4, h: 3, hp: 400, dmg: 10, speed: 7, fly: true, parts: [
     [3.6, 1.6, 1.6, 0, 1.5, 0, 0x1a1a1f], [1.2, 1, 1, 0, 1.9, 2.2, 0x22222a],
@@ -105,7 +111,7 @@ export const MOBS = {
     [0.5, 0.5, 0.5, 0.8, 2.55, 0, 0x1e1e1e], [0.12, 0.1, 0.05, -0.15, 2.8, 0.36, 0x9fe6ff],
     [0.12, 0.1, 0.05, 0.15, 2.8, 0.36, 0x9fe6ff], [0.6, 0.15, 0.4, 0, 1.0, 0, 0x2b2b2b]] },
 };
-const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether);
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -272,6 +278,16 @@ function spawnNetherOne(scene, playerPos, opts) {
   }
 }
 
+// An enderman on the End island, a little way from the player. There are never more than 4.
+function spawnEndOne(scene, playerPos, opts) {
+  if (mobs.filter(m => m.key === 'enderman').length >= 4) return;
+  const angle = rnd() * Math.PI * 2, dist = 12 + rnd() * 16;
+  const x = Math.floor(playerPos.x + Math.cos(angle) * dist), z = Math.floor(playerPos.z + Math.sin(angle) * dist);
+  for (let y = 36; y >= 2; y--) {
+    if (standableAt(x, y, z)) return makeMob(scene, 'enderman', new THREE.Vector3(x + 0.5, y, z + 0.5), opts);
+  }
+}
+
 // Keep a number of monsters around the player, more at night. In the Nether it is always "night".
 // opts: { capMul, scale } from the active mods, { dim, fortress } for the Nether.
 export function spawnTick(scene, dt, playerPos, night, opts = {}) {
@@ -280,6 +296,7 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   spawnTimer = 1.2;
   if (opts.peaceful) return;
   const hostiles = mobs.filter(m => !m.ally).length;
+  if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'nether') {
     if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress });
     return;
@@ -302,6 +319,7 @@ export function bossStatus() {
 
 // How many trial monsters are still alive.
 export const mobAlive = key => mobs.some(m => m.key === key && m.hp > 0);
+export const crystalsAlive = () => mobs.filter(m => m.def.crystal && m.hp > 0).length;
 export const trialAlive = () => mobs.filter(m => m.trial && m.hp > 0).length;
 
 // Remove trial monsters (the trial failed).
@@ -387,10 +405,11 @@ export function pushMobs(pos, r, force) {
   }
 }
 
-// Moves and attacks. `callbacks`: onHurt(amount, fromPos), onBoom(x, y, z), onBreak(x, y, z).
+// Moves and attacks. `callbacks`: onHurt(amount, fromPos), onBoom(x, y, z), onBreak(x, y, z), onCrystal(x, y, z).
 // `opts`: { invisible, dmgMul }.
 export function updateMobs(scene, dt, player, callbacks, opts = {}) {
   updateFireballs(scene, dt, player, callbacks, opts);
+  healDragons(dt);
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i];
     const def = m.def;
@@ -437,8 +456,9 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const dx = player.pos.x - m.pos.x, dz = player.pos.z - m.pos.z, dy = player.pos.y - m.pos.y;
     const hd = Math.hypot(dx, dz);
     const dist = Math.hypot(hd, dy);
-    const stays = m.trial || m.boss || def.hunter;   // trial monsters, bosses and the robot never wander off
-    if ((dist > 70 && !stays) || m.hp <= 0) {
+    const stays = m.trial || m.boss || def.hunter || def.crystal;   // trial monsters, bosses, the robot and crystals never wander off
+    if ((dist > 70 && !stays) || m.hp <= 0 || (m.pos.y < -20 && !def.fly)) {      // (or fell out of the world)
+      if (m.hp <= 0 && def.crystal && callbacks.onCrystal) callbacks.onCrystal(m.pos.x, m.pos.y + 0.8, m.pos.z);
       if (m.hp <= 0 && onKill && m.playerHit > 0) onKill(m.key);   // burning up in the sun doesn't count
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
@@ -446,6 +466,15 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const sight = def.ranged ? def.ranged.range : 22;
     const chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3)
       && (!def.neutral || m.angry > 0);          // piglins leave you alone until you hit one
+
+    // crystals just spin where they are
+    if (def.crystal) {
+      m.group.rotation.y += dt;
+      m.group.position.set(m.pos.x, m.pos.y + Math.sin(performance.now() / 500 + m.pos.x) * 0.1, m.pos.z);
+      const flash = m.hurt > 0 ? 0xff3333 : 0x000000;
+      for (const mat of m.group.userData.mats) mat.emissive.setHex(flash);
+      continue;
+    }
 
     // the Wither breaks blocks around itself every few seconds
     if (def.wither) {
@@ -533,6 +562,13 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const flash = m.hurt > 0 ? 0xff3333 : 0x000000;
     for (const mat of m.group.userData.mats) mat.emissive.setHex(m.ally ? 0x003a44 : flash);
   }
+}
+
+// Each live End Crystal heals every Ender Dragon a little, so break the crystals first.
+function healDragons(dt) {
+  const crystals = mobs.filter(m => m.def.crystal && m.hp > 0).length;
+  if (!crystals) return;
+  for (const m of mobs) if (m.key === 'ender_dragon' && m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + crystals * 0.5 * dt);
 }
 
 // Magma cubes sit still, then hop towards where they were heading, and only move while in the air.

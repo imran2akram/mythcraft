@@ -154,7 +154,9 @@ check('nether edits round trip', W.getBlock(5, 20, 5) === B.GLOWSTONE);
 W.setBlockIn('overworld', 9, 9, 9, B.OBSIDIAN);
 W.setDimension('overworld');
 check('changes made to another dimension appear when you go there', W.getBlock(9, 9, 9) === B.OBSIDIAN);
-check('there is no End generator yet', W.setDimension('end') === false && W.dimension() === 'overworld');
+check('the End is a real dimension now', W.setDimension('end') === true && W.dimension() === 'end');
+W.setDimension('overworld');
+check('unknown dimensions are refused', W.setDimension('moon') === false && W.dimension() === 'overworld');
 
 // ---- recipes, drops ----
 check('flint and steel is crafted from iron ingot + flint', (findRecipe([I.IRON_INGOT, I.FLINT, 0, 0], 2, 'hand') || {}).out?.[0] === I.FLINT_STEEL);
