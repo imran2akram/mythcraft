@@ -7,10 +7,12 @@ import { POWERS } from './powers.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
-const slug = name => name.toLowerCase().replace(/[()]/g, '').trim().replace(/\s+/g, '_');
+const slug = name => name.toLowerCase().replace(/[():]/g, '').trim().replace(/\s+/g, '_');
 BLOCKS.forEach((b, id) => { if (id > 0) ID_OF[slug(b.name)] = id; });
 for (const id of Object.values(I)) ID_OF[slug(itemName(id))] = id;
 ID_OF.redstone = I.REDSTONE;
+ID_OF.blueprint = I.BLUEPRINT;
+ID_OF.crystal = I.CRYSTAL;
 
 export const HELP = [
   '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
@@ -22,7 +24,7 @@ export const HELP = [
   '/summon <monster>   e.g. /summon ender_dragon',
   '/kill   or   /kill @e (all monsters)',
   '/heal   /clear   /seed',
-  '/locate [city|fortress|portal|stronghold]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal or Stronghold)',
+  '/locate [city|fortress|portal|stronghold|wizard_tower]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal, Stronghold or Wizard Tower)',
   '/dimension overworld|nether|end   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
@@ -109,6 +111,10 @@ export function runCommand(text, ctx) {
       if (what.match(/^(ruined_?)?portal$/)) {
         const r = ctx.locateRuinedPortal();
         return r ? [`The nearest Ruined Portal is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Ruined Portal found nearby.'];
+      }
+      if (what.match(/^(wizard_?)?tower$/)) {
+        const w = ctx.locateWizardTower();
+        return w ? [`The nearest Wizard Tower is at ${w.x}, ${w.y}, ${w.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Wizard Tower found nearby.'];
       }
       if (what === 'stronghold') {
         const r = ctx.locateStronghold();

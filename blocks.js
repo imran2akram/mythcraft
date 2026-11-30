@@ -13,6 +13,8 @@ export const B = {
   OBSIDIAN: 42, GRAVEL: 43, NETHERRACK: 44, SOUL_SAND: 45, GLOWSTONE: 46, NETHER_QUARTZ_ORE: 47,
   NETHER_BRICKS: 48, LAVA: 49, NETHER_PORTAL: 50, RUINED_CHEST: 51,
   STONE_BRICKS: 52, END_PORTAL_FRAME: 53, END_PORTAL_FRAME_EYE: 54, END_PORTAL: 55, END_STONE: 56, DRAGON_EGG: 57,
+  // magic (wizard towers and crystals)
+  CRYSTAL_ORE: 58, PURPLE_ROOF: 59, WIZARD_CHEST: 60,
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
@@ -80,6 +82,9 @@ export const BLOCKS = [
   { name: 'End Portal', solid: false, hard: 0, all: 'end_portal', mesh: 'glow' },
   { name: 'End Stone', hard: 3, all: 'end_stone' },
   { name: 'Dragon Egg', hard: 3, all: 'dragon_egg' },
+  { name: 'Crystal Ore', hard: 4, all: 'crystal_ore' },
+  { name: 'Purple Roof', hard: 2, all: 'purple_roof' },
+  { name: 'Wizard Chest', hard: 2.5, top: 'wizard_chest_top', side: 'wizard_chest', bottom: 'planks' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -97,6 +102,7 @@ export const TILE_NAMES = [
   'obsidian', 'gravel', 'netherrack', 'soul_sand', 'glowstone', 'quartz_ore', 'nether_bricks', 'lava', 'portal',
   'ruin_chest', 'ruin_chest_top',
   'stone_bricks', 'frame_top', 'frame_top_eye', 'frame_side', 'end_portal', 'end_stone', 'dragon_egg',
+  'crystal_ore', 'purple_roof', 'wizard_chest', 'wizard_chest_top',
 ];
 const COLORS = {
   grass_top: '#c8c8c8', grass_side: '#7a5230', dirt: '#7a5230', stone: '#7f7f7f', sand: '#dccb8c',
@@ -117,6 +123,7 @@ const COLORS = {
   ruin_chest: '#5a2a2a', ruin_chest_top: '#4a2222',
   stone_bricks: '#7a7a7a', frame_top: '#1f5a4a', frame_top_eye: '#1f5a4a', frame_side: '#d8d6a0',
   end_portal: '#05020c', end_stone: '#dcdb9a', dragon_egg: '#150f20',
+  crystal_ore: '#7f7f7f', purple_roof: '#6a2fa8', wizard_chest: '#5a2f8a', wizard_chest_top: '#4a2476',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -133,8 +140,9 @@ const NOISE = {
   obsidian: 0.12, gravel: 0.25, netherrack: 0.18, soul_sand: 0.14, glowstone: 0.1, quartz_ore: 0.15,
   nether_bricks: 0.05, lava: 0.15, portal: 0.1, ruin_chest: 0.05, ruin_chest_top: 0.05,
   stone_bricks: 0.07, frame_top: 0.08, frame_top_eye: 0.08, frame_side: 0.07, end_portal: 0.02, end_stone: 0.1, dragon_egg: 0.08,
+  crystal_ore: 0.12, purple_roof: 0.06, wizard_chest: 0.05, wizard_chest_top: 0.05,
 };
-const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0' };
+const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0', crystal_ore: '#c06bff' };
 
 function seeded(seed) {
   let s = seed >>> 0;
@@ -238,6 +246,9 @@ function paintTile(ctx, ox, oy, name, r) {
     if (name === 'dragon_egg' && r() < 0.18) base = [150, 70, 210];
     if (name === 'ruin_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [230, 120, 40];
     if (name === 'ruin_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
+    if (name === 'purple_roof' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = base.map(v => v * 0.7);
+    if (name === 'wizard_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [240, 210, 90];
+    if (name === 'wizard_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);
     if (name === 'water' && r() < 0.12) base = base.map(v => Math.min(255, v * 1.4));
     if (name === 'leaves' && r() < 0.3) continue; // gaps in the leaves show the sky

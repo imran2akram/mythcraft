@@ -186,10 +186,40 @@ function shoot(scene, m, player, r) {
   fireballs.push({ mesh, pos: from, vel: dir.multiplyScalar(r.speed), life: 6, dmg: r.dmg, big: !!r.big, size: r.size });
 }
 
+// The Fire Wand's fireball: flies from `from` along `dir`, hurts the first monster it meets and never breaks blocks.
+export function shootPlayerFireball(scene, from, dir, dmg, speed) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0xff7a1a }));
+  const pos = from.clone().addScaledVector(dir, 0.8);
+  mesh.position.copy(pos);
+  scene.add(mesh);
+  fireballs.push({ mesh, pos, vel: dir.clone().multiplyScalar(speed), life: 2, dmg, size: 0.4, player: true });
+}
+
+// A player's fireball: hit a monster (hurt it), or fizzle out on a block or after a while.
+function updatePlayerFireball(scene, f, i, dt) {
+  const from = f.pos.clone();
+  f.pos.addScaledVector(f.vel, dt);
+  f.mesh.position.copy(f.pos);
+  f.mesh.rotation.x += dt * 8;
+  f.life -= dt;
+  let hit = null;
+  for (const m of mobs) {
+    if (m.ally || m.hp <= 0) continue;
+    if (Math.abs(f.pos.x - m.pos.x) < m.half + 0.3 && Math.abs(f.pos.z - m.pos.z) < m.half + 0.3
+        && f.pos.y > m.pos.y - 0.3 && f.pos.y < m.pos.y + m.height + 0.3) { hit = m; break; }
+  }
+  if (hit) hitMob(hit, f.dmg, from);
+  if (hit || f.life <= 0 || isSolid(Math.floor(f.pos.x), Math.floor(f.pos.y), Math.floor(f.pos.z))) {
+    scene.remove(f.mesh);
+    fireballs.splice(i, 1);
+  }
+}
+
 // Move fireballs. A small one hurts and sets the player on fire; a big one explodes where it lands.
 function updateFireballs(scene, dt, player, callbacks, opts) {
   for (let i = fireballs.length - 1; i >= 0; i--) {
     const f = fireballs[i];
+    if (f.player) { updatePlayerFireball(scene, f, i, dt); continue; }
     f.pos.addScaledVector(f.vel, dt);
     f.mesh.position.copy(f.pos);
     f.mesh.rotation.x += dt * 6;
@@ -390,6 +420,27 @@ export function freezeMobs(pos, r, seconds, mul) {
   for (const m of hostilesWithin(pos, r)) { m.slowT = seconds; m.slowMul = mul; }
 }
 
+// Ice: monsters near a point stop dead for a few seconds and turn blue. Returns how many were frozen.
+export function iceMobs(pos, r, seconds) {
+  const hit = hostilesWithin(pos, r);
+  for (const m of hit) m.freezeT = seconds;
+  return hit.length;
+}
+
+// A frozen monster only falls to the ground. It can't move or attack, and it is tinted blue.
+function frozenStep(m, dt) {
+  m.freezeT -= dt;
+  if (!m.def.fly && !m.def.water) {
+    m.vel.x = m.vel.z = 0;
+    m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
+    moveBody(m, dt);
+    if (m.onGround && m.vel.y < 0) m.vel.y = 0;
+  }
+  m.group.position.copy(m.pos);
+  const tint = m.freezeT > 0 ? 0x2266ff : 0;
+  for (const mat of m.group.userData.mats) mat.emissive.setHex(tint);
+}
+
 export function fearMobs(pos, r, seconds) {
   for (const m of hostilesWithin(pos, r)) m.fearT = seconds;
 }
@@ -466,6 +517,8 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const sight = def.ranged ? def.ranged.range : 22;
     const chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3)
       && (!def.neutral || m.angry > 0);          // piglins leave you alone until you hit one
+
+    if (m.freezeT > 0) { frozenStep(m, dt); continue; }
 
     // crystals just spin where they are
     if (def.crystal) {

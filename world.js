@@ -386,6 +386,7 @@ function fillOverworld(c, x0, z0, put) {
         else if (r < 0.03 && y < 40) id = B.IRON;
         else if (r < 0.07) id = B.COAL;
       }
+      if (id === B.STONE && y > 2 && y < 15 && hash3(x, y, z, seed + 711) < 0.004) id = B.CRYSTAL_ORE;   // rare Magic Crystal ore
       if (id === B.STONE && isDeep(x, y, z)) id = B.DEEPSLATE;
       // gravel patches underground
       if ((id === B.STONE || id === B.DEEPSLATE) && y > 3 && noise3(x / 5, y / 4, z / 5, seed + 60) > 0.83) id = B.GRAVEL;
@@ -421,6 +422,7 @@ function fillOverworld(c, x0, z0, put) {
   if (STRUCTURES) placeCities(x0, z0, put);
   if (STRUCTURES) placeRuinedPortals(x0, z0, put);
   if (STRUCTURES) placeStrongholds(x0, z0, put);
+  if (STRUCTURES) placeWizardTowers(x0, z0, put);
 }
 
 // ---------- ruined portals (overworld) ----------
@@ -515,6 +517,126 @@ export function findRuinedPortal(x, z) {
     }
   }
   return best && { x: best.x, y: best.h + 1, z: best.z };
+}
+
+// ---------- wizard towers (overworld) ----------
+// At most one in each 96 x 96 area, on flat land: a round-ish stone brick tower with a purple roof. Inside, a
+// stair spiral round a bookshelf pillar climbs to a top room with a chest. Cells are [sideways, along] from
+// the middle; the door is in the west wall.
+const TOWER_REGION = 96, TOWER_R = 5, TOWER_STEPS = 12, TOWER_FLOOR = 13, TOWER_TOP = 22, TOWER_MAX_H = 25;
+const towerCache = new Map();
+const TOWER_SIDE = [[3, -2], [3, -1], [3, 0], [3, 1], [3, 2], [2, 2]];     // one side of the stair ring, then the corner
+// The 24 cells of the stair ring in walking order (each one touches the next): the side, then turn a quarter.
+export const TOWER_RING = [];
+for (let q = 0; q < 4; q++) {
+  for (const [a, b] of TOWER_SIDE) { let x = a, z = b; for (let i = 0; i < q; i++) [x, z] = [-z, x]; TOWER_RING.push([x, z]); }
+}
+const towerStep = new Map(TOWER_RING.slice(0, TOWER_STEPS).map(([a, b], k) => [`${a},${b}`, k]));
+
+function towerSite(x, z) {
+  const h = columnInfo(x, z).h;
+  const minH = TYPE === 'flat' ? 0 : SEA + 2;
+  if (h < minH || h > TOWER_MAX_H) return null;
+  for (let dx = -TOWER_R; dx <= TOWER_R; dx += 2) for (let dz = -TOWER_R; dz <= TOWER_R; dz += 2) {
+    const g = columnInfo(x + dx, z + dz).h;
+    if (Math.abs(g - h) > 1 || (TYPE !== 'flat' && g < SEA + 1)) return null;
+  }
+  return h;
+}
+
+function wizardTowerIn(rx, rz) {
+  const k = ckey(rx, rz);
+  if (towerCache.has(k)) return towerCache.get(k);
+  let found = null;
+  if (hash2(rx, rz, SEED + 710) < 0.5) {
+    for (let t = 0; t < 10 && !found; t++) {
+      const x = rx * TOWER_REGION + 12 + Math.floor(hash2(rx, rz, SEED + 713 + t * 7) * (TOWER_REGION - 24));
+      const z = rz * TOWER_REGION + 12 + Math.floor(hash2(rx, rz, SEED + 714 + t * 7) * (TOWER_REGION - 24));
+      const h = towerSite(x, z);
+      if (h !== null) found = { x, z, h };
+    }
+  }
+  towerCache.set(k, found);
+  return found;
+}
+
+// Where the chest stands and where the door is (for tests and /locate).
+export const towerChestSpot = t => ({ x: t.x, y: t.h + TOWER_FLOOR + 1, z: t.z });
+export const towerDoorSpot = t => ({ x: t.x - 5, y: t.h + 1, z: t.z });
+
+// The block at (dx, y, dz) from the tower's middle, or -1 to leave the world as it is.
+function towerBlock(t, dx, y, dz) {
+  const dy = y - t.h, ax = Math.abs(dx), az = Math.abs(dz), c = Math.max(ax, az);
+  const wall = c <= 4 && !(ax === 4 && az === 4);               // the round-ish outline
+  const inside = c <= 3 && !(ax === 3 && az === 3);              // room within the wall (corners stay solid)
+  if (dy < 0) return wall ? B.STONE_BRICKS : -1;
+  if (dy === 0) return wall ? B.STONE_BRICKS : -1;
+  if (dy > TOWER_TOP) return -1;
+  if (dy >= TOWER_FLOOR + 4) {                                  // the purple roof, one smaller ring per layer
+    const j = dy - (TOWER_FLOOR + 4);
+    if (c > 5 - j) return B.AIR;
+    return j === 0 && ax === 2 && az === 2 ? B.GLOWSTONE : B.PURPLE_ROOF;
+  }
+  if (c > 4 || !wall) return B.AIR;
+  if (!inside) return towerWallBlock(t, dx, dy, dz, y);
+  if (dy <= TOWER_FLOOR - 1) {                                   // the climb: stairs round a bookshelf pillar
+    if (ax <= 1 && az <= 1) return B.BOOKSHELF;
+    const k = towerStep.get(`${dx},${dz}`);
+    return k !== undefined && dy <= k + 1 ? B.STONE_BRICKS : B.AIR;
+  }
+  if (dy === TOWER_FLOOR) return towerStep.has(`${dx},${dz}`) ? B.AIR : B.STONE_BRICKS;   // top floor, open over the stairs
+  if (dy === TOWER_FLOOR + 1 && dx === 0 && dz === 0) return B.WIZARD_CHEST;
+  if (dy <= TOWER_FLOOR + 2 && ((dx === -3 && dz >= -2 && dz <= 1) || (dz === -3 && ax <= 1))) return B.BOOKSHELF;
+  return B.AIR;
+}
+
+// Wall cells: stone bricks with a few cobblestones, the door gap in the west and slit windows.
+function towerWallBlock(t, dx, dy, dz, y) {
+  if (dx === -4 && dz === 0 && dy <= 2) return B.AIR;
+  const slit = (dy === 6 || dy === 7 || dy === TOWER_FLOOR + 2 || dy === TOWER_FLOOR + 3) && ((dz === 0 && dx === 4) || (dx === 0 && Math.abs(dz) === 4));
+  if (slit) return B.AIR;
+  return hash3(t.x + dx, y, t.z + dz, SEED + 712) < 0.12 ? B.COBBLE : B.STONE_BRICKS;
+}
+
+function placeWizardTowers(x0, z0, put) {
+  const pad = TOWER_R + 1;
+  for (let rz = Math.floor((z0 - pad) / TOWER_REGION); rz <= Math.floor((z0 + CHUNK + pad) / TOWER_REGION); rz++) {
+    for (let rx = Math.floor((x0 - pad) / TOWER_REGION); rx <= Math.floor((x0 + CHUNK + pad) / TOWER_REGION); rx++) {
+      const t = wizardTowerIn(rx, rz);
+      if (t) placeTower(t, x0, z0, put);
+    }
+  }
+}
+
+function placeTower(t, x0, z0, put) {
+  for (let z = Math.max(z0, t.z - TOWER_R); z < Math.min(z0 + CHUNK, t.z + TOWER_R + 1); z++) {
+    for (let x = Math.max(x0, t.x - TOWER_R); x < Math.min(x0 + CHUNK, t.x + TOWER_R + 1); x++) {
+      const dx = x - t.x, dz = z - t.z;
+      for (let y = columnInfo(x, z).h + 1; y < t.h; y++) {                          // foundation on low ground
+        const id = towerBlock(t, dx, y, dz);
+        if (id !== -1) put(x, y, z, id);
+      }
+      for (let y = t.h; y <= t.h + TOWER_TOP; y++) {
+        const id = towerBlock(t, dx, y, dz);
+        if (id !== -1) put(x, y, z, id);
+      }
+    }
+  }
+}
+
+// The nearest wizard tower to x, z, looking a few areas out. null if there is none.
+export function findWizardTower(x, z) {
+  let best = null, bd = Infinity;
+  const rx0 = Math.floor(x / TOWER_REGION), rz0 = Math.floor(z / TOWER_REGION);
+  for (let ring = 0; ring <= 6 && !best; ring++) {
+    for (let rz = rz0 - ring; rz <= rz0 + ring; rz++) for (let rx = rx0 - ring; rx <= rx0 + ring; rx++) {
+      if (Math.max(Math.abs(rx - rx0), Math.abs(rz - rz0)) !== ring || !STRUCTURES) continue;
+      const t = wizardTowerIn(rx, rz);
+      const d = t ? Math.hypot(t.x - x, t.z - z) : Infinity;
+      if (d < bd) { bd = d; best = t; }
+    }
+  }
+  return best && { x: best.x, y: best.h + 1, z: best.z, h: best.h };
 }
 
 // ---------- strongholds (overworld) ----------
@@ -1036,6 +1158,7 @@ export function generateWorld(seed = 1, opts = {}) {
   DIM = 'overworld';
   cityCache.clear();
   ruinCache.clear();
+  towerCache.clear();
   fortCache.clear();
   strongCache.clear();
   pillarCache = null;

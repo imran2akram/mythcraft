@@ -157,13 +157,40 @@ Press I for the 2x2 grid. Stand at a table and right click it for the 3x3 grid.
 - Inventory: planks, sticks, a Crafting Table, a Lever, a Flint and Steel (Iron Ingot + Flint, in any order),
   Stone Bricks (4 Cobblestone in a square, makes 4), Blaze Powder (a Blaze Rod makes 2) and an Eye of Ender
   (Ender Pearl + Blaze Powder, in any order)
-- Crafting Table: chest, bed, bookshelf, barrel, the other tables, Wireless Transmitter, Wireless Receiver
-- Cartography Table: map
+- Crafting Table: chest, bed, bookshelf, barrel, the other tables, Wireless Transmitter, Wireless Receiver, wands (see Magic)
+- Cartography Table: map, House Blueprint (see Magic)
 - Fletching Table: arrows
 - Smithing Table: iron ingot (from raw iron and coal)
 
 Tables: Crafting, Cartography, Fletching, Smithing.
 Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels don't store anything yet.
+
+## Magic 🔮
+
+Find **Magic Crystals** in the chests of **Wizard Towers** (`/locate wizard_tower`), or dig **Crystal Ore** (rare,
+below height 15, needs an iron pickaxe or better).
+
+- **Wizard Tower:** a rare tall stone brick tower with a purple roof, on flat land. A stair spiral round a bookshelf
+  pillar climbs to the top room (the door is on the west side). The chest up there holds Magic Crystals, one random
+  wand and two Spell Books.
+- **Wands** (Crafting Table, a crystal with its element on its left and two sticks under it):
+  Fire Wand (Blaze Powder), Ice Wand (Snow) and Healing Wand (Glowstone). Right click to cast. Each wand has a
+  cooldown (shown on its hotbar slot) and 50 uses (the number on the slot). Creative never wears them out.
+  - Fire: a fireball flies where you aim and hurts the first monster it hits. It never breaks blocks.
+  - Ice: freezes monsters round the spot you aim at for 3 seconds. They stop dead and turn blue.
+  - Healing: gives you 3 hearts.
+- **Spell Books** (found in tower chests): right click to read one. The effect lasts 30 seconds, shown on the screen
+  with the time left, and the book is used up. Levitate floats you up (Shift sinks), then a gentle fall until you
+  land. Night Vision makes everything bright. Speed makes you walk 50% faster.
+- **Joke Book** (inventory: 1 Planks + 1 Bookshelf): right click for a joke. It tells all 35 jokes before it repeats
+  any, and is never used up.
+- **House Blueprint** (Cartography Table: 2 Planks + 1 Coal, in any order): it never builds anything. Right click
+  the ground to see a blue see-through ghost house, with the door towards you. It is only a picture: you can walk
+  through it and it isn't saved. Build it yourself with blocks; the ghost blocks disappear as real blocks fill them,
+  and the screen shows `Blueprint: 37 of 120 blocks`. Right click again (or press B) to change between 3 houses
+  (Flat Cottage, Pointy House, Long Hut). Shift + right click puts it away.
+- `/give` knows every one of these (`/give fire_wand`, `/give spell_book_levitate`, `/give joke_book`,
+  `/give blueprint`, `/give crystal`).
 
 ## Wireless redstone 📡
 
@@ -201,6 +228,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/difficulty <level>` | peaceful, easy, normal or hard |
 | `/locate`, `/locate city` | Where the nearest Trial Spawner or Ancient City is |
 | `/locate fortress`, `/locate portal`, `/locate stronghold` | The nearest Nether Fortress (in the Nether), Ruined Portal or Stronghold (in the Overworld) |
+| `/locate wizard_tower` | The nearest Wizard Tower (Overworld) |
 | `/dimension overworld`, `nether` or `end` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
 | `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
@@ -285,6 +313,7 @@ Not built: outer End islands, chorus plants and End Cities.
 
 - Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean
 - Ruined Portals: rare broken obsidian frames with a chest, in the Overworld
+- Wizard Towers: rare tall towers with a magic chest, and Crystal Ore deep underground (see Magic)
 - Strongholds: underground stone brick halls with an End Portal, one in most 256 x 256 areas
 - Gravel, Obsidian, Flint
 - Water, sand beaches, caves, coal, iron, diamond and redstone ore
@@ -321,7 +350,9 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
-- `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, the End, portals, physics and block meshes
+- `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
+- `magic.js`: wands, spell books and the joke book
+- `blueprint.js`: the three ghost houses; `ghost.js` draws them; `magicfx.js` has the spell flashes
 
 ## Tests
 
@@ -340,3 +371,6 @@ THREE_MODULE=/path/to/three.module.js node test/end.test.mjs
 
 `end.test.mjs` covers the Stronghold (frames, a walkable route to the surface), filling 11 and 12 frames, the End island,
 pillars, platform and exit portal, and the new recipes.
+
+`magic.test.mjs` covers the magic recipes, the Wizard Tower (same every time, and a walkable route to its chest), the
+jokes and the three blueprint shapes. It needs `THREE_MODULE` too, and skips itself without it.
