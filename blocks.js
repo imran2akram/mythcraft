@@ -28,6 +28,8 @@ export const B = {
   // magic (wizard towers and crystals)
   CRYSTAL_ORE: 90, PURPLE_ROOF: 91, WIZARD_CHEST: 92,
   TREASURE_CHEST: 93, RED_BLOCK: 94, BLUE_BLOCK: 95, YELLOW_BLOCK: 96, BLACK_BLOCK: 97,   // game modes
+  // bosses: Kraken and Hydra lairs (Mossy Bricks is the Places block)
+  PRISMARINE: 98, HYDRA_ALTAR: 99, LAIR_CHEST: 100,
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
@@ -136,6 +138,9 @@ export const BLOCKS = [
   { name: 'Blue Block', hard: 0.8, all: 'block_blue' },
   { name: 'Yellow Block', hard: 0.8, all: 'block_yellow' },
   { name: 'Black Block', hard: 0.8, all: 'block_black' },
+  { name: 'Dark Prismarine', hard: 2, all: 'prismarine' },
+  { name: 'Hydra Altar', hard: 6, top: 'hydra_top', side: 'hydra_side', bottom: 'mossy_bricks' },
+  { name: 'Lair Chest', hard: 2.5, top: 'lair_chest_top', side: 'lair_chest', bottom: 'planks' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -162,6 +167,7 @@ export const TILE_NAMES = [
   'flower_pink', 'flower_yellow', 'sandstone', 'hieroglyph', 'jade', 'blue_brick', 'clay_brick',
   'crystal_ore', 'purple_roof', 'wizard_chest', 'wizard_chest_top',
   'treasure_top', 'treasure_side', 'block_red', 'block_blue', 'block_yellow', 'block_black',
+  'prismarine', 'hydra_top', 'hydra_side', 'lair_chest', 'lair_chest_top',
 ];
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
@@ -195,6 +201,8 @@ const COLORS = {
   clay_brick: '#b8734a',
   crystal_ore: '#7f7f7f', purple_roof: '#6a2fa8', wizard_chest: '#5a2f8a', wizard_chest_top: '#4a2476',
   treasure_top: '#c9962a', treasure_side: '#c9962a', block_red: '#d23a3a', block_blue: '#3a5fd2', block_yellow: '#e8c92a', block_black: '#22222a',
+  prismarine: '#2a5a5e', hydra_top: '#2e6b2e', hydra_side: '#3f5a2f',
+  lair_chest: '#3a5a3a', lair_chest_top: '#2e4a2e',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -217,6 +225,7 @@ const NOISE = {
   clay_brick: 0.06,
   crystal_ore: 0.12, purple_roof: 0.06, wizard_chest: 0.05, wizard_chest_top: 0.05,
   treasure_top: 0.06, treasure_side: 0.06, block_red: 0.05, block_blue: 0.05, block_yellow: 0.05, block_black: 0.05,
+  prismarine: 0.1, hydra_top: 0.1, hydra_side: 0.08, lair_chest: 0.05, lair_chest_top: 0.05,
 };
 const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0', gold: '#f5d030', crystal_ore: '#c06bff' };
 
@@ -400,6 +409,11 @@ function paintTile(ctx, ox, oy, name, r) {
     }
     if (name === 'clay_brick' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = base.map(v => v * 0.7);
     if (name === 'ruin_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [230, 120, 40];
+    if (name === 'prismarine' && (x % 8 === 0 || y % 8 === 0)) base = base.map(v => v * 0.7);
+    if (name === 'mossy_bricks' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = r() < 0.5 ? [100, 120, 90] : base.map(v => v * 0.7);
+    if (name === 'hydra_side' && y % 5 === 0) base = [90, 150, 70];
+    if (name === 'lair_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [90, 230, 200];
+    if (name === 'lair_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
     if (name === 'ruin_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
     if (name === 'purple_roof' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = base.map(v => v * 0.7);
     if (name === 'wizard_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [240, 210, 90];

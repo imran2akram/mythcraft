@@ -20,6 +20,8 @@ export const I = {
   CRYSTAL: 1061, FIRE_WAND: 1062, ICE_WAND: 1063, HEAL_WAND: 1064,
   BOOK_LEVITATE: 1065, BOOK_NIGHT: 1066, BOOK_SPEED: 1067, JOKE_BOOK: 1068, BLUEPRINT: 1069,
   SNOWBALL: 1070, CLUE_SCROLL: 1071, APPLE: 1072,            // game modes
+  // bosses: lair treasures
+  KRAKEN_TOOTH: 1073, HYDRA_SCALE: 1074,
 };
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
@@ -48,6 +50,8 @@ const ITEMS = {
   [I.ENDER_PEARL]: { name: 'Ender Pearl', shape: 'pearl', color: '#1f8f78' },
   [I.BLAZE_ROD]:  { name: 'Blaze Rod',   shape: 'rod' },
   [I.BLAZE_POWDER]: { name: 'Blaze Powder', shape: 'blob', color: '#f5b52a' },
+  [I.KRAKEN_TOOTH]: { name: 'Kraken Tooth', shape: 'gem', color: '#e8e2c8' },
+  [I.HYDRA_SCALE]: { name: 'Hydra Scale', shape: 'gem', color: '#4fbf4f' },
   [I.EYE_OF_ENDER]: { name: 'Eye of Ender', shape: 'pearl', color: '#2fc99a', eye: true },
   [I.WHEAT_SEEDS]: { name: 'Wheat Seeds', shape: 'seeds' },
   [I.WHEAT]:      { name: 'Wheat',        shape: 'wheat' },

@@ -453,6 +453,22 @@ if the dragon is still alive.
 
 Not built: outer End islands, chorus plants and End Cities.
 
+## Bosses 🐙🐍
+
+Two lair bosses, besides the Ender Dragon and the Wither. Each lair is made once per world and is always in
+the same place for a seed. Use `/locate kraken` or `/locate hydra` (cheats) to find one. Beating a lair boss is
+remembered in the world save; its lair stays quiet after that. Both fights count towards the Kraken and Hydra
+challenges, give as much experience as the Wither, and drop treasure plus a Kraken Tooth or a Hydra Scale.
+
+- **Kraken's Lair:** a round crater in the deep ocean floor with 8 dark prismarine pillars (lit on top) and a
+  Lair Chest. Swim within 16 blocks and the Kraken (350 health) wakes, once per session. It slams with its 8
+  tentacles when you are close, pulls you in a little, and squirts ink that hides the screen for 3 seconds.
+- **Hydra Lair:** a mossy brick ring on flat forest or jungle ground, with a Hydra Altar and a Lair Chest.
+  Right click the altar to wake the Hydra (300 health). It starts with 3 heads, and the front head takes the
+  hits. When a head is cut off, two grow back after 5 seconds, up to 7 heads, unless you hit the hydra again
+  in that time. More heads means harder bites. The boss bar shows the head count and a bar for each head.
+- **Cheats:** `/summon kraken_boss` and `/summon hydra_boss`. (Summoned bosses do not count as beating a lair.)
+
 ## What's in the world 🌍
 
 - Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean
@@ -521,6 +537,7 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `saves.js`: saved worlds in this browser
 - `mobs.js`: monster models, spawning, AI, allies and combat
 - `survival.js`: smelting, furnaces, crops, hunger, fishing, beds and animal drops (plain rules and saved state)
+- `bosses.js`: Hydra head rules (no graphics, so it can be tested)
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
@@ -543,6 +560,7 @@ The Nether tests (generation, structures, portal frames, saves) need a local cop
 THREE_MODULE=/path/to/three.module.js node test/nether.test.mjs
 THREE_MODULE=/path/to/three.module.js node test/end.test.mjs
 THREE_MODULE=/path/to/three.module.js node test/places.test.mjs
+THREE_MODULE=/path/to/three.module.js node test/bosses.test.mjs
 ```
 
 `survival.test.mjs` (also needs `THREE_MODULE`; it skips itself without it) covers the new recipes, the smelting table and
@@ -553,3 +571,4 @@ pillars, platform and exit portal, and the new recipes.
 
 `magic.test.mjs` covers the magic recipes, the Wizard Tower (same every time, and a walkable route to its chest), the
 jokes and the three blueprint shapes. It needs `THREE_MODULE` too, and skips itself without it.
+`bosses.test.mjs` covers the Hydra head rules (cut, regrow, cancel, cap of 7) and where the lairs go.

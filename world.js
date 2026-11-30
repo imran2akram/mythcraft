@@ -427,6 +427,7 @@ function fillOverworld(c, x0, z0, put) {
   if (STRUCTURES) placeRuinedPortals(x0, z0, put);
   if (STRUCTURES) placeStrongholds(x0, z0, put);
   if (STRUCTURES) placeWizardTowers(x0, z0, put);
+  if (STRUCTURES) placeBossLairs(x0, z0, put);
   places.writeChunk(x0, z0, CHUNK, put);       // mythical places (they check for themselves whether they are on)
 }
 
@@ -677,6 +678,127 @@ export function findWizardTower(x, z) {
   }
   return best && { x: best.x, y: best.h + 1, z: best.z, h: best.h };
 }
+
+// ---------- boss lairs (overworld) ----------
+// Kraken's Lair: a round crater in a deep ocean floor, with 8 dark prismarine pillars and a Lair Chest.
+// Hydra Lair: a mossy brick ring on flat forest or jungle ground, with a Hydra Altar and a Lair Chest.
+// Each is at most one per area and always in the same place for a seed.
+const KRAKEN_REGION = 128, KRAKEN_R = 9, KRAKEN_FLOOR = 11, KRAKEN_PILLAR = 7;
+const HYDRA_REGION = 160, HYDRA_R = 6;
+const KRAKEN_PILLARS = [[6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [4, -4], [-4, 4], [-4, -4]];
+const lairCache = new Map();
+
+// Try a few spots in an area; the first one `siteOf` likes wins. `chance` is how many areas have one.
+function lairIn(kind, region, chance, edge, rx, rz, siteOf, salt) {
+  const k = `${kind}:${ckey(rx, rz)}`;
+  if (lairCache.has(k)) return lairCache.get(k);
+  let found = null;
+  if (hash2(rx, rz, SEED + salt) < chance) {
+    for (let t = 0; t < 10 && !found; t++) {
+      const x = rx * region + edge + Math.floor(hash2(rx, rz, SEED + salt + 1 + t * 7) * (region - 2 * edge));
+      const z = rz * region + edge + Math.floor(hash2(rx, rz, SEED + salt + 2 + t * 7) * (region - 2 * edge));
+      const y = siteOf(x, z);
+      if (y !== null) found = { x, z, y };
+    }
+  }
+  lairCache.set(k, found);
+  return found;
+}
+
+// Deep ocean all round (the floor is 15 to 18 there, so there is room for a crater).
+function krakenSite(x, z) {
+  const c = columnInfo(x, z);
+  if (TYPE === 'flat' || c.biome !== BIOME.OCEAN || c.h > SEA - 2) return null;
+  for (let dx = -KRAKEN_R; dx <= KRAKEN_R; dx += 3) for (let dz = -KRAKEN_R; dz <= KRAKEN_R; dz += 3) {
+    if (columnInfo(x + dx, z + dz).h > SEA - 1) return null;
+  }
+  return KRAKEN_FLOOR + 1;                                       // the chest's height
+}
+const krakenLairIn = (rx, rz) => lairIn('kraken', KRAKEN_REGION, 0.7, 16, rx, rz, krakenSite, 140);
+
+// Dry, fairly flat forest or jungle ground. y is the altar's height (one above the floor).
+function hydraSite(x, z) {
+  const c = columnInfo(x, z);
+  if (TYPE === 'flat' || (c.biome !== BIOME.FOREST && c.biome !== BIOME.JUNGLE) || c.h < SEA + 2 || c.h > H - 12) return null;
+  for (let dx = -HYDRA_R; dx <= HYDRA_R; dx += 2) for (let dz = -HYDRA_R; dz <= HYDRA_R; dz += 2) {
+    const g = columnInfo(x + dx, z + dz).h;
+    if (Math.abs(g - c.h) > 2 || g < SEA + 1) return null;
+  }
+  return c.h + 1;
+}
+const hydraLairIn = (rx, rz) => lairIn('hydra', HYDRA_REGION, 0.8, 16, rx, rz, hydraSite, 150);
+
+// Call fn for every lair of one kind that could touch the chunk at x0, z0.
+function eachLairNear(lairInFn, region, pad, x0, z0, fn) {
+  for (let rz = Math.floor((z0 - pad) / region); rz <= Math.floor((z0 + CHUNK + pad) / region); rz++) {
+    for (let rx = Math.floor((x0 - pad) / region); rx <= Math.floor((x0 + CHUNK + pad) / region); rx++) {
+      const l = lairInFn(rx, rz);
+      if (l) fn(l);
+    }
+  }
+}
+
+function placeBossLairs(x0, z0, put) {
+  eachLairNear(krakenLairIn, KRAKEN_REGION, KRAKEN_R + 1, x0, z0, l => placeKrakenLair(l, put));
+  eachLairNear(hydraLairIn, HYDRA_REGION, HYDRA_R + 1, x0, z0, l => placeHydraLair(l, put));
+}
+
+function placeKrakenLair(l, put) {
+  for (let dx = -KRAKEN_R; dx <= KRAKEN_R; dx++) for (let dz = -KRAKEN_R; dz <= KRAKEN_R; dz++) {
+    const d2 = dx * dx + dz * dz;
+    if (d2 > KRAKEN_R * KRAKEN_R) continue;
+    const x = l.x + dx, z = l.z + dz, ground = columnInfo(x, z).h;
+    for (let y = KRAKEN_FLOOR + 1; y <= ground; y++) put(x, y, z, B.WATER);       // dig the crater
+    if (d2 > (KRAKEN_R - 1) * (KRAKEN_R - 1)) continue;
+    for (let y = Math.min(ground + 1, KRAKEN_FLOOR); y <= KRAKEN_FLOOR; y++) put(x, y, z, B.PRISMARINE);
+  }
+  for (const [dx, dz] of KRAKEN_PILLARS) {
+    for (let i = 1; i <= KRAKEN_PILLAR; i++) put(l.x + dx, KRAKEN_FLOOR + i, l.z + dz, B.PRISMARINE);
+    put(l.x + dx, KRAKEN_FLOOR + KRAKEN_PILLAR + 1, l.z + dz, B.GLOWSTONE);        // lit tops, to find it from above
+  }
+  put(l.x, l.y, l.z, B.LAIR_CHEST);
+}
+
+function placeHydraLair(l, put) {
+  const floor = l.y - 1;
+  for (let dx = -HYDRA_R; dx <= HYDRA_R; dx++) for (let dz = -HYDRA_R; dz <= HYDRA_R; dz++) {
+    if (dx * dx + dz * dz > HYDRA_R * HYDRA_R) continue;
+    const x = l.x + dx, z = l.z + dz, ground = columnInfo(x, z).h;
+    for (let y = ground + 1; y < floor; y++) put(x, y, z, B.DIRT);                // build up low ground
+    put(x, floor, z, B.MOSSY_BRICKS);
+    for (let y = floor + 1; y <= floor + 7; y++) put(x, y, z, B.AIR);             // clear trees and hills
+  }
+  // a broken ring: tall posts and low stumps
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8;
+    const x = l.x + Math.round(5 * Math.cos(a)), z = l.z + Math.round(5 * Math.sin(a));
+    for (let y = 1; y <= (i % 2 === 0 ? 3 : 1); y++) put(x, floor + y, z, B.MOSSY_BRICKS);
+  }
+  put(l.x, l.y, l.z, B.HYDRA_ALTAR);
+  put(l.x + 2, l.y, l.z, B.LAIR_CHEST);
+}
+
+function nearestLair(lairInFn, region, x, z) {
+  let best = null, bd = Infinity;
+  const rx0 = Math.floor(x / region), rz0 = Math.floor(z / region);
+  for (let ring = 0; ring <= 8 && !best; ring++) {
+    for (let rz = rz0 - ring; rz <= rz0 + ring; rz++) for (let rx = rx0 - ring; rx <= rx0 + ring; rx++) {
+      if (Math.max(Math.abs(rx - rx0), Math.abs(rz - rz0)) !== ring || !STRUCTURES) continue;
+      const l = lairInFn(rx, rz);
+      const d = l ? Math.hypot(l.x - x, l.z - z) : Infinity;
+      if (d < bd) { bd = d; best = l; }
+    }
+  }
+  return best && { x: best.x, y: best.y, z: best.z };
+}
+// Any lair of this kind whose middle is within r blocks (sideways) of x, z.
+function lairWithin(lairInFn, region, x, z, r) {
+  const l = STRUCTURES && nearestLair(lairInFn, region, x, z);
+  return l && Math.hypot(l.x - x, l.z - z) <= r ? l : null;
+}
+export const findKrakenLair = (x, z) => nearestLair(krakenLairIn, KRAKEN_REGION, x, z);
+export const findHydraLair = (x, z) => nearestLair(hydraLairIn, HYDRA_REGION, x, z);
+export const krakenLairWithin = (x, z, r) => lairWithin(krakenLairIn, KRAKEN_REGION, x, z, r);
 
 // ---------- strongholds (overworld) ----------
 // One candidate in each 256 x 256 area and most areas have one. Deep underground (floor at y=7): a 13 x 13
@@ -1201,6 +1323,7 @@ export function generateWorld(seed = 1, opts = {}) {
   fortCache.clear();
   strongCache.clear();
   places.clear();
+  lairCache.clear();
   pillarCache = null;
   SEED = seed;
   TYPE = opts.type || 'default';
