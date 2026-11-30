@@ -156,8 +156,11 @@
 
   /* chat and commands */
   #chatLog { position: fixed; left: 12px; bottom: 120px; z-index: 12; pointer-events: none; font-size: 9px;
-    line-height: 1.8; max-width: min(560px, 90vw); }
+    line-height: 1.8; max-width: min(560px, 90vw); max-height: calc(100vh - 220px); overflow: hidden; }
   #chatLog div { background: rgba(0,0,0,.5); padding: 2px 6px; margin-top: 2px; }
+  #chatLog div.old { display: none; }
+  body.chatting #chatLog { pointer-events: auto; max-height: calc(100vh - 220px); overflow-y: auto; }
+  body.chatting #chatLog div.old { display: block; }
   #chat { position: fixed; left: 12px; right: 12px; bottom: 76px; z-index: 46; }
   #chatInput { background: rgba(0,0,0,.7); border: 2px solid #555; }
 
@@ -222,6 +225,25 @@
   .player-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 3px 6px; background: rgba(255,255,255,.08); margin-top: 2px; }
   .player-row .hp { color: #ff4d4d; letter-spacing: 1px; }
   #hudGoal { color: #ffd27a; }
+  /* controls box, on the left while playing (C hides it) */
+  #controlsBox { position: fixed; left: calc(12px + env(safe-area-inset-left, 0px)); top: 130px; z-index: 10; pointer-events: none;
+    background: rgba(0,0,0,.45); padding: 10px 12px; font-size: 9px; line-height: 2; text-shadow: 1px 1px #000; }
+  #controlsBox b { color: #9fe68a; font-weight: normal; }
+  .cb-title { color: #ffff55; font-size: 10px; margin-bottom: 4px; }
+  .cb-title span { color: #aaa; font-size: 8px; }
+  body.is-touch #controlsBox, body.hud-hidden #controlsBox { display: none !important; }
+  /* pinned quests, in the corner while you play */
+  #questList { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
+    z-index: 10; pointer-events: none; width: min(260px, 40vw); background: rgba(0,0,0,.45); padding: 8px 10px;
+    font-size: 8px; line-height: 1.6; text-shadow: 1px 1px #000; }
+  .ql-title { color: #ffff55; font-size: 9px; margin-bottom: 4px; }
+  .quest { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .quest b { font-weight: normal; color: #fff; }
+  .quest span { color: #cfcfcf; }
+  .quest.done b, .quest.done span { color: #9fe68a; }
+  body.is-touch #questList { left: calc(12px + env(safe-area-inset-left, 0px)); right: auto; top: calc(110px + env(safe-area-inset-top, 0px)); transform: none; }
+  #menu ul li.pinnable { cursor: pointer; padding: 4px; }
+  #menu ul li.pinnable:hover, #menu ul li.pinnable:focus { background: rgba(255,255,255,.08); outline: none; }
 
   body.is-touch #debugInfo { top: calc(64px + env(safe-area-inset-top, 0px)); }
   /* short screens (phones held sideways): let the inventory scroll and shrink its slots */
@@ -304,8 +326,8 @@
       <div class="row2"><span>Difficulty</span><button id="cwDifficulty" type="button">Normal</button></div>
       <div class="row2"><span>Allow Cheats</span><button id="cwCheats" type="button">OFF</button></div>
       <div class="note">Cheats let you use commands like /gamemode, /give and /summon.</div>
-      <div class="row2"><span>Robot Hunter</span><button id="cwRobot" type="button">OFF</button></div>
-      <div class="note">Manhunt on your own: a robot hunts you. It comes back 30 seconds after you beat it.</div>
+      <div class="row2"><span>AI Hunter</span><button id="cwRobot" type="button">OFF</button></div>
+      <div class="note">Manhunt on your own: an AI Hunter hunts you. It comes back 30 seconds after you beat it.</div>
       <div class="row2"><span>Goal</span><button id="cwGoal" type="button">Survive 100 days</button></div>
     </div>
     <div class="tab panel" data-tab="world" hidden>
@@ -343,10 +365,20 @@
       <input id="mpName" maxlength="16" placeholder="Shown above your head" autocomplete="off">
       <label for="mpCharacter" style="margin-top:12px">Character</label>
       <select id="mpCharacter"></select>
+      <div class="row2"><span>Game Mode</span><button id="mpMode" type="button">Survival</button></div>
+      <div class="note" id="mpModeDesc"></div>
+      <div class="row2"><span>Difficulty</span><button id="mpDifficulty" type="button">Normal</button></div>
+      <div class="row2"><span>Allow Cheats</span><button id="mpCheats" type="button">OFF</button></div>
+      <div class="row2"><span>World Type</span><button id="mpType" type="button">Default</button></div>
+      <label for="mpSeed" style="margin-top:12px">Seed</label>
+      <input id="mpSeed" maxlength="40" placeholder="Leave blank: the world name is the seed" autocomplete="off">
+      <div class="row2"><span>Generate Structures</span><button id="mpStructures" type="button">ON</button></div>
+      <div class="row2"><span>Bonus Chest</span><button id="mpBonus" type="button">OFF</button></div>
+      <div class="note" style="margin-top:8px">The first player in a world picks these. If friends are already playing there, you join their world as it is.</div>
       <div class="row2"><span>I am a</span><button id="mpRole" type="button">Player</button></div>
       <div class="note" id="mpRoleDesc"></div>
-      <div class="row2"><span>Robot Hunter</span><button id="mpRobot" type="button">ON</button></div>
-      <div class="note">If nobody is a Hunter, a robot hunts the players instead.</div>
+      <div class="row2"><span>AI Hunter</span><button id="mpRobot" type="button">ON</button></div>
+      <div class="note">If nobody is a Hunter, an AI Hunter hunts the players instead.</div>
       <div class="row2"><span>Players' goal</span><button id="mpGoal" type="button">Survive 100 days</button></div>
       <div class="note" style="margin-top:10px">Friends need this game shared with them (Share menu, at least "can interact") to see you and build with you. A multiplayer world lasts while people are in it.</div>
       <div class="note" id="mpStatus" style="margin-top:8px; color:#ffff55"></div>
@@ -401,6 +433,21 @@
 <div id="xpbar" hidden><div id="xpLevel"></div><div id="xpTrack"><div id="xpFill"></div></div></div>
 <div id="bubbles" hidden></div>
 <div id="hotbar"></div>
+<div id="controlsBox" hidden>
+  <div class="cb-title">Controls <span>(C hides this)</span></div>
+  <div><b>WASD / arrows</b> walk</div>
+  <div><b>Double-tap W / Ctrl</b> sprint</div>
+  <div><b>Space</b> jump · <b>Shift</b> sneak</div>
+  <div><b>Hold left click</b> mine / hit</div>
+  <div><b>Right click</b> place / use</div>
+  <div><b>1-9</b> pick a slot</div>
+  <div><b>E / Q</b> your powers</div>
+  <div><b>I</b> inventory and crafting</div>
+  <div><b>V</b> camera · <b>T</b> chat</div>
+  <div><b>Tab</b> players · <b>H</b> help</div>
+  <div><b>Esc</b> pause</div>
+</div>
+<div id="questList" hidden><div class="ql-title">Quests</div><div id="questRows"></div></div>
 <div id="playerList" hidden>
   <div class="pl-title" id="playerCount"></div>
   <div id="playerRows"></div>
@@ -427,7 +474,7 @@
 
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
 <div id="bossbar" hidden><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
 <div id="debugInfo"></div>
 <div id="chatLog"></div>
@@ -448,7 +495,7 @@
   <button class="tbtn small" id="tHelp" type="button">Help</button>
   <button class="tbtn small" id="tList" type="button">List</button>
 </div>
-<div id="chat" hidden><input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or a /command. Enter sends, Esc closes."></div>
+<div id="chat" hidden><input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or a /command. Enter sends. Enter on an empty box or Esc closes."></div>
 <div id="helpPanel" hidden>
   <div class="box">
     <h2>How to Play</h2>
@@ -469,6 +516,7 @@
           <tr><td>V</td><td>See your character</td></tr>
           <tr><td>T or /</td><td>Chat and commands</td></tr>
           <tr><td>H</td><td>This help</td></tr>
+          <tr><td>C</td><td>Show or hide the controls box</td></tr>
           <tr><td>Hold Tab</td><td>Player list</td></tr>
           <tr><td>F1 / F3</td><td>Hide HUD / debug screen</td></tr>
           <tr><td>Esc</td><td>Pause</td></tr>
@@ -493,7 +541,7 @@
         <h3 style="margin-top:14px">⛏️ Getting started</h3>
         <p>Punch a tree for wood. Press I and put wood in the grid to make planks. Four planks make a Crafting Table. Build a shelter before night, when monsters come out.</p>
         <h3 style="margin-top:14px">🏃 Manhunt</h3>
-        <p>In Multiplayer, pick Player or Hunter. Hunters chase the players; players try to survive their goal (1, 3, 10 or 100 days) and can fight back. If nobody is a Hunter, a Robot Hunter chases the players. You can play against the robot on your own too: turn on Robot Hunter when you create a world.</p>
+        <p>In Multiplayer, pick Player or Hunter. Hunters chase the players; players try to survive their goal (1, 3, 10 or 100 days) and can fight back. If nobody is a Hunter, an AI Hunter chases the players. You can play against the AI Hunter on your own too: turn on AI Hunter when you create a world.</p>
       </div>
     </div>
     <button id="helpDone" type="button">Done</button>

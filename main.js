@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { POWERS, POWER_KEYS } from './powers.js';
 import { BLOCKS, B, makeAtlas, blockColor } from './blocks.js';
-import { I, itemIcon } from './items.js';
+import { I, itemIcon, itemName, toolOf } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
 import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
@@ -67,7 +67,7 @@ let statsDirty = false, statsSaveT = 0;
 let settings = loadSettings();
 let gamemode = 'survival';           // 'survival' or 'creative'
 let lastSpace = 0;                   // double-tap Space to fly in Creative
-// Manhunt: players try to survive `goalDays` days; hunters (or a Robot Hunter) try to defeat them.
+// Manhunt: players try to survive `goalDays` days; hunters (or an AI Hunter) try to defeat them.
 let manhunt = null;                  // null, or { role: 'player' | 'hunter', goalDays, days, robot, won, robotT }
 let lastAttacker = '';               // who hit this player last (for "defeated by" messages)
 let listOpen = false;                // player list (hold Tab, or the List button)
@@ -127,12 +127,47 @@ function toast(title, text) {
   $('toastText').textContent = text;
   $('toast').style.display = 'block';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 5000);
+  toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, text.length > 90 ? 9000 : 5000);
 }
 
 // A Super Hunter: a human hunter facing more than 5 players starts with extra strong powers.
 const superHunter = () => !!manhunt && manhunt.role === 'hunter' && MP.players().filter(o => o.role === 'player').length > 5;
 const hasPower = k => !!char && char.powers.includes(k) && (unlocked.has(k) || superHunter());
+
+// ---------- quest tracker ----------
+// Challenges pinned on the Power Challenges screen show in a list in the corner while you play.
+const TRACK_KEY = 'blockRealms.tracked';
+const MAX_TRACKED = 5;
+let tracked = (() => {
+  try { return new Set(JSON.parse(localStorage.getItem(TRACK_KEY) || '[]')); } catch (e) { return new Set(); }
+})();
+function saveTracked() {
+  try { localStorage.setItem(TRACK_KEY, JSON.stringify([...tracked])); } catch (e) { /* storage blocked */ }
+}
+function toggleTracked(power) {
+  if (tracked.has(power)) tracked.delete(power);
+  else if (tracked.size >= MAX_TRACKED) { toast('📌 Quest list is full', `You can pin up to ${MAX_TRACKED}. Unpin one first.`); return; }
+  else tracked.add(power);
+  saveTracked();
+  refreshMenuAchievements();
+}
+function renderQuests() {
+  const box = $('questList');
+  const pinned = CHALLENGES.filter(ch => tracked.has(ch.power));
+  box.hidden = pinned.length === 0;
+  if (!pinned.length) return;
+  const rows = $('questRows');
+  rows.innerHTML = '';
+  for (const ch of pinned) {
+    const done = unlocked.has(ch.power);
+    const row = document.createElement('div');
+    row.className = 'quest' + (done ? ' done' : '');
+    row.innerHTML = '<b></b><span></span>';
+    row.children[0].textContent = `${done ? '✅' : '📌'} ${ch.title} → ${POWERS[ch.power].name}`;
+    row.children[1].textContent = done ? 'Unlocked!' : `${ch.text} ${progressText(ch, stats)}`.trim();
+    rows.appendChild(row);
+  }
+}
 
 // ---------- levels (experience) ----------
 // Points needed to go from level L to L + 1, the same steps as Minecraft. There is no top level.
@@ -159,7 +194,15 @@ function unlockPower(power, title, text) {
   if (unlocked.has(power)) return;
   unlocked.add(power);
   saveUnlocked(unlocked);
-  toast(`🏆 ${title}`, `${text} Power unlocked: ${POWERS[power].name}.`);
+  const name = POWERS[power].name;
+  let how;
+  if (char && char.powers.includes(power)) {
+    how = `You can use it now: press ${char.powers.indexOf(power) === 0 ? 'E' : 'Q'}.`;
+  } else {
+    const who = CHARACTERS.filter(c => c.powers.includes(power)).map(c => c.name);
+    how = `${char ? char.name : 'Your character'} doesn't have this power. Play as ${who.join(' or ')} to use it.`;
+  }
+  toast(`🏆 ${title}`, `${text} Power unlocked: ${name}. ${how} (${unlocked.size} of ${CHALLENGES.length} unlocked)`);
   refreshMenuAchievements();
 }
 
@@ -207,6 +250,34 @@ function recordBest(stat, value, lower) {
 
 // Something happened, like 'kill' + 'zombie'. Count it towards the challenges.
 function fire(kind, value) { record(`${kind}:${value}`); }
+
+// ---------- tools ----------
+// Blocks that need a pickaxe, and the lowest pickaxe tier (1 wood, 2 stone, 3 iron, 4 diamond).
+// Without it a block breaks very slowly and drops nothing, like in Minecraft.
+const NEEDS_PICKAXE = {
+  [B.STONE]: 1, [B.COBBLE]: 1, [B.COAL]: 1, [B.REDSTONE_ORE]: 1,
+  [B.IRON]: 2,
+  [B.DIAMOND]: 3,
+};
+const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
+// What each other tool is good at.
+const AXE_BLOCKS = new Set([B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON]);
+const SHOVEL_BLOCKS = new Set([B.GRASS, B.DIRT, B.SAND, B.SNOW]);
+const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
+
+// How long a block takes to break with what's in your hand, and whether it drops anything.
+function mineInfo(id) {
+  const tool = heldTool();
+  const need = NEEDS_PICKAXE[id] || 0;
+  let time = (BLOCKS[id].hard || 1) * MINE_BASE;
+  let drops = true;
+  const tier = tool ? tool.tier : 0;
+  const right = tool && ((tool.kind === 'pickaxe' && (need || id === B.SMITHING)) ||
+    (tool.kind === 'axe' && AXE_BLOCKS.has(id)) || (tool.kind === 'shovel' && SHOVEL_BLOCKS.has(id)));
+  if (need && !(tool && tool.kind === 'pickaxe' && tier >= need)) { time *= 5; drops = false; }
+  else if (right) time /= 1 + tier * 0.5;          // better tools are faster
+  return { time, drops, need };
+}
 
 // ---------- inventory ----------
 // What a broken block gives you. 0 means nothing.
@@ -650,7 +721,7 @@ function newDay() {
   }
 }
 
-// The Robot Hunter: chases players when nobody is a hunter. It comes back 30 seconds after being beaten.
+// The AI Hunter: chases players when nobody is a hunter, like another player would. It comes back 30 seconds after being beaten.
 function updateManhunt(dt) {
   const want = manhunt.robot && manhunt.role === 'player' && !MP.humanHunterHere() && !player.dead && !manhunt.won;
   const r = robots(player.body.pos);
@@ -662,7 +733,7 @@ function updateManhunt(dt) {
   const a = Math.random() * Math.PI * 2;
   const x = Math.floor(player.body.pos.x + Math.cos(a) * 28), z = Math.floor(player.body.pos.z + Math.sin(a) * 28);
   spawnMob(scene, 'robot_hunter', { x: x + 0.5, y: surfaceY(x, z) + 1, z: z + 0.5 });
-  toast('🤖 A Robot Hunter is coming!', 'Run, hide or fight. Sprinting is faster than the robot.');
+  toast('🤖 An AI Hunter is coming!', 'It runs, digs and builds like a player. Sprint to get away!');
 }
 
 // Which way to turn to face a spot, as an arrow, from where the player is looking.
@@ -951,7 +1022,8 @@ function update(dt) {
   const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
   lookTarget = '';
   if (playerHit && (!blockHit || playerHit.t <= blockHit.t) && (!mobHit || playerHit.t <= mobHit.t)) {
-    lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'})`;
+    const hearts = Math.ceil(playerHit.hp / 2);
+    lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'}) ${'♥'.repeat(hearts)}${'♡'.repeat(10 - hearts)}`;
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
       if (manhunt && playerHit.role !== manhunt.role) MP.sendHit(playerHit.peer, superHunter() ? 8 : 4);
@@ -962,25 +1034,27 @@ function update(dt) {
   } else if (mobHit && (!blockHit || mobHit.t <= blockHit.t)) {
     lookTarget = mobHit.mob.def.name;
     if (attackQueued && attackCd <= 0) {
-      hitMob(mobHit.mob, 5, eye);
+      const sword = heldTool();
+      hitMob(mobHit.mob, sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5, eye);   // swords hit harder
       attackCd = 0.4;
     }
     mineProgress = 0;
     p.lastMineKey = null;
   } else if (mouseLeft && blockHit && active()) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
-    lookTarget = BLOCKS[id].name;
+    const mi = mineInfo(id);
+    lookTarget = BLOCKS[id].name + (mi.drops || gamemode === 'creative' ? '' : ` (needs a ${PICKAXE_NAMES[mi.need]})`);
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
     const time = gamemode === 'creative' ? 0.05
-      : (BLOCKS[id].hard || 1) * MINE_BASE * (hasPower('fastMine') ? 0.25 : 1) / mods.mineMul;
+      : mi.time * (hasPower('fastMine') ? 0.25 : 1) / mods.mineMul;
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
     if (mineProgress >= 1) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
-      addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7 }[id] || 0);
-      const drop = dropOf(id);
+      if (mi.drops) addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7 }[id] || 0);
+      const drop = mi.drops || gamemode === 'creative' ? dropOf(id) : 0;
       if (drop) addItem(drop);
       rebuildMesh();
       mineProgress = 0;
@@ -1016,6 +1090,12 @@ function update(dt) {
       if (d < 4) { damage(Math.round(12 * (1 - d / 4) * MONSTER_HIT * DIFFICULTY_DMG[settings.difficulty])); knockPlayer({ x: x + 0.5, z: z + 0.5 }, 12); }
     },
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
+    // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
+    aiBreak: (x, y, z) => {
+      const id = getBlock(x, y, z);
+      if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER) { changeBlock(x, y, z, 0); meshDirty = true; }
+    },
+    aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
   }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: light >= 0.4 });
 
   // the block in hand (first person only)
@@ -1046,7 +1126,8 @@ function updateHud() {
   $('hudWorld').textContent = BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))]
     + (MP.active() ? `  ·  ${MP.playerCount()} player${MP.playerCount() === 1 ? '' : 's'} here` : '');
   const lines = [powerLine(0), powerLine(1)].filter(Boolean);
-  $('hudPower').textContent = lines.length ? lines.join('\n') : 'No powers yet. Go unlock some!';
+  $('hudPower').textContent = lines.length ? lines.join('\n')
+    : `${char.name} has no powers. ${unlocked.size} of ${CHALLENGES.length} powers unlocked: see Power Challenges on the pause screen.`;
   const full = Math.ceil(player.health / 2);
   $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full);
   // 10 bubbles, shown only while some breath is used up
@@ -1069,6 +1150,8 @@ function updateHud() {
   if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
   $('debugInfo').textContent = info.join('\n');
   $('hudGoal').textContent = manhuntLine();
+  $('controlsBox').hidden = !settings.showControls;
+  renderQuests();
   const lv = levelInfo(player.xp);
   $('xpbar').hidden = gamemode === 'creative';
   $('xpFill').style.width = `${(lv.frac * 100).toFixed(1)}%`;
@@ -1128,6 +1211,7 @@ function setupInput() {
     if (screen && e.code === 'Escape') { closeScreen(); return; }
     if (screen || !active()) return;
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
+    if (!e.repeat && e.code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
     if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
@@ -1154,10 +1238,12 @@ function setupInput() {
   $('chatInput').addEventListener('keydown', e => {
     e.stopPropagation();
     if (e.key === 'Enter') {
-      const text = e.target.value.trim();
+      // "command powers" works the same as "/powers"
+      const text = e.target.value.trim().replace(/^command\s+/i, '/');
       if (text && !text.startsWith('/')) MP.sendChat(text);
-      if (text) chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
-      closeChat();
+      if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
+      chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
+      e.target.value = '';                      // stay open so you can read the answer
     } else if (e.key === 'Escape') {
       closeChat();
     }
@@ -1268,6 +1354,8 @@ function openChat(prefix) {
   mouseLeft = false;
   document.exitPointerLock();
   $('chat').hidden = false;
+  document.body.classList.add('chatting');
+  $('chatLog').scrollTop = 1e9;
   $('clickHint').style.display = 'none';
   const input = $('chatInput');
   input.value = prefix;
@@ -1277,6 +1365,7 @@ function openChat(prefix) {
 function closeChat() {
   chatOpen = false;
   $('chat').hidden = true;
+  document.body.classList.remove('chatting');
   $('chatInput').blur();
   resume();
 }
@@ -1287,15 +1376,25 @@ function chatLines(lines) {
     const line = document.createElement('div');
     line.textContent = text;
     log.appendChild(line);
-    setTimeout(() => line.remove(), 10000);
+    setTimeout(() => line.classList.add('old'), 10000);   // old lines show only while the chat is open
   }
-  while (log.children.length > 12) log.firstChild.remove();
+  while (log.children.length > 50) log.firstChild.remove();
+  log.scrollTop = 1e9;
 }
 
 // What the chat commands are allowed to change.
 const commandCtx = {
   cheats: () => !!world && world.cheats,
   seed: () => builtSeed,
+  powers: () => {
+    const lines = [`Powers unlocked: ${unlocked.size} of ${CHALLENGES.length}`];
+    if (char.powers.length === 0) lines.push(`${char.name} has no powers of its own.`);
+    char.powers.forEach((k, i) => lines.push(`${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ you can use it' : '🔒 locked'}`));
+    lines.push('Still locked:');
+    for (const ch of CHALLENGES) if (!unlocked.has(ch.power)) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
+    if (unlocked.size === CHALLENGES.length) lines.push('Nothing. You unlocked them all! 🎉');
+    return lines;
+  },
   setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (screen) renderScreen(); },
   give: (id, n) => { let g = 0; for (let i = 0; i < n; i++) if (addItem(id)) g++; return g; },
   setTime: t => { dayTime = t; },
@@ -1321,7 +1420,7 @@ const commandCtx = {
     return best;
   },
   setDifficulty: d => changeSetting('difficulty', d),
-  unlock: k => { unlocked.add(k); saveUnlocked(unlocked); refreshMenuAchievements(); },
+  unlock: k => unlockPower(k, 'Power unlocked', 'Unlocked with a command.'),
   addXp: (n, levels) => {
     if (!levels) { addXp(n); return; }
     let pts = 0;
@@ -1453,8 +1552,8 @@ function giveBonusChest() {
   const x = Math.floor(p.x) + 2, z = Math.floor(p.z);
   const y = surfaceY(x, z) + 1;
   if (inBounds(x, y, z) && getBlock(x, y, z) === 0) { setBlock(x, y, z, B.CHEST); rebuildMesh(); }
-  for (const [id, n] of [[B.WOOD, 8], [B.PLANKS, 16], [I.STICK, 8], [I.COAL, 4]]) for (let k = 0; k < n; k++) addItem(id);
-  toast('🎁 Bonus Chest', 'You start with wood, planks, sticks and coal.');
+  for (const [id, n] of [[I.WOOD_PICKAXE, 1], [I.WOOD_AXE, 1], [B.WOOD, 8], [B.PLANKS, 16], [I.STICK, 8], [I.COAL, 4]]) for (let k = 0; k < n; k++) addItem(id);
+  toast('🎁 Bonus Chest', 'You start with a wooden pickaxe and axe, wood, planks, sticks and coal.');
 }
 
 // Save the world being played (blocks, inventory, where you are). Hardcore worlds that ended are not saved.
@@ -1496,6 +1595,8 @@ function quitToTitle() {
   manhunt = null;
   listOpen = false;
   $('playerList').hidden = true;
+  $('questList').hidden = true;
+  $('controlsBox').hidden = true;
   $('hudGoal').textContent = '';
   showMenu('titleScreen');
 }
@@ -1573,11 +1674,17 @@ function refreshMenuAchievements() {
   for (const ch of CHALLENGES) {
     const li = document.createElement('li');
     const done = unlocked.has(ch.power);
-    li.textContent = `${done ? '✅' : '⬜'} ${ch.title}: ${ch.text} ${done ? '' : progressText(ch, stats)} → ${POWERS[ch.power].name}`;
+    const pin = tracked.has(ch.power) ? '📌 ' : '';
+    li.textContent = `${pin}${done ? '✅' : '⬜'} ${ch.title}: ${ch.text} ${done ? '' : progressText(ch, stats)} → ${POWERS[ch.power].name}`;
     if (done) li.classList.add('done');
+    li.classList.add('pinnable');
+    li.tabIndex = 0;
+    li.title = 'Click to pin this quest to your screen';
+    li.addEventListener('click', () => toggleTracked(ch.power));
+    li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTracked(ch.power); } });
     list.appendChild(li);
   }
-  $('unlockCount').textContent = `${unlocked.size} of ${CHALLENGES.length} powers unlocked`;
+  $('unlockCount').textContent = `${unlocked.size} of ${CHALLENGES.length} powers unlocked · click a quest to pin it to your screen (${tracked.size}/${MAX_TRACKED})`;
 }
 
 function showCharacter(c) {
@@ -1606,6 +1713,7 @@ function showMenu(id) {
 }
 
 let selectedWorld = null;
+let challengesInGame = false;
 let deleteArmed = false;
 
 function renderWorldList() {
@@ -1733,36 +1841,75 @@ function setupMenu() {
   $('mpRobot').addEventListener('click', () => { mpOpts.robot = !mpOpts.robot; paintMp(); });
   $('mpGoal').addEventListener('click', () => { mpOpts.goal = GOALS[(GOALS.indexOf(mpOpts.goal) + 1) % GOALS.length]; paintMp(); });
   paintMp();
+  // the same world settings as Create New World
+  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false };
+  const paintMpWorld = () => {
+    const hardcore = mpW.mode === 'Hardcore';
+    $('mpMode').textContent = mpW.mode;
+    $('mpModeDesc').textContent = MODE_DESC[mpW.mode];
+    $('mpDifficulty').textContent = hardcore ? 'Hard' : mpW.difficulty;
+    $('mpDifficulty').disabled = hardcore;
+    $('mpCheats').textContent = !hardcore && mpW.cheats ? 'ON' : 'OFF';
+    $('mpCheats').disabled = hardcore;
+    $('mpType').textContent = TYPE_NAMES[mpW.type];
+    $('mpStructures').textContent = mpW.structures ? 'ON' : 'OFF';
+    $('mpBonus').textContent = mpW.bonus ? 'ON' : 'OFF';
+  };
+  const cyc = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+  $('mpMode').addEventListener('click', () => { mpW.mode = cyc(['Survival', 'Hardcore', 'Creative'], mpW.mode); mpW.cheats = mpW.mode === 'Creative'; paintMpWorld(); });
+  $('mpDifficulty').addEventListener('click', () => { mpW.difficulty = cyc(['Peaceful', 'Easy', 'Normal', 'Hard'], mpW.difficulty); paintMpWorld(); });
+  $('mpCheats').addEventListener('click', () => { mpW.cheats = !mpW.cheats; paintMpWorld(); });
+  $('mpType').addEventListener('click', () => { mpW.type = cyc(['default', 'flat', 'amplified', 'large'], mpW.type); paintMpWorld(); });
+  $('mpStructures').addEventListener('click', () => { mpW.structures = !mpW.structures; paintMpWorld(); });
+  $('mpBonus').addEventListener('click', () => { mpW.bonus = !mpW.bonus; paintMpWorld(); });
+  paintMpWorld();
+
   const mpJoin = async () => {
     if (!MP.available()) { $('mpStatus').textContent = 'Multiplayer needs the game open on claude.ai while signed in.'; return; }
     const worldName = $('mpWorld').value.trim();
     if (!worldName) { $('mpStatus').textContent = 'Type a world name first.'; return; }
+    $('mpStatus').textContent = 'Joining...';
     const c = CHARACTERS.find(x => x.id === $('mpCharacter').value) || CHARACTERS[0];
+    const hardcore = mpW.mode === 'Hardcore';
+    const seedText = $('mpSeed').value.trim();
+    const mine = {
+      mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
+      type: mpW.type, structures: mpW.structures,
+      seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
+    };
+    const hooks = {
+      scene,
+      applyBlock: (x, y, z, id) => { if (inBounds(x, y, z)) { setBlock(x, y, z, id); meshDirty = true; redstoneDirty = true; } },
+      chat: text => chatLines([text]),
+      notice: text => chatLines([text]),
+      onHit: (dmg, from, name) => {
+        lastAttacker = name;
+        const before = player.health;
+        damage(dmg);
+        if (player.health < before) knockPlayer(from, 8);
+      },
+      maxBlockId: BLOCKS.length - 1,
+    };
+    let joined = null;
+    try { joined = await MP.join(worldName, hooks, mine); } catch (e) { joined = null; }
+    const o = joined ? joined.opts : mine;
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
-      mode: 'survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false,
-      seed: seedFrom(MP.roomName(worldName)),      // same world name, same world
+      mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
+      bonus: mpW.bonus, seed: o.seed,
       charId: c.id, playerName: ($('mpName').value.trim() || c.name).slice(0, 16),
       role: mpOpts.role, robot: mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
     };
+    $('mpStatus').textContent = '';
     startWorld(meta, null);
-    try {
-      await MP.join(worldName, {
-        scene,
-        applyBlock: (x, y, z, id) => { if (inBounds(x, y, z)) { setBlock(x, y, z, id); meshDirty = true; redstoneDirty = true; } },
-        chat: text => chatLines([text]),
-        notice: text => chatLines([text]),
-        onHit: (dmg, from, name) => {
-          lastAttacker = name;
-          const before = player.health;
-          damage(dmg);
-          if (player.health < before) knockPlayer(from, 8);
-        },
-        maxBlockId: BLOCKS.length - 1,
-      });
-      chatLines([`Joined the multiplayer world "${meta.name}". Anyone who types the same world name plays here with you.`]);
-    } catch (e) {
+    if (joined) {
+      MP.markReady();
+      const how = `${o.mode[0].toUpperCase() + o.mode.slice(1)}, ${o.difficulty}, ${TYPE_NAMES[o.type]}${o.cheats ? ', cheats on' : ''}`;
+      chatLines([joined.host
+        ? `You started the multiplayer world "${meta.name}" (${how}). Friends who type the same world name join you.`
+        : `Joined "${meta.name}". Its settings: ${how}.`]);
+    } else {
       chatLines(['Could not join the multiplayer world, so you are playing on your own.']);
     }
   };
@@ -1774,7 +1921,23 @@ function setupMenu() {
   $('toMods').addEventListener('click', () => showMenu('modsScreen'));
   $('modsDone').addEventListener('click', () => showMenu('titleScreen'));
   $('toChallenges').addEventListener('click', () => showMenu('challengesScreen'));
-  $('challengesDone').addEventListener('click', () => showMenu('titleScreen'));
+  $('challengesDone').addEventListener('click', () => {
+    if (challengesInGame) {
+      challengesInGame = false;
+      $('menu').style.display = 'none';
+      $('resetProgress').hidden = false;
+      $('clickHint').style.display = 'flex';
+      showMenu('titleScreen');
+    } else showMenu('titleScreen');
+  });
+  $('pauseChallenges').addEventListener('click', e => {
+    e.stopPropagation();
+    challengesInGame = true;
+    $('resetProgress').hidden = true;
+    $('menu').style.display = 'block';
+    $('clickHint').style.display = 'none';
+    showMenu('challengesScreen');
+  });
   $('openSettings').addEventListener('click', openSettings);
   $('pauseSettings').addEventListener('click', e => { e.stopPropagation(); openSettings(); });
   $('pauseQuit').addEventListener('click', e => { e.stopPropagation(); quitToTitle(); });

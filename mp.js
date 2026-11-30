@@ -11,6 +11,9 @@ let hooks = null;           // { scene, applyBlock(x, y, z, id), chat(text), not
 const edits = new Map();    // "x,y,z" -> block id, every change made in this world (for late joiners)
 const remotes = new Map();  // peer -> { model, tag, last }
 let presenceT = 0;
+let worldOpts = null;       // the world's settings (game mode, seed, ...), shared with anyone who joins later
+let ready = false;          // false while the world is still being made: block changes wait in `pending`
+const pending = [];
 
 // Ask for the room once at startup. Resolves to true when multiplayer can work here.
 export async function connect() {
@@ -37,7 +40,24 @@ function applyRemote(d) {
   if (!d || !isInt(d.x) || !isInt(d.y) || !isInt(d.z) || !isInt(d.id)) return;
   if (d.id < 0 || d.id > hooks.maxBlockId) return;
   edits.set(`${d.x},${d.y},${d.z}`, d.id);
-  hooks.applyBlock(d.x, d.y, d.z, d.id);
+  if (ready) hooks.applyBlock(d.x, d.y, d.z, d.id); else pending.push(d);
+}
+
+// The world has been made: apply the block changes that arrived while it was being made.
+export function markReady() {
+  ready = true;
+  for (const d of pending) hooks.applyBlock(d.x, d.y, d.z, d.id);
+  pending.length = 0;
+}
+
+const MODES = ['survival', 'hardcore', 'creative'];
+const DIFFICULTIES = ['Peaceful', 'Easy', 'Normal', 'Hard'];
+const TYPES = ['default', 'flat', 'amplified', 'large'];
+// Settings from another player are checked before use.
+function cleanOpts(o) {
+  if (!o || !MODES.includes(o.mode) || !DIFFICULTIES.includes(o.difficulty) || !TYPES.includes(o.type)) return null;
+  if (!Number.isInteger(o.seed)) return null;
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).
@@ -54,12 +74,29 @@ const nameOf = peer => {
 };
 
 // Join the world called `worldName`. Rejects if the room will not let us in.
-export async function join(worldName, gameHooks) {
+// `myOpts` are the settings this player picked. If someone is already playing there, their world's
+// settings win (everyone must share one world); otherwise this player's settings start the world.
+// Resolves { opts, host } where `host` is true when this player started the world.
+export async function join(worldName, gameHooks, myOpts) {
   hooks = gameHooks;
   edits.clear();
+  ready = false;
+  pending.length = 0;
+  worldOpts = null;
   world = await room.join(roomName(worldName));
+  let gotOpts;
+  const optsArrived = new Promise(resolve => { gotOpts = resolve; });
+  world.on('opts', msg => {
+    if (msg.sameTab || worldOpts) return;
+    const o = cleanOpts(msg.data);
+    if (o) gotOpts(o);
+  });
   world.on('block', msg => { if (!msg.sameTab) applyRemote(msg.data); });
-  world.on('hello', msg => { if (!msg.sameTab) sendSync(); });
+  world.on('hello', msg => {
+    if (msg.sameTab) return;
+    if (worldOpts) world.emit('opts', worldOpts).catch(() => {});
+    sendSync();
+  });
   world.on('sync', msg => {
     if (msg.sameTab || !msg.data || !Array.isArray(msg.data.e)) return;
     for (const e of msg.data.e) if (Array.isArray(e)) applyRemote({ x: e[0], y: e[1], z: e[2], id: e[3] });
@@ -84,20 +121,29 @@ export async function join(worldName, gameHooks) {
     const peer = world.peers().find(p => p.peer === msg.peer);
     hooks.chat(`<${nameOf(peer)}> ${msg.data.t.slice(0, 120)}`);
   });
+  // people already here when we arrive show up as "joined" for a moment; only announce later arrivals
+  const joinedAt = Date.now();
   world.onPeers(change => {
-    for (const p of change.joined) if (!p.isMe) hooks.notice(`${nameOf(p)} joined the world`);
+    if (Date.now() - joinedAt > 2500) for (const p of change.joined) if (!p.isMe) hooks.notice(`${nameOf(p)} joined the world`);
     for (const p of change.left) {
       if (!p.isMe) hooks.notice(`${nameOf(p)} left the world`);
       dropRemote(p.peer);
     }
   });
   world.emit('hello', {}).catch(() => {});
+  // wait a moment for players already here to say what this world is
+  const theirs = await Promise.race([optsArrived, new Promise(r => setTimeout(() => r(null), 1500))]);
+  worldOpts = theirs || cleanOpts(myOpts) || myOpts;
+  return { opts: worldOpts, host: !theirs };
 }
 
 export async function leave() {
   for (const peer of [...remotes.keys()]) dropRemote(peer);
   const w = world;
   world = null;
+  worldOpts = null;
+  ready = false;
+  pending.length = 0;
   edits.clear();
   if (w) await w.leave().catch(() => {});
 }
@@ -133,7 +179,7 @@ export function players() {
 // Is anyone else here playing as a hunter?
 export const humanHunterHere = () => players().some(p => !p.isMe && p.role === 'hunter');
 
-// The other player a ray from `o` along `d` hits first, within `maxD`: { peer, role, name, t } or null.
+// The other player a ray from `o` along `d` hits first, within `maxD`: { peer, role, name, hp, t } or null.
 export function raycastPlayers(o, d, maxD) {
   let best = null;
   for (const p of players()) {
@@ -148,13 +194,16 @@ export function raycastPlayers(o, d, maxD) {
       t0 = Math.max(t0, a); t1 = Math.min(t1, b);
       if (t0 > t1) ok = false;
     }
-    if (ok && (!best || t0 < best.t)) best = { peer: p.peer, role: p.role, name: p.name, t: t0 };
+    if (ok && (!best || t0 < best.t)) best = { peer: p.peer, role: p.role, name: p.name, hp: p.hp, t: t0 };
   }
   return best;
 }
 
 export function sendHit(peer, dmg) {
-  if (world) world.emit('hit', { target: peer, dmg }).catch(() => {});
+  if (!world) return;
+  world.emit('hit', { target: peer, dmg }).catch(() => {});
+  const r = remotes.get(peer);
+  if (r) r.flashT = 0.3;                // show the hit straight away
 }
 
 export function sendDied(byName) {
@@ -221,6 +270,13 @@ export function update(dt, me) {
       model.group.position.set(pr.x, pr.y, pr.z);
     }
     const g = r.model.group;
+    // flash red when hit
+    r.flashT = Math.max(0, (r.flashT || 0) - dt);
+    const red = r.flashT > 0;
+    if (red !== r.red) {
+      r.red = red;
+      g.traverse(o => { if (o.material && o.material.emissive) o.material.emissive.setHex(red ? 0xaa0000 : 0x000000); });
+    }
     const before = g.position.clone();
     g.position.lerp(new THREE.Vector3(pr.x, pr.y, pr.z), Math.min(1, dt * 10));
     if (typeof pr.yw === 'number') g.rotation.y = pr.yw + Math.PI;

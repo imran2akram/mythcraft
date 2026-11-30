@@ -13,6 +13,7 @@ for (const id of Object.values(I)) ID_OF[slug(itemName(id))] = id;
 ID_OF.redstone = I.REDSTONE;
 
 export const HELP = [
+  '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
   '/gamemode survival|creative',
   '/give <item> [count]   e.g. /give diamond 64',
   '/time set day|noon|night|midnight',
@@ -32,6 +33,7 @@ export function runCommand(text, ctx) {
   if (!cmd) return [];
   if (cmd === 'help') return HELP;
   if (cmd === 'seed') return [`Seed: ${ctx.seed()}`];
+  if (cmd === 'powers') return ctx.powers();
   if (!ctx.cheats()) return ['Cheats are off. Turn on "Allow Cheats" in Settings to use commands.'];
 
   switch (cmd) {

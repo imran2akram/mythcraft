@@ -30,6 +30,20 @@ export const TABLE_SCREEN = {
 };
 export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL];
 
+const MATERIALS = [B.PLANKS, B.COBBLE, I.IRON_INGOT, I.DIAMOND];        // wood, stone, iron, diamond
+const TOOL_SHAPES = {
+  pickaxe: ['MMM', '.S.', '.S.'],
+  sword: ['M', 'M', 'S'],
+  axe: ['MM', 'MS', '.S'],
+  shovel: ['M', 'S', 'S'],
+};
+const TOOL_RECIPES = [];
+['pickaxe', 'sword', 'axe', 'shovel'].forEach((kind, k) => {
+  MATERIALS.forEach((m, t) => {
+    TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES[kind], key: { M: m, S: I.STICK }, out: [110 + k * 4 + t, 1] });
+  });
+});
+
 export const RECIPES = [
   // 2x2 inventory grid
   { station: 'hand', shapeless: [B.WOOD], out: [B.PLANKS, 4] },
@@ -59,6 +73,9 @@ export const RECIPES = [
 
   // Smithing Table
   { station: 'smithing', shapeless: [I.RAW_IRON, I.COAL], out: [I.IRON_INGOT, 1] },
+
+  // Tools, at the Crafting Table, in Minecraft's shapes. M is the material, S a stick.
+  ...TOOL_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.
