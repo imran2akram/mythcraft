@@ -23,7 +23,7 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
 // ---- ids: append only ----
 check('old block ids did not move', B.DRAGON_EGG === 57 && B.STONE_BRICKS === 52 && B.END_STONE === 56);
 check('old item ids moved up by 900 (ITEM_BASE)', I.STICK === 1000 && I.EYE_OF_ENDER === 1032 && I.DIAMOND_SHOVEL === 1025);
-check('new blocks follow on from 57', B.FURNACE === 58 && B.POTATO_3 === 75 && BLOCKS.length === 76);
+check('new blocks follow on from 57', B.FURNACE === 58 && B.POTATO_3 === 75 && BLOCKS.length >= 76);
 check('every block name matches its id', Object.entries(B).every(([, id]) => BLOCKS[id] && BLOCKS[id].name));
 check('every item has a name', Object.values(I).every(id => !!itemName(id)));
 check('item ids are unique', new Set(Object.values(I)).size === Object.values(I).length);

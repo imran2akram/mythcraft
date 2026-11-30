@@ -95,6 +95,16 @@ export const MOBS = {
     [0.4, 1.9, 0.4, -0.85, 1.65, 0, 0x0b2e34], [0.4, 1.9, 0.4, 0.85, 1.65, 0, 0x0b2e34],
     [0.3, 0.3, 0.3, -0.5, 3.4, 0, 0x1f6f78], [0.3, 0.3, 0.3, 0.5, 3.4, 0, 0x1f6f78]] },
 
+  // The Minotaur: guards the middle of the Labyrinth and never spawns on its own (same flag as the Warden).
+  minotaur: { name: 'Minotaur', cityOnly: true, w: 1.1, h: 2.9, hp: 220, dmg: 10, speed: 3.8, jump: true, parts: [
+    [0.4, 1.2, 0.4, -0.28, 0.6, 0, 0x4a2c18], [0.4, 1.2, 0.4, 0.28, 0.6, 0, 0x4a2c18],
+    [1.2, 1.2, 0.7, 0, 1.8, 0, 0x6b4428], [0.5, 0.35, 0.72, 0, 1.2, 0, 0xb33a3a],
+    [0.35, 1.3, 0.35, -0.8, 1.7, 0, 0x6b4428], [0.35, 1.3, 0.35, 0.8, 1.7, 0, 0x6b4428],
+    [0.75, 0.7, 0.7, 0, 2.55, 0.05, 0x4a2c18], [0.4, 0.3, 0.3, 0, 2.45, 0.45, 0xd0a080],
+    [0.12, 0.12, 0.05, -0.2, 2.65, 0.4, 0xffe060], [0.12, 0.12, 0.05, 0.2, 2.65, 0.4, 0xffe060],
+    [0.55, 0.13, 0.13, -0.5, 2.95, 0, 0xf0e8d0], [0.55, 0.13, 0.13, 0.5, 2.95, 0, 0xf0e8d0],
+    [0.13, 0.4, 0.13, -0.75, 3.15, 0, 0xf0e8d0], [0.13, 0.4, 0.13, 0.75, 3.15, 0, 0xf0e8d0]] },
+
   // Nether monsters: they only spawn in the Nether. Fireballs (blaze, ghast) come from `ranged`;
   // `keep` is how close they come before hovering and shooting.
   blaze:     { name: 'Blaze',     nether: true, w: 0.7, h: 1.9, hp: 20, dmg: 3, speed: 3.5, fly: true, collide: true,

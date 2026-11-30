@@ -4,9 +4,11 @@ import { BLOCKS, ITEM_BASE } from './blocks.js';
 import { I, itemName } from './items.js';
 import { MOB_IDS, MOBS } from './mobs.js';
 import { POWERS } from './powers.js';
+import { PLACE_IDS, placeTitle } from './places.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
+const cap = s => s[0].toUpperCase() + s.slice(1);
 const slug = name => name.toLowerCase().replace(/[()]/g, '').trim().replace(/\s+/g, '_');
 BLOCKS.forEach((b, id) => { if (id > 0 && !b.plant) ID_OF[slug(b.name)] = id; });    // crop stages are not items: give seeds instead
 for (const id of Object.values(I)) ID_OF[slug(itemName(id))] = id;
@@ -25,6 +27,7 @@ export const HELP = [
   '/heal   /clear   /seed',
   '/hunger <0-20>   (set your hunger bar; 20 is full)',
   '/locate [city|fortress|portal|stronghold]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal or Stronghold)',
+  '/locate <place>   (a super-rare mythical place: ' + PLACE_IDS.join(', ') + ')',
   '/dimension overworld|nether|end   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
@@ -123,6 +126,13 @@ export function runCommand(text, ctx) {
       if (what.match(/^(ruined_?)?portal$/)) {
         const r = ctx.locateRuinedPortal();
         return r ? [`The nearest Ruined Portal is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Ruined Portal found nearby.'];
+      }
+      const bare = s => s.replace(/[_-]/g, '').replace(/^(mount|the)/, '');
+      const place = PLACE_IDS.find(id => bare(id) === bare(what) || (what === 'pyramid' && id === 'pyramid_of_ra'));
+      if (place) {
+        const r = ctx.locatePlace(place);
+        return r ? [`${cap(placeTitle(place))} is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`]
+          : [`No ${placeTitle(place)} found nearby. They are super rare, and need Generate Structures (not Superflat).`];
       }
       if (what === 'stronghold') {
         const r = ctx.locateStronghold();
