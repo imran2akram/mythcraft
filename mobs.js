@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt } from './world.js';
 import { B } from './blocks.js';
+import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.js';
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
 function humanoid(skin, shirt, pants, arm = skin) {
@@ -110,6 +111,16 @@ export const MOBS = {
     [0.7, 0.7, 0.7, 0, 2.7, 0, 0x1e1e1e], [0.5, 0.5, 0.5, -0.8, 2.55, 0, 0x1e1e1e],
     [0.5, 0.5, 0.5, 0.8, 2.55, 0, 0x1e1e1e], [0.12, 0.1, 0.05, -0.15, 2.8, 0.36, 0x9fe6ff],
     [0.12, 0.1, 0.05, 0.15, 2.8, 0.36, 0x9fe6ff], [0.6, 0.15, 0.4, 0, 1.0, 0, 0x2b2b2b]] },
+  // Boss lairs: the Kraken lives in a deep ocean lair, the Hydra at a Hydra Altar. Their extra parts
+  // (tentacles, heads) are added in makeMob and move in updateMobs.
+  kraken_boss: { name: 'Kraken', boss: true, kraken: true, w: 4, h: 3.2, hp: 350, dmg: 9, speed: 3, water: true, parts: [
+    [3, 2.2, 3, 0, 1.8, 0, 0x5a2a8a], [2.2, 0.9, 2.2, 0, 3.1, 0, 0x6f36a3],
+    [0.5, 0.5, 0.15, -0.8, 2.2, 1.52, 0xffe040], [0.5, 0.5, 0.15, 0.8, 2.2, 1.52, 0xffe040],
+    [0.2, 0.4, 0.16, -0.8, 2.2, 1.55, 0x111111], [0.2, 0.4, 0.16, 0.8, 2.2, 1.55, 0x111111]] },
+  hydra_boss: { name: 'Hydra', boss: true, hydraBoss: true, w: 3.6, h: 3.4, hp: 300, dmg: 8, speed: 2.4, jump: true, parts: [
+    [3.2, 1.6, 2.4, 0, 1.3, 0, 0x2e6b2e], [0.7, 0.9, 0.7, -1.2, 0.45, 0.8, 0x24552a], [0.7, 0.9, 0.7, 1.2, 0.45, 0.8, 0x24552a],
+    [0.7, 0.9, 0.7, -1.2, 0.45, -0.8, 0x24552a], [0.7, 0.9, 0.7, 1.2, 0.45, -0.8, 0x24552a],
+    [0.7, 0.5, 2.4, 0, 1.0, -2.2, 0x2e6b2e], [2.6, 0.2, 1.8, 0, 2.15, -0.1, 0x3f8f3f]] },
 };
 const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
@@ -224,6 +235,8 @@ function makeMob(scene, key, pos, opts = {}) {
     knockT: 0, kx: 0, kz: 0,              // knockback after being hit
     playerHit: 0,                         // seconds since the player (or their powers) last hit it
   };
+  if (def.kraken) addTentacles(m);
+  if (def.hydraBoss) { m.heads = newHydraHeads(); m.baseMats = group.userData.mats; rebuildHeads(m); }
   mobs.push(m);
   return m;
 }
@@ -314,7 +327,9 @@ export function spawnMob(scene, key, pos, opts = {}) {
 // The first boss that is alive, for the health bar. null if none.
 export function bossStatus() {
   const b = mobs.find(m => m.boss && m.hp > 0);
-  return b ? { name: b.def.name, hp: Math.max(0, b.hp), max: b.maxHp } : null;
+  if (!b) return null;
+  const heads = b.heads ? { hp: b.heads.heads.slice(), max: HYDRA.headHp, regrow: b.heads.regrowT > 0 } : null;
+  return { name: b.def.name, hp: Math.max(0, b.hp), max: b.maxHp, heads };
 }
 
 // How many trial monsters are still alive.
@@ -541,6 +556,8 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       shoot(scene, m, player, def.ranged);
     }
 
+    if (def.kraken || def.hydraBoss) bossActs(m, dt, hd, dy, dist, chase, callbacks, opts);
+
     // Creeper fuse
     if (def.creeper) {
       if (chase && hd < 2.5) m.fuse += dt; else m.fuse = Math.max(0, m.fuse - dt);
@@ -551,7 +568,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
         callbacks.onBoom(bx, by, bz, dist);
         continue;
       }
-    } else if (chase && m.atkCd <= 0 && hd < def.w / 2 + 0.5 && Math.abs(dy) < def.h + 1) {
+    } else if (!def.kraken && !def.hydraBoss && chase && m.atkCd <= 0 && hd < def.w / 2 + 0.5 && Math.abs(dy) < def.h + 1) {
       m.atkCd = 1;
       callbacks.onHurt(def.dmg * (opts.dmgMul || 1), m.pos);
     }
@@ -562,6 +579,93 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const flash = m.hurt > 0 ? 0xff3333 : 0x000000;
     for (const mat of m.group.userData.mats) mat.emissive.setHex(m.ally ? 0x003a44 : flash);
   }
+}
+
+// ---------- the Kraken and Hydra bosses ----------
+const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+
+// Eight tentacles in a ring under the Kraken's body. Each is a pivot group so it can wave and slam.
+function addTentacles(m) {
+  m.tentacles = [];
+  for (let k = 0; k < 8; k++) {
+    const pivot = new THREE.Group();
+    pivot.position.y = 0.9;
+    pivot.rotation.y = k * Math.PI / 4;
+    const arm = box(0.55, 0.55, 3.2, 0x4b1f63);
+    arm.position.z = 2.3;
+    const tip = box(0.35, 0.35, 1.2, 0x7a3a9a);
+    tip.position.z = 4.3;
+    pivot.add(arm, tip);
+    m.group.add(pivot);
+    m.group.userData.mats.push(arm.material, tip.material);
+    m.tentacles.push(pivot);
+  }
+}
+
+// Wave the tentacles; during a slam they lift, then crash down.
+function animateTentacles(m, t) {
+  const slam = m.slamT > 0 ? (m.slamT > 0.3 ? -0.9 : 0.6) : 0;
+  m.tentacles.forEach((p, k) => { p.rotation.x = slam || Math.sin(t * 2 + k * 0.8) * 0.3 - 0.1; });
+}
+
+// Build one neck and head per hydra head, spread across the front. The front head (the one that takes the
+// hits) is a lighter green.
+function rebuildHeads(m) {
+  if (m.headGroup) m.group.remove(m.headGroup);
+  const g = new THREE.Group();
+  const n = m.heads.heads.length;
+  const mats = [];
+  m.headPivots = [];
+  for (let i = 0; i < n; i++) {
+    const pivot = new THREE.Group();
+    pivot.position.set(n === 1 ? 0 : (i / (n - 1) - 0.5) * 3, 2.0, 0.7);
+    const color = i === 0 ? 0x7fd45a : 0x3f8f3f;
+    const neck = box(0.45, 1.2, 0.45, 0x2e6b2e);
+    neck.position.y = 0.6;
+    const head = box(0.9, 0.65, 1.1, color);
+    head.position.set(0, 1.3, 0.35);
+    const eye = box(0.5, 0.12, 0.05, 0xff3030);
+    eye.position.set(0, 1.4, 0.92);
+    pivot.add(neck, head, eye);
+    g.add(pivot);
+    mats.push(neck.material, head.material, eye.material);
+    m.headPivots.push(pivot);
+  }
+  m.headGroup = g;
+  m.group.add(g);
+  m.group.userData.mats = m.baseMats.concat(mats);
+  m.headsDirty = false;
+}
+
+function animateHeads(m, t) {
+  m.headPivots.forEach((p, i) => { p.rotation.x = Math.sin(t * 3 + i * 1.7) * 0.2; });
+}
+
+// What the bosses do each frame (besides moving). callbacks: onHurt, onPull(x, z, speed, dt), onInk(), onNote(title, text).
+function bossActs(m, dt, hd, dy, dist, chase, callbacks, opts) {
+  const mul = opts.dmgMul || 1;
+  const t = performance.now() / 1000;
+  if (m.def.kraken) {
+    m.slamT = Math.max(0, (m.slamT || 0) - dt);
+    m.inkCd = (m.inkCd === undefined ? 8 : m.inkCd) - dt;
+    if (chase && m.atkCd <= 0 && hd < m.half + 3.2 && Math.abs(dy) < m.def.h + 2) {       // tentacle slam
+      m.atkCd = 2.2;
+      m.slamT = 0.6;
+      callbacks.onHurt(m.def.dmg * mul, m.pos);
+    }
+    if (chase && dist < 18 && hd > m.half && callbacks.onPull) callbacks.onPull(m.pos.x, m.pos.z, 2.5, dt);   // a gentle pull
+    if (chase && m.inkCd <= 0 && dist < 24 && callbacks.onInk) { m.inkCd = 12; callbacks.onInk(); }
+    animateTentacles(m, t);
+    return;
+  }
+  const grown = hydraTick(m.heads, dt);
+  if (grown && callbacks.onNote) callbacks.onNote('🐍 Heads grew back!', `The hydra has ${m.heads.heads.length} heads. Hit it again quickly after a head falls!`);
+  if (grown || m.headsDirty) rebuildHeads(m);
+  if (chase && m.atkCd <= 0 && hd < m.half + 1.5 && Math.abs(dy) < m.def.h + 1) {         // every head bites
+    m.atkCd = 1.2;
+    callbacks.onHurt(hydraBite(m.heads.heads.length) * mul, m.pos);
+  }
+  animateHeads(m, t);
 }
 
 // Each live End Crystal heals every Ender Dragon a little, so break the crystals first.
@@ -641,6 +745,7 @@ export function raycastMobs(o, d, maxD) {
 // Damage a monster and knock it back, away from `from`. Big monsters are pushed less.
 export function hitMob(mob, dmg, from) {
   mob.hp -= dmg;
+  if (mob.heads && hydraHit(mob.heads, dmg)) mob.headsDirty = true;      // a head may fall off
   mob.hurt = 0.25;
   mob.playerHit = 5;
   if (mob.def.neutral) mob.angry = 30;           // a piglin you hit fights back

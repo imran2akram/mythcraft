@@ -3,6 +3,7 @@ import { BLOCKS, blockIcon } from './blocks.js';
 
 export const I = {
   STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
+  KRAKEN_TOOTH: 133, HYDRA_SCALE: 134,
   FLINT: 126, FLINT_STEEL: 127, QUARTZ: 128,
   ENDER_PEARL: 129, BLAZE_ROD: 130, BLAZE_POWDER: 131, EYE_OF_ENDER: 132,
   WOOD_PICKAXE: 110, STONE_PICKAXE: 111, IRON_PICKAXE: 112, DIAMOND_PICKAXE: 113,
@@ -36,6 +37,8 @@ const ITEMS = {
   [I.ENDER_PEARL]: { name: 'Ender Pearl', shape: 'pearl', color: '#1f8f78' },
   [I.BLAZE_ROD]:  { name: 'Blaze Rod',   shape: 'rod' },
   [I.BLAZE_POWDER]: { name: 'Blaze Powder', shape: 'blob', color: '#f5b52a' },
+  [I.KRAKEN_TOOTH]: { name: 'Kraken Tooth', shape: 'gem', color: '#e8e2c8' },
+  [I.HYDRA_SCALE]: { name: 'Hydra Scale', shape: 'gem', color: '#4fbf4f' },
   [I.EYE_OF_ENDER]: { name: 'Eye of Ender', shape: 'pearl', color: '#2fc99a', eye: true },
 };
 for (const [id, t] of Object.entries(TOOLS)) {

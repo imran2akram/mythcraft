@@ -17,6 +17,7 @@ import {
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
   buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
   findStronghold, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM,
+  BIOME, findKrakenLair, findHydraLair, krakenLairWithin,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
@@ -190,7 +191,7 @@ function levelInfo(xp) {
 // Experience for defeating each monster.
 const XP_FOR = {
   zombie: 5, skeleton: 5, spider: 5, creeper: 5, slime: 3, enderman: 8, dragon: 30, griffin: 25, phoenix: 25,
-  hydra: 40, kraken: 30, basilisk: 20, wendigo: 30, robot_hunter: 50, ender_dragon: 500, wither: 300,
+  hydra: 40, kraken: 30, basilisk: 20, wendigo: 30, robot_hunter: 50, ender_dragon: 500, wither: 300, kraken_boss: 300, hydra_boss: 300,
   blaze: 10, piglin: 6, magma_cube: 6, ghast: 15, end_crystal: 5,
 };
 function addXp(n) {
@@ -271,7 +272,7 @@ const NEEDS_PICKAXE = {
   [B.DIAMOND]: 3,
   [B.DEEPSLATE]: 1, [B.COBBLED_DEEPSLATE]: 1, [B.DEEPSLATE_BRICKS]: 1, [B.DEEPSLATE_TILES]: 1,
   [B.NETHERRACK]: 1, [B.NETHER_BRICKS]: 1, [B.NETHER_QUARTZ_ORE]: 1,
-  [B.STONE_BRICKS]: 1, [B.END_STONE]: 1,
+  [B.STONE_BRICKS]: 1, [B.END_STONE]: 1, [B.PRISMARINE]: 1, [B.MOSSY_BRICKS]: 1,
   [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
 };
 const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
@@ -301,7 +302,7 @@ function dropOf(id) {
     case B.GRASS: return B.DIRT;
     case B.STONE: return B.COBBLE;
     case B.DEEPSLATE: return B.COBBLED_DEEPSLATE;
-    case B.ANCIENT_CHEST: case B.RUINED_CHEST: return B.CHEST;
+    case B.ANCIENT_CHEST: case B.RUINED_CHEST: case B.LAIR_CHEST: return B.CHEST;
     case B.GRAVEL: return Math.random() < 1 / 3 ? I.FLINT : B.GRAVEL;     // flint about 1 time in 3
     case B.NETHER_QUARTZ_ORE: return I.QUARTZ;
     case B.COAL: return I.COAL;
@@ -713,6 +714,8 @@ function useBlock() {
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
     if (id === B.ANCIENT_CHEST) { openAncientChest(hit.x, hit.y, hit.z); return; }
     if (id === B.RUINED_CHEST) { openRuinedChest(hit.x, hit.y, hit.z); return; }
+    if (id === B.LAIR_CHEST) { openLairChest(hit.x, hit.y, hit.z); return; }
+    if (id === B.HYDRA_ALTAR) { useHydraAltar(hit.x, hit.y, hit.z); return; }
     if (id === B.OBSIDIAN && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z); return; }
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
@@ -895,6 +898,15 @@ function openRuinedChest(x, y, z) {
   }
 }
 
+// Lair chests: the Kraken's Lair (in the ocean) and the Hydra Lair (on land) each hold treasure.
+function openLairChest(x, y, z) {
+  const r = n => chestRoll(x, y, z, n);
+  const sea = biomeAt(x, z) === BIOME.OCEAN;
+  const loot = [[I.DIAMOND, 3 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 4 + Math.floor(r(2) * 6)], [pickaxeOrSword(r(3)), 1],
+    [sea ? B.PRISMARINE : B.MOSSY_BRICKS, 8]];
+  takeLoot(x, y, z, loot, sea ? "🧰 Kraken's Lair chest!" : '🧰 Hydra Lair chest!');
+}
+
 // ---------- the Nether ----------
 let portalT = 0, portalLocked = false;       // seconds standing in a portal; locked after arriving until you step out
 const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End' };
@@ -991,6 +1003,10 @@ function travel(dim) {
 
 // ---------- the End ----------
 let endDefeated = false;       // has this world's Ender Dragon been beaten? (Saved with the world; per player in multiplayer.)
+let krakenDefeated = false, hydraDefeated = false;   // boss lairs beaten in this world (saved with it)
+let krakenSpawned = false;     // the Kraken has already come out of its lair this session
+const lairFights = new Set();  // lair bosses alive right now (a cheat-summoned boss does not count as beating a lair)
+let inkT = 0;                  // seconds of Kraken ink left on the screen
 let endVictory = false;        // the dragon just died: the exit portal is built after this frame's mob update
 
 // You arrive on the obsidian platform at the edge of the island. Home is the Overworld spawn.
@@ -1131,6 +1147,46 @@ function summonBoss(key) {
     ? ['🐲 The Ender Dragon awakens!', 'It has 400 health and hits hard. Good luck!']
     : ['💀 The Wither rises!', 'It breaks blocks as it flies. Hit it fast!'];
   toast(intro[0], intro[1]);
+}
+
+// The Kraken's Lair wakes the Kraken when you come within 16 blocks, once each session, until it is beaten.
+let lairCheckT = 0;
+function updateBossLairs(dt) {
+  lairCheckT -= dt;
+  if (lairCheckT > 0) return;
+  lairCheckT = 1;
+  if (krakenDefeated || krakenSpawned || dimension() !== 'overworld' || settings.difficulty === 'Peaceful' || bossStatus()) return;
+  const p = player.body.pos;
+  const lair = krakenLairWithin(p.x, p.z, 16);
+  if (!lair) return;
+  krakenSpawned = true;
+  lairFights.add('kraken_boss');
+  spawnMob(scene, 'kraken_boss', { x: lair.x + 0.5, y: lair.y + 2, z: lair.z + 0.5 });
+  toast("🐙 The Kraken's Lair!", 'The Kraken has 350 health. Watch for its tentacles and ink!');
+}
+
+// Right click the Hydra Altar to wake the hydra, once, until it is beaten.
+function useHydraAltar(x, y, z) {
+  if (hydraDefeated) { toast('🐍 The altar is quiet', 'You already beat the hydra of this lair.'); return; }
+  if (bossStatus()) { toast('🐲 A boss is already here', 'Defeat it first!'); return; }
+  lairFights.add('hydra_boss');
+  spawnMob(scene, 'hydra_boss', { x: x + 0.5, y: y + 1, z: z - 1.5 });
+  toast('🐍 The Hydra awakens!', 'Cut off its heads. If you stop hitting for 5 seconds, two grow back!');
+}
+
+// Boss loot goes straight into your inventory. A lair boss that dies stays beaten for this world.
+const BOSS_LOOT = {
+  kraken_boss: [[I.DIAMOND, 6], [I.KRAKEN_TOOTH, 1]],
+  hydra_boss: [[I.DIAMOND, 5], [I.IRON_INGOT, 6], [I.HYDRA_SCALE, 1]],
+};
+const BOSS_COUNTS_AS = { kraken_boss: 'kraken', hydra_boss: 'hydra' };       // also counts for the normal monster's challenge
+function bossDefeated(key) {
+  fire('kill', BOSS_COUNTS_AS[key]);
+  for (const [id, n] of BOSS_LOOT[key]) for (let i = 0; i < n; i++) addItem(id);
+  if (lairFights.delete(key)) { if (key === 'kraken_boss') krakenDefeated = true; else hydraDefeated = true; saveWorld(); }
+  inkT = 0;
+  toast(key === 'kraken_boss' ? '🏆 The Kraken is defeated!' : '🏆 The Hydra is defeated!',
+    'Loot: ' + BOSS_LOOT[key].map(([id, n]) => `${n} ${itemName(id)}`).join(', ') + '.');
 }
 
 // Wireless network: a transmitter next to a lit lever powers every receiver lamp in the world.
@@ -1283,9 +1339,10 @@ function update(dt) {
       p.knockT -= dt;
       body.vel.x = p.kx; body.vel.z = p.kz;
     } else {
-      body.vel.x = wx * WALK * walkMul * waterMul;
-      body.vel.z = wz * WALK * walkMul * waterMul;
+      body.vel.x = wx * WALK * walkMul * waterMul + (p.pullX || 0);
+      body.vel.z = wz * WALK * walkMul * waterMul + (p.pullZ || 0);
     }
+    p.pullX = p.pullZ = 0;
     if (water) {
       body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
       if (keys.Space) body.vel.y = 3;
@@ -1414,6 +1471,8 @@ function update(dt) {
     hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   updateTrial(dt);
   updateWarden(dt);
+  updateBossLairs(dt);
+  inkT = Math.max(0, inkT - dt);
   updateFire(dt, lava);
   updatePortal(dt);
   const peaceful = settings.difficulty === 'Peaceful';
@@ -1436,6 +1495,12 @@ function update(dt) {
     },
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
     onCrystal: crystalBoom,
+    onPull: (x, z, speed, dt) => {           // the Kraken drags you towards it a little
+      const q = player.body.pos, dx = x - q.x, dz = z - q.z, l = Math.hypot(dx, dz) || 1;
+      player.pullX = dx / l * speed; player.pullZ = dz / l * speed;
+    },
+    onInk: () => { inkT = 3; toast('🦑 Ink!', 'The Kraken squirts ink. You cannot see for 3 seconds!'); },
+    onNote: toast,
     onIgnite: () => { if (gamemode !== 'creative' && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
     aiBreak: (x, y, z) => {
@@ -1477,6 +1542,23 @@ function placeName() {
   return BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
 }
 
+// One small bar per hydra head under the boss bar.
+let bossHeadsKey = '';
+function renderBossHeads(heads) {
+  const box = $('bossHeads');
+  const key = heads ? heads.hp.map(h => Math.ceil(h)).join(',') : '';
+  if (key === bossHeadsKey) return;
+  bossHeadsKey = key;
+  box.replaceChildren();
+  if (!heads) return;
+  for (const hp of heads.hp) {
+    const seg = document.createElement('i'), fill = document.createElement('b');
+    fill.style.width = `${Math.max(0, 100 * hp / heads.max)}%`;
+    seg.appendChild(fill);
+    box.appendChild(seg);
+  }
+}
+
 function updateHud() {
   $('hudName').textContent = char.name;
   $('hudWorld').textContent = placeName()
@@ -1493,8 +1575,9 @@ function updateHud() {
   const boss = bossStatus();
   $('bossbar').hidden = !boss;
   if (boss) {
-    $('bossName').textContent = boss.name;
+    $('bossName').textContent = boss.name + (boss.heads ? ` - ${boss.heads.hp.length} head${boss.heads.hp.length === 1 ? '' : 's'}${boss.heads.regrow ? ' (growing back...)' : ''}` : '');
     $('bossFill').style.width = `${(100 * boss.hp / boss.max).toFixed(1)}%`;
+    renderBossHeads(boss.heads);
   }
   const info = [];
   const bp = player.body.pos;
@@ -1515,6 +1598,7 @@ function updateHud() {
   renderPlayerList();
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
+  $('ink').style.opacity = String(Math.min(1, inkT) * 0.95);
   renderHotbar();
   if (screen) renderScreen();
   $('touch').hidden = !(TOUCH && touchPlaying && !screen && !chatOpen && !player.dead);
@@ -1759,7 +1843,8 @@ const commandCtx = {
   summon: key => {
     const d = forwardFlat(), p = player.body.pos;
     const x = Math.floor(p.x + d.x * 6), z = Math.floor(p.z + d.z * 6);
-    const y = MOBS[key].fly ? p.y + 5 : spawnY(x, z, p.y + 3);
+    const seaSpot = MOBS[key].water && getBlock(x, SEA - 1, z) === B.WATER;          // water monsters go in the sea
+    const y = seaSpot ? SEA - 2 : MOBS[key].fly ? p.y + 5 : spawnY(x, z, p.y + 3);
     spawnMob(scene, key, { x: x + 0.5, y, z: z + 0.5 });
   },
   killSelf: () => { player.health = 0; die(); },
@@ -1775,6 +1860,8 @@ const commandCtx = {
     }
     return best;
   },
+  locateKraken: () => { const p = player.body.pos; return findKrakenLair(p.x, p.z); },
+  locateHydra: () => { const p = player.body.pos; return findHydraLair(p.x, p.z); },
   locateCity: () => {
     const p = player.body.pos;
     const c = findAncientCity(p.x, p.z);
@@ -1877,6 +1964,9 @@ function startWorld(meta, save) {
   $('clickHint').style.display = 'flex';
 
   endDefeated = !!(save && save.endDefeated);
+  krakenDefeated = !!(save && save.krakenDefeated);
+  hydraDefeated = !!(save && save.hydraDefeated);
+  krakenSpawned = false; lairFights.clear(); inkT = 0;
   endVictory = false;
   generateWorld(meta.seed, { type: meta.type, structures: meta.structures });
   // old saves only have `blocks`, which are Overworld changes; other dimensions are saved separately
@@ -1961,7 +2051,7 @@ function saveWorld() {
     inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
-    endDefeated,
+    endDefeated, krakenDefeated, hydraDefeated,
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
 }
@@ -2470,6 +2560,7 @@ const MOB_DROPS = { enderman: I.ENDER_PEARL, blaze: I.BLAZE_ROD };
 setKillListener(key => {
   fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5);
   if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
+  if (BOSS_LOOT[key]) bossDefeated(key);
   if (key === 'ender_dragon' && dimension() === 'end') endVictory = true;
 });
 setupMenu();

@@ -22,7 +22,7 @@ export const HELP = [
   '/summon <monster>   e.g. /summon ender_dragon',
   '/kill   or   /kill @e (all monsters)',
   '/heal   /clear   /seed',
-  '/locate [city|fortress|portal|stronghold]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal or Stronghold)',
+  '/locate [city|fortress|portal|stronghold|kraken|hydra]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal, Stronghold, Kraken\'s Lair or Hydra Lair)',
   '/dimension overworld|nether|end   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
@@ -113,6 +113,14 @@ export function runCommand(text, ctx) {
       if (what === 'stronghold') {
         const r = ctx.locateStronghold();
         return r ? [`The nearest Stronghold is at ${r.x}, ${r.y}, ${r.z} in the Overworld (the stairs come out at ${r.entrance.x}, ${r.entrance.y}, ${r.entrance.z}).${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Stronghold found nearby.'];
+      }
+      if (what.match(/^(kraken|kraken_?lair)$/)) {
+        const r = ctx.locateKraken();
+        return r ? [`The nearest Kraken's Lair is at ${r.x}, ${r.y}, ${r.z} on the sea floor. Use /tp to go there.`] : ["No Kraken's Lair found nearby."];
+      }
+      if (what.match(/^(hydra|hydra_?lair)$/)) {
+        const r = ctx.locateHydra();
+        return r ? [`The nearest Hydra Lair is at ${r.x}, ${r.y}, ${r.z} in a forest or jungle. Use /tp to go there.`] : ['No Hydra Lair found nearby.'];
       }
       const p = ctx.locateTrial();
       return p ? [`The nearest Trial Spawner is at ${p.join(', ')}`] : ['No Trial Spawner in this world. Craft one!'];
