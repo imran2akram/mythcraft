@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BLOCKS, B, isSolidId, isOpaqueId, tileUV, ATLAS_GRID, BLASTPROOF } from './blocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
+import { createStructures } from './structures.js';
 import {
   resetFeatures, volcanoShape, findVolcano, placeCavePockets, placeSkyKingdoms, findSkyKingdom,
 } from './worldfeatures.js';
@@ -544,6 +545,7 @@ function fillOverworld(c, x0, z0, put) {
         else if (r < 0.025 && y < 40) id = B.IRON;
         else if (r < 0.045) id = B.COAL;
         else if (r < 0.0525 && y < 34) id = B.COPPER_ORE;
+        else if (info.biome === BIOME.MOUNTAINS && y > 6 && r > 0.9998) id = B.EMERALD_ORE;   // rare single emerald ores in the mountains
         else if (r > 0.995 && y < 16) id = B.GOLD_ORE;          // gold: deeper than most iron
       }
       if (info.biome === BIOME.BADLANDS && y >= 10 && (id === B.STONE || id === info.top || id === info.sub)) id = stripeAt(y);
@@ -581,6 +583,7 @@ function fillOverworld(c, x0, z0, put) {
           for (let dy = 1; dy <= 4; dy++) put(t.x + dx, t.h + dy, t.z + dz, 0);
         }
         put(t.x, t.h + 1, t.z, B.TRIAL_SPAWNER);
+        put(t.x + 2, t.h + 1, t.z + 2, B.VAULT);          // a Vault: opens with a Trial Key (see structfx.js)
       }
     }
   }
@@ -590,8 +593,25 @@ function fillOverworld(c, x0, z0, put) {
   if (STRUCTURES) placeStrongholds(x0, z0, put);
   if (STRUCTURES) placeWizardTowers(x0, z0, put);
   if (STRUCTURES) placeBossLairs(x0, z0, put);
+  structs.writeChunk(x0, z0, CHUNK, put);     // villages, outposts, monuments, temples, mansions, mineshafts (structures.js)
   places.writeChunk(x0, z0, CHUNK, put);       // mythical places (they check for themselves whether they are on)
 }
+
+// ---------- Minecraft-style structures (overworld) ----------
+// Villages, pillager outposts, ocean monuments, shipwrecks, buried treasure, temples, mansions and mineshafts: see structures.js.
+const structs = createStructures({ seed: () => SEED, col: columnInfo, enabled: () => STRUCTURES && TYPE !== 'flat', hash: hash2 });
+
+// The nearest structure of this kind (built, so its `info` is filled in), with a spot to stand. null if none.
+export function findStructure(kind, x, z) {
+  const p = structs.findBuilt(kind, x, z);
+  if (!p) return null;
+  const [sx, sy, sz] = structs.spotOf(p);
+  return { kind, x: sx, y: sy, z: sz, cx: p.x, cz: p.z, site: p };
+}
+// Structures whose footprint reaches within `pad` of x, z (built).
+export const structuresNear = (x, z, pad = 0, kinds) => structs.near(x, z, pad, kinds).map(p => structs.ensureBuilt(p));
+// The structure whose middle is close to x, z (for arrival messages), or null.
+export const structureAround = (x, z) => structs.around(x, z);
 
 // ---------- mythical places (overworld) ----------
 // Super rare: see places.js. Not in Superflat, and not when Generate Structures is off.
@@ -1487,6 +1507,7 @@ export function generateWorld(seed = 1, opts = {}) {
   fortCache.clear();
   strongCache.clear();
   places.clear();
+  structs.clear();
   lairCache.clear();
   pillarCache = null;
   SEED = seed;

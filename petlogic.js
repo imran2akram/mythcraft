@@ -29,6 +29,9 @@ export const KINDS = {
     tame: 'item', tameItems: { ...meat(0.5) }, hp: 60, wild: { biomes: [4], weight: 0.1, cap: 1 } },
   triceratops: { name: 'Triceratops', w: 1.5, h: 1.7, group: 'ride', ride: 'ground', speed: 5.5, jump: 9, seat: 1.8, saddle: true,
     tame: 'item', tameItems: { [P.APPLE]: 0.5 }, hp: 50, wild: { biomes: [4], weight: 0.25, cap: 2 } },
+  // The Llama comes with the Wandering Trader (structfx.js): it never spawns wild. Tame it with an apple, saddle it and ride.
+  llama: { name: 'Llama', w: 0.9, h: 1.9, group: 'ride', ride: 'ground', speed: 6.5, jump: 8.5, seat: 1.6, saddle: true,
+    tame: 'mount', tameItems: { [P.APPLE]: 0.5, [P.GOLDEN_APPLE]: 1 }, hp: 20 },
   wolf: { name: 'Wolf', w: 0.7, h: 0.9, group: 'pet', speed: 5.5, jump: 8, follows: true, attacks: true, dmg: 4,
     tame: 'item', tameItems: { [P.BONE]: 0.4 }, hp: 20, wild: { biomes: [1, 3], weight: 0.4, cap: 4 } },
   cat: { name: 'Cat', w: 0.5, h: 0.7, group: 'pet', speed: 5, jump: 8, follows: true, scaresCreepers: true,

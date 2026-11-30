@@ -531,6 +531,8 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/difficulty <level>` | peaceful, easy, normal or hard |
 | `/locate`, `/locate city` | Where the nearest Trial Spawner or Ancient City is |
 | `/locate <place>` | The nearest mythical place (see Mythical places) |
+| `/locate village`, `outpost`, `monument`, `shipwreck`, `desert_temple`, `jungle_temple`, `mansion`, `mineshaft`, `buried_treasure` | The nearest Minecraft-style structure (see Minecraft structures) |
+| `/raid`, `/trader` | Get a Bad Omen (a raid starts in a village), or call a Wandering Trader |
 | `/locate fortress`, `/locate portal`, `/locate stronghold` | The nearest Nether Fortress (in the Nether), Ruined Portal or Stronghold (in the Overworld) |
 | `/locate wizard_tower` | The nearest Wizard Tower (Overworld) |
 | `/dimension overworld`, `nether` or `end` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
@@ -727,6 +729,77 @@ New blocks for building: Gold Block, Marble, Cloud (solid, you can walk on it), 
 Pink Flowers, Yellow Flowers, Sandstone, Hieroglyphs, Jade, Blue Glazed Brick, Clay Brick and the Mythic Chest.
 The code is in `places.js`.
 
+## Minecraft structures 🏘️
+
+Ten classic Minecraft-style structures, all made from the world seed (the same seed always gives the same ones, and
+none are made in Superflat or when Generate Structures is off). Each one is walkable and never a trap. With cheats on,
+`/locate <name>` finds the nearest one and `/tp` takes you there. Arriving shows a toast with a hint.
+
+| `/locate` name | What it is |
+| --- | --- |
+| `village` | 5 to 10 small houses along crossing gravel/dirt paths, a well and a bell in the middle, farm plots (wheat, carrots, potatoes, pumpkins), lamp posts and an Iron Golem or two. Plains, savanna (orange terracotta), desert (sandstone) and snow (dark wood) variants follow the biome. One villager lives in each house |
+| `outpost` | A dark wooden Pillager Outpost tower with an outside stair up to a deck, an Outpost Chest and pillagers. The leader is the **Pillager Captain** with a red banner on his head |
+| `monument` | A big flooded prismarine Ocean Monument with sea lanterns, gates, an air-filled treasure room with Gold Blocks and a Monument Chest, 8 **Guardians** and one **Elder Guardian** |
+| `shipwreck` | A broken wooden ship on the sea floor or a beach, with 2 chests (one may hold a **Treasure Map**) |
+| `buried_treasure` | One buried chest two blocks under beach sand: dig where a Treasure Map shows the X |
+| `desert_temple` | A sandstone pyramid with a pillared hall and a stair down to a secret room with 4 chests and a pressure plate over TNT |
+| `jungle_temple` | A mossy cobblestone temple with a tripwire that shoots arrows, and a three-lever puzzle that opens a hidden chest |
+| `mansion` | A rare 3-floor dark wood house in forests, about 15 rooms on each floor joined by doors and stair wells, with chests, **Evokers** and **Vindicators** (Woodland Mansion) |
+| `mineshaft` | Underground tunnels with wooden supports, rails, cobwebs, chests and **Cave Spiders**, reached by a stair from the surface |
+
+**Villagers and trading.** Villagers wear a robe in the colour of their job (farmer, librarian, smith, fisher,
+cartographer). They wander near their house by day, go inside at night and run from monsters. Right-click one to trade:
+every villager has 3 to 5 trades that are always the same for that villager (farmer: 20 wheat for an Emerald, an Emerald for
+6 bread; smith: iron and coal for Emeralds, Emeralds for iron and diamond tools; librarian: joke book and spell books;
+fisher: fish for Emeralds, fishing rods; cartographer: a Map and a **Treasure Map**). Each trade can be used a few times
+a day and everything **restocks when a new day begins**. The villager's chest and the village bell (right-click rings it:
+villagers hurry home) are in the village.
+
+**Emeralds.** The Emerald item (the money of the trades) comes from trading, from Emerald Ore (rare single ores in
+mountains, needs an iron pickaxe) and from loot. 9 Emeralds make an Emerald Block (and back).
+
+**Golems.** Iron Golems live in villages and hit monsters hard. Build your own: 4 Iron Blocks in a T (9 iron ingots make
+a block) with a Carved Pumpkin on top (find a Pumpkin on a village farm, carve it in your inventory). A **Snow Golem** is
+2 Snow blocks with a Carved Pumpkin on top; it throws snowballs at monsters.
+
+**Raids.** Beat a Pillager Captain at an outpost to get **Bad Omen** (shown on the left). When you walk into a village with it,
+a raid starts: 3 waves of pillagers, vindicators and (wave 3) an evoker attack, with a red raid bar at the top. Beat all three to
+become the **Hero of the Village** (toast, and cheaper trades for one day). If you die or run away, the raiders leave.
+`/raid` (cheats) gives you a Bad Omen.
+
+**Guardians and Mining Fatigue.** Guardians shoot a beam from a distance (a few hearts, never the last one). The Elder
+Guardian's beam also gives **Mining Fatigue**: mining takes 3 times longer for 60 seconds (shown on the left).
+
+**Shipwrecks, Treasure Maps and buried treasure.** Hold a Treasure Map and the HUD says "Treasure X: 123 blocks north-east".
+Walk there; "The X is right here! Dig down!" shows near it. The buried chest holds diamonds, gold, iron, emeralds and a
+**Heart of the Sea**. (`/give treasure_map` gives one to the nearest buried treasure.)
+
+**Temples.** Desert temple: stepping on the pressure plate in the secret room sets off the TNT under the floor after 2 seconds:
+a short blast that can hurt (never takes the last heart and is gentler on Easy) but the floor and the chests stay.
+Jungle temple: stepping on the tripwire in the corridor makes the arrow dispensers shoot (2 damage each, never the last heart).
+The three levers on the back wall have a red block (switch it on) or a blue block (leave it off) above them: match them all
+and the wall in front of the hidden chest opens.
+
+**Trial Keys and Vaults.** Winning a Trial now also gives a **Trial Key**. Each Trial Chamber has a **Vault** next to its
+spawner: right-click it with a key for loot (diamonds, emeralds, iron, a golden apple, maybe an ender pearl). A vault opens
+once for each player (saved for each world) and can't be broken.
+
+**Wandering Trader and llamas.** In the daytime, now and then, a Wandering Trader appears near you with 2 llamas and stays
+for about 4 minutes. It sells 5 fun things for Emeralds (glowstone, bamboo, bouncy mushrooms, a saddle, a golden apple...;
+always the same for that trader). Llamas spit at monsters; tame one with an apple (or ride it until it is tame), saddle it
+and ride (it uses the horse riding of Rides and pets). `/trader` (cheats) calls one.
+
+Loot chests (Village, Shipwreck, Temple, Mansion, Mineshaft, Outpost, Buried Treasure and Monument chests) work like the
+Mythic Chests: right-click once for the loot, then they are ordinary Chests.
+
+New blocks: Emerald Ore, Emerald Block, Village Bell, Dark Planks, Dark Log, Prismarine Bricks, Sea Lantern, Mossy
+Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb
+and the 8 loot chests. New items: Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot (food).
+Recipes: Iron Block, Emerald Block (and back), Carved Pumpkin, Prismarine Bricks, Golden Carrot.
+The code: `structures.js` (where they are and what they are built of), `structblocks.js`, `structlogic.js` (trades, raid waves,
+loot, hints), `structmobdefs.js` and `structmobs.js` (the mobs), `structfx.js` (villages, raids, traps, the trader; the hooks
+`main.js` calls) and `structui.js` (the trade screen and raid bar).
+
 ## Rides and pets 🐴🐺🐉
 
 Animals live in their own list, so monsters never touch them. Pets never despawn, and tamed animals, pets,
@@ -795,6 +868,7 @@ its ids (`BLOCKS[id]`):
 | Redstone machines (`machineblocks.js`) | 108-133 | 1079-1080 |
 | World features (`worldblocks.js`, `FIRST_ID`) | 134-166 (Cloud and Rainbow are the Places blocks) | 1081-1083 |
 | Rides and pets (`petitems.js`) | | 1084-1093 (Apple is the Game modes one) |
+| Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 167-192 (Emerald Ore, Emerald Block, Bell, Dark Planks, Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1094-1099 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 
 A new feature takes the next free ids. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (186 tiles are used).
@@ -804,6 +878,10 @@ stored item id from 100 to 999 moves up by 900: the inventory, furnaces, chests 
 (`blockData`), and the challenge stats keyed by item (`item:104`). Ids this version does not know (for example from a
 newer save) are dropped instead of crashing. If you add something that stores item ids in a save, add it to `migrateSave`
 in `saves.js` and to `test/migrate.test.mjs`.
+
+**Structure saves:** a world save has `struct: { omen, hero, vaults, cleared, won }` (Bad Omen, the day Hero of the Village ends, opened vault
+positions as "x,y,z", outposts and monuments whose defenders were beaten, raids won). A Treasure Map is an inventory slot with `mid: "t<x>,<z>"`
+(where the X is). Villagers, golems and raiders are not saved: they come back when you walk near (villagers and their trades are the same every time).
 
 **Multiplayer topics** (the room `emit` names, see `mp.js`): `opts`, `block`, `hello`, `sync`, `hit`, `died`, `chat`,
 `gm` (game mode messages) and `emp` (a hunter's EMP). A `sync` message carries at most 50 block changes, so each one
@@ -832,6 +910,7 @@ stays under 4 KiB.
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
 - `places.js`: the 14 mythical places (where they are and what they are built of)
+- `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
 - `magic.js`: wands, spell books and the joke book
@@ -859,6 +938,8 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `nether.test.mjs`: dimensions, structures, portal frames and saves. `end.test.mjs`: the Stronghold (frames, a walkable
   route to the surface), filling 11 and 12 frames, the End island, pillars, platform, exit portal and the new recipes.
 - `survival.test.mjs`: recipes, smelting, crop growth and catching up, hunger, bed spots, fishing odds, animals and the furnace and crop saves.
+- `structures.test.mjs`: each Minecraft structure found for some seed, the same every time and walkable (a breadth-first walk reaches
+  every chest), villager trades (same every time, 3 to 5 offers, restock, Hero prices), raid waves, treasure map hints, loot, vaults and the `struct` save field.
 - `places.test.mjs`: the 14 mythical places. `magic.test.mjs`: magic recipes, the Wizard Tower (same every time, a walkable
   route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,
   cap of 7) and where the lairs go.

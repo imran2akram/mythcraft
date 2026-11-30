@@ -5,6 +5,7 @@ import { I, itemName } from './items.js';
 import { MOB_IDS, MOBS } from './mobs.js';
 import { POWERS } from './powers.js';
 import { PLACE_IDS, placeTitle } from './places.js';
+import { LOCATE_NAMES, STRUCT_NAMES } from './structures.js';
 import { BIOME_NAMES } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
 
@@ -33,6 +34,8 @@ export const HELP = [
   '/heal   /clear   /seed',
   '/hunger <0-20>   (set your hunger bar; 20 is full)',
   '/locate [city|fortress|portal|stronghold|wizard_tower|kraken|hydra]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal, Stronghold, Wizard Tower, Kraken\'s Lair or Hydra Lair)',
+  '/locate village|outpost|monument|shipwreck|desert_temple|jungle_temple|mansion|mineshaft|buried_treasure   (Minecraft-style structures)',
+  '/raid   or   /trader   (cheats: get a Bad Omen, or call the Wandering Trader)',
   '/locate <place>   (a super-rare mythical place: ' + PLACE_IDS.join(', ') + ')',
   '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
   '/weather clear|rain|thunder|snow',
@@ -145,6 +148,12 @@ export function runCommand(text, ctx) {
         const r = ctx.locateRuinedPortal();
         return r ? [`The nearest Ruined Portal is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Ruined Portal found nearby.'];
       }
+      const sk = LOCATE_NAMES[what.replace(/-/g, '_')];
+      if (sk) {
+        const r = ctx.locateStructure(sk);
+        return r ? [`The nearest ${STRUCT_NAMES[sk]} is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`]
+          : [`No ${STRUCT_NAMES[sk]} found nearby. They need Generate Structures (not Superflat).`];
+      }
       const bare = s => s.replace(/[_-]/g, '').replace(/^(mount|the)/, '');
       const place = PLACE_IDS.find(id => bare(id) === bare(what) || (what === 'pyramid' && id === 'pyramid_of_ra'));
       if (place) {
@@ -185,6 +194,11 @@ export function runCommand(text, ctx) {
       const p = ctx.locateTrial();
       return p ? [`The nearest Trial Spawner is at ${p.join(', ')}`] : ['No Trial Spawner in this world. Craft one!'];
     }
+    case 'raid':
+      ctx.startRaid();
+      return ['You have a Bad Omen. Walk into a village to start a raid.'];
+    case 'trader':
+      return [ctx.summonTrader() ? 'A Wandering Trader appeared nearby.' : 'No room for a trader here. Try another spot.'];
     case 'weather': {
       const k = (parts[0] || '').toLowerCase();
       if (!ctx.setWeather(k)) return ['Usage: /weather clear|rain|thunder|snow'];
