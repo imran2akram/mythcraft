@@ -553,8 +553,9 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
 
     // invisible players are only noticed up close
     const sight = def.ranged ? def.ranged.range : 22;
-    const chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3)
+    let chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3)
       && (!def.neutral || m.angry > 0);          // piglins leave you alone until you hit one
+    if (opts.friendly && !m.boss && m.playerHit <= 0) chase = false;      // Friendly Monsters mod: they only fight back
 
     if (m.freezeT > 0) { frozenStep(m, dt); continue; }
 

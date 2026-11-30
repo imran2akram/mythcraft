@@ -9,7 +9,8 @@ import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
 import { placeTitle } from './places.js';
 import * as MP from './mp.js';
-import { MODS, MOD_AUTHOR, MOD_VERSION, loadMods, saveMods, combineMods } from './mods.js';
+import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_CUSTOM, loadMods, saveMods, combineMods,
+  loadCustomMods, saveCustomMods, cleanCustomMod, newCustomId } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
 import { buildPlayer } from './playermodel.js';
 import {
@@ -28,19 +29,19 @@ import {
   findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
 } from './world.js';
 import {
-  spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
+  spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots,
   spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, shootPlayerFireball, iceMobs,
 } from './mobs.js';
 
 // ---------- config ----------
-const REACH = 5;
+let REACH = 5;                       // (the Mods can change REACH and the player's size)
 const DAY_LENGTH = 240;              // seconds for a full day and night
 const MINE_BASE = 0.6;               // seconds per hardness point
 const GRAVITY = 28;
 const JUMP = 9;
 const WALK = 5.5;
-const HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
+let HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
 const SKY_DAY = new THREE.Color(0x87bfff);
 const NETHER_SKY = new THREE.Color(0x3a0a0a);     // dark red fog, no sun
 const NETHER_LIGHT = new THREE.Color(0xff9a70);
@@ -126,7 +127,24 @@ function resume() {
   } catch (e) { /* some browsers can't lock the mouse */ }
 }
 let activeMods = loadMods();
-let mods = combineMods(activeMods);
+let customMods = loadCustomMods();
+let mods = combineMods(activeMods, customMods);
+
+// Combine the active mods again, and resize the player (Tiny Me, Giant Me, Long Arms).
+function refreshMods(bump = false) {
+  mods = combineMods(activeMods, customMods);
+  const s = mods.playerScale;
+  HALF = 0.3 * s; PLAYER_H = 1.8 * s; EYE = 1.6 * s;
+  REACH = 5 * mods.reachMul * Math.max(1, s);
+  player.body.half = HALF; player.body.height = PLAYER_H;
+  if (playerModel) playerModel.group.scale.setScalar(s);
+  if (bump && collidesBox(player.body.pos.x, player.body.pos.y, player.body.pos.z, HALF, PLAYER_H)) player.body.pos.y += 1;   // grew into a ceiling
+}
+
+// Monster hits: Glass Cannon and friends make them stronger, One-Hit Monsters kills non-bosses at once.
+function hitMob(m, dmg, from) {
+  hitMobRaw(m, mods.oneHit && !m.boss ? 9999 : dmg * mods.hitMul, from);
+}
 
 const player = {
   body: { pos: new THREE.Vector3(), vel: new THREE.Vector3(), half: HALF, height: PLAYER_H,
@@ -316,6 +334,15 @@ function mineInfo(id) {
 
 // ---------- inventory ----------
 // What a broken block gives you. 0 means nothing.
+const isOre = id => id === B.GOLD_ORE || id === B.CRYSTAL_ORE || id === B.COAL || id === B.IRON || id === B.DIAMOND || id === B.REDSTONE_ORE || id === B.NETHER_QUARTZ_ORE;
+
+// Walking speed: slippery ground (Slippery World) slides toward the wanted speed instead of jumping to it.
+function slideTo(body, tx, tz, dt) {
+  const k = mods.slippery ? Math.min(1, dt * 1.2) : 1;
+  body.vel.x += (tx - body.vel.x) * k;
+  body.vel.z += (tz - body.vel.z) * k;
+}
+
 function dropOf(id) {
   switch (id) {
     case B.GRASS: return B.DIRT;
@@ -627,6 +654,7 @@ function respawn(announce = true) {
 function damage(n) {
   if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative') return;
   if (superHunter()) n /= 2;              // Super Hunters take half damage
+  n = Math.max(1, Math.round(n * mods.takeMul));   // Iron Skin, Glass Cannon
   player.health = Math.max(0, player.health - n);
   player.invuln = 0.5;
   player.sinceHurt = 0;
@@ -1211,7 +1239,7 @@ const pickaxeOrSword = r => (r < 0.34 ? I.DIAMOND_PICKAXE : r < 0.67 ? I.DIAMOND
 
 // Give the loot, and turn the chest into an ordinary (empty) chest.
 function takeLoot(x, y, z, loot, title) {
-  for (const [id, n] of loot) for (let i = 0; i < n; i++) addItem(id);
+  for (const [id, n] of loot) for (let i = 0; i < n * Math.round(mods.lootMul); i++) addItem(id);   // Treasure Luck
   changeBlock(x, y, z, B.CHEST);
   rebuildMesh();
   toast(title, 'Found ' + loot.map(([id, n]) => `${n} ${itemName(id)}`).join(', ') + '.');
@@ -1616,7 +1644,7 @@ const inLava = () => {
 };
 function updateFire(dt, lava) {
   const p = player;
-  if (gamemode === 'creative') { p.burnT = 0; return; }
+  if (gamemode === 'creative' || mods.fireImmune) { p.burnT = 0; p.lavaT = 0; return; }
   if (lava) {
     p.burnT = 6;
     p.lavaT += dt;
@@ -1729,12 +1757,52 @@ function updateLight() {
   return L;
 }
 
+// Day length: Always Day and Always Night freeze the clock, Fast Day speeds it up.
+function nextDayTime(t, dt) {
+  if (mods.alwaysDay) return 0.25;
+  if (mods.alwaysNight) return 0.75;
+  return (t + dt * mods.dayMul / DAY_LENGTH) % 1;
+}
+
+// Rainbow World: tint all blocks with a slowly turning colour.
+let rainbowT = 0;
+function updateRainbow(dt) {
+  if (!solidMat) return;
+  rainbowT += dt;
+  if (mods.rainbow) solidMat.color.setHSL((rainbowT / 20) % 1, 0.55, 0.78);
+  else if (solidMat.color.getHex() !== 0xffffff) solidMat.color.setHex(0xffffff);
+}
+
+// Item Rain: a free common item every 30 seconds.
+const RAIN_ITEMS = [B.DIRT, B.COBBLE, B.PLANKS, B.SAND, B.WOOD, I.STICK, I.COAL, I.RAW_IRON];
+let rainT = 0;
+function updateItemRain(dt) {
+  if (!mods.itemRain || gamemode === 'creative') { rainT = 0; return; }
+  rainT += dt;
+  if (rainT < 30) return;
+  rainT = 0;
+  const id = RAIN_ITEMS[Math.floor(Math.random() * RAIN_ITEMS.length)];
+  addItem(id);
+  toast('🎁 Item Rain', 'A ' + itemName(id) + ' dropped into your bag.');
+}
+
+// Water Walker: stand on the water's top. Returns true while you are on top of the water.
+function walkOnWater(body) {
+  if (!mods.waterWalker || keys.ShiftLeft || keys.ShiftRight || body.vel.y > 1) return false;
+  const x = Math.floor(body.pos.x), z = Math.floor(body.pos.z), y = Math.floor(body.pos.y - 0.01);
+  if (getBlock(x, y, z) !== B.WATER || getBlock(x, y + 1, z) === B.WATER) return false;
+  body.pos.y = y + 1;
+  body.vel.y = 0;
+  body.onGround = true;
+  return true;
+}
+
 function update(dt) {
   const p = player;
   const body = p.body;
   if (sleep) { updateSleep(dt); updateHud(); return; }
   const prevTime = dayTime;
-  dayTime = (dayTime + dt / DAY_LENGTH) % 1;
+  dayTime = nextDayTime(dayTime, dt);
   if (manhunt && dayTime < prevTime) newDay();
   if (manhunt) updateManhunt(dt);
   const light = updateLight();
@@ -1742,6 +1810,8 @@ function update(dt) {
   if (spells.night > 0) nightVision();
   updateFx(scene, dt);
   updateBlueprint();
+  updateRainbow(dt);
+  updateItemRain(dt);
   fpsT += dt; fpsN++;
   if (fpsT >= 0.5) { fps = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
 
@@ -1769,9 +1839,10 @@ function update(dt) {
   // sprinting stops when you stop moving forward, like Minecraft
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
-  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
+  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
   const lava = inLava();
-  const water = inWater() || lava;                 // lava slows you down like water, and you can swim up out of it
+  const onTop = walkOnWater(body);
+  const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
 
   // Breath: runs out while your head is underwater, then you lose a heart every second.
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
@@ -1819,8 +1890,7 @@ function update(dt) {
       p.knockT -= dt;
       body.vel.x = p.kx; body.vel.z = p.kz;
     } else {
-      body.vel.x = wx * WALK * walkMul * waterMul;
-      body.vel.z = wz * WALK * walkMul * waterMul;
+      slideTo(body, wx * WALK * walkMul * waterMul, wz * WALK * walkMul * waterMul, dt);
     }
     if (water) {
       body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
@@ -1828,7 +1898,7 @@ function update(dt) {
     } else {
       body.vel.y -= gravity * dt;
       if (hasPower('glide') && (keys.KeyE || keys.KeyQ) && body.vel.y < -3) body.vel.y = -3;
-      if (keys.Space && body.onGround) { body.vel.y = JUMP; jumped = true; }
+      if (keys.Space && body.onGround) { body.vel.y = JUMP * mods.jumpMul; jumped = true; }
       levitate(body);
     }
   }
@@ -1837,7 +1907,7 @@ function update(dt) {
   if (checkEndVoid()) return;
   if (body.pos.y < -10) respawn();
   // Auto-Jump: hop up a block when walking into it
-  if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) { body.vel.y = JUMP; jumped = true; }
+  if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) { body.vel.y = JUMP * mods.jumpMul; jumped = true; }
 
   // how far we walked this frame (for achievements and the walk animation)
   p.frameWalk = 0;
@@ -1851,7 +1921,7 @@ function update(dt) {
   }
   // hunger: it drains slowly with walking, sprinting and jumping, and a full bar heals you
   if (gamemode !== 'creative') {
-    const hg = S.stepHunger(p.hunger, { dt, health: p.health, walked: p.frameWalk < 5 ? p.frameWalk : 0, sprinting, jumps: jumped ? 1 : 0,
+    const hg = S.stepHunger(p.hunger, { dt, health: p.health, walked: p.frameWalk < 5 ? p.frameWalk : 0, sprinting, jumps: jumped ? 1 : 0, noDrain: mods.noHunger,
       peaceful: settings.difficulty === 'Peaceful' });
     if (hg.heal) heal(hg.heal);
     if (hg.hurt) { p.health -= hg.hurt; p.sinceHurt = 0; p.hurtFlash = 0.35; }
@@ -1867,7 +1937,8 @@ function update(dt) {
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
-    if (fall > 3.5 && !mods.noFall) damage(Math.floor(fall - 3));   // same as Minecraft: a heart for every 2 blocks past 3
+    if (mods.bouncy && fall > 1.5 && !keys.ShiftLeft && !keys.ShiftRight) body.vel.y = Math.min(16, Math.sqrt(2 * gravity * fall) * 0.8);   // bounce
+    else if (fall > 3.5 && !mods.noFall) damage(Math.floor(fall - 3));   // same as Minecraft: a heart for every 2 blocks past 3
     p.fallPeak = body.pos.y;
   }
   if (body.onGround) p.fallPeak = body.pos.y;
@@ -1937,7 +2008,8 @@ function update(dt) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
       if (mi.drops) addXp({ [B.COAL]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
-      for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop);
+      const copies = isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1;       // Double Ores
+      for (let n = 0; n < copies; n++) for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop);
       rebuildMesh();
       mineProgress = 0;
       p.lastMineKey = null;
@@ -2001,14 +2073,14 @@ function update(dt) {
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
     onCrystal: crystalBoom,
     onAnimalDeath: animalDrops,
-    onIgnite: () => { if (gamemode !== 'creative' && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
+    onIgnite: () => { if (gamemode !== 'creative' && !mods.fireImmune && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
     aiBreak: (x, y, z) => {
       const id = getBlock(x, y, z);
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
+  }, { invisible: p.invisT > 0, friendly: mods.friendlyMobs, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
   if (endVictory) { endVictory = false; finishDragon(); }
 
   // the block in hand (first person only)
@@ -2465,6 +2537,7 @@ function seedFrom(text) {
 function startWorld(meta, save) {
   world = meta;
   migrateSave(save);
+  refreshMods();
   wardenWoken.clear();
   minotaurWoken.clear();
   placesSeen = new Set((save && save.places) || []);
@@ -2792,38 +2865,166 @@ function playSelectedWorld() {
   startWorld(meta, loadWorldData(meta.id));
 }
 
-// Mods screen: a list on the left, the chosen mod's details on the right.
+// Mods screen: category tabs, a list on the left, the chosen mod's details on the right.
 let selectedMod = MODS[0].id;
+let modTab = 'All';
+const allMods = () => [...MODS, ...customMods];
+
+function setModActive(id, on) {
+  if (on) activeMods.add(id); else activeMods.delete(id);
+  saveMods(activeMods);
+  refreshMods(true);
+  renderMods();
+}
+
+function renderModTabs() {
+  const box = $('modTabs');
+  box.innerHTML = '';
+  for (const t of ['All', ...CATEGORIES, 'My Mods']) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mod-tab' + (t === modTab ? ' sel' : '');
+    b.textContent = t;
+    b.addEventListener('click', () => { modTab = t; renderMods(); });
+    box.appendChild(b);
+  }
+}
+
+function modRow(m) {
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'mod-row' + (m.id === selectedMod ? ' sel' : '');
+  const on = activeMods.has(m.id);
+  row.innerHTML = '<span><i class="swatch"></i></span><span class="state"></span>';
+  const sw = row.children[0].firstChild;
+  if (m.color) sw.style.background = m.color; else sw.hidden = true;
+  row.children[0].append(m.name);
+  row.children[1].textContent = on ? 'ON' : 'OFF';
+  row.children[1].classList.toggle('off', !on);
+  row.addEventListener('click', () => { selectedMod = m.id; renderMods(); });
+  return row;
+}
+
+function renderModInfo(m) {
+  const info = $('modInfo');
+  info.innerHTML = '<h3></h3><div></div><div></div><div></div><p></p><div class="modbtns"></div>';
+  info.children[0].textContent = m.name;
+  info.children[1].textContent = `Category: ${m.cat}`;
+  info.children[2].textContent = `Version: ${m.custom ? '1.0' : MOD_VERSION}`;
+  info.children[3].textContent = `Made by: ${m.custom ? 'You' : MOD_AUTHOR}`;
+  info.children[4].textContent = m.custom ? describeMod(m) : m.desc;
+  const add = (text, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = text;
+    b.addEventListener('click', fn);
+    info.children[5].appendChild(b);
+  };
+  add(activeMods.has(m.id) ? 'Disable' : 'Enable', () => setModActive(m.id, !activeMods.has(m.id)));
+  if (m.custom) {
+    add('Edit', () => openModMaker(m));
+    add('Delete', () => deleteCustomMod(m.id));
+  }
+}
+
+// A short sentence about what a custom mod changes.
+function describeMod(m) {
+  const parts = MOD_CONTROLS.filter(c => c.key in m.mods).map(c => c.min === undefined ? c.label : `${c.label} x${m.mods[c.key]}`);
+  return parts.length ? parts.join(', ') + '.' : 'This mod does not change anything yet.';
+}
+
 function renderMods() {
+  renderModTabs();
   const list = $('modList');
   list.innerHTML = '';
-  for (const m of MODS) {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'mod-row' + (m.id === selectedMod ? ' sel' : '');
-    const on = activeMods.has(m.id);
-    row.innerHTML = '<span></span><span class="state"></span>';
-    row.children[0].textContent = m.name;
-    row.children[1].textContent = on ? 'ON' : 'OFF';
-    row.children[1].classList.toggle('off', !on);
-    row.addEventListener('click', () => { selectedMod = m.id; renderMods(); });
-    list.appendChild(row);
+  const shown = allMods().filter(m => modTab === 'All' || m.cat === modTab);
+  for (const m of shown) list.appendChild(modRow(m));
+  if (!shown.length) {
+    const note = document.createElement('p');
+    note.textContent = 'No mods here yet. Press Make a Mod!';
+    list.appendChild(note);
   }
-  const m = MODS.find(x => x.id === selectedMod);
-  const info = $('modInfo');
-  info.innerHTML = '<h3></h3><div></div><div></div><p></p><button type="button"></button>';
-  info.children[0].textContent = m.name;
-  info.children[1].textContent = `Version: ${MOD_VERSION}`;
-  info.children[2].textContent = `Made by: ${MOD_AUTHOR}`;
-  info.children[3].textContent = m.desc;
-  const btn = info.children[4];
-  btn.textContent = activeMods.has(m.id) ? 'Disable' : 'Enable';
-  btn.addEventListener('click', () => {
-    if (activeMods.has(m.id)) activeMods.delete(m.id); else activeMods.add(m.id);
-    saveMods(activeMods);
-    mods = combineMods(activeMods);
-    renderMods();
-  });
+  const m = allMods().find(x => x.id === selectedMod) || shown[0];
+  if (m) { selectedMod = m.id; renderModInfo(m); } else $('modInfo').textContent = '';
+}
+
+// Mod Maker: a form with a name, a colour, a slider for each number and a switch for each boolean.
+let editingModId = null;
+
+function buildModMakerControls() {
+  const box = $('mmControls');
+  box.innerHTML = '';
+  for (const c of MOD_CONTROLS) {
+    const row = document.createElement('label');
+    row.className = 'mm-row';
+    const name = document.createElement('span');
+    name.textContent = c.label;
+    const input = document.createElement('input');
+    input.id = 'mm_' + c.key;
+    row.append(name, input);
+    if (c.min === undefined) input.type = 'checkbox';
+    else {
+      input.type = 'range';
+      input.min = c.min; input.max = c.max; input.step = c.step;
+      const val = document.createElement('b');
+      input.addEventListener('input', () => { val.textContent = 'x' + input.value; });
+      row.appendChild(val);
+    }
+    box.appendChild(row);
+  }
+}
+
+// Fill the form from a mod (or with the off values for a new mod).
+function fillModMaker(m) {
+  $('mmName').value = m ? m.name : '';
+  $('mmColor').value = m ? m.color : '#55aaff';
+  for (const c of MOD_CONTROLS) {
+    const input = $('mm_' + c.key);
+    const v = m && c.key in m.mods ? m.mods[c.key] : DEFAULTS[c.key];
+    if (c.min === undefined) input.checked = !!v;
+    else { input.value = v; input.dispatchEvent(new Event('input')); }
+  }
+}
+
+function openModMaker(m) {
+  editingModId = m ? m.id : null;
+  if (!$('mmControls').children.length) buildModMakerControls();
+  fillModMaker(m);
+  $('mmTitle').textContent = m ? 'Edit Mod' : 'Make a Mod';
+  showMenu('modMakerScreen');
+}
+
+// Read the form into a clean custom mod (only values that differ from "off" are kept).
+function readModMaker() {
+  const mm = {};
+  for (const c of MOD_CONTROLS) {
+    const input = $('mm_' + c.key);
+    mm[c.key] = c.min === undefined ? input.checked : parseFloat(input.value);
+  }
+  return cleanCustomMod({ id: editingModId || newCustomId(), name: $('mmName').value, color: $('mmColor').value, mods: mm });
+}
+
+function saveModMaker() {
+  const m = readModMaker();
+  if (!m) { toast('Name your mod', 'Type a name (up to 24 letters).'); return; }
+  const at = customMods.findIndex(x => x.id === m.id);
+  if (at >= 0) customMods[at] = m;
+  else if (customMods.length >= MAX_CUSTOM) { toast('Too many mods', `You can keep ${MAX_CUSTOM} of your own mods. Delete one first.`); return; }
+  else customMods.push(m);
+  saveCustomMods(customMods);
+  selectedMod = m.id;
+  modTab = 'My Mods';
+  refreshMods(true);
+  showMenu('modsScreen');
+}
+
+function deleteCustomMod(id) {
+  customMods = customMods.filter(m => m.id !== id);
+  activeMods.delete(id);
+  saveCustomMods(customMods);
+  saveMods(activeMods);
+  selectedMod = MODS[0].id;
+  refreshMods(true);
+  renderMods();
 }
 
 const MODE_DESC = {
@@ -2965,6 +3166,9 @@ function setupMenu() {
   $('infoBack').addEventListener('click', () => showMenu('titleScreen'));
   $('toMods').addEventListener('click', () => showMenu('modsScreen'));
   $('modsDone').addEventListener('click', () => showMenu('titleScreen'));
+  $('makeMod').addEventListener('click', () => openModMaker(null));
+  $('mmSave').addEventListener('click', saveModMaker);
+  $('mmCancel').addEventListener('click', () => showMenu('modsScreen'));
   $('toChallenges').addEventListener('click', () => showMenu('challengesScreen'));
   $('challengesDone').addEventListener('click', () => {
     if (challengesInGame) {

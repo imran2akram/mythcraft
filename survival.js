@@ -252,8 +252,8 @@ export function eat(h, itemId) {
 // One step of hunger. Returns { heal, hurt } in health points for the caller to apply:
 // with a nearly full bar you heal 1 every 4 seconds, with an empty bar you lose 1 every 4 seconds
 // (never below one heart, and not at all on Peaceful).
-export function stepHunger(h, { dt, health, walked = 0, sprinting = false, jumps = 0, peaceful = false }) {
-  h.food = Math.max(0, h.food - hungerCost({ dt, walked, sprinting, jumps }));
+export function stepHunger(h, { dt, health, walked = 0, sprinting = false, jumps = 0, peaceful = false, noDrain = false }) {
+  if (!noDrain) h.food = Math.max(0, h.food - hungerCost({ dt, walked, sprinting, jumps }));      // the No Hunger mod skips this
   const out = { heal: 0, hurt: 0 };
   if (h.food >= 18 && health < 20) {
     h.regenT += dt;

@@ -51,6 +51,19 @@
   .mod-row .state.off { color: #9a9a9a; }
   #modInfo { font-size: 9px; line-height: 1.8; text-shadow: 1px 1px #222; }
   #modInfo h3 { margin: 0 0 8px; font-size: 11px; }
+  .modtabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .modtabs .mod-tab { font-size: 8px; padding: 6px 8px; width: auto; flex: 1 1 auto; }
+  .mod-tab.sel { outline: 2px solid #fff; }
+  .mod-row .swatch { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1px solid #000; }
+  .modbtns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .modbtns button { font-size: 9px; padding: 8px; width: auto; flex: 1 1 auto; }
+  .mmform { display: flex; flex-direction: column; gap: 8px; font-size: 9px; }
+  .mmform input[type=text] { font: inherit; padding: 6px; }
+  #mmControls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; max-height: 45vh; overflow: auto; padding: 4px; background: rgba(0,0,0,.35); }
+  .mm-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: center; font-size: 8px; }
+  .mm-row input[type=range] { grid-column: 1 / 2; width: 100%; }
+  .mm-row b { font-weight: normal; min-width: 28px; text-align: right; }
+  @media (max-width: 560px) { #mmControls { grid-template-columns: 1fr; } }
   @media (max-width: 560px) { .modscreen { grid-template-columns: 1fr; } }
   #play { padding: 12px 10px; }
   #resetProgress { font-size: 8px; padding: 8px; }
@@ -420,11 +433,25 @@
   <!-- Mods, like Minecraft's mod list -->
   <div class="box wide" id="modsScreen" hidden>
     <h2>Mods</h2>
+    <div id="modTabs" class="modtabs"></div>
     <div class="modscreen">
       <div id="modList" class="modlist"></div>
       <div class="panel" id="modInfo"></div>
     </div>
+    <button id="makeMod" type="button">Make a Mod</button>
     <button id="modsDone" type="button">Done</button>
+  </div>
+
+  <!-- Mod Maker: build your own mod -->
+  <div class="box wide" id="modMakerScreen" hidden>
+    <h2 id="mmTitle">Make a Mod</h2>
+    <div class="mmform">
+      <label>Name <input id="mmName" type="text" maxlength="24" placeholder="My Mod"></label>
+      <label>Colour <input id="mmColor" type="color" value="#55aaff"></label>
+      <div id="mmControls"></div>
+    </div>
+    <button id="mmSave" type="button">Save</button>
+    <button id="mmCancel" type="button">Cancel</button>
   </div>
 
   <!-- Power challenges -->
