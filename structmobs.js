@@ -34,7 +34,7 @@ function goTo(m, dt, tx, tz, speed) {
   return d;
 }
 
-const isMonster = o => !o.def.animal && !o.ally && o.hp > 0 && !o.def.passive;
+const isMonster = o => !o.def.animal && !o.def.friendly && !o.ally && o.hp > 0 && !o.def.passive;
 function nearestMonster(m, mobs, r) {
   let best = null, bd = r;
   for (const o of mobs) {

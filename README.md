@@ -847,9 +847,9 @@ and ride (it uses the horse riding of Rides and pets). `/trader` (cheats) calls 
 Loot chests (Village, Shipwreck, Temple, Mansion, Mineshaft, Outpost, Buried Treasure and Monument chests) work like the
 Mythic Chests: right-click once for the loot, then they are ordinary Chests.
 
-New blocks: Emerald Ore, Emerald Block, Village Bell, Dark Planks, Dark Log, Prismarine Bricks, Sea Lantern, Mossy
+New blocks: Emerald Ore, Emerald Block, Village Bell, Dark Log, Prismarine Bricks, Sea Lantern, Mossy
 Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb
-and the 8 loot chests. New items: Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot (food).
+and the 8 loot chests (Dark Planks is the Legends block). New items: Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot (food).
 Recipes: Iron Block, Emerald Block (and back), Carved Pumpkin, Prismarine Bricks, Golden Carrot.
 The code: `structures.js` (where they are and what they are built of), `structblocks.js`, `structlogic.js` (trades, raid waves,
 loot, hints), `structmobdefs.js` and `structmobs.js` (the mobs), `structfx.js` (villages, raids, traps, the trader; the hooks
@@ -976,9 +976,10 @@ Dying on the Moon wakes you at home. Block changes on the Moon are saved (`dimBl
   ingredient and makes that many potions. Healing: Glowstone. Swiftness: Feather. Strength: Blaze Powder. Night Vision: Magic
   Crystal. Fire Resistance: Nether Quartz. Water Breathing: Raw Fish. Hold right click for a moment to drink (you get the Glass
   Bottle back). Timers show on the HUD (Swiftness and Night Vision use the same timers as the spell books).
-- **Totem of Undying:** found in Ancient chests (15%). Hold it, or keep it in the off-hand: when you would die you live on with
+- **Totem of Undying:** found in Ancient chests (15%) and dropped by **Evokers** (with some Emeralds). Hold it, or keep it in the off-hand: when you would die you live on with
   1 heart and regeneration, with a burst of gold, and the totem is used up. It shares the code path of the Phoenix Feather.
 - **Super Hunters** also start with full netherite armour, a shield, a bow, arrows and a totem.
+- **In chests:** slots you fill by hand keep the whole stack (enchantments, wear, a Shulker Box's contents). Hoppers and droppers move one plain item at a time, so they drop the enchantments (known limitation).
 - **Commands:** `/give` works for everything (`/give netherite_ingot`, `/give potion_of_healing`, `/give ancient_debris`...).
   `/enchant <name> [level]` enchants what you hold (sharpness, fire_aspect, efficiency, fortune, protection, feather_falling,
   unbreaking, power).
@@ -1021,7 +1022,7 @@ It never leaves your inventory.
 
 **Saves.** The world save has a `creatures` field: kept animals (the ones you let out of a bucket, hatched sniffers, allays), eggs,
 honey in each hive and whether the Queen gave the Trident. Wild animals and the mermaids are not saved (they come back).
-Beehives and bee nests, coral, sea lanterns, kelp and the ancient flowers are blocks 167 to 176.
+Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 223 (the Sea Lantern is the Structures one).
 
 ## Not in it yet 🚧
 
@@ -1048,12 +1049,12 @@ its ids (`BLOCKS[id]`):
 | Rides and pets (`petitems.js`) | | 1084-1093 (Apple is the Game modes one) |
 | Outer End (`endblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 167-176 (Purpur Block, Purpur Pillar, End Stone Bricks, Chorus Plant, Chorus Flower, End Gateway, Shulker Box, Dragon Head, End City Chest, End Ship Chest) | 1094-1097 (Elytra, Chorus Fruit, Firework Rocket, Shulker Shell) |
 | Legends (`legendblocks.js`, `legenditems.js`) | 177-186: Moon Rock, Moon Dust, Moon Cheese Ore, Moon Base Panel, Moon Portal Frame, Moon Portal, Slime Block, Ice, Dark Planks, Ship Cannon | 1098-1100: Ice Dragon Scale, Moon Cheese, Slime Crown |
-| Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 | 1101-1135 |
+| Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
-| Creatures (`creatureblocks.js`, `creatureitems.js`) | 167-176 | 1094-1112 |
+| Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
 
-A new feature takes the next free ids. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
-(256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (186 tiles are used).
+A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+(256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
 stored item id from 100 to 999 moves up by 900: the inventory, furnaces, chests and other containers and item frames
@@ -1066,7 +1067,7 @@ positions as "x,y,z", outposts and monuments whose defenders were beaten, raids 
 (where the X is). Villagers, golems and raiders are not saved: they come back when you walk near (villagers and their trades are the same every time).
 
 **Multiplayer topics** (the room `emit` names, see `mp.js`): `opts`, `block`, `hello`, `sync`, `hit`, `died`, `chat`,
-`gm` (game mode messages) and `emp` (a hunter's EMP). A `sync` message carries at most 50 block changes, so each one
+`gm` (game mode messages) and `emp` (a hunter's EMP). No feature since added a topic (Legends, Structures, Creatures and fighting all use these; the Moon is `dm: 'moon'` in `block`). A `sync` message carries at most 50 block changes, so each one
 stays under 4 KiB.
 
 ## Files 📁
