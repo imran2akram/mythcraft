@@ -10,10 +10,14 @@ export const B = {
   TRIAL_SPAWNER: 29, END_ALTAR: 30, WITHER_ALTAR: 31,
   BEDROCK: 32, DEEPSLATE: 33, COBBLED_DEEPSLATE: 34, DEEPSLATE_BRICKS: 35, DEEPSLATE_TILES: 36,
   SCULK: 37, SCULK_SENSOR: 38, SOUL_LANTERN: 39, REINFORCED_DEEPSLATE: 40, ANCIENT_CHEST: 41,
+  OBSIDIAN: 42, GRAVEL: 43, NETHERRACK: 44, SOUL_SAND: 45, GLOWSTONE: 46, NETHER_QUARTZ_ORE: 47,
+  NETHER_BRICKS: 48, LAVA: 49, NETHER_PORTAL: 50, RUINED_CHEST: 51,
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE]);
+// Blocks that explosions (creepers, ghast fireballs) leave alone: obsidian keeps portal frames safe.
+export const BLASTPROOF = new Set([...UNBREAKABLE, B.OBSIDIAN, B.NETHER_PORTAL]);
 
 // hard = seconds-ish to mine (scaled in game). top/side/bottom/all name textures.
 export const BLOCKS = [
@@ -59,6 +63,16 @@ export const BLOCKS = [
   { name: 'Soul Lantern', hard: 1, all: 'soul_lantern' },
   { name: 'Reinforced Deepslate', hard: 60, all: 'reinforced' },
   { name: 'Ancient Chest', hard: 2.5, top: 'ancient_chest_top', side: 'ancient_chest', bottom: 'deepslate' },
+  { name: 'Obsidian', hard: 20, all: 'obsidian' },
+  { name: 'Gravel', hard: 0.6, all: 'gravel' },
+  { name: 'Netherrack', hard: 0.8, all: 'netherrack' },
+  { name: 'Soul Sand', hard: 0.5, all: 'soul_sand' },
+  { name: 'Glowstone', hard: 0.5, all: 'glowstone', mesh: 'glow' },
+  { name: 'Nether Quartz Ore', hard: 3, all: 'quartz_ore' },
+  { name: 'Nether Bricks', hard: 2, all: 'nether_bricks' },
+  { name: 'Lava', solid: false, liquid: true, all: 'lava', mesh: 'glow' },
+  { name: 'Nether Portal', solid: false, hard: 0, all: 'portal', mesh: 'portal' },
+  { name: 'Ruined Chest', hard: 2.5, top: 'ruin_chest_top', side: 'ruin_chest', bottom: 'netherrack' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -73,6 +87,8 @@ export const TILE_NAMES = [
   'trial', 'end_top', 'end_side', 'wither_top', 'wither_side',
   'bedrock', 'deepslate', 'cobbled_deepslate', 'deepslate_bricks', 'deepslate_tiles', 'sculk',
   'sculk_sensor', 'sculk_sensor_top', 'soul_lantern', 'reinforced', 'ancient_chest', 'ancient_chest_top',
+  'obsidian', 'gravel', 'netherrack', 'soul_sand', 'glowstone', 'quartz_ore', 'nether_bricks', 'lava', 'portal',
+  'ruin_chest', 'ruin_chest_top',
 ];
 const COLORS = {
   grass_top: '#c8c8c8', grass_side: '#7a5230', dirt: '#7a5230', stone: '#7f7f7f', sand: '#dccb8c',
@@ -88,6 +104,9 @@ const COLORS = {
   bedrock: '#555555', deepslate: '#4a4a52', cobbled_deepslate: '#4d4d55', deepslate_bricks: '#44444c',
   deepslate_tiles: '#40404a', sculk: '#0f2d3a', sculk_sensor: '#123846', sculk_sensor_top: '#16475a',
   soul_lantern: '#3bb8d8', reinforced: '#2e3138', ancient_chest: '#2a4a52', ancient_chest_top: '#223c44',
+  obsidian: '#1c1030', gravel: '#8a8683', netherrack: '#6e2c2c', soul_sand: '#5a4636', glowstone: '#e8c060',
+  quartz_ore: '#6e2c2c', nether_bricks: '#2e1519', lava: '#e8560c', portal: '#8a2be2',
+  ruin_chest: '#5a2a2a', ruin_chest_top: '#4a2222',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -101,8 +120,10 @@ const NOISE = {
   bedrock: 0.3, deepslate: 0.1, cobbled_deepslate: 0.14, deepslate_bricks: 0.06, deepslate_tiles: 0.06,
   sculk: 0.1, sculk_sensor: 0.08, sculk_sensor_top: 0.08, soul_lantern: 0.05, reinforced: 0.05,
   ancient_chest: 0.05, ancient_chest_top: 0.05,
+  obsidian: 0.12, gravel: 0.25, netherrack: 0.18, soul_sand: 0.14, glowstone: 0.1, quartz_ore: 0.15,
+  nether_bricks: 0.05, lava: 0.15, portal: 0.1, ruin_chest: 0.05, ruin_chest_top: 0.05,
 };
-const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f' };
+const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0' };
 
 function seeded(seed) {
   let s = seed >>> 0;
@@ -118,7 +139,7 @@ const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), pars
 function paintTile(ctx, ox, oy, name, r) {
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
-  const stoneRgb = hex(COLORS.stone);
+  const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
     let base = rgb;
     if (ore) {
@@ -186,6 +207,19 @@ function paintTile(ctx, ox, oy, name, r) {
     if (name === 'reinforced' && Math.abs(x - 7.5) + Math.abs(y - 7.5) < 4) base = [90, 230, 220];
     if (name === 'ancient_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [90, 230, 220];
     if (name === 'ancient_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
+    if (name === 'obsidian' && r() < 0.15) base = [110, 60, 190];
+    if (name === 'gravel' && r() < 0.3) base = base.map(v => v * (r() < 0.5 ? 0.6 : 1.3));
+    if (name === 'netherrack' && r() < 0.2) base = [140, 50, 50];
+    if (name === 'soul_sand' && ((x + y) % 5 === 0 || (x * 3 + y) % 7 === 0)) base = base.map(v => v * 0.7);
+    if (name === 'glowstone') base = r() < 0.35 ? [255, 235, 150] : r() < 0.3 ? [200, 140, 50] : base;
+    if (name === 'nether_bricks' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = base.map(v => v * 0.6);
+    if (name === 'lava') base = r() < 0.3 ? [255, 210, 60] : r() < 0.3 ? [200, 60, 10] : base;
+    if (name === 'portal') {
+      const w = Math.sin(x * 0.9 + y * 0.5) + Math.sin(y * 1.3 - x * 0.4);
+      base = w > 0.6 ? [190, 110, 255] : w < -0.8 ? [60, 10, 110] : base;
+    }
+    if (name === 'ruin_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [230, 120, 40];
+    if (name === 'ruin_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);
     if (name === 'water' && r() < 0.12) base = base.map(v => Math.min(255, v * 1.4));
     if (name === 'leaves' && r() < 0.3) continue; // gaps in the leaves show the sky

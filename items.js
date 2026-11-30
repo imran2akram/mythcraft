@@ -3,6 +3,7 @@ import { BLOCKS, blockIcon } from './blocks.js';
 
 export const I = {
   STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
+  FLINT: 126, FLINT_STEEL: 127, QUARTZ: 128,
   WOOD_PICKAXE: 110, STONE_PICKAXE: 111, IRON_PICKAXE: 112, DIAMOND_PICKAXE: 113,
   WOOD_SWORD: 114, STONE_SWORD: 115, IRON_SWORD: 116, DIAMOND_SWORD: 117,
   WOOD_AXE: 118, STONE_AXE: 119, IRON_AXE: 120, DIAMOND_AXE: 121,
@@ -28,6 +29,9 @@ const ITEMS = {
   [I.ARROW]:      { name: 'Arrow',       shape: 'arrow' },
   [I.MAP]:        { name: 'Map',         shape: 'map' },
   [I.REDSTONE]:   { name: 'Redstone Dust', shape: 'blob', color: '#d0201f' },
+  [I.FLINT]:      { name: 'Flint',       shape: 'flint' },
+  [I.FLINT_STEEL]: { name: 'Flint and Steel', shape: 'flintsteel' },
+  [I.QUARTZ]:     { name: 'Nether Quartz', shape: 'gem', color: '#f2ede4' },
 };
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
@@ -91,6 +95,21 @@ export function itemIcon(id) {
       }
       break;
     }
+    case 'flint':
+      g.fillStyle = '#3a3a40';
+      g.beginPath(); g.moveTo(8, 22); g.lineTo(13, 8); g.lineTo(23, 12); g.lineTo(25, 22); g.lineTo(16, 26); g.closePath(); g.fill();
+      g.fillStyle = '#6a6a74';
+      g.beginPath(); g.moveTo(13, 8); g.lineTo(23, 12); g.lineTo(16, 16); g.closePath(); g.fill();
+      break;
+    case 'flintsteel':
+      g.fillStyle = '#d8d8dc';
+      g.fillRect(5, 17, 14, 8);
+      g.fillStyle = '#3a3a40';
+      g.fillRect(8, 20, 8, 2);
+      g.beginPath(); g.moveTo(17, 6); g.lineTo(24, 8); g.lineTo(26, 16); g.lineTo(19, 18); g.closePath(); g.fill();
+      g.fillStyle = '#ff9a2a';
+      g.beginPath(); g.arc(25, 7, 3, 0, Math.PI * 2); g.fill();
+      break;
     case 'map':
       g.fillStyle = '#e8d49a';
       g.fillRect(6, 5, 20, 22);

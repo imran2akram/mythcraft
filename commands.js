@@ -18,10 +18,12 @@ export const HELP = [
   '/give <item> [count]   e.g. /give diamond 64',
   '/time set day|noon|night|midnight',
   '/tp <x> <y> <z>   (~ means where you are)',
+  '/setblock <x> <y> <z> <block>   e.g. /setblock ~ ~1 ~ obsidian  (air removes a block)',
   '/summon <monster>   e.g. /summon ender_dragon',
   '/kill   or   /kill @e (all monsters)',
   '/heal   /clear   /seed',
-  '/locate [city]   (nearest Trial Spawner, or the nearest Ancient City)',
+  '/locate [city|fortress|portal]   (nearest Trial Spawner, Ancient City, Nether Fortress or Ruined Portal)',
+  '/dimension overworld|nether   (go there; you land at a portal so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/xp add <points>   (or /xp add <n> levels)',
@@ -48,7 +50,7 @@ export function runCommand(text, ctx) {
     case 'give': {
       const name = slug((parts[0] || '').replace(/^minecraft:/, ''));
       const id = ID_OF[name];
-      if (!id) return [`Unknown item: ${parts[0] || '(nothing)'}. Try diamond, crafting_table, end_altar.`];
+      if (!id) return [`Unknown item: ${parts[0] || '(nothing)'}. Try diamond, crafting_table, obsidian, flint_and_steel.`];
       const n = Math.max(1, Math.min(640, Number(parts[1]) || 1));
       const given = ctx.give(id, n);
       return [`Gave ${given} [${itemName(id)}]`];
@@ -69,6 +71,15 @@ export function runCommand(text, ctx) {
       ctx.tp(x, y, z);
       return [`Teleported to ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`];
     }
+    case 'setblock': {
+      const here = ctx.playerPos();
+      const axis = (v, base) => (v === undefined ? NaN : v.startsWith('~') ? base + (Number(v.slice(1)) || 0) : Number(v));
+      const x = Math.floor(axis(parts[0], here.x)), y = Math.floor(axis(parts[1], here.y)), z = Math.floor(axis(parts[2], here.z));
+      const name = slug((parts[3] || '').replace(/^minecraft:/, ''));
+      const id = name === 'air' ? 0 : ID_OF[name];
+      if ([x, y, z].some(Number.isNaN) || id === undefined || id >= 100) return ['Usage: /setblock <x> <y> <z> <block>'];
+      return ctx.setBlock(x, y, z, id) ? [`Changed the block at ${x}, ${y}, ${z}`] : ['That spot is out of the world.'];
+    }
     case 'summon': {
       const key = slug((parts[0] || '').replace(/^minecraft:/, ''));
       if (!MOB_IDS.includes(key)) return [`Unknown monster. Try: ${MOB_IDS.join(', ')}`];
@@ -86,12 +97,29 @@ export function runCommand(text, ctx) {
       ctx.clear();
       return ['Cleared your inventory'];
     case 'locate': {
-      if ((parts[0] || '').toLowerCase().replace(/^minecraft:/, '').match(/^(ancient_?city|city)$/)) {
+      const what = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '');
+      if (what.match(/^(ancient_?city|city)$/)) {
         const a = ctx.locateCity();
         return a ? [`The nearest Ancient City is at ${a.x}, ${a.y}, ${a.z}. Use /tp to go there.`] : ['No Ancient City found nearby.'];
       }
+      if (what.match(/^(nether_?)?fortress$/)) {
+        const f = ctx.locateFortress();
+        return f ? [`The nearest Nether Fortress is at ${f.x}, ${f.y}, ${f.z} in the Nether.${ctx.dimension() === 'nether' ? ' Use /tp to go there.' : ' Use /dimension nether first.'}`] : ['No Nether Fortress found nearby.'];
+      }
+      if (what.match(/^(ruined_?)?portal$/)) {
+        const r = ctx.locateRuinedPortal();
+        return r ? [`The nearest Ruined Portal is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Ruined Portal found nearby.'];
+      }
       const p = ctx.locateTrial();
       return p ? [`The nearest Trial Spawner is at ${p.join(', ')}`] : ['No Trial Spawner in this world. Craft one!'];
+    }
+    case 'dimension': {
+      const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '');
+      if (d === 'end') return ['The End is not built yet.'];
+      if (d !== 'overworld' && d !== 'nether') return ['Usage: /dimension overworld|nether'];
+      if (ctx.dimension() === d) return [`You are already in the ${d === 'nether' ? 'Nether' : 'Overworld'}`];
+      ctx.setDimension(d);
+      return [`Went to the ${d === 'nether' ? 'Nether' : 'Overworld'}`];
     }
     case 'difficulty': {
       const d = (parts[0] || '').toLowerCase();

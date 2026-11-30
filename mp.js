@@ -8,10 +8,11 @@ import { buildPlayer } from './playermodel.js';
 let room = null;            // the room capability, or null when this view cannot connect
 let world = null;           // the named room for the world being played
 let hooks = null;           // { scene, applyBlock(x, y, z, id), chat(text), notice(text), maxBlockId }
-const edits = new Map();    // "x,y,z" -> block id, every change made in this world (for late joiners)
+const edits = new Map();    // "dimension x,y,z" -> block id, every change made in this world (for late joiners)
 const remotes = new Map();  // peer -> { model, tag, last }
 let presenceT = 0;
 let worldOpts = null;       // the world's settings (game mode, seed, ...), shared with anyone who joins later
+let myDim = 'overworld';    // the dimension this player is in; other players' changes elsewhere don't show here
 let ready = false;          // false while the world is still being made: block changes wait in `pending`
 const pending = [];
 
@@ -35,18 +36,22 @@ export function roomName(worldName) {
 }
 
 const isInt = v => Number.isInteger(v);
+const DIMS = ['overworld', 'nether', 'end'];
+// A dimension name from another player. Pages from before the Nether don't send one: that means the Overworld.
+const cleanDim = d => (DIMS.includes(d) ? d : 'overworld');
 
 function applyRemote(d) {
   if (!d || !isInt(d.x) || !isInt(d.y) || !isInt(d.z) || !isInt(d.id)) return;
   if (d.id < 0 || d.id > hooks.maxBlockId) return;
-  edits.set(`${d.x},${d.y},${d.z}`, d.id);
-  if (ready) hooks.applyBlock(d.x, d.y, d.z, d.id); else pending.push(d);
+  const dim = cleanDim(d.dm);
+  edits.set(`${dim} ${d.x},${d.y},${d.z}`, d.id);
+  if (ready) hooks.applyBlock(d.x, d.y, d.z, d.id, dim); else pending.push({ ...d, dm: dim });
 }
 
 // The world has been made: apply the block changes that arrived while it was being made.
 export function markReady() {
   ready = true;
-  for (const d of pending) hooks.applyBlock(d.x, d.y, d.z, d.id);
+  for (const d of pending) hooks.applyBlock(d.x, d.y, d.z, d.id, d.dm);
   pending.length = 0;
 }
 
@@ -61,10 +66,15 @@ function cleanOpts(o) {
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).
+// An entry is [x, y, z, id], plus the dimension's name when it is not the Overworld.
 function sendSync() {
-  const all = [...edits].map(([k, id]) => [...k.split(',').map(Number), id]);
-  for (let i = 0; i < all.length; i += 150) {
-    world.emit('sync', { e: all.slice(i, i + 150) }).catch(() => {});
+  const all = [...edits].map(([k, id]) => {
+    const [dim, pos] = k.split(' ');
+    const e = [...pos.split(',').map(Number), id];
+    return dim === 'overworld' ? e : [...e, dim];
+  });
+  for (let i = 0; i < all.length; i += 100) {
+    world.emit('sync', { e: all.slice(i, i + 100) }).catch(() => {});
   }
 }
 
@@ -83,6 +93,7 @@ export async function join(worldName, gameHooks, myOpts) {
   ready = false;
   pending.length = 0;
   worldOpts = null;
+  myDim = 'overworld';
   world = await room.join(roomName(worldName));
   let gotOpts;
   const optsArrived = new Promise(resolve => { gotOpts = resolve; });
@@ -99,7 +110,7 @@ export async function join(worldName, gameHooks, myOpts) {
   });
   world.on('sync', msg => {
     if (msg.sameTab || !msg.data || !Array.isArray(msg.data.e)) return;
-    for (const e of msg.data.e) if (Array.isArray(e)) applyRemote({ x: e[0], y: e[1], z: e[2], id: e[3] });
+    for (const e of msg.data.e) if (Array.isArray(e)) applyRemote({ x: e[0], y: e[1], z: e[2], id: e[3], dm: e[4] });
   });
   // another player hit someone; only the player who was hit takes the damage
   world.on('hit', msg => {
@@ -108,6 +119,7 @@ export async function join(worldName, gameHooks, myOpts) {
     if (!(dmg > 0 && dmg <= 10)) return;
     const from = world.peers().find(p => p.peer === msg.peer);
     const pr = (from && from.presence) || {};
+    if (cleanDim(pr.dm) !== myDim) return;                  // can't be hit from another dimension
     hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from));
   });
   world.on('died', msg => {
@@ -149,10 +161,10 @@ export async function leave() {
 }
 
 // A block this player changed: share it.
-export function sendBlock(x, y, z, id) {
+export function sendBlock(x, y, z, id, dim = 'overworld') {
   if (!world) return;
-  edits.set(`${x},${y},${z}`, id);
-  world.emit('block', { x, y, z, id }).catch(() => {});
+  edits.set(`${dim} ${x},${y},${z}`, id);
+  world.emit('block', { x, y, z, id, dm: dim }).catch(() => {});
 }
 
 // This page's own peer label in the world, once the room has answered.
@@ -171,7 +183,7 @@ export function players() {
       peer: p.peer, name: nameOf(p), isMe: p.isMe && p.sameTab,
       role: pr.r === 'hunter' ? 'hunter' : 'player',
       hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(20, pr.hp)) : 20,
-      x: Number(pr.x), y: Number(pr.y), z: Number(pr.z),
+      x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm),
     };
   });
 }
@@ -183,7 +195,7 @@ export const humanHunterHere = () => players().some(p => !p.isMe && p.role === '
 export function raycastPlayers(o, d, maxD) {
   let best = null;
   for (const p of players()) {
-    if (p.isMe || ![p.x, p.y, p.z].every(Number.isFinite)) continue;
+    if (p.isMe || p.dim !== myDim || ![p.x, p.y, p.z].every(Number.isFinite)) continue;
     const min = [p.x - 0.35, p.y, p.z - 0.35], max = [p.x + 0.35, p.y + 1.85, p.z + 0.35];
     const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z];
     let t0 = 0, t1 = maxD, ok = true;
@@ -241,16 +253,17 @@ function dropRemote(peer) {
 }
 
 // Every frame: send where we are (a few times a second) and move the other players.
-// `me`: { name, charId, role, hp, x, y, z, yaw }
+// `me`: { name, charId, role, hp, x, y, z, yaw, dim }
 export function update(dt, me) {
   if (!world) return;
+  myDim = cleanDim(me.dim);
   presenceT -= dt;
   if (presenceT <= 0) {
     presenceT = 0.1;
     world.presence({
       n: me.name.slice(0, 16), c: me.charId, r: me.role || 'player', hp: Math.round(me.hp ?? 20),
       x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, z: Math.round(me.z * 100) / 100,
-      yw: Math.round(me.yaw * 100) / 100,
+      yw: Math.round(me.yaw * 100) / 100, dm: myDim,
     }).catch(() => {});
   }
   const seen = new Set();
@@ -258,6 +271,7 @@ export function update(dt, me) {
     if (p.isMe && p.sameTab) continue;
     const pr = p.presence || {};
     if (![pr.x, pr.y, pr.z].every(v => typeof v === 'number' && Number.isFinite(v))) continue;
+    if (cleanDim(pr.dm) !== myDim) continue;                // in another dimension: hidden (dropped below)
     seen.add(p.peer);
     let r = remotes.get(p.peer);
     if (!r || r.name !== nameOf(p)) {

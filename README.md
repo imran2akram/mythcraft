@@ -143,6 +143,8 @@ down the middle).
 - Stone, cobblestone, deepslate, coal and redstone ore need a **wooden pickaxe** or better
 - Iron ore needs a **stone pickaxe** or better
 - Diamond ore needs an **iron pickaxe** or better
+- Obsidian needs a **diamond pickaxe**
+- Netherrack, Nether Bricks and Nether Quartz Ore need a **wooden pickaxe** or better
 
 With the wrong tool a block breaks very slowly and drops nothing. Better tools are faster; axes speed up
 wood, shovels speed up dirt, sand and snow, and swords hit harder.
@@ -151,7 +153,7 @@ wood, shovels speed up dirt, sand and snow, and swords hit harder.
 
 Press I for the 2x2 grid. Stand at a table and right click it for the 3x3 grid.
 
-- Inventory: planks, sticks, a Crafting Table, and a Lever
+- Inventory: planks, sticks, a Crafting Table, a Lever, and a Flint and Steel (Iron Ingot + Flint, in any order)
 - Crafting Table: chest, bed, bookshelf, barrel, the other tables, Wireless Transmitter, Wireless Receiver
 - Cartography Table: map
 - Fletching Table: arrows
@@ -195,15 +197,57 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
 | `/locate`, `/locate city` | Where the nearest Trial Spawner or Ancient City is |
+| `/locate fortress`, `/locate portal` | The nearest Nether Fortress (in the Nether) or Ruined Portal (in the Overworld) |
+| `/dimension overworld` or `nether` | Go there. You land in a portal, so you can walk back |
+| `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
 | `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
 | `/seed`, `/help` | Work without cheats too |
 
 Like Minecraft's achievements, nothing done in Creative Mode counts towards the power challenges.
 
+## The Nether 🔥
+
+A second world of red caves, lava seas and fortresses. It has dark red fog and no sun, so there is no day and night.
+
+**How to get there**
+
+1. Find a **Ruined Portal** in the Overworld (`/locate portal`): a broken obsidian frame on a netherrack
+   platform. Its chest holds 10 Obsidian and a Flint and Steel. Or make your own: obsidian needs a diamond pickaxe.
+2. Finish the frame. It is a rectangle of obsidian around an empty space, from 2 wide and 3 high inside up to 21 x 21,
+   standing either way round. The corners are not needed.
+3. Hold the Flint and Steel and right click the obsidian. The inside fills with purple portal.
+4. Stand in the portal for 3 seconds (no wait in Creative) and you are in the Nether. Breaking a frame block puts the portal out.
+
+Flint comes from Gravel (about 1 in 3 blocks). Gravel is in patches underground and on some beaches. Make a Flint and Steel
+from an Iron Ingot and a Flint.
+
+Nether coordinates are the Overworld's divided by 8 (and times 8 on the way back). You arrive in a portal. If there is no
+portal within about 16 blocks, the game builds a small one on an obsidian platform, so you can always go home.
+If you die in the Nether you wake up in the Overworld.
+
+**In the Nether:** bedrock floor and ceiling, netherrack caves, lava up to height 12 (it burns you, and you keep burning
+for a few seconds until you reach water), Soul Sand, Glowstone hanging from the ceilings, Nether Quartz Ore, and
+**Nether Fortresses** (`/locate fortress`): nether brick halls with roofed corridors and open bridges, and chests
+with diamonds, iron, a Flint and Steel and obsidian.
+
+**Nether monsters** (only in the Nether): Blaze (near fortresses, hovers and shoots fireballs that set you on fire),
+Piglin (gold, leaves you alone until you hit it), Magma Cube (hops) and Ghast (a big white flier whose fireballs explode;
+it keeps its distance). They do not burn in the sun, because there is none.
+
+**Multiplayer:** players in different dimensions can't see or hit each other, and block changes only show up for players
+in the same dimension. Older pages that don't send a dimension are treated as the Overworld.
+
+**Saves:** your changes in each dimension, which dimension you are in and where you stand are saved. Older saves load as
+Overworld worlds.
+
+The End is not built yet, but the game keeps three dimensions (`overworld`, `nether`, `end`) so it can be added.
+
 ## What's in the world 🌍
 
 - Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean
+- Ruined Portals: rare broken obsidian frames with a chest, in the Overworld
+- Gravel, Obsidian, Flint
 - Water, sand beaches, caves, coal, iron, diamond and redstone ore
 - Bedrock at the very bottom (it can't be broken in Survival, but Creative can break it), and Deepslate
   below about height 8. Deepslate, Cobbled Deepslate, Deepslate Bricks and Deepslate Tiles need a wooden
@@ -214,11 +258,11 @@ Like Minecraft's achievements, nothing done in Creative Mode counts towards the 
 - Monsters only spawn at night. Zombies and skeletons burn in daylight.
 - Breath: underwater, 10 bubbles show how much air is left (about 15 seconds). When they run out you lose a heart every second until you come up. Creative mode doesn't drown.
 - Monsters: Zombie, Skeleton, Spider, Creeper, Slime, Enderman. Mythic: Dragon, Griffin, Phoenix,
-  Hydra, Kraken (lives in the sea), Basilisk, Wendigo.
+  Hydra, Kraken (lives in the sea), Basilisk, Wendigo. Nether: Blaze, Piglin, Magma Cube, Ghast.
 
 ## Not in it yet 🚧
 
-Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, the Nether and the End dimension, chests that store
+Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, the End dimension, chests that store
 things, items dropped by explosions, and redstone beyond levers, transmitters and lamps.
 
 ## Files 📁
@@ -237,7 +281,7 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
-- `world.js`: terrain, biomes, caves, trees, physics and block meshes
+- `world.js`: terrain, biomes, caves, trees, the Nether, portals, physics and block meshes
 
 ## Tests
 
@@ -245,4 +289,10 @@ A zero-dependency smoke test catches bad merges (conflict markers, syntax errors
 
 ```
 node test/smoke.mjs
+```
+
+The Nether tests (generation, structures, portal frames, saves) need a local copy of three.module.js:
+
+```
+THREE_MODULE=/path/to/three.module.js node test/nether.test.mjs
 ```

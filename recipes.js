@@ -50,6 +50,7 @@ export const RECIPES = [
   { station: 'hand', pattern: ['P', 'P'], key: { P: B.PLANKS }, out: [I.STICK, 4] },
   { station: 'hand', pattern: ['PP', 'PP'], key: { P: B.PLANKS }, out: [B.CRAFTING, 1] },
   { station: 'hand', pattern: ['S', 'R'], key: { S: I.STICK, R: I.REDSTONE }, out: [B.LEVER_OFF, 1] },
+  { station: 'hand', shapeless: [I.IRON_INGOT, I.FLINT], out: [I.FLINT_STEEL, 1] },
 
   // 3x3 Crafting Table
   { station: 'crafting', pattern: ['PPP', 'P.P', 'PPP'], key: { P: B.PLANKS }, out: [B.CHEST, 1] },

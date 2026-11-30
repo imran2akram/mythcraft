@@ -13,7 +13,9 @@ import { buildPlayer } from './playermodel.js';
 import {
   BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
   biomeAt, raycast, moveBody, collidesBox, explode, findBlocks, surfaceY, exportBlocks, importBlocks,
-  updateChunks, setViewRadius, CHUNK, findAncientCity, ancientCityWithin,
+  updateChunks, setViewRadius, CHUNK, findAncientCity, ancientCityWithin, SEA,
+  dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
+  buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
@@ -30,6 +32,9 @@ const JUMP = 9;
 const WALK = 5.5;
 const HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
 const SKY_DAY = new THREE.Color(0x87bfff);
+const NETHER_SKY = new THREE.Color(0x3a0a0a);     // dark red fog, no sun
+const NETHER_LIGHT = new THREE.Color(0xff9a70);
+const PORTAL_TIME = 3;               // seconds standing in a portal before it takes you
 const NIGHT_SKY = new THREE.Color(0x060a1f);
 const STACK = 64;
 const AIR_MAX = 15;                  // seconds of breath underwater, like Minecraft's 10 bubbles
@@ -45,7 +50,7 @@ let world = null;                    // the world being played: its saved detail
 let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
 const CREATIVE_ITEMS = [
-  ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON),
+  ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON && id !== B.NETHER_PORTAL),
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
@@ -118,6 +123,7 @@ const player = {
   xp: 0,                               // experience points; the level comes from these
   knockT: 0, kx: 0, kz: 0,
   air: AIR_MAX, drownT: 0,             // breath underwater, in seconds
+  burnT: 0, burnTick: 0, lavaT: 0,     // seconds left on fire, and the timers for burning and lava damage
 };
 
 // ---------- achievements and toasts ----------
@@ -259,11 +265,13 @@ const NEEDS_PICKAXE = {
   [B.IRON]: 2,
   [B.DIAMOND]: 3,
   [B.DEEPSLATE]: 1, [B.COBBLED_DEEPSLATE]: 1, [B.DEEPSLATE_BRICKS]: 1, [B.DEEPSLATE_TILES]: 1,
+  [B.NETHERRACK]: 1, [B.NETHER_BRICKS]: 1, [B.NETHER_QUARTZ_ORE]: 1,
+  [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
 };
 const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
 // What each other tool is good at.
 const AXE_BLOCKS = new Set([B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON]);
-const SHOVEL_BLOCKS = new Set([B.GRASS, B.DIRT, B.SAND, B.SNOW]);
+const SHOVEL_BLOCKS = new Set([B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND]);
 const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
 
 // How long a block takes to break with what's in your hand, and whether it drops anything.
@@ -287,12 +295,14 @@ function dropOf(id) {
     case B.GRASS: return B.DIRT;
     case B.STONE: return B.COBBLE;
     case B.DEEPSLATE: return B.COBBLED_DEEPSLATE;
-    case B.ANCIENT_CHEST: return B.CHEST;
+    case B.ANCIENT_CHEST: case B.RUINED_CHEST: return B.CHEST;
+    case B.GRAVEL: return Math.random() < 1 / 3 ? I.FLINT : B.GRAVEL;     // flint about 1 time in 3
+    case B.NETHER_QUARTZ_ORE: return I.QUARTZ;
     case B.COAL: return I.COAL;
     case B.DIAMOND: return I.DIAMOND;
     case B.IRON: return I.RAW_IRON;
     case B.REDSTONE_ORE: return I.REDSTONE;
-    case B.LEAVES: case B.WATER: return 0;
+    case B.LEAVES: case B.WATER: case B.LAVA: case B.NETHER_PORTAL: return 0;
     default: return id;
   }
 }
@@ -473,6 +483,7 @@ const inWater = () => {
 };
 
 function respawn() {
+  if (dimension() !== 'overworld') { setDimension('overworld'); clearMobs(scene); portalT = 0; portalLocked = true; }   // you wake up at home
   const s = findSpawn();
   player.body.pos.set(s.x + 0.5, s.y, s.z + 0.5);
   player.body.vel.set(0, 0, 0);
@@ -656,9 +667,11 @@ function activatePower(slotIdx) {
 // ---------- block placing and using ----------
 // Change a block because of something this player did, and share it with other players.
 function changeBlock(x, y, z, id) {
+  const old = getBlock(x, y, z);
   setBlock(x, y, z, id);
   redstoneDirty = true;
-  MP.sendBlock(x, y, z, id);
+  MP.sendBlock(x, y, z, id, dimension());
+  if (old === B.OBSIDIAN && id !== B.OBSIDIAN) unlightPortal(x, y, z);   // breaking the frame puts the portal out
 }
 
 // Blast power: clear a ball of blocks, shared with other players.
@@ -677,7 +690,7 @@ function placeBlock() {
   const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
   if (!inBounds(x, y, z)) return;
   const cur = getBlock(x, y, z);
-  if (cur !== 0 && cur !== B.WATER) return;
+  if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
   if (overlapsPlayer(x, y, z)) return;
   changeBlock(x, y, z, id);
   if (gamemode !== 'creative') consumeSelected();
@@ -691,6 +704,8 @@ function useBlock() {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
     if (id === B.ANCIENT_CHEST) { openAncientChest(hit.x, hit.y, hit.z); return; }
+    if (id === B.RUINED_CHEST) { openRuinedChest(hit.x, hit.y, hit.z); return; }
+    if (id === B.OBSIDIAN && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z); return; }
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
     if (id === B.WITHER_ALTAR) { summonBoss('wither'); return; }
@@ -727,7 +742,8 @@ function newDay() {
 
 // The AI Hunter: chases players when nobody is a hunter, like another player would. It comes back 30 seconds after being beaten.
 function updateManhunt(dt) {
-  const want = manhunt.robot && manhunt.role === 'player' && !MP.humanHunterHere() && !player.dead && !manhunt.won;
+  const want = manhunt.robot && manhunt.role === 'player' && !MP.humanHunterHere() && !player.dead && !manhunt.won
+    && dimension() === 'overworld';            // the AI Hunter stays in the Overworld
   const r = robots(player.body.pos);
   if (!want) { if (r.n) removeRobots(scene); return; }
   if (r.n) return;
@@ -807,7 +823,7 @@ function spawnWave() {
     const a = (i / n) * Math.PI * 2;
     const x = Math.floor(trial.pos.x + Math.cos(a) * 5), z = Math.floor(trial.pos.z + Math.sin(a) * 5);
     const key = TRIAL_MOBS[Math.floor(Math.random() * TRIAL_MOBS.length)];
-    spawnMob(scene, key, { x: x + 0.5, y: surfaceY(x, z) + 1, z: z + 0.5 }, { trial: true });
+    spawnMob(scene, key, { x: x + 0.5, y: spawnY(x, z, trial.pos.y + 4), z: z + 0.5 }, { trial: true });
   }
   if (trial.wave > 1) toast(`⚔️ Wave ${trial.wave} of ${TRIAL_WAVES}`, `${n} monsters incoming!`);
 }
@@ -832,16 +848,146 @@ function updateTrial(dt) {
 }
 
 // Ancient city chests: right click to get the loot (decided by the chest's spot), then it is an ordinary chest.
-function openAncientChest(x, y, z) {
-  const r = n => { let h = Math.imul(x, 374761393) ^ Math.imul(y + n, 668265263) ^ Math.imul(z, 982451653); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
-  const loot = [[I.DIAMOND, 2 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 3 + Math.floor(r(2) * 6)]];
-  const rare = r(3);
-  loot.push([rare < 0.34 ? I.DIAMOND_PICKAXE : rare < 0.67 ? I.DIAMOND_SWORD : I.DIAMOND_AXE, 1]);
-  if (r(4) < 0.5) loot.push([B.DEEPSLATE_BRICKS, 8]);
+// A random number from 0 to 1 that depends on the chest's spot, so a chest always holds the same loot.
+const chestRoll = (x, y, z, n) => {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y + n, 668265263) ^ Math.imul(z, 982451653);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+};
+const pickaxeOrSword = r => (r < 0.34 ? I.DIAMOND_PICKAXE : r < 0.67 ? I.DIAMOND_SWORD : I.DIAMOND_AXE);
+
+// Give the loot, and turn the chest into an ordinary (empty) chest.
+function takeLoot(x, y, z, loot, title) {
   for (const [id, n] of loot) for (let i = 0; i < n; i++) addItem(id);
   changeBlock(x, y, z, B.CHEST);
   rebuildMesh();
-  toast('🧰 Ancient chest!', 'Found ' + loot.map(([id, n]) => `${n} ${itemName(id)}`).join(', ') + '.');
+  toast(title, 'Found ' + loot.map(([id, n]) => `${n} ${itemName(id)}`).join(', ') + '.');
+}
+
+function openAncientChest(x, y, z) {
+  const r = n => chestRoll(x, y, z, n);
+  const loot = [[I.DIAMOND, 2 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 3 + Math.floor(r(2) * 6)], [pickaxeOrSword(r(3)), 1]];
+  if (r(4) < 0.5) loot.push([B.DEEPSLATE_BRICKS, 8]);
+  takeLoot(x, y, z, loot, '🧰 Ancient chest!');
+}
+
+// Ruined portal chests (Overworld) hold what you need to finish the portal. Fortress chests (Nether) hold
+// treasure, and a Flint and Steel and some obsidian so you can always build a way home.
+function openRuinedChest(x, y, z) {
+  const r = n => chestRoll(x, y, z, n);
+  if (dimension() === 'nether') {
+    const loot = [[I.DIAMOND, 1 + Math.floor(r(1) * 3)], [I.IRON_INGOT, 3 + Math.floor(r(2) * 6)], [B.NETHER_BRICKS, 8],
+      [B.OBSIDIAN, 4], [I.FLINT_STEEL, 1]];
+    if (r(3) < 0.5) loot.push([pickaxeOrSword(r(4)), 1]);
+    takeLoot(x, y, z, loot, '🧰 Fortress chest!');
+  } else {
+    takeLoot(x, y, z, [[B.OBSIDIAN, 10], [I.FLINT_STEEL, 1]], '🧰 Ruined portal chest!');
+  }
+}
+
+// ---------- the Nether ----------
+let portalT = 0, portalLocked = false;       // seconds standing in a portal; locked after arriving until you step out
+const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End' };
+
+// Right click obsidian with Flint and Steel: if it is part of a valid frame, fill the inside with portal.
+function lightPortal(x, y, z) {
+  const frame = findPortalFrame(x, y, z);
+  if (!frame) {
+    toast('🔥 Nothing happens', 'A portal needs a rectangle of obsidian with an empty inside, at least 2 wide and 3 high. Corners are not needed.');
+    return;
+  }
+  for (const [px, py, pz] of frame.cells) changeBlock(px, py, pz, B.NETHER_PORTAL);
+  rebuildMesh();
+  toast('🌀 Portal lit!', `Stand inside it for ${PORTAL_TIME} seconds to travel.`);
+}
+
+// A frame block was broken: every portal block joined to it goes out.
+function unlightPortal(x, y, z) {
+  for (const [px, py, pz] of portalBlocksNear(x, y, z)) {
+    setBlock(px, py, pz, 0);
+    MP.sendBlock(px, py, pz, 0, dimension());
+  }
+}
+
+const inPortal = () => {
+  const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
+  return getBlock(x, Math.floor(p.y + 0.1), z) === B.NETHER_PORTAL || getBlock(x, Math.floor(p.y + 1), z) === B.NETHER_PORTAL;
+};
+
+// Standing in a portal for a few seconds (no wait in Creative) takes you to the other dimension.
+function updatePortal(dt) {
+  if (!inPortal()) {
+    portalLocked = false;
+    portalT = Math.max(0, portalT - dt * 2);
+  } else if (!portalLocked) {
+    portalT += dt;
+    if (gamemode === 'creative' || portalT >= PORTAL_TIME) travel(dimension() === 'nether' ? 'overworld' : 'nether');
+  }
+  $('portalFx').style.opacity = String(Math.min(0.85, portalT / PORTAL_TIME));
+}
+
+// Where to stand in the new dimension: in a portal that is already there, or in a new small one we build
+// (an obsidian frame on an obsidian platform), so there is always a way back.
+function arrivalSpot(dim, tx, tz) {
+  tx = Math.round(tx); tz = Math.round(tz);
+  const found = findPortalNear(tx, tz, 16);
+  if (found) return { x: found.x + 0.5, y: found.y, z: found.z + 0.5 };
+  let x = tx, z = tz, floor;
+  if (dim === 'nether') {
+    const s = findNetherSpot(tx, tz);
+    if (s) { x = s.x; z = s.z; floor = s.y - 1; } else floor = 27;           // no cave here: carve out room
+  } else {
+    floor = Math.min(Math.max(surfaceY(tx, tz), SEA), 38);
+  }
+  for (const [bx, by, bz, id] of buildPortalAt(x, floor, z, 'x')) MP.sendBlock(bx, by, bz, id, dim);
+  return { x: x + 1.5, y: floor + 1, z: z + 0.5 };
+}
+
+// Go to another dimension (Nether coordinates are the Overworld's divided by 8).
+function travel(dim) {
+  const from = dimension();
+  if (dim === from) return;
+  const p = player.body.pos;
+  const scale = dim === 'nether' ? 1 / 8 : from === 'nether' ? 8 : 1;
+  const tx = p.x * scale, tz = p.z * scale;
+  saveWorld();                                         // keep the edits of the dimension we are leaving
+  if (!setDimension(dim)) { toast('🚧 Not built yet', `${NETHER_NAME[dim]} does not exist yet.`); return; }
+  if (trial) { clearTrial(scene); trial = null; }
+  clearMobs(scene);
+  const spot = arrivalSpot(dim, tx, tz);
+  p.set(spot.x, spot.y, spot.z);
+  player.body.vel.set(0, 0, 0);
+  player.fallPeak = spot.y;
+  player.burnT = 0;
+  portalT = 0;
+  portalLocked = true;                                 // no bouncing straight back until you step out
+  updateChunks(spot.x, spot.z, 9999);
+  meshDirty = false;
+  rebuildMesh();
+  toast(dim === 'nether' ? '🔥 The Nether' : '🌍 The Overworld', dim === 'nether'
+    ? 'Dark, hot and full of lava. Step back into the portal to go home.' : 'Welcome back.');
+  saveWorld();
+}
+
+// Lava burns, and anything that sets you on fire keeps hurting for a few seconds. Water puts you out.
+const inLava = () => {
+  const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
+  return getBlock(x, Math.floor(p.y + 0.9), z) === B.LAVA || getBlock(x, Math.floor(p.y + 0.1), z) === B.LAVA;
+};
+function updateFire(dt, lava) {
+  const p = player;
+  if (gamemode === 'creative') { p.burnT = 0; return; }
+  if (lava) {
+    p.burnT = 6;
+    p.lavaT += dt;
+    if (p.lavaT >= 0.5) { p.lavaT = 0; damage(2); }
+  } else p.lavaT = 0;
+  if (p.burnT > 0) {
+    if (inWater() && !lava) { p.burnT = 0; return; }
+    p.burnT -= dt;
+    p.burnTick += dt;
+    if (p.burnTick >= 1) { p.burnTick = 0; damage(1); }
+  }
 }
 
 // The Warden wakes up when you come near an ancient city's middle, or step on a sculk sensor.
@@ -896,7 +1042,25 @@ function updateRedstone(dt) {
 }
 
 // ---------- update ----------
+let fogFar = 110;                    // how far the fog reaches in the Overworld (set from Render Distance)
+
+// The Nether has dark red fog and no sun, so no day and night there.
+function updateNetherLight() {
+  scene.background = NETHER_SKY;
+  scene.fog.color.copy(NETHER_SKY);
+  scene.fog.near = fogFar * 0.08;
+  scene.fog.far = fogFar * 0.6;
+  ambient.color.copy(NETHER_LIGHT);
+  ambient.intensity = 0.55 + (settings.brightness - 50) / 250;
+  sun.intensity = 0;
+  return 0.6;
+}
+
 function updateLight() {
+  if (dimension() === 'nether') return updateNetherLight();
+  ambient.color.setHex(0xffffff);
+  scene.fog.near = fogFar * 0.45;
+  scene.fog.far = fogFar;
   const sunH = Math.sin(dayTime * Math.PI * 2);
   let L = Math.max(0, Math.min(1, (sunH + 0.15) / 0.4));
   L = Math.max(L, mods.nightLight);
@@ -921,11 +1085,13 @@ function update(dt) {
   if (fpsT >= 0.5) { fps = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
 
   // "Survive a whole night": alive from the start of a night until morning
-  const night = light < 0.4;
-  if (wasNight === null) wasNight = night;
-  if (night && !wasNight) nightAlive = true;
-  if (!night && wasNight && nightAlive) { nightAlive = false; record('survive_night'); }
-  wasNight = night;
+  if (dimension() === 'overworld') {
+    const night = light < 0.4;
+    if (wasNight === null) wasNight = night;
+    if (night && !wasNight) nightAlive = true;
+    if (!night && wasNight && nightAlive) { nightAlive = false; record('survive_night'); }
+    wasNight = night;
+  }
 
   for (const k of Object.keys(p.cd)) p.cd[k] = Math.max(0, p.cd[k] - dt);
   attackCd = Math.max(0, attackCd - dt);
@@ -941,7 +1107,8 @@ function update(dt) {
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 : 1) * (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
-  const water = inWater();
+  const lava = inLava();
+  const water = inWater() || lava;                 // lava slows you down like water, and you can swim up out of it
 
   // Breath: runs out while your head is underwater, then you lose a heart every second.
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
@@ -1013,8 +1180,10 @@ function update(dt) {
   p.walked += p.frameWalk;
   p.lastX = body.pos.x; p.lastZ = body.pos.z;
   if (p.frameWalk > 0 && p.frameWalk < 5) record('walk', p.frameWalk);   // < 5 skips teleports
-  recordBest('height', Math.floor(body.pos.y), false);
-  recordBest('depth', Math.floor(body.pos.y), true);
+  if (dimension() === 'overworld') {               // the Nether's height doesn't count for the climbing challenges
+    recordBest('height', Math.floor(body.pos.y), false);
+    recordBest('depth', Math.floor(body.pos.y), true);
+  }
   runTime += dt;
   saveT += dt;
   if (saveT > 60) { saveT = 0; saveWorld(); }
@@ -1095,7 +1264,7 @@ function update(dt) {
     if (mineProgress >= 1) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
-      if (mi.drops) addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7 }[id] || 0);
+      if (mi.drops) addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
       const drop = mi.drops || gamemode === 'creative' ? dropOf(id) : 0;
       if (drop) addItem(drop);
       rebuildMesh();
@@ -1114,12 +1283,16 @@ function update(dt) {
   updateRedstone(dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
-    hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw });
+    hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   updateTrial(dt);
   updateWarden(dt);
+  updateFire(dt, lava);
+  updatePortal(dt);
   const peaceful = settings.difficulty === 'Peaceful';
+  const dim = dimension();
   spawnTick(scene, dt, body.pos, light < 0.4,
-    { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful });
+    { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim,
+      fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48) });
   updateMobs(scene, dt, body, {
     onHurt: (n, from) => {
       lastAttacker = '';
@@ -1134,13 +1307,14 @@ function update(dt) {
       if (d < 4) { damage(Math.round(12 * (1 - d / 4) * MONSTER_HIT * DIFFICULTY_DMG[settings.difficulty])); knockPlayer({ x: x + 0.5, z: z + 0.5 }, 12); }
     },
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
+    onIgnite: () => { if (gamemode !== 'creative' && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
     aiBreak: (x, y, z) => {
       const id = getBlock(x, y, z);
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: light >= 0.4 });
+  }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
 
   // the block in hand (first person only)
   const it = inv[slot];
@@ -1167,13 +1341,13 @@ function powerLine(i) {
 
 function updateHud() {
   $('hudName').textContent = char.name;
-  $('hudWorld').textContent = BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))]
+  $('hudWorld').textContent = (dimension() === 'nether' ? 'The Nether' : BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))])
     + (MP.active() ? `  ·  ${MP.playerCount()} player${MP.playerCount() === 1 ? '' : 's'} here` : '');
   const lines = [powerLine(0), powerLine(1)].filter(Boolean);
   $('hudPower').textContent = lines.length ? lines.join('\n')
     : `${char.name} has no powers. ${unlocked.size} of ${CHALLENGES.length} powers unlocked: see Power Challenges on the pause screen.`;
   const full = Math.ceil(player.health / 2);
-  $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full);
+  $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full) + (player.burnT > 0 ? ' 🔥' : '');
   // 10 bubbles, shown only while some breath is used up
   const bubbles = Math.ceil(player.air / AIR_MAX * 10);
   $('bubbles').hidden = player.air >= AIR_MAX || gamemode === 'creative';
@@ -1187,7 +1361,7 @@ function updateHud() {
   const info = [];
   const bp = player.body.pos;
   if (settings.debug) {
-    info.push(`Mythcraft 0.2.1  ${fps} fps`, `Biome: ${BIOME_NAMES[biomeAt(Math.floor(bp.x), Math.floor(bp.z))]}`,
+    info.push(`Mythcraft 0.2.1  ${fps} fps`, `Dimension: ${dimension()}`, `Biome: ${dimension() === 'nether' ? 'The Nether' : BIOME_NAMES[biomeAt(Math.floor(bp.x), Math.floor(bp.z))]}`,
       `Mode: ${gamemode}  Difficulty: ${settings.difficulty}`, `Seed: ${builtSeed}`);
   }
   if (settings.debug || settings.showCoords) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
@@ -1447,7 +1621,7 @@ const commandCtx = {
   summon: key => {
     const d = forwardFlat(), p = player.body.pos;
     const x = Math.floor(p.x + d.x * 6), z = Math.floor(p.z + d.z * 6);
-    const y = MOBS[key].fly ? p.y + 5 : surfaceY(x, z) + 1;
+    const y = MOBS[key].fly ? p.y + 5 : spawnY(x, z, p.y + 3);
     spawnMob(scene, key, { x: x + 0.5, y, z: z + 0.5 });
   },
   killSelf: () => { player.health = 0; die(); },
@@ -1467,6 +1641,23 @@ const commandCtx = {
     const p = player.body.pos;
     const c = findAncientCity(p.x, p.z);
     return c && { x: c.x, y: c.y, z: c.z };
+  },
+  dimension: () => dimension(),
+  setDimension: d => travel(d),
+  setBlock: (x, y, z, id) => {
+    if (!inBounds(x, y, z) || y < 1) return false;
+    changeBlock(x, y, z, id);
+    rebuildMesh();
+    return true;
+  },
+  // Fortresses are in the Nether (coordinates there are the Overworld's divided by 8), ruined portals in the Overworld.
+  locateFortress: () => {
+    const p = player.body.pos, k = dimension() === 'nether' ? 1 : 1 / 8;
+    return findNetherFortress(p.x * k, p.z * k);
+  },
+  locateRuinedPortal: () => {
+    const p = player.body.pos, k = dimension() === 'nether' ? 8 : 1;
+    return findRuinedPortal(p.x * k, p.z * k);
   },
   setDifficulty: d => changeSetting('difficulty', d),
   unlock: k => unlockPower(k, 'Power unlocked', 'Unlocked with a command.'),
@@ -1500,6 +1691,7 @@ function applySettings() {
   if (!camera) return;
   setViewRadius(settings.renderDistance);
   const far = CHUNK * settings.renderDistance;
+  fogFar = far;
   scene.fog.near = far * 0.45;
   scene.fog.far = far;
   camera.fov = settings.fov;
@@ -1543,7 +1735,9 @@ function startWorld(meta, save) {
   $('clickHint').style.display = 'flex';
 
   generateWorld(meta.seed, { type: meta.type, structures: meta.structures });
+  // old saves only have `blocks`, which are Overworld changes; other dimensions are saved separately
   if (save && save.blocks) importBlocks(save.blocks);
+  if (save && save.dimBlocks) for (const [d, list] of Object.entries(save.dimBlocks)) importBlocks(list, d);
   redstoneDirty = true;
   builtSeed = meta.seed;
   settings.difficulty = meta.difficulty;
@@ -1563,6 +1757,10 @@ function startWorld(meta, save) {
   player.dead = false;
   player.air = AIR_MAX;
   player.drownT = 0;
+  player.burnT = 0;
+  portalT = 0;
+  portalLocked = true;
+  $('portalFx').style.opacity = '0';
   player.walked = 0;
   player.lastX = null;
   runTime = 0;
@@ -1581,6 +1779,7 @@ function startWorld(meta, save) {
     player.health = save.health || 20;
     player.xp = save.xp || 0;
     player.fallPeak = save.pos[1];
+    if (save.dim) setDimension(save.dim);          // missing (an old save) means the Overworld
     dayTime = save.dayTime ?? dayTime;
   } else if (meta.bonus) {
     giveBonusChest();
@@ -1613,6 +1812,7 @@ function saveWorld() {
   const p = player.body.pos;
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
     blocks: exportBlocks(),
+    dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
@@ -1670,7 +1870,10 @@ function initThree() {
   const atlas = makeAtlas();
   solidMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
   waterMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false });
-  initRender(scene, solidMat, waterMat);
+  // lava and glowstone glow (no shading), and the portal is see-through
+  const glowMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true });
+  const portalMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+  initRender(scene, solidMat, waterMat, glowMat, portalMat);
 
   playerModel = buildPlayer();
   playerModel.group.visible = false;
@@ -1929,7 +2132,12 @@ function setupMenu() {
     };
     const hooks = {
       scene,
-      applyBlock: (x, y, z, id) => { if (inBounds(x, y, z)) { setBlock(x, y, z, id); meshDirty = true; redstoneDirty = true; } },
+      // a change from another dimension is only remembered, until this player goes there
+      applyBlock: (x, y, z, id, dim) => {
+        if (!inBounds(x, y, z)) return;
+        setBlockIn(dim, x, y, z, id);
+        if (dim === dimension()) { meshDirty = true; redstoneDirty = true; }
+      },
       chat: text => chatLines([text]),
       notice: text => chatLines([text]),
       onHit: (dmg, from, name) => {

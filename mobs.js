@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBlock, isSolid, moveBody, surfaceY, SEA } from './world.js';
+import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt } from './world.js';
 import { B } from './blocks.js';
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
@@ -71,6 +71,28 @@ export const MOBS = {
     [0.4, 1.9, 0.4, -0.85, 1.65, 0, 0x0b2e34], [0.4, 1.9, 0.4, 0.85, 1.65, 0, 0x0b2e34],
     [0.3, 0.3, 0.3, -0.5, 3.4, 0, 0x1f6f78], [0.3, 0.3, 0.3, 0.5, 3.4, 0, 0x1f6f78]] },
 
+  // Nether monsters: they only spawn in the Nether. Fireballs (blaze, ghast) come from `ranged`;
+  // `keep` is how close they come before hovering and shooting.
+  blaze:     { name: 'Blaze',     nether: true, w: 0.7, h: 1.9, hp: 20, dmg: 3, speed: 3.5, fly: true, collide: true,
+    ranged: { range: 24, keep: 7, cd: 2.4, dmg: 5, speed: 12, size: 0.35 }, parts: [
+    [0.5, 0.5, 0.5, 0, 1.65, 0, 0xf2c14e], [0.3, 0.55, 0.3, 0, 1.05, 0, 0xf5a623],
+    [0.12, 0.6, 0.12, -0.35, 1.1, 0, 0xe08a1e], [0.12, 0.6, 0.12, 0.35, 1.1, 0, 0xe08a1e],
+    [0.12, 0.6, 0.12, 0, 1.1, -0.35, 0xe08a1e], [0.12, 0.6, 0.12, 0, 1.1, 0.35, 0xe08a1e],
+    [0.12, 0.5, 0.12, -0.25, 0.4, -0.25, 0xe08a1e], [0.12, 0.5, 0.12, 0.25, 0.4, 0.25, 0xe08a1e],
+    [0.1, 0.1, 0.05, -0.12, 1.7, 0.26, 0x4a2a00], [0.1, 0.1, 0.05, 0.12, 1.7, 0.26, 0x4a2a00]] },
+  piglin:    { name: 'Piglin',    nether: true, neutral: true, w: 0.6, h: 1.95, hp: 16, dmg: 4, speed: 3.2, jump: true, parts: [
+    ...humanoid(0xe9b872, 0xffd23f, 0xc9961a), [0.28, 0.2, 0.15, 0, 1.62, 0.3, 0xc98a5a],
+    [0.1, 0.18, 0.1, -0.3, 1.78, 0, 0xe9b872], [0.1, 0.18, 0.1, 0.3, 1.78, 0, 0xe9b872]] },
+  magma_cube: { name: 'Magma Cube', nether: true, hop: true, w: 1.0, h: 1.0, hp: 12, dmg: 3, speed: 3.6, jump: true, parts: [
+    [1, 1, 1, 0, 0.5, 0, 0x8f2a0c], [0.7, 0.2, 1.04, 0, 0.55, 0, 0xffa020], [0.2, 0.2, 0.05, -0.2, 0.7, 0.52, 0x2a0a00],
+    [0.2, 0.2, 0.05, 0.2, 0.7, 0.52, 0x2a0a00]] },
+  ghast:     { name: 'Ghast',     nether: true, w: 4, h: 4, hp: 10, dmg: 0, speed: 2.4, fly: true, collide: true,
+    ranged: { range: 40, keep: 16, cd: 4, dmg: 12, speed: 8, size: 1, big: true }, parts: [
+    [4, 3.2, 4, 0, 2.4, 0, 0xf2f2f2], [0.8, 0.5, 0.1, -0.9, 2.5, 2.02, 0x555555], [0.8, 0.5, 0.1, 0.9, 2.5, 2.02, 0x555555],
+    [1.2, 0.5, 0.1, 0, 1.6, 2.02, 0x777777],
+    [0.4, 1.4, 0.4, -1.2, 0.7, -1.2, 0xdcdcdc], [0.4, 1.4, 0.4, 1.2, 0.7, -1.2, 0xdcdcdc], [0.4, 1.4, 0.4, 0, 0.7, 0, 0xdcdcdc],
+    [0.4, 1.4, 0.4, -1.2, 0.7, 1.2, 0xdcdcdc], [0.4, 1.4, 0.4, 1.2, 0.7, 1.2, 0xdcdcdc]] },
+
   // Bosses: never spawn on their own. Summon them at an End Altar or a Wither Altar.
   ender_dragon: { name: 'Ender Dragon', boss: true, w: 4, h: 3, hp: 400, dmg: 10, speed: 7, fly: true, parts: [
     [3.6, 1.6, 1.6, 0, 1.5, 0, 0x1a1a1f], [1.2, 1, 1, 0, 1.9, 2.2, 0x22222a],
@@ -83,7 +105,7 @@ export const MOBS = {
     [0.5, 0.5, 0.5, 0.8, 2.55, 0, 0x1e1e1e], [0.12, 0.1, 0.05, -0.15, 2.8, 0.36, 0x9fe6ff],
     [0.12, 0.1, 0.05, 0.15, 2.8, 0.36, 0x9fe6ff], [0.6, 0.15, 0.4, 0, 1.0, 0, 0x2b2b2b]] },
 };
-const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly);
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -136,6 +158,47 @@ export function setKillListener(fn) { onKill = fn; }
 export function clearMobs(scene) {
   for (const m of mobs) scene.remove(m.group);
   mobs.length = 0;
+  clearFireballs(scene);
+}
+
+// ---------- fireballs (blaze and ghast) ----------
+const fireballs = [];
+
+export function clearFireballs(scene) {
+  for (const f of fireballs) scene.remove(f.mesh);
+  fireballs.length = 0;
+}
+
+// Shoot a fireball from a monster at the player's middle. `r` is the monster's `ranged` settings.
+function shoot(scene, m, player, r) {
+  const from = new THREE.Vector3(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z);
+  const dir = new THREE.Vector3(player.pos.x - from.x, player.pos.y + 0.9 - from.y, player.pos.z - from.z).normalize();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(r.size, r.size, r.size), new THREE.MeshBasicMaterial({ color: r.big ? 0xffe6b0 : 0xff8a1a }));
+  mesh.position.copy(from);
+  scene.add(mesh);
+  from.addScaledVector(dir, m.def.w / 2 + r.size);        // start just outside the shooter
+  fireballs.push({ mesh, pos: from, vel: dir.multiplyScalar(r.speed), life: 6, dmg: r.dmg, big: !!r.big, size: r.size });
+}
+
+// Move fireballs. A small one hurts and sets the player on fire; a big one explodes where it lands.
+function updateFireballs(scene, dt, player, callbacks, opts) {
+  for (let i = fireballs.length - 1; i >= 0; i--) {
+    const f = fireballs[i];
+    f.pos.addScaledVector(f.vel, dt);
+    f.mesh.position.copy(f.pos);
+    f.mesh.rotation.x += dt * 6;
+    f.life -= dt;
+    const near = Math.hypot(f.pos.x - player.pos.x, f.pos.y - (player.pos.y + 0.9), f.pos.z - player.pos.z) < 0.8 + f.size * 0.5;
+    const bx = Math.floor(f.pos.x), by = Math.floor(f.pos.y), bz = Math.floor(f.pos.z);
+    const hitBlock = isSolid(bx, by, bz);
+    if (!near && !hitBlock && f.life > 0) continue;
+    scene.remove(f.mesh);
+    fireballs.splice(i, 1);
+    if (f.life <= 0 && !near) continue;
+    if (f.big) { if (callbacks.onBoom) callbacks.onBoom(bx, by, bz); }
+    else if (near) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos);
+    if (near && callbacks.onIgnite) callbacks.onIgnite();
+  }
 }
 
 function makeMob(scene, key, pos, opts = {}) {
@@ -187,14 +250,41 @@ function spawnOne(scene, playerPos, opts) {
   makeMob(scene, key, pos, opts);
 }
 
-// Keep a number of monsters around the player, more at night.
-// opts: { capMul, scale } from the active mods.
+// A Nether monster at a random spot a little way from the player, on a floor or in open air. Blazes
+// only show up near a fortress (opts.fortress), and there are never more than two ghasts.
+function spawnNetherOne(scene, playerPos, opts) {
+  const roll = rnd();
+  let key = roll < 0.4 ? 'piglin' : 'magma_cube';
+  if (opts.fortress && roll < 0.5) key = 'blaze';
+  else if (roll > 0.88 && mobs.filter(m => m.key === 'ghast').length < 2) key = 'ghast';
+  const def = MOBS[key];
+  for (let tries = 0; tries < 6; tries++) {
+    const angle = rnd() * Math.PI * 2, dist = 14 + rnd() * 18;
+    const x = Math.floor(playerPos.x + Math.cos(angle) * dist), z = Math.floor(playerPos.z + Math.sin(angle) * dist);
+    if (def.fly) {
+      const y = 12 + Math.floor(rnd() * 26);
+      if (collidesBox(x + 0.5, y, z + 0.5, def.w / 2, def.h) || getBlock(x, y, z) === B.LAVA) continue;
+      return makeMob(scene, key, new THREE.Vector3(x + 0.5, y, z + 0.5), opts);
+    }
+    for (let y = 10 + Math.floor(rnd() * 30); y >= 2; y--) {
+      if (standableAt(x, y, z)) return makeMob(scene, key, new THREE.Vector3(x + 0.5, y, z + 0.5), opts);
+    }
+  }
+}
+
+// Keep a number of monsters around the player, more at night. In the Nether it is always "night".
+// opts: { capMul, scale } from the active mods, { dim, fortress } for the Nether.
 export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   spawnTimer -= dt;
   if (spawnTimer > 0) return;
   spawnTimer = 1.2;
-  if (opts.peaceful || !night) return;     // like Minecraft: monsters only spawn at night
+  if (opts.peaceful) return;
   const hostiles = mobs.filter(m => !m.ally).length;
+  if (opts.dim === 'nether') {
+    if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress });
+    return;
+  }
+  if (!night) return;                      // like Minecraft: monsters only spawn at night
   const cap = 40 * (opts.capMul || 1);
   if (hostiles < cap) spawnOne(scene, playerPos, { scale: opts.scale });
 }
@@ -222,6 +312,7 @@ export function clearTrial(scene) {
 // Remove every monster that is not an ally (/kill @e and Peaceful).
 export function clearHostiles(scene) {
   for (let i = mobs.length - 1; i >= 0; i--) if (!mobs[i].ally) { scene.remove(mobs[i].group); mobs.splice(i, 1); }
+  clearFireballs(scene);
 }
 
 export const MOB_IDS = Object.keys(MOBS);
@@ -299,6 +390,7 @@ export function pushMobs(pos, r, force) {
 // Moves and attacks. `callbacks`: onHurt(amount, fromPos), onBoom(x, y, z), onBreak(x, y, z).
 // `opts`: { invisible, dmgMul }.
 export function updateMobs(scene, dt, player, callbacks, opts = {}) {
+  updateFireballs(scene, dt, player, callbacks, opts);
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i];
     const def = m.def;
@@ -307,6 +399,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     m.slowT = Math.max(0, m.slowT - dt);
     m.knockT = Math.max(0, m.knockT - dt);
     m.playerHit = Math.max(0, m.playerHit - dt);
+    m.angry = Math.max(0, (m.angry || 0) - dt);
     // zombies and skeletons burn in daylight, like in Minecraft
     if (opts.day && (m.key === 'zombie' || m.key === 'skeleton') && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; }
     m.fearT = Math.max(0, m.fearT - dt);
@@ -350,7 +443,9 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
     // invisible players are only noticed up close
-    const chase = (dist < 22 || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3);
+    const sight = def.ranged ? def.ranged.range : 22;
+    const chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3)
+      && (!def.neutral || m.angry > 0);          // piglins leave you alone until you hit one
 
     // the Wither breaks blocks around itself every few seconds
     if (def.wither) {
@@ -363,12 +458,14 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
         const tx = player.pos.x, ty = player.pos.y + 1.5, tz = player.pos.z;
         const ddx = tx - m.pos.x, ddy = ty - m.pos.y, ddz = tz - m.pos.z;
         const l = Math.hypot(ddx, ddy, ddz) || 1;
-        m.vel.set(ddx / l * def.speed * speedMul, ddy / l * def.speed * speedMul, ddz / l * def.speed * speedMul);
+        const hover = def.ranged && dist < def.ranged.keep;      // shooters stop at a distance
+        const k = hover ? 0 : def.speed * speedMul / l;
+        m.vel.set(ddx * k, ddy * k, ddz * k);
       } else {
         m.vel.set(Math.sin(m.pos.x * 0.1) * 1.5, Math.sin(m.pos.z * 0.1) * 0.5, Math.cos(m.pos.z * 0.1) * 1.5);
       }
       if (m.knockT > 0) { m.vel.x = m.kx; m.vel.z = m.kz; }
-      m.pos.add(m.vel.clone().multiplyScalar(dt));
+      if (def.collide) moveBody(m, dt); else m.pos.add(m.vel.clone().multiplyScalar(dt));
     } else if (def.water) {
       if (chase) {
         const l = hd || 1;
@@ -400,12 +497,19 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
         m.vel.x = m.wanderDir.x * def.speed * speedMul * sprint;
         m.vel.z = m.wanderDir.y * def.speed * speedMul * sprint;
       }
+      if (def.hop && m.knockT <= 0) hopMove(m, dt, speedMul);
       m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
       if (def.hunter && getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.5), Math.floor(m.pos.z)) === B.WATER) m.vel.y = 3;   // swims
       moveBody(m, dt);
       if (m.knockT <= 0 && m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;
       if (m.onGround && m.vel.y < 0) m.vel.y = 0;
       if (def.hunter && chase) huntLikeAPlayer(m, dt, hd, dy, callbacks);
+    }
+
+    // blazes and ghasts shoot fireballs
+    if (def.ranged && chase && m.atkCd <= 0 && dist <= def.ranged.range && dist >= 2) {
+      m.atkCd = def.ranged.cd;
+      shoot(scene, m, player, def.ranged);
     }
 
     // Creeper fuse
@@ -429,6 +533,18 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const flash = m.hurt > 0 ? 0xff3333 : 0x000000;
     for (const mat of m.group.userData.mats) mat.emissive.setHex(m.ally ? 0x003a44 : flash);
   }
+}
+
+// Magma cubes sit still, then hop towards where they were heading, and only move while in the air.
+function hopMove(m, dt, speedMul) {
+  if (!m.onGround) { m.vel.x = m.hopVx || 0; m.vel.z = m.hopVz || 0; return; }
+  m.vel.x = m.vel.z = 0;
+  m.hopT = (m.hopT || 0) - dt;
+  if (m.hopT > 0) return;
+  m.hopT = 0.6 + rnd() * 0.6;
+  m.hopVx = m.wanderDir.x * m.def.speed * speedMul;
+  m.hopVz = m.wanderDir.y * m.def.speed * speedMul;
+  if (m.hopVx || m.hopVz) m.vel.y = 8;
 }
 
 // The AI Hunter gets past things the way a player would: it digs through walls it can't jump,
@@ -491,6 +607,7 @@ export function hitMob(mob, dmg, from) {
   mob.hp -= dmg;
   mob.hurt = 0.25;
   mob.playerHit = 5;
+  if (mob.def.neutral) mob.angry = 30;           // a piglin you hit fights back
   const dx = mob.pos.x - from.x, dz = mob.pos.z - from.z;
   const l = Math.hypot(dx, dz) || 1;
   const push = mob.boss ? 3 : mob.def.w > 1.5 ? 6 : 9;

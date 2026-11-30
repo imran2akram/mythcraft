@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCKS, B, isSolidId, tileUV, UNBREAKABLE } from './blocks.js';
+import { BLOCKS, B, isSolidId, tileUV, BLASTPROOF } from './blocks.js';
 
 // The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
 // something looks at them and dropped again when the player is far away. Blocks the player changed are
@@ -13,12 +13,18 @@ export const BIOME_NAMES = ['Plains', 'Forest', 'Desert', 'Snowy Tundra', 'Jungl
 const GRASS_TINT = [0x8ac55a, 0x6aaa45, 0xc2b060, 0x9fc47a, 0x3fbf3a, 0x8aa070, 0x8ac55a];
 const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0x6fb04a];
 
-let SEED = 1, TYPE = 'default', STRUCTURES = true;
-const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water }
-const edits = new Map();          // "cx,cz" -> Map("x,y,z" -> block id): every block changed after the world was made
+// Three dimensions share one set of chunks: only the current one is loaded, and each keeps its own edits.
+// The End has no generator yet (a later task adds it), so setDimension('end') says no.
+export const DIMENSIONS = ['overworld', 'nether', 'end'];
+let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld';
+const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water, glow, portal }
+const editsByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
+let edits = editsByDim.overworld; // "cx,cz" -> Map("x,y,z" -> block id): every block changed in this dimension
 const ckey = (cx, cz) => `${cx},${cz}`;
 const lidx = (lx, y, lz) => lx + lz * CHUNK + y * CHUNK * CHUNK;
 const chunkOf = v => Math.floor(v / CHUNK);
+
+export const dimension = () => DIM;
 
 // Only height is limited; sideways the world goes on for ever.
 export const inBounds = (x, y, z) => y >= 0 && y < H;
@@ -157,6 +163,8 @@ function columnInfo(x, z) {
   if (biome === BIOME.OCEAN || h <= SEA + 1 || biome === BIOME.DESERT) { top = B.SAND; sub = B.SAND; }
   else if (biome === BIOME.SNOW) top = B.SNOW;
   else if (biome === BIOME.MOUNTAINS) { top = h >= 40 ? B.SNOW : B.STONE; sub = B.STONE; }
+  // gravel patches on some beaches
+  if (top === B.SAND && biome !== BIOME.DESERT && noise2(x / 6, z / 6, seed + 61) > 0.68) top = B.GRAVEL;
   return { h, biome, top, sub };
 }
 
@@ -334,11 +342,14 @@ function placeCities(x0, z0, put) {
   }
 }
 
+// One generator per dimension. Each fills the chunk `c` through `put`.
+const GENERATORS = { overworld: fillOverworld, nether: fillNether };
+
 function genChunk(cx, cz) {
   const c = { cx, cz, data: new Uint8Array(CHUNK * CHUNK * H), biome: new Uint8Array(CHUNK * CHUNK),
-              dirty: true, built: false, solid: null, water: null };
+              dirty: true, built: false, solid: null, water: null, glow: null, portal: null };
   chunks.set(ckey(cx, cz), c);
-  const x0 = cx * CHUNK, z0 = cz * CHUNK, seed = SEED;
+  const x0 = cx * CHUNK, z0 = cz * CHUNK;
   const put = (x, y, z, id, onlyIntoAir) => {
     const lx = x - x0, lz = z - z0;
     if (lx < 0 || lz < 0 || lx >= CHUNK || lz >= CHUNK || y < 0 || y >= H) return;
@@ -346,7 +357,16 @@ function genChunk(cx, cz) {
     if (onlyIntoAir && c.data[i] !== 0) return;
     c.data[i] = id;
   };
+  GENERATORS[DIM](c, x0, z0, put);
 
+  // the player's own changes
+  const mine = edits.get(ckey(cx, cz));
+  if (mine) for (const [k, id] of mine) { const [x, y, z] = k.split(',').map(Number); put(x, y, z, id); }
+  return c;
+}
+
+function fillOverworld(c, x0, z0, put) {
+  const seed = SEED;
   // ground, ores, caves and water
   for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
     const x = x0 + lx, z = z0 + lz;
@@ -368,6 +388,8 @@ function genChunk(cx, cz) {
         else if (r < 0.07) id = B.COAL;
       }
       if (id === B.STONE && isDeep(x, y, z)) id = B.DEEPSLATE;
+      // gravel patches underground
+      if ((id === B.STONE || id === B.DEEPSLATE) && y > 3 && noise3(x / 5, y / 4, z / 5, seed + 60) > 0.83) id = B.GRAVEL;
       if (y > 2 && y < h - 3 && noise3(x / 8, y / 6, z / 8, seed + 7) > 0.66) id = B.AIR;
       if (isBedrock(x, y, z)) id = B.BEDROCK;
       put(x, y, z, id);
@@ -398,11 +420,373 @@ function genChunk(cx, cz) {
   }
 
   if (STRUCTURES) placeCities(x0, z0, put);
+  if (STRUCTURES) placeRuinedPortals(x0, z0, put);
+}
 
-  // the player's own changes
-  const mine = edits.get(ckey(cx, cz));
-  if (mine) for (const [k, id] of mine) { const [x, y, z] = k.split(',').map(Number); put(x, y, z, id); }
-  return c;
+// ---------- ruined portals (overworld) ----------
+// At most one in each 96 x 96 area, on fairly flat dry land: a broken obsidian frame on a netherrack
+// platform, with a chest next to it. The chest holds the obsidian to finish the frame and a Flint and Steel.
+const RUIN_REGION = 96, RUIN_R = 5;
+const ruinCache = new Map();
+// Frame cells as [u, v]: 4 wide, 5 high. The four corners don't matter for a portal.
+const FRAME_CORNERS = [[0, 0], [3, 0], [0, 4], [3, 4]];
+const FRAME_EDGES = [[1, 0], [2, 0], [1, 4], [2, 4], [0, 1], [0, 2], [0, 3], [3, 1], [3, 2], [3, 3]];
+
+// Is this a good spot? The ground under the whole footprint must be dry and within 3 blocks of the middle.
+function ruinSite(x, z) {
+  const h = columnInfo(x, z).h;
+  const minH = TYPE === 'flat' ? 0 : SEA + 2;
+  if (h < minH || h > H - 12) return null;
+  for (let dx = -RUIN_R; dx <= RUIN_R; dx += 2) for (let dz = -RUIN_R; dz <= RUIN_R; dz += 2) {
+    const g = columnInfo(x + dx, z + dz).h;
+    if (Math.abs(g - h) > 3 || (TYPE !== 'flat' && g < SEA + 1)) return null;
+  }
+  return h;
+}
+
+function ruinedPortalIn(rx, rz) {
+  const k = ckey(rx, rz);
+  if (ruinCache.has(k)) return ruinCache.get(k);
+  let found = null;
+  if (hash2(rx, rz, SEED + 50) < 0.3) {
+    for (let t = 0; t < 8 && !found; t++) {          // a few tries, so most areas that want one get one
+      const x = rx * RUIN_REGION + 12 + Math.floor(hash2(rx, rz, SEED + 51 + t * 7) * (RUIN_REGION - 24));
+      const z = rz * RUIN_REGION + 12 + Math.floor(hash2(rx, rz, SEED + 52 + t * 7) * (RUIN_REGION - 24));
+      const h = ruinSite(x, z);
+      if (h !== null) found = { x, z, h, axis: hash2(rx, rz, SEED + 53) < 0.5 ? 'x' : 'z', missing: ruinMissing(rx, rz) };
+    }
+  }
+  ruinCache.set(k, found);
+  return found;
+}
+
+// Which frame cells are gone: 2 to 4 of the 10 side cells (so it can always be mended with the chest's
+// obsidian), and about half of the corners.
+function ruinMissing(rx, rz) {
+  const gone = new Set();
+  const n = 2 + Math.floor(hash2(rx, rz, SEED + 54) * 3);
+  for (let i = 0; gone.size < n; i++) gone.add(Math.floor(hash2(rx, rz + i * 31, SEED + 55) * FRAME_EDGES.length));
+  const out = [...gone].map(i => FRAME_EDGES[i].join(','));
+  FRAME_CORNERS.forEach((c, i) => { if (hash2(rx + i, rz, SEED + 56) < 0.5) out.push(c.join(',')); });
+  return out;
+}
+
+// World position of frame cell (u, v) of a ruined portal.
+const ruinCell = (r, u, v) => (r.axis === 'x' ? [r.x + u - 1, r.h + v, r.z] : [r.x, r.h + v, r.z + u - 1]);
+// Where the chest stands: in front of the frame.
+const ruinChestSpot = r => (r.axis === 'x' ? [r.x, r.h + 1, r.z + 2] : [r.x + 2, r.h + 1, r.z]);
+
+function placeRuinedPortals(x0, z0, put) {
+  const pad = RUIN_R + 1;
+  for (let rz = Math.floor((z0 - pad) / RUIN_REGION); rz <= Math.floor((z0 + CHUNK + pad) / RUIN_REGION); rz++) {
+    for (let rx = Math.floor((x0 - pad) / RUIN_REGION); rx <= Math.floor((x0 + CHUNK + pad) / RUIN_REGION); rx++) {
+      const r = ruinedPortalIn(rx, rz);
+      if (r) placeRuin(r, put);
+    }
+  }
+}
+
+function placeRuin(r, put) {
+  for (let dx = -RUIN_R; dx <= RUIN_R; dx++) for (let dz = -RUIN_R; dz <= RUIN_R; dz++) {
+    const x = r.x + dx, z = r.z + dz;
+    const ground = columnInfo(x, z).h;
+    for (let y = ground + 1; y < r.h; y++) put(x, y, z, B.NETHERRACK);        // build up low ground
+    if (ground < r.h || hash2(x, z, SEED + 57) < 0.4) put(x, r.h, z, B.NETHERRACK);
+    for (let y = r.h + 1; y <= r.h + 8; y++) put(x, y, z, B.AIR);             // clear the space above
+  }
+  for (const [u, v] of FRAME_EDGES.concat(FRAME_CORNERS)) {
+    const [x, y, z] = ruinCell(r, u, v);
+    if (!r.missing.includes(`${u},${v}`)) put(x, y, z, B.OBSIDIAN);
+  }
+  const [cx, cy, cz] = ruinChestSpot(r);
+  put(cx, cy, cz, B.RUINED_CHEST);
+}
+
+// The nearest ruined portal to x, z, looking a few areas out. null if there is none.
+export function findRuinedPortal(x, z) {
+  let best = null, bd = Infinity;
+  const rx0 = Math.floor(x / RUIN_REGION), rz0 = Math.floor(z / RUIN_REGION);
+  for (let ring = 0; ring <= 6 && !best; ring++) {
+    for (let rz = rz0 - ring; rz <= rz0 + ring; rz++) for (let rx = rx0 - ring; rx <= rx0 + ring; rx++) {
+      if (Math.max(Math.abs(rx - rx0), Math.abs(rz - rz0)) !== ring || !STRUCTURES) continue;
+      const r = ruinedPortalIn(rx, rz);
+      const d = r ? Math.hypot(r.x - x, r.z - z) : Infinity;
+      if (d < bd) { bd = d; best = r; }
+    }
+  }
+  return best && { x: best.x, y: best.h + 1, z: best.z };
+}
+
+// ---------- the Nether ----------
+const NETHER_LAVA = 12;                        // lava fills the caves up to this height
+
+// Is this spot rock? Caves come from 3D noise; the floor and ceiling are pushed towards rock.
+function netherSolid(x, y, z) {
+  const edge = Math.min(y, H - 1 - y);
+  const d = 0.62 * noise3(x / 14, y / 9, z / 14, SEED + 80) + 0.38 * noise3(x / 6, y / 5, z / 6, SEED + 81);
+  return d + Math.max(0, 5 - edge) * 0.09 > 0.52;
+}
+
+// Bedrock on the very bottom and top, with a few loose bits just inside.
+function isNetherBedrock(x, y, z) {
+  if (y === 0 || y === H - 1) return true;
+  return (y === 1 || y === H - 2) && hash3(x, y, z, SEED + 85) < 0.3;
+}
+
+function fillNether(c, x0, z0, put) {
+  for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
+    const x = x0 + lx, z = z0 + lz;
+    for (let y = 0; y < H; y++) {
+      let id = B.AIR;
+      if (isNetherBedrock(x, y, z)) id = B.BEDROCK;
+      else if (netherSolid(x, y, z)) id = hash3(x, y, z, SEED + 84) < 0.018 ? B.NETHER_QUARTZ_ORE : B.NETHERRACK;
+      else if (y <= NETHER_LAVA) id = B.LAVA;
+      put(x, y, z, id);
+    }
+  }
+  netherSurface(c, x0, z0);
+  if (STRUCTURES) placeFortresses(x0, z0, put);
+}
+
+// Soul sand on floors in patches, and glowstone hanging from the roofs of caves.
+function netherSurface(c, x0, z0) {
+  for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
+    const x = x0 + lx, z = z0 + lz;
+    const sandy = noise2(x / 7, z / 7, SEED + 82) > 0.6;
+    for (let y = 2; y < H - 2; y++) {
+      const i = lidx(lx, y, lz);
+      if (c.data[i] !== B.NETHERRACK) continue;
+      if (sandy && y < 28 && c.data[lidx(lx, y + 1, lz)] === B.AIR) c.data[i] = B.SOUL_SAND;
+      else if (y > 24 && c.data[lidx(lx, y - 1, lz)] === B.AIR && noise3(x / 3.2, y / 3.2, z / 3.2, SEED + 83) > 0.78) c.data[i] = B.GLOWSTONE;
+    }
+  }
+}
+
+// ---------- nether fortresses ----------
+// At most one in each 96 x 96 area: a hall in the middle with four arms. The inner part of each arm is a
+// roofed corridor and the outer part is an open bridge, held up by pillars. Chests sit in the hall.
+const FORT_REGION = 96, FORT_ARM = 24, FORT_CORRIDOR = 14, FORT_HALL = 5;
+const fortCache = new Map();
+
+function fortressIn(rx, rz) {
+  const k = ckey(rx, rz);
+  if (fortCache.has(k)) return fortCache.get(k);
+  let f = null;
+  if (hash2(rx, rz, SEED + 90) < 0.6) {
+    f = {
+      x: rx * FORT_REGION + 30 + Math.floor(hash2(rx, rz, SEED + 91) * (FORT_REGION - 60)),
+      z: rz * FORT_REGION + 30 + Math.floor(hash2(rx, rz, SEED + 92) * (FORT_REGION - 60)),
+      fy: 20 + Math.floor(hash2(rx, rz, SEED + 93) * 8),
+    };
+    const q = Math.floor(hash2(rx, rz, SEED + 94) * 4);
+    f.chest2 = [q & 1 ? 3 : -3, q & 2 ? 3 : -3];
+  }
+  fortCache.set(k, f);
+  return f;
+}
+
+// What block (or -1 for "leave it") the fortress puts at offset dx, dz from its middle and height y.
+function fortressBlock(f, dx, y, dz) {
+  const ax = Math.abs(dx), az = Math.abs(dz), v = y - f.fy;
+  const hall = ax <= FORT_HALL && az <= FORT_HALL;
+  const armX = az <= 2 && ax <= FORT_ARM, armZ = ax <= 2 && az <= FORT_ARM;
+  if (!hall && !armX && !armZ) return -1;
+  const NB = B.NETHER_BRICKS;
+  if (v < 0) {                                           // pillars under the floor
+    const corner = ax === FORT_HALL && az === FORT_HALL;
+    const along = armX ? ax : az, side = armX ? az : ax;
+    return corner || (!hall && side === 2 && along % 4 === 0) ? NB : -1;
+  }
+  if (hall) {
+    const wall = ax === FORT_HALL || az === FORT_HALL;
+    if (v === 0 || v === 8) return NB;
+    if (v > 8) return -1;
+    if (!wall) return v === 1 && ((dx === 0 && dz === 0) || (dx === f.chest2[0] && dz === f.chest2[1])) ? B.RUINED_CHEST : B.AIR;
+    const door = (ax === FORT_HALL ? az : ax) <= 1 && v >= 1 && v <= 4;     // where an arm comes in
+    return door ? B.AIR : NB;
+  }
+  const along = armX ? ax : az, side = armX ? az : ax;
+  if (v === 0) return NB;
+  if (along <= FORT_CORRIDOR) {                          // roofed corridor, 3 wide and 4 high
+    if (v === 5) return NB;
+    if (v > 5) return -1;
+    return side === 2 ? NB : B.AIR;
+  }
+  if (v === 1 && side === 2) return NB;                  // bridge rails
+  return v <= 6 ? B.AIR : -1;
+}
+
+// Every fortress whose area could reach x, z (within `pad` blocks).
+function fortressesNear(x, z, pad) {
+  const out = [];
+  const r = FORT_ARM + 2 + pad;
+  for (let rz = Math.floor((z - r) / FORT_REGION); rz <= Math.floor((z + r) / FORT_REGION); rz++) {
+    for (let rx = Math.floor((x - r) / FORT_REGION); rx <= Math.floor((x + r) / FORT_REGION); rx++) {
+      const f = fortressIn(rx, rz);
+      if (f) out.push(f);
+    }
+  }
+  return out;
+}
+
+function placeFortresses(x0, z0, put) {
+  for (const f of fortressesNear(x0 + CHUNK / 2, z0 + CHUNK / 2, CHUNK)) {
+    for (let z = Math.max(z0, f.z - FORT_ARM - 2); z < Math.min(z0 + CHUNK, f.z + FORT_ARM + 3); z++) {
+      for (let x = Math.max(x0, f.x - FORT_ARM - 2); x < Math.min(x0 + CHUNK, f.x + FORT_ARM + 3); x++) {
+        for (let y = 1; y < H - 1; y++) {
+          const id = fortressBlock(f, x - f.x, y, z - f.z);
+          if (id !== -1) put(x, y, z, id);
+        }
+      }
+    }
+  }
+}
+
+// The nearest fortress to x, z (Nether coordinates), looking a few areas out. null if none.
+export function findNetherFortress(x, z) {
+  let best = null, bd = Infinity;
+  const rx0 = Math.floor(x / FORT_REGION), rz0 = Math.floor(z / FORT_REGION);
+  for (let ring = 0; ring <= 6 && !best; ring++) {
+    for (let rz = rz0 - ring; rz <= rz0 + ring; rz++) for (let rx = rx0 - ring; rx <= rx0 + ring; rx++) {
+      if (Math.max(Math.abs(rx - rx0), Math.abs(rz - rz0)) !== ring || !STRUCTURES) continue;
+      const f = fortressIn(rx, rz);
+      const d = f ? Math.hypot(f.x - x, f.z - z) : Infinity;
+      if (d < bd) { bd = d; best = f; }
+    }
+  }
+  return best && { x: best.x, y: best.fy + 1, z: best.z };
+}
+
+// The fortress (or null) whose middle is within `r` blocks of x, z. Blazes gather there.
+export function netherFortressWithin(x, z, r) {
+  if (!STRUCTURES) return null;
+  for (const f of fortressesNear(x, z, r)) if (Math.hypot(f.x - x, f.z - z) <= r) return { x: f.x, y: f.fy + 1, z: f.z };
+  return null;
+}
+
+// ---------- nether portals ----------
+// A frame is a rectangle of obsidian around an empty rectangle, 2 x 3 up to 21 x 21 inside, standing in
+// the x-y plane (axis 'x') or the z-y plane (axis 'z'). Corners don't matter.
+const MIN_PORTAL = [2, 3], MAX_PORTAL = 21;
+const NEIGH6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+
+// Block at in-plane position (u, v) of a plane: for axis 'x' u is x and the plane sits at z = fixed.
+const planeBlock = (axis, fixed, u, v) => (axis === 'x' ? getBlock(u, v, fixed) : getBlock(fixed, v, u));
+const planeCell = (axis, fixed, u, v) => (axis === 'x' ? [u, v, fixed] : [fixed, v, u]);
+
+// Flood fill the empty cells joined to (u0, v0) in one plane. Gives null when it gets too big.
+function floodPlane(axis, fixed, u0, v0) {
+  const seen = new Set([`${u0},${v0}`]), stack = [[u0, v0]];
+  let minU = u0, maxU = u0, minV = v0, maxV = v0;
+  while (stack.length) {
+    const [u, v] = stack.pop();
+    for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nu = u + du, nv = v + dv, k = `${nu},${nv}`;
+      if (seen.has(k) || nv < 1 || nv >= H - 1 || planeBlock(axis, fixed, nu, nv) !== B.AIR) continue;
+      seen.add(k);
+      minU = Math.min(minU, nu); maxU = Math.max(maxU, nu); minV = Math.min(minV, nv); maxV = Math.max(maxV, nv);
+      if (maxU - minU >= MAX_PORTAL || maxV - minV >= MAX_PORTAL) return null;
+      stack.push([nu, nv]);
+    }
+  }
+  return { minU, maxU, minV, maxV, count: seen.size };
+}
+
+function checkFrame(axis, fixed, r) {
+  const w = r.maxU - r.minU + 1, h = r.maxV - r.minV + 1;
+  if (r.count !== w * h || w < MIN_PORTAL[0] || h < MIN_PORTAL[1]) return null;   // must be a full rectangle
+  const ob = (u, v) => planeBlock(axis, fixed, u, v) === B.OBSIDIAN;
+  for (let u = r.minU; u <= r.maxU; u++) if (!ob(u, r.minV - 1) || !ob(u, r.maxV + 1)) return null;
+  for (let v = r.minV; v <= r.maxV; v++) if (!ob(r.minU - 1, v) || !ob(r.maxU + 1, v)) return null;
+  const cells = [];
+  for (let u = r.minU; u <= r.maxU; u++) for (let v = r.minV; v <= r.maxV; v++) cells.push(planeCell(axis, fixed, u, v));
+  return { axis, w, h, cells };
+}
+
+// The empty inside of a valid obsidian frame that the obsidian block at x, y, z belongs to, or null.
+// Returns { axis, w, h, cells: [[x, y, z], ...] }.
+export function findPortalFrame(x, y, z) {
+  if (getBlock(x, y, z) !== B.OBSIDIAN) return null;
+  for (const axis of ['x', 'z']) {
+    const u = axis === 'x' ? x : z, fixed = axis === 'x' ? z : x;
+    for (let du = -1; du <= 1; du++) for (let dv = -1; dv <= 1; dv++) {
+      if (planeBlock(axis, fixed, u + du, y + dv) !== B.AIR) continue;
+      const r = floodPlane(axis, fixed, u + du, y + dv);
+      const frame = r && checkFrame(axis, fixed, r);
+      if (frame) return frame;
+    }
+  }
+  return null;
+}
+
+// All the portal blocks joined to the ones next to x, y, z. Used when a frame block is broken.
+export function portalBlocksNear(x, y, z) {
+  const out = [], seen = new Set();
+  const stack = NEIGH6.map(([dx, dy, dz]) => [x + dx, y + dy, z + dz]);
+  while (stack.length && out.length < 1000) {
+    const [px, py, pz] = stack.pop(), k = `${px},${py},${pz}`;
+    if (seen.has(k) || getBlock(px, py, pz) !== B.NETHER_PORTAL) continue;
+    seen.add(k);
+    out.push([px, py, pz]);
+    for (const [dx, dy, dz] of NEIGH6) stack.push([px + dx, py + dy, pz + dz]);
+  }
+  return out;
+}
+
+// The portal block nearest to x, z within `r` blocks (sideways), at its lowest spot. null if none.
+export function findPortalNear(x, z, r) {
+  let best = null, bd = Infinity;
+  for (let px = Math.floor(x) - r; px <= Math.floor(x) + r; px++) for (let pz = Math.floor(z) - r; pz <= Math.floor(z) + r; pz++) {
+    const d = Math.hypot(px - x, pz - z);
+    if (d >= bd) continue;
+    for (let y = 1; y < H - 1; y++) if (getBlock(px, y, pz) === B.NETHER_PORTAL) { best = { x: px, y, z: pz }; bd = d; break; }
+  }
+  return best;
+}
+
+// Build a small obsidian frame with its portal lit, on an obsidian platform whose floor is at height y.
+// Clears the space around it. Returns the [x, y, z, id] changes it made, so they can be shared.
+export function buildPortalAt(x, y, z, axis = 'x') {
+  const placed = [];
+  const set = (px, py, pz, id) => { if (py > 0 && py < H - 1 && getBlock(px, py, pz) !== id) { setBlock(px, py, pz, id); placed.push([px, py, pz, id]); } };
+  const at = (u, w) => (axis === 'x' ? [x + u, z + w] : [x + w, z + u]);         // u along the frame, w across it
+  for (let u = -2; u <= 3; u++) for (let w = -2; w <= 2; w++) {
+    const [px, pz] = at(u, w);
+    set(px, y, pz, B.OBSIDIAN);                                                  // platform
+    for (let dy = 1; dy <= 5; dy++) set(px, y + dy, pz, B.AIR);                  // room to stand
+  }
+  for (let v = 0; v <= 4; v++) for (let u = 0; u <= 3; u++) {
+    const edge = u === 0 || u === 3 || v === 0 || v === 4;
+    if (!edge || (u % 3 === 0 && v % 4 === 0)) continue;                         // no corners
+    const [px, pz] = at(u, 0);
+    set(px, y + v, pz, B.OBSIDIAN);
+  }
+  for (let v = 1; v <= 3; v++) for (let u = 1; u <= 2; u++) { const [px, pz] = at(u, 0); set(px, y + v, pz, B.NETHER_PORTAL); }
+  return placed;
+}
+
+// Is there room to stand at x, y, z (rock underfoot, two air blocks above, no lava)?
+export function standableAt(x, y, z) {
+  return isSolid(x, y - 1, z) && !isSolid(x, y, z) && !isSolid(x, y + 1, z)
+    && getBlock(x, y, z) !== B.LAVA && getBlock(x, y + 1, z) !== B.LAVA;
+}
+
+// A spot to stand near x, z inside the Nether, searching outwards. null if the caves there have none.
+export function findNetherSpot(x, z) {
+  for (let r = 0; r <= 16; r += 2) {
+    for (let a = 0; a < (r ? 8 : 1); a++) {
+      const px = Math.round(x + Math.cos(a * Math.PI / 4) * r), pz = Math.round(z + Math.sin(a * Math.PI / 4) * r);
+      for (let y = 36; y >= 14; y--) if (standableAt(px, y, pz)) return { x: px, y, z: pz };
+    }
+  }
+  return null;
+}
+
+// Where a mob can be put: the first floor at or below fromY with room above. The overworld just uses the surface.
+export function spawnY(x, z, fromY) {
+  if (DIM === 'overworld') return surfaceY(x, z) + 1;
+  for (let y = Math.min(fromY, H - 3); y >= 1; y--) if (standableAt(x, y, z)) return y;
+  return fromY;
 }
 
 // opts.type: 'default', 'flat' (Superflat), 'amplified' (huge mountains) or 'large' (Large Biomes).
@@ -410,11 +794,26 @@ function genChunk(cx, cz) {
 export function generateWorld(seed = 1, opts = {}) {
   for (const c of chunks.values()) disposeChunk(c);
   chunks.clear();
-  edits.clear();
+  for (const m of Object.values(editsByDim)) m.clear();
+  edits = editsByDim.overworld;
+  DIM = 'overworld';
   cityCache.clear();
+  ruinCache.clear();
+  fortCache.clear();
   SEED = seed;
   TYPE = opts.type || 'default';
   STRUCTURES = opts.structures !== false;
+}
+
+// Move to another dimension: the loaded chunks are dropped (they come back from that dimension's seed and
+// edits). Returns false if there is no such dimension yet.
+export function setDimension(dim) {
+  if (!GENERATORS[dim]) return false;
+  for (const c of chunks.values()) disposeChunk(c);
+  chunks.clear();
+  DIM = dim;
+  edits = editsByDim[dim];
+  return true;
 }
 
 export function surfaceY(x, z) {
@@ -431,7 +830,7 @@ export function explode(cx, cy, cz, R) {
   for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy + dz * dz > R * R) continue;
     const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
-    if (y > 0 && y < H && getBlock(x, y, z) !== 0 && !UNBREAKABLE.has(getBlock(x, y, z))) { setBlock(x, y, z, 0); changed = true; }
+    if (y > 0 && y < H && getBlock(x, y, z) !== 0 && !BLASTPROOF.has(getBlock(x, y, z))) { setBlock(x, y, z, 0); changed = true; }
   }
   return changed;
 }
@@ -538,26 +937,31 @@ function toGeometry(bk) {
   return geo;
 }
 
-let scene = null, solidMat = null, waterMat = null;
+// Four meshes per chunk: ordinary lit blocks, water, glowing blocks (lava, glowstone) and the portal.
+let scene = null, solidMat = null, waterMat = null, glowMat = null, portalMat = null;
 let viewRadius = 5;               // chunks drawn around the player
-export function initRender(s, sMat, wMat) { scene = s; solidMat = sMat; waterMat = wMat; }
+export function initRender(s, sMat, wMat, gMat, pMat) {
+  scene = s; solidMat = sMat; waterMat = wMat; glowMat = gMat || sMat; portalMat = pMat || wMat;
+}
 export function setViewRadius(r) { viewRadius = r; }
 
 function disposeChunk(c) {
-  for (const m of [c.solid, c.water]) if (m) { m.geometry.dispose(); if (scene) scene.remove(m); }
-  c.solid = c.water = null;
+  for (const m of [c.solid, c.water, c.glow, c.portal]) if (m) { m.geometry.dispose(); if (scene) scene.remove(m); }
+  c.solid = c.water = c.glow = c.portal = null;
 }
 
 function buildChunk(c) {
-  const solid = newBucket(), water = newBucket();
+  const solid = newBucket(), water = newBucket(), glow = newBucket(), portal = newBucket();
   const x0 = c.cx * CHUNK, z0 = c.cz * CHUNK;
   for (let y = 0; y < H; y++) for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
     const id = c.data[lidx(lx, y, lz)];
     if (!id) continue;
     const x = x0 + lx, z = z0 + lz;
     const biome = c.biome[lx + lz * CHUNK];
-    const liquid = BLOCKS[id].liquid;
-    const bk = liquid ? water : solid;
+    const def = BLOCKS[id];
+    const isPortal = def.mesh === 'portal';
+    const liquid = def.liquid || isPortal;               // see-through blocks hide faces against their own kind
+    const bk = isPortal ? portal : def.mesh === 'glow' ? glow : def.liquid ? water : solid;
     for (const f of FACES) {
       const nx = lx + f.n[0], ny = y + f.n[1], nz = lz + f.n[2];
       // look inside this chunk directly; only the edges ask the neighbouring chunk
@@ -579,6 +983,8 @@ function buildChunk(c) {
   };
   c.solid = make(solid, solidMat);
   c.water = make(water, waterMat);
+  c.glow = make(glow, glowMat);
+  c.portal = make(portal, portalMat);
   c.dirty = false;
   c.built = true;
 }
@@ -623,22 +1029,44 @@ export function findSpawn() {
 
 // ---------- saving ----------
 // Only the blocks the player changed are saved, as [x, y, z, id]. The rest comes back from the seed.
-export function exportBlocks() {
+// Each dimension has its own list. The overworld's is the one older saves have (their `blocks`).
+export function exportBlocks(dim = 'overworld') {
   const out = [];
-  for (const m of edits.values()) for (const [k, id] of m) out.push([...k.split(',').map(Number), id]);
+  for (const m of editsByDim[dim].values()) for (const [k, id] of m) out.push([...k.split(',').map(Number), id]);
   return out;
 }
 
-// Load saved changes. Saves from before the endless world (a flat list of numbers) can't be used and are skipped.
-export function importBlocks(list) {
-  if (!Array.isArray(list)) return;
+// The saved changes of the other dimensions that have any: { nether: [...] }.
+export function exportOtherBlocks() {
+  const out = {};
+  for (const d of DIMENSIONS) if (d !== 'overworld' && editsByDim[d].size) out[d] = exportBlocks(d);
+  return out;
+}
+
+// Remember a change in a dimension (loaded or not). Returns true when it is the dimension being played.
+function recordEdit(dim, x, y, z, id) {
+  const m = editsByDim[dim];
+  const k = ckey(chunkOf(x), chunkOf(z));
+  if (!m.has(k)) m.set(k, new Map());
+  m.get(k).set(`${x},${y},${z}`, id);
+  if (dim !== DIM) return false;
+  const c = chunks.get(k);
+  if (c && y >= 0 && y < H) { c.data[lidx(x - c.cx * CHUNK, y, z - c.cz * CHUNK)] = id; c.dirty = true; }
+  return true;
+}
+
+// Change a block in any dimension. In another dimension it is just remembered, until the player goes there.
+export function setBlockIn(dim, x, y, z, id) {
+  if (!editsByDim[dim] || y < 0 || y >= H) return;
+  if (dim === DIM) setBlock(x, y, z, id); else recordEdit(dim, x, y, z, id);
+}
+
+// Load saved changes for a dimension (the overworld unless said otherwise, which is what old saves are).
+// Saves from before the endless world (a flat list of numbers) can't be used and are skipped.
+export function importBlocks(list, dim = 'overworld') {
+  if (!Array.isArray(list) || !editsByDim[dim]) return;
   for (const e of list) {
     if (!Array.isArray(e) || e.length !== 4) continue;
-    const [x, y, z, id] = e;
-    const k = ckey(chunkOf(x), chunkOf(z));
-    if (!edits.has(k)) edits.set(k, new Map());
-    edits.get(k).set(`${x},${y},${z}`, id);
-    const c = chunks.get(k);
-    if (c && y >= 0 && y < H) { c.data[lidx(x - c.cx * CHUNK, y, z - c.cz * CHUNK)] = id; c.dirty = true; }
+    recordEdit(dim, e[0], e[1], e[2], e[3]);
   }
 }
