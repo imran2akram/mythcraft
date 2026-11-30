@@ -118,6 +118,7 @@ function pocketBlock(p, seed, x, y, z, dd, inBelow, inAbove, old) {
   }
   if (p.type === 'lush') {
     if (dd > 1) return dd < 1.3 && (y < p.y || r < 0.5) ? B.MOSS : -1;
+    if (y <= p.y - Math.ceil(p.ry / 2)) return B.WATER;                   // a pool on the floor (axolotls live here)
     if (!inAbove && r < 0.3) return B.GLOW_BERRIES;
     if (!inBelow && r < 0.1) return B.AZALEA;
     return B.AIR;

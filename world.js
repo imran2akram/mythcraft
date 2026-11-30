@@ -4,6 +4,7 @@ import { createPlaces, placeEnter, placeUnderground } from './places.js';
 import { createLegends } from './legends.js';
 import { moonChunk, findMoonBase } from './moon.js';
 import { createStructures } from './structures.js';
+import { KINGDOM, kingdomBlock } from './creaturelogic.js';
 import {
   resetFeatures, volcanoShape, findVolcano, placeCavePockets, placeSkyKingdoms, findSkyKingdom,
 } from './worldfeatures.js';
@@ -199,7 +200,10 @@ function placeTree(x, y, z, kind, put) {
     }
     return;
   }
-  if (placeSpecialTree(x, y, z, kind, r, setAir)) return;
+  if (placeSpecialTree(x, y, z, kind, r, setAir)) {
+    if (kind === 'cherry') beeNest(x, y + 4 + Math.floor(r * 2) - 2, z, 0.18, put);
+    return;
+  }
   const jungle = kind === 'jungle';
   const th = jungle ? 8 + Math.floor(r * 3) : 4 + Math.floor(r * 2);
   for (let i = 1; i <= th; i++) setAir(x, y + i, z, B.WOOD);
@@ -208,6 +212,12 @@ function placeTree(x, y, z, kind, put) {
   for (let dy = -2; dy <= 1; dy++) for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) {
     if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy) * 0.5 <= rad + 0.5) setAir(x + dx, cy + dy, z + dz, B.LEAVES);
   }
+  if (!jungle) beeNest(x, cy - 2, z, 0.1, put);
+}
+
+// Now and then a tree has a Bee Nest hanging beside its trunk, under the leaves (the same trees every time for a seed).
+function beeNest(x, y, z, chance, put) {
+  if (hash2(x, z, SEED + 9100) < chance) put(x + 1, y, z, B.BEE_NEST);
 }
 
 // A filled flat circle of blocks.
@@ -606,7 +616,8 @@ function fillOverworld(c, x0, z0, put) {
 
 // ---------- Minecraft-style structures (overworld) ----------
 // Villages, pillager outposts, ocean monuments, shipwrecks, buried treasure, temples, mansions and mineshafts: see structures.js.
-const structs = createStructures({ seed: () => SEED, col: columnInfo, enabled: () => STRUCTURES && TYPE !== 'flat', hash: hash2 });
+const structs = createStructures({ seed: () => SEED, col: columnInfo, enabled: () => STRUCTURES && TYPE !== 'flat', hash: hash2,
+  nearKingdom: (x, z, r) => mermaidKingdomWithin(x, z, r) });      // an Ocean Monument keeps clear of the Mermaid Kingdom
 
 // The nearest structure of this kind (built, so its `info` is filled in), with a spot to stand. null if none.
 export function findStructure(kind, x, z) {
@@ -939,7 +950,35 @@ function eachLairNear(lairInFn, region, pad, x0, z0, fn) {
   }
 }
 
+// The Mermaid Kingdom (see creaturelogic.js): a sunken coral city in the deep ocean. Deep water all round, at most one
+// in each 192 x 192 area, and only in some areas.
+function kingdomSite(x, z) {
+  const c = columnInfo(x, z);
+  if (TYPE === 'flat' || c.biome !== BIOME.OCEAN || c.h > SEA - 3) return null;
+  for (let dx = -KINGDOM.R; dx <= KINGDOM.R; dx += 4) for (let dz = -KINGDOM.R; dz <= KINGDOM.R; dz += 4) {
+    if (columnInfo(x + dx, z + dz).h > SEA - 2) return null;
+  }
+  return KINGDOM.FLOOR + 1;
+}
+const kingdomIn = (rx, rz) => lairIn('mermaid', KINGDOM.REGION, KINGDOM.CHANCE, 24, rx, rz, kingdomSite, 160);
+
+function placeMermaidKingdom(l, put) {
+  const R = KINGDOM.R, F = KINGDOM.FLOOR;
+  for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) {
+    if (dx * dx + dz * dz > R * R) continue;
+    const x = l.x + dx, z = l.z + dz, ground = columnInfo(x, z).h;
+    for (let y = F + 1; y <= ground; y++) put(x, y, z, B.WATER);                // dig the bowl
+    for (let y = ground + 1; y < F; y++) put(x, y, z, B.SAND);                  // or fill low ground up to the floor
+    const roll = salt => hash3(x, F, z, SEED + 9200 + salt);
+    for (let h = 0; h <= 8; h++) {
+      const id = kingdomBlock(dx, dz, h, roll);
+      if (id !== -1) put(x, F + h, z, id);
+    }
+  }
+}
+
 function placeBossLairs(x0, z0, put) {
+  eachLairNear(kingdomIn, KINGDOM.REGION, KINGDOM.R + 1, x0, z0, l => placeMermaidKingdom(l, put));
   eachLairNear(krakenLairIn, KRAKEN_REGION, KRAKEN_R + 1, x0, z0, l => placeKrakenLair(l, put));
   eachLairNear(hydraLairIn, HYDRA_REGION, HYDRA_R + 1, x0, z0, l => placeHydraLair(l, put));
 }
@@ -1000,6 +1039,8 @@ function lairWithin(lairInFn, region, x, z, r) {
 export const findKrakenLair = (x, z) => nearestLair(krakenLairIn, KRAKEN_REGION, x, z);
 export const findHydraLair = (x, z) => nearestLair(hydraLairIn, HYDRA_REGION, x, z);
 export const krakenLairWithin = (x, z, r) => lairWithin(krakenLairIn, KRAKEN_REGION, x, z, r);
+export const findMermaidKingdom = (x, z) => nearestLair(kingdomIn, KINGDOM.REGION, x, z);
+export const mermaidKingdomWithin = (x, z, r) => lairWithin(kingdomIn, KINGDOM.REGION, x, z, r);
 
 // ---------- strongholds (overworld) ----------
 // One candidate in each 256 x 256 area and most areas have one. Deep underground (floor at y=7): a 13 x 13

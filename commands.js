@@ -10,6 +10,7 @@ import { LOCATE_NAMES, STRUCT_NAMES } from './structures.js';
 import { BIOME_NAMES } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
 import { ENCHANTS } from './fighting.js';
+import { KINDS as CREATURE_KINDS, CREATURE_KEYS } from './creaturelogic.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
@@ -20,6 +21,10 @@ for (const id of Object.values(I)) ID_OF[slug(itemName(id))] = id;
 ID_OF.redstone = I.REDSTONE;
 ID_OF.blueprint = I.BLUEPRINT;
 ID_OF.crystal = I.CRYSTAL;
+ID_OF.axolotl_bucket = I.AXOLOTL_PINK;
+ID_OF.fish_bucket = I.COD_BUCKET;
+ID_OF.pearl = I.PEARL;
+ID_OF.honey = I.HONEY_BOTTLE;
 
 export const HELP = [
   '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
@@ -31,6 +36,8 @@ export const HELP = [
   '/setblock <x> <y> <z> <block>   e.g. /setblock ~ ~1 ~ obsidian  (air removes a block)',
   '/summon <monster or animal>   e.g. /summon ender_dragon, /summon shulker, /summon cow, pig, sheep, chicken',
   '/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner',
+  '/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen   (axolotl: add pink|blue|gold|cyan; frog: add temperate|cold|warm)',
+  '/creature grow|honey|list   (grow makes tadpoles and sniffer eggs grow up now; honey fills nearby beehives)',
   '/pet grow|tame|saddle|come|hatch|list   (the newest pet or ride within 15 blocks: grow the dragon, tame it, saddle it, call it over; hatch makes eggs hatch now)',
   '/kill   or   /kill @e (all monsters)',
   '/heal   /clear   /seed',
@@ -40,6 +47,7 @@ export const HELP = [
   '/raid   or   /trader   (cheats: get a Bad Omen, or call the Wandering Trader)',
   '/locate <place>   (a super-rare mythical place: ' + PLACE_IDS.join(', ') + ')',
   '/locate ice_dragon|pirate_ship|goblin_shop|haunted_house|slime_arena|moon_base   (the Legends places; moon_base needs /dimension moon)',
+  '/locate mermaid_kingdom   (the nearest sunken Mermaid Kingdom, in the deep ocean)',
   '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
   '/weather clear|rain|thunder|snow',
   '/dimension overworld|nether|end|moon   (go there; you land at a portal or platform so you can get back)',
@@ -124,9 +132,9 @@ export function runCommand(text, ctx) {
     }
     case 'summon': {
       const key = slug((parts[0] || '').replace(/^minecraft:/, ''));
-      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS].join(', ')}`];
-      ctx.summon(key);
-      return [`Summoned new ${(MOBS[key] || KINDS[key]).name}`];
+      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS].join(', ')}`];
+      ctx.summon(key, (parts[1] || '').toLowerCase());
+      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key]).name}`];
     }
     case 'kill':
       if (parts[0] === '@e') { ctx.killAll(); return ['Removed every monster']; }
@@ -140,6 +148,8 @@ export function runCommand(text, ctx) {
     }
     case 'pet':
       return ctx.pet((parts[0] || '').toLowerCase());
+    case 'creature':
+      return ctx.creature((parts[0] || '').toLowerCase());
     case 'heal':
       ctx.heal();
       return ['Healed to full health'];
@@ -197,6 +207,10 @@ export function runCommand(text, ctx) {
       if (what.match(/^(kraken|kraken_?lair)$/)) {
         const r = ctx.locateKraken();
         return r ? [`The nearest Kraken's Lair is at ${r.x}, ${r.y}, ${r.z} on the sea floor. Use /tp to go there.`] : ["No Kraken's Lair found nearby."];
+      }
+      if (what.match(/^(mermaid|mermaid_?kingdom|mermaids|kingdom)$/)) {
+        const r = ctx.locateKingdom();
+        return r ? [`The nearest Mermaid Kingdom is at ${r.x}, ${r.y}, ${r.z} on the deep sea floor. Use /tp to go there.`] : ['No Mermaid Kingdom found nearby.'];
       }
       if (what.match(/^(hydra|hydra_?lair)$/)) {
         const r = ctx.locateHydra();

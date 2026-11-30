@@ -120,6 +120,7 @@ export function createStructures(env) {
     },
     monument(p) {
       if (col(p.x, p.z).biome !== OCEAN) return null;
+      if (env.nearKingdom && env.nearKingdom(p.x, p.z, 48)) return null;       // keep clear of the Mermaid Kingdom
       const s = sample(p.x, p.z, 14, 4, { hmin: 4, hmax: SEA + 4, biomes: [OCEAN], frac: 0.6 });
       const wet = s && s.hs.filter(h => h <= SEA - 2);
       if (!s || wet.length < 8) return null;

@@ -154,6 +154,11 @@ export function spawnItem(id, count, x, y, z, vx = 0, vy = 2, vz = 0) {
   items.push({ id, count, body, mesh, age: 0 });
   return true;
 }
+// Other code (the allays) can listen for note blocks and look at the items lying around.
+const noteListeners = [];
+export const onNote = f => noteListeners.push(f);
+export const droppedItems = () => items;
+export function removeDropped(it) { const i = items.indexOf(it); if (i >= 0) removeItem(i); }
 function removeItem(i) {
   ctx.scene.remove(items[i].mesh);
   items[i].mesh.material.dispose();
@@ -527,7 +532,7 @@ function installHooks() {
   R.setHooks({
     set: (x, y, z, id) => ctx.set(x, y, z, id),
     toast: (t, s) => ctx.toast(t, s),
-    note: (n, inst) => playNote(n, inst),
+    note: (n, inst, x, y, z) => { playNote(n, inst); for (const f of noteListeners) f(x, y, z); },
     ignite, fire: fireCannon, takeItemAt, boop: thump,
     doorSound: (x, y, z, open) => tone('square', open ? 300 : 200, open ? 500 : 100, 0.15, 0.12),
     dropItem: (id, x, y, z, f) => {
