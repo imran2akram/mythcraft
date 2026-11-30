@@ -42,7 +42,7 @@ python3 -m http.server 8000
   gets that world's settings. Type a world name. Everyone who types the same name plays in the same world: you
   see each other, share block changes and chat. Friends need the game shared with them. A
   multiplayer world lasts while people are in it; monsters are not shared.
-- **Mods:** a mod list with details; switch each one on or off.
+- **Mods:** a mod list with categories and details; switch each one on or off, or make your own mod.
 - **Character:** the normal Minecraft Player (no powers) or one of 22 creatures. Each creature comes
   with two powers that suit it. You don't pick the powers; the creature does.
 - **Seed:** type any text. The same text always makes the same world.
@@ -175,10 +175,28 @@ All transmitters and receivers share one channel. Separate frequencies are not b
 
 ## Mods 🔧
 
-Eight mods change the rules. Turn them on in the menu. They are saved in this browser.
+Mods change the rules. Open **Mods** in the menu, pick a category tab (All, Player, Monsters, World,
+Cheats, My Mods), choose a mod and press Enable. Each mod shows its category, version and author. Mods
+are per player and saved in this browser (`blockRealms.mods`); they combine (numbers multiply, switches
+turn things on).
 
-Big Monsters, Low Gravity, Hardcore, Bright Nights, Speedy Feet, Quick Hands, Monster Party,
-Feather Feet.
+- **Player:** Speedy Feet, Turbo Sprint, Super Jump, Tiny Me, Giant Me, Long Arms, Iron Skin, Glass Cannon,
+  Feather Feet, Bouncy Blocks, Fire Immunity, Water Walker, No Regeneration
+- **Monsters:** Big Monsters, Giant Monsters, Monster Shrink, Monster Party, One-Hit Monsters, Friendly Monsters
+- **World:** Low Gravity, Moon Gravity, Bright Nights, Always Day, Always Night, Fast Day, Crazy Day,
+  Rainbow World, Slippery World, Item Rain
+- **Cheats:** Quick Hands, Super Tools, Double Ores, Treasure Luck
+
+There is no hunger in the game, so there is no No Hunger mod.
+
+### Mod Maker
+
+Press **Make a Mod**: type a name (up to 24 letters), pick a colour, then set sliders (size, reach, speeds,
+jump, gravity, damage, mining, ore and chest loot, monster size/damage/count, day speed, night light) and
+switches (no regeneration, no fall damage, one-hit monsters, friendly monsters, always day/night, rainbow,
+item rain, bouncy, slippery, fire immunity, walk on water). Save puts it under **My Mods**, where you can
+Enable, Edit or Delete it. Your mods are saved in this browser (`blockRealms.customMods`, up to 20) and
+combine with the built-in mods.
 
 ## Settings and cheats ⚙️
 
@@ -310,7 +328,7 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `index.html`: the menu, hotbar, inventory and page styles
 - `main.js`: player, powers, mining, inventory, crafting screens, redstone, achievements and the menu
 - `playermodel.js`: the blocky player model used in third person
-- `mods.js`: the mod list and how mods change the rules
+- `mods.js`: the mod list, the Mod Maker controls and how mods change the rules
 - `powers.js`: all 20 powers
 - `progress.js`: power challenges, the creature list and saved progress
 - `settings.js`: the options screen
