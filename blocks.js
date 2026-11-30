@@ -13,6 +13,9 @@ export const B = {
   OBSIDIAN: 42, GRAVEL: 43, NETHERRACK: 44, SOUL_SAND: 45, GLOWSTONE: 46, NETHER_QUARTZ_ORE: 47,
   NETHER_BRICKS: 48, LAVA: 49, NETHER_PORTAL: 50, RUINED_CHEST: 51,
   STONE_BRICKS: 52, END_PORTAL_FRAME: 53, END_PORTAL_FRAME_EYE: 54, END_PORTAL: 55, END_STONE: 56, DRAGON_EGG: 57,
+  // mythical places
+  GOLD_BLOCK: 58, MARBLE: 59, CLOUD: 60, RAINBOW: 61, MOSSY_BRICKS: 62, MYTHIC_CHEST: 63, SHIELD: 64,
+  FLOWER_PINK: 65, FLOWER_YELLOW: 66, SANDSTONE: 67, HIEROGLYPH: 68, JADE: 69, BLUE_BRICK: 70, CLAY_BRICK: 71,
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
@@ -80,6 +83,20 @@ export const BLOCKS = [
   { name: 'End Portal', solid: false, hard: 0, all: 'end_portal', mesh: 'glow' },
   { name: 'End Stone', hard: 3, all: 'end_stone' },
   { name: 'Dragon Egg', hard: 3, all: 'dragon_egg' },
+  { name: 'Gold Block', hard: 3, all: 'gold_block' },
+  { name: 'Marble', hard: 2, all: 'marble' },
+  { name: 'Cloud', hard: 0.3, all: 'cloud', mesh: 'glow' },
+  { name: 'Rainbow', hard: 0.5, all: 'rainbow', mesh: 'glow' },
+  { name: 'Mossy Bricks', hard: 1.5, all: 'mossy_bricks' },
+  { name: 'Mythic Chest', hard: 2.5, top: 'mythic_chest_top', side: 'mythic_chest', bottom: 'marble' },
+  { name: 'Shield', hard: 1.5, all: 'shield' },
+  { name: 'Pink Flowers', hard: 0.2, top: 'flower_pink', side: 'grass_side', bottom: 'dirt' },
+  { name: 'Yellow Flowers', hard: 0.2, top: 'flower_yellow', side: 'grass_side', bottom: 'dirt' },
+  { name: 'Sandstone', hard: 1.2, all: 'sandstone' },
+  { name: 'Hieroglyphs', hard: 1.2, all: 'hieroglyph' },
+  { name: 'Jade', hard: 2.5, all: 'jade' },
+  { name: 'Blue Glazed Brick', hard: 2, all: 'blue_brick' },
+  { name: 'Clay Brick', hard: 1.5, all: 'clay_brick' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -97,6 +114,8 @@ export const TILE_NAMES = [
   'obsidian', 'gravel', 'netherrack', 'soul_sand', 'glowstone', 'quartz_ore', 'nether_bricks', 'lava', 'portal',
   'ruin_chest', 'ruin_chest_top',
   'stone_bricks', 'frame_top', 'frame_top_eye', 'frame_side', 'end_portal', 'end_stone', 'dragon_egg',
+  'gold_block', 'marble', 'cloud', 'rainbow', 'mossy_bricks', 'mythic_chest', 'mythic_chest_top', 'shield',
+  'flower_pink', 'flower_yellow', 'sandstone', 'hieroglyph', 'jade', 'blue_brick', 'clay_brick',
 ];
 const COLORS = {
   grass_top: '#c8c8c8', grass_side: '#7a5230', dirt: '#7a5230', stone: '#7f7f7f', sand: '#dccb8c',
@@ -117,6 +136,10 @@ const COLORS = {
   ruin_chest: '#5a2a2a', ruin_chest_top: '#4a2222',
   stone_bricks: '#7a7a7a', frame_top: '#1f5a4a', frame_top_eye: '#1f5a4a', frame_side: '#d8d6a0',
   end_portal: '#05020c', end_stone: '#dcdb9a', dragon_egg: '#150f20',
+  gold_block: '#f2c230', marble: '#ece8e0', cloud: '#f4f8ff', rainbow: '#e04040', mossy_bricks: '#6f7f62',
+  mythic_chest: '#e8e2d0', mythic_chest_top: '#d8d0b8', shield: '#b33a3a', flower_pink: '#7ac05a',
+  flower_yellow: '#7ac05a', sandstone: '#dcc48a', hieroglyph: '#d2b87a', jade: '#3fae7a', blue_brick: '#2a56b8',
+  clay_brick: '#b8734a',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -133,6 +156,9 @@ const NOISE = {
   obsidian: 0.12, gravel: 0.25, netherrack: 0.18, soul_sand: 0.14, glowstone: 0.1, quartz_ore: 0.15,
   nether_bricks: 0.05, lava: 0.15, portal: 0.1, ruin_chest: 0.05, ruin_chest_top: 0.05,
   stone_bricks: 0.07, frame_top: 0.08, frame_top_eye: 0.08, frame_side: 0.07, end_portal: 0.02, end_stone: 0.1, dragon_egg: 0.08,
+  gold_block: 0.05, marble: 0.04, cloud: 0.04, rainbow: 0.02, mossy_bricks: 0.08, mythic_chest: 0.04, mythic_chest_top: 0.04,
+  shield: 0.05, flower_pink: 0.1, flower_yellow: 0.1, sandstone: 0.06, hieroglyph: 0.05, jade: 0.05, blue_brick: 0.05,
+  clay_brick: 0.06,
 };
 const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0' };
 
@@ -236,6 +262,44 @@ function paintTile(ctx, ox, oy, name, r) {
     if (name === 'end_portal') base = r() < 0.07 ? [150, 190, 255] : r() < 0.05 ? [60, 200, 160] : base;
     if (name === 'end_stone' && r() < 0.2) base = [190, 185, 120];
     if (name === 'dragon_egg' && r() < 0.18) base = [150, 70, 210];
+    if (name === 'gold_block' && (x === 0 || y === 0 || x === 15 || y === 15)) base = [200, 150, 30];
+    if (name === 'gold_block' && ((x + y) % 7 === 0 || (x === 4 && y < 6))) base = [255, 240, 150];
+    if (name === 'marble' && Math.abs(x - y * 0.8 - 3) < 1.2) base = [190, 190, 200];
+    if (name === 'marble' && (y === 15 || x === 15)) base = base.map(v => v * 0.88);
+    if (name === 'cloud') {
+      const puff = Math.sin(x * 0.7 + y * 0.3) + Math.cos(y * 0.9 - x * 0.2);
+      base = puff > 0.9 ? [255, 255, 255] : puff < -1 ? [205, 224, 248] : base;
+    }
+    if (name === 'rainbow') {
+      base = [[230, 50, 50], [250, 150, 40], [250, 230, 60], [70, 190, 80], [60, 140, 240], [130, 70, 200]][Math.floor(y / 2.7)];
+    }
+    if (name === 'mossy_bricks') {
+      const mortar = y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0;
+      base = mortar ? [70, 80, 66] : r() < 0.55 ? [70, 130, 60] : [122, 125, 118];
+    }
+    if (name === 'mythic_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [240, 190, 40];
+    if (name === 'mythic_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.7);
+    if (name === 'shield') {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      base = d < 2 ? [240, 200, 60] : d < 5 ? [240, 240, 240] : d < 7 ? [60, 90, 170] : [150, 60, 50];
+    }
+    if (name === 'flower_pink' || name === 'flower_yellow') {
+      const petal = name === 'flower_pink' ? [250, 130, 190] : [255, 220, 50];
+      if ((x * 7 + y * 13) % 11 === 0 || (x * 5 + y * 3) % 17 === 0) base = petal;
+    }
+    if (name === 'sandstone' && (y % 5 === 0)) base = base.map(v => v * 0.85);
+    if (name === 'hieroglyph') {
+      if (y % 8 === 0 || y % 8 === 7) base = base.map(v => v * 0.8);
+      else if (((x >> 1) + (y >> 1) * 3) % 4 === 0 && x % 2 === 0) base = [120, 85, 40];
+    }
+    if (name === 'jade') {
+      const edge = x < 2 || x > 13 || y < 2 || y > 13;
+      base = edge ? [30, 120, 80] : (x + y) % 6 < 2 ? [110, 215, 160] : base;
+    }
+    if (name === 'blue_brick') {
+      base = (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0) ? [220, 190, 90] : [34, 80, 180];
+    }
+    if (name === 'clay_brick' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = base.map(v => v * 0.7);
     if (name === 'ruin_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [230, 120, 40];
     if (name === 'ruin_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);

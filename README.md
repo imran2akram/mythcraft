@@ -200,6 +200,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
 | `/locate`, `/locate city` | Where the nearest Trial Spawner or Ancient City is |
+| `/locate <place>` | The nearest mythical place (see Mythical places) |
 | `/locate fortress`, `/locate portal`, `/locate stronghold` | The nearest Nether Fortress (in the Nether), Ruined Portal or Stronghold (in the Overworld) |
 | `/dimension overworld`, `nether` or `end` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
 | `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
@@ -300,6 +301,35 @@ Not built: outer End islands, chorus plants and End Cities.
   Hydra, Kraken (lives in the sea), Basilisk, Wendigo. Nether: Blaze, Piglin, Magma Cube, Ghast.
   End: End Crystal. Endermen drop Ender Pearls and Blazes drop Blaze Rods.
 
+## Mythical places 🏛️
+
+Fourteen super-rare places from old stories hide in the Overworld. Each kind has about one in every
+1024 x 1024 blocks (and some areas have none), so use `/locate <place>` (cheats on) to find one, then `/tp`.
+Each has a **Mythic Chest** with treasure that fits the place (right click it). The first time you arrive at
+each place a toast says "You discovered ...!" (saved for each world). They are not made in Superflat or when
+Generate Structures is off.
+
+| `/locate` name | Place |
+| --- | --- |
+| `labyrinth` | A real stone maze. Daedalus' workshop chest is in the middle, guarded by the **Minotaur** (strong, 220 health). The entrance is on the south side |
+| `olympus` | A marble temple on a cloud island, with a marble stair up from the ground |
+| `asgard` | A golden hall on a sky island. Walk up the rainbow bridge (Bifrost) |
+| `vanaheim` | A green grove of tall trees round a mossy altar |
+| `folkvangr` | A flower field with Freyja's hall (flower roof) |
+| `valhalla` | A great wooden hall with a roof of shields |
+| `atlantis` | A sunken city of marble domes in the sea. Swim to the tower and climb down the stair into the dry domes |
+| `avalon` | A misty island in the sea with a stone circle and the sword in the stone |
+| `camelot` | A castle with the Round Table in its keep |
+| `el_dorado` | A golden step pyramid and golden houses |
+| `xibalba` | A Maya underworld hall deep underground (a stair comes out on the surface) |
+| `pyramid_of_ra` | A sandstone pyramid with a golden top and a burial chamber inside |
+| `kunlun` | A tall snowy mountain with a jade path and a jade palace on top |
+| `babylon` | The blue Ishtar Gate and a stepped ziggurat with hanging gardens |
+
+New blocks for building: Gold Block, Marble, Cloud (solid, you can walk on it), Rainbow, Mossy Bricks, Shield,
+Pink Flowers, Yellow Flowers, Sandstone, Hieroglyphs, Jade, Blue Glazed Brick, Clay Brick and the Mythic Chest.
+The code is in `places.js`.
+
 ## Not in it yet 🚧
 
 Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, outer End islands, chests that store
@@ -321,6 +351,7 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
+- `places.js`: the 14 mythical places (where they are and what they are built of)
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, the End, portals, physics and block meshes
 
 ## Tests
@@ -336,6 +367,7 @@ The Nether tests (generation, structures, portal frames, saves) need a local cop
 ```
 THREE_MODULE=/path/to/three.module.js node test/nether.test.mjs
 THREE_MODULE=/path/to/three.module.js node test/end.test.mjs
+THREE_MODULE=/path/to/three.module.js node test/places.test.mjs
 ```
 
 `end.test.mjs` covers the Stronghold (frames, a walkable route to the surface), filling 11 and 12 frames, the End island,

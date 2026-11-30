@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOCKS, B, isSolidId, tileUV, BLASTPROOF } from './blocks.js';
+import { createPlaces, placeEnter, placeUnderground } from './places.js';
 
 // The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
 // something looks at them and dropped again when the player is far away. Blocks the player changed are
@@ -421,6 +422,41 @@ function fillOverworld(c, x0, z0, put) {
   if (STRUCTURES) placeCities(x0, z0, put);
   if (STRUCTURES) placeRuinedPortals(x0, z0, put);
   if (STRUCTURES) placeStrongholds(x0, z0, put);
+  places.writeChunk(x0, z0, CHUNK, put);       // mythical places (they check for themselves whether they are on)
+}
+
+// ---------- mythical places (overworld) ----------
+// Super rare: see places.js. Not in Superflat, and not when Generate Structures is off.
+const places = createPlaces({ seed: () => SEED, col: columnInfo, enabled: () => STRUCTURES && TYPE !== 'flat', hash: hash2 });
+
+// A spot to stand in or beside a place: low down first (inside the hall), then anywhere.
+function placeSpot(p) {
+  for (const [lo, hi] of [[1, 3], [1, 44]]) {
+    for (let r = 0; r <= 16; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      for (let y = p.y + lo; y <= Math.min(p.y + hi, 44); y++) if (standableAt(p.x + dx, y, p.z + dz)) return { x: p.x + dx, y, z: p.z + dz };
+    }
+  }
+  return { x: p.x, y: p.y + 2, z: p.z };
+}
+
+// The place itself (for tests and tools that need its details): {id, x, y, z, dir, ...}. null if none.
+export const placeOf = (id, x, z) => places.find(id, x, z);
+
+// The nearest mythical place of this kind (see PLACE_IDS in places.js), with a spot to stand. null if none.
+export function findPlace(id, x, z) {
+  const p = places.find(id, x, z);
+  return p && { id, ...placeSpot(p), cx: p.x, cz: p.z };
+}
+
+// The mythical place that x, z is inside (close enough to count as arrived), or null.
+export function placeAround(x, z) {
+  let best = null, bd = Infinity;
+  for (const p of places.near(x, z, 0)) {
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d <= placeEnter(p.id) && d < bd) { bd = d; best = p; }
+  }
+  return best && { id: best.id, x: best.x, y: best.y, z: best.z, under: placeUnderground(best.id) };
 }
 
 // ---------- ruined portals (overworld) ----------
@@ -1038,6 +1074,7 @@ export function generateWorld(seed = 1, opts = {}) {
   ruinCache.clear();
   fortCache.clear();
   strongCache.clear();
+  places.clear();
   pillarCache = null;
   SEED = seed;
   TYPE = opts.type || 'default';

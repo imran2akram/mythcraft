@@ -6,6 +6,7 @@ import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from 
 import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
+import { placeTitle } from './places.js';
 import * as MP from './mp.js';
 import { MODS, MOD_AUTHOR, MOD_VERSION, loadMods, saveMods, combineMods } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld } from './saves.js';
@@ -16,7 +17,7 @@ import {
   updateChunks, setViewRadius, CHUNK, findAncientCity, ancientCityWithin, SEA,
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
   buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
-  findStronghold, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM,
+  findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
@@ -301,7 +302,7 @@ function dropOf(id) {
     case B.GRASS: return B.DIRT;
     case B.STONE: return B.COBBLE;
     case B.DEEPSLATE: return B.COBBLED_DEEPSLATE;
-    case B.ANCIENT_CHEST: case B.RUINED_CHEST: return B.CHEST;
+    case B.ANCIENT_CHEST: case B.RUINED_CHEST: case B.MYTHIC_CHEST: return B.CHEST;
     case B.GRAVEL: return Math.random() < 1 / 3 ? I.FLINT : B.GRAVEL;     // flint about 1 time in 3
     case B.NETHER_QUARTZ_ORE: return I.QUARTZ;
     case B.COAL: return I.COAL;
@@ -713,6 +714,7 @@ function useBlock() {
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
     if (id === B.ANCIENT_CHEST) { openAncientChest(hit.x, hit.y, hit.z); return; }
     if (id === B.RUINED_CHEST) { openRuinedChest(hit.x, hit.y, hit.z); return; }
+    if (id === B.MYTHIC_CHEST) { openMythicChest(hit.x, hit.y, hit.z); return; }
     if (id === B.OBSIDIAN && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z); return; }
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
@@ -879,6 +881,54 @@ function openAncientChest(x, y, z) {
   const loot = [[I.DIAMOND, 2 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 3 + Math.floor(r(2) * 6)], [pickaxeOrSword(r(3)), 1]];
   if (r(4) < 0.5) loot.push([B.DEEPSLATE_BRICKS, 8]);
   takeLoot(x, y, z, loot, '🧰 Ancient chest!');
+}
+
+// Mythic chests (in the mythical places) hold treasure that fits the place they are in.
+const PLACE_LOOT = {
+  labyrinth: [[I.DIAMOND_PICKAXE, 1], [I.IRON_INGOT, 12], [B.STONE_BRICKS, 16]],          // Daedalus' workshop
+  olympus: [[I.DIAMOND_SWORD, 1], [B.MARBLE, 16], [B.GOLD_BLOCK, 2]],
+  asgard: [[I.DIAMOND_AXE, 1], [B.GOLD_BLOCK, 8], [B.RAINBOW, 16]],
+  vanaheim: [[I.DIAMOND_SHOVEL, 1], [B.MOSSY_BRICKS, 16], [B.WOOD, 16]],
+  folkvangr: [[B.FLOWER_PINK, 16], [B.FLOWER_YELLOW, 16], [I.QUARTZ, 8]],
+  valhalla: [[I.DIAMOND_SWORD, 1], [B.SHIELD, 8], [I.IRON_INGOT, 16]],
+  atlantis: [[I.ENDER_PEARL, 2], [B.MARBLE, 16], [B.GOLD_BLOCK, 4]],
+  avalon: [[I.DIAMOND_SWORD, 1], [B.MOSSY_BRICKS, 8], [I.DIAMOND, 3]],                    // the sword in the stone
+  camelot: [[I.DIAMOND_SWORD, 1], [B.SHIELD, 6], [B.STONE_BRICKS, 16]],
+  el_dorado: [[B.GOLD_BLOCK, 20], [I.DIAMOND, 3]],
+  xibalba: [[B.JADE, 16], [I.ENDER_PEARL, 2], [B.MOSSY_BRICKS, 8]],
+  pyramid_of_ra: [[B.GOLD_BLOCK, 10], [B.SANDSTONE, 16], [I.EYE_OF_ENDER, 1]],
+  kunlun: [[B.JADE, 16], [I.DIAMOND_PICKAXE, 1], [B.MARBLE, 8]],
+  babylon: [[B.BLUE_BRICK, 16], [B.GOLD_BLOCK, 6], [B.CLAY_BRICK, 16]],
+};
+function openMythicChest(x, y, z) {
+  const place = placeAround(x, z);
+  const loot = [[I.DIAMOND, 3 + Math.floor(chestRoll(x, y, z, 1) * 4)], ...(place ? PLACE_LOOT[place.id] : [[I.IRON_INGOT, 8]])];
+  takeLoot(x, y, z, loot, `🏛️ ${place ? placeTitle(place.id)[0].toUpperCase() + placeTitle(place.id).slice(1) : 'A mythic'} treasure!`);
+}
+
+// ---------- mythical places ----------
+// A toast the first time you arrive at each place (saved for each world), and the Minotaur wakes up in the Labyrinth.
+let placesSeen = new Set(), placeT = 0;
+const minotaurWoken = new Set();
+function updatePlaces(dt) {
+  placeT -= dt;
+  if (placeT > 0 || dimension() !== 'overworld') return;
+  placeT = 0.5;
+  const p = player.body.pos;
+  const here = placeAround(p.x, p.z);
+  if (!here || (here.under && p.y > here.y + 14)) return;
+  if (!placesSeen.has(here.id)) {
+    placesSeen.add(here.id);
+    toast(`🌟 You discovered ${placeTitle(here.id)}!`, 'A super-rare mythical place. Look for the Mythic Chest.');
+    return;
+  }
+  const key = `${here.x},${here.z}`;
+  if (here.id === 'labyrinth' && !minotaurWoken.has(key) && !mobAlive('minotaur') && Math.hypot(here.x - p.x, here.z - p.z) < 16
+    && settings.difficulty !== 'Peaceful') {
+    minotaurWoken.add(key);
+    spawnMob(scene, 'minotaur', { x: here.x, y: here.y + 1, z: here.z });
+    toast('🐂 The Minotaur wakes!', 'It guards the middle of the maze. It is strong. Be brave!');
+  }
 }
 
 // Ruined portal chests (Overworld) hold what you need to finish the portal. Fortress chests (Nether) hold
@@ -1414,6 +1464,7 @@ function update(dt) {
     hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   updateTrial(dt);
   updateWarden(dt);
+  updatePlaces(dt);
   updateFire(dt, lava);
   updatePortal(dt);
   const peaceful = settings.difficulty === 'Peaceful';
@@ -1797,6 +1848,11 @@ const commandCtx = {
     const p = player.body.pos, k = dimension() === 'nether' ? 8 : 1;
     return findRuinedPortal(p.x * k, p.z * k);
   },
+  locatePlace: id => {
+    const p = player.body.pos, k = dimension() === 'nether' ? 8 : 1;
+    const f = findPlace(id, p.x * k, p.z * k);
+    return f && { x: f.x, y: f.y, z: f.z };
+  },
   locateStronghold: () => {
     const p = player.body.pos, k = dimension() === 'nether' ? 8 : 1;
     return findStronghold(p.x * k, p.z * k);
@@ -1863,6 +1919,8 @@ function seedFrom(text) {
 function startWorld(meta, save) {
   world = meta;
   wardenWoken.clear();
+  minotaurWoken.clear();
+  placesSeen = new Set((save && save.places) || []);
   const c = CHARACTERS.find(x => x.id === meta.charId) || CHARACTERS[0];
   char = { name: meta.playerName || c.name, powers: c.powers };
   $('menu').style.display = 'none';
@@ -1961,7 +2019,7 @@ function saveWorld() {
     inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
-    endDefeated,
+    endDefeated, places: [...placesSeen],
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
 }
