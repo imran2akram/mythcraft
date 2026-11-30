@@ -8,6 +8,7 @@ import { PLACE_IDS, placeTitle } from './places.js';
 import { LEGEND_IDS, LEGEND_NAMES } from './legends.js';
 import { BIOME_NAMES } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
+import { ENCHANTS } from './fighting.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
@@ -43,6 +44,7 @@ export const HELP = [
   '/unlock <power>|all',
   '/character <id>   (try another character, e.g. /character zeus)',
   '/xp add <points>   (or /xp add <n> levels)',
+  '/enchant <name> [level]   (enchant what you hold: ' + Object.keys(ENCHANTS).join(', ') + ')',
 ];
 
 // The biome a word means, like "cherry" or "ice_spikes": the index in BIOME_NAMES, or -1.
@@ -235,6 +237,11 @@ export function runCommand(text, ctx) {
       const levels = (parts[2] || '').toLowerCase().startsWith('level');
       ctx.addXp(Math.min(n, 100000), levels);
       return [levels ? `Gave ${n} levels` : `Gave ${n} experience points`];
+    }
+    case 'enchant': {
+      const key = slug(parts[0] || '');
+      if (!ENCHANTS[key]) return [`Usage: /enchant <name> [level]. Names: ${Object.keys(ENCHANTS).join(', ')}`];
+      return [ctx.enchant(key, Math.max(1, Math.floor(Number(parts[1])) || 1))];
     }
     case 'character': {
       const name = ctx.setCharacter((parts[0] || '').toLowerCase());

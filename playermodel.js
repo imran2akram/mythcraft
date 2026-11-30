@@ -73,9 +73,32 @@ export function buildPlayer(look = null) {
   const extras = addExtras(group, head, L, add);
   if (L.scale) group.scale.setScalar(L.scale);
 
+  // armour: coloured shells a little bigger than the body parts. setArmor([helmet, chest, legs, boots]) takes a colour
+  // (number) or null for each piece.
+  const shell = (w, h, d, x, y, z, parent) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+    m.position.set(x, y, z);
+    m.visible = false;
+    parent.add(m);
+    return m;
+  };
+  const armor = [
+    [shell(0.58, 0.58, 0.58, 0, 0.27, 0, head)],
+    [shell(0.58, 0.8, 0.32, 0, 1.125, 0, group), shell(0.28, 0.78, 0.28, 0, -0.375, 0, armL), shell(0.28, 0.78, 0.28, 0, -0.375, 0, armR)],
+    [shell(0.3, 0.6, 0.3, 0, -0.27, 0, legL), shell(0.3, 0.6, 0.3, 0, -0.27, 0, legR)],
+    [shell(0.32, 0.2, 0.36, 0, -0.68, 0.03, legL), shell(0.32, 0.2, 0.36, 0, -0.68, 0.03, legR)],
+  ];
+  const setArmor = colors => {
+    armor.forEach((parts, i) => {
+      const c = colors && colors[i];
+      for (const p of parts) { p.visible = typeof c === 'number'; if (p.visible) p.material.color.setHex(c); }
+    });
+  };
+
   let phase = 0;
   return {
     group,
+    setArmor,
     // Swing the limbs while walking. `walked` is how far the player moved this frame.
     update(walked) {
       phase += walked * 2.2;

@@ -28,6 +28,7 @@ export const SMELTS = {
   [I.POTATO]: [I.BAKED_POTATO, 1],
   [B.WOOD]: [I.CHARCOAL, 1],
   [B.NETHERRACK]: [I.NETHER_BRICK, 1],
+  [B.ANCIENT_DEBRIS]: [I.NETHERITE_SCRAP, 1],      // netherite: 4 scrap + 4 gold ingots make an ingot (see fightrecipes.js)
 };
 // How long each fuel burns, in items smelted (a coal smelts 8 things), turned into seconds.
 const FUEL_ITEMS = {

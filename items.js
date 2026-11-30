@@ -4,6 +4,7 @@ import { MI } from './machineblocks.js';
 import { PET_I, PET_ITEMS, drawPetItem } from './petitems.js';
 import { END_I, END_ITEMS } from './endblocks.js';
 import { LEGEND_I, LEGEND_ITEMS } from './legenditems.js';
+import { FI, FIGHT_ITEMS, NETHERITE_TOOLS, drawFightItem } from './fightitems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -34,16 +35,18 @@ export const I = {
 Object.assign(I, PET_I);          // rides and pets items (133 and up)
 Object.assign(I, END_I);          // outer End items (Elytra, Chorus Fruit, ...: endblocks.js)
 Object.assign(I, LEGEND_I);       // Legends items (legenditems.js)
+Object.assign(I, FI);             // netherite, armour, bows, shields, potions and the totem (fightitems.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
-const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond'];
-const TIER_COLORS = ['', '#a0743e', '#8a8a8a', '#e6e6e6', '#5ee6e6'];
+const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
+const TIER_COLORS = ['', '#a0743e', '#8a8a8a', '#e6e6e6', '#5ee6e6', '#5a4a5a'];
 const KIND_NAMES = { pickaxe: 'Pickaxe', sword: 'Sword', axe: 'Axe', shovel: 'Shovel', hoe: 'Hoe' };
 export const TOOLS = {};
 ['pickaxe', 'sword', 'axe', 'shovel'].forEach((kind, k) => {
   for (let tier = 1; tier <= 4; tier++) TOOLS[I.WOOD_PICKAXE + k * 4 + tier - 1] = { kind, tier };
 });
 for (let tier = 1; tier <= 4; tier++) TOOLS[I.WOOD_HOE - 1 + tier] = { kind: 'hoe', tier };      // hoes: 1057-1060
+for (const [id, kind] of Object.entries(NETHERITE_TOOLS)) TOOLS[id] = { kind, tier: 5 };      // netherite: faster than diamond
 export const toolOf = id => TOOLS[id] || null;
 
 const ITEMS = {
@@ -113,6 +116,7 @@ const ITEMS = {
 Object.assign(ITEMS, PET_ITEMS);
 Object.assign(ITEMS, END_ITEMS);
 Object.assign(ITEMS, LEGEND_ITEMS);
+Object.assign(ITEMS, FIGHT_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
@@ -137,6 +141,7 @@ export function itemIcon(id) {
   g.lineCap = 'round';
   if (it.pet) { drawPetItem(g, it); cache[id] = c; return c; }
   if (it.draw) { it.draw(g); cache[id] = c; return c; }
+  if (it.fight) { drawFightItem(g, it); cache[id] = c; return c; }
   switch (it.shape) {
     case 'stick':
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 4;
