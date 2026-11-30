@@ -15,6 +15,7 @@ const { B, BLOCKS, isSolidId, isOpaqueId } = await import('../blocks.js');
 const { I, itemName, toolOf } = await import('../items.js');
 const { findRecipe } = await import('../recipes.js');
 const S = await import('../survival.js');
+const T = S.SMELT_TIME / 5;     // tests were written for 5 s per item
 const M = await import('../mobs.js');
 
 let failed = 0;
@@ -67,40 +68,40 @@ check('cooked food feeds more than raw', S.FOODS[I.COOKED_BEEF] > S.FOODS[I.RAW_
 // ---- furnace ticking ----
 const furnace = (inp, fuel, out = null) => { const f = S.newFurnace(); f.slots = [inp, fuel, out]; return f; };
 let f = furnace({ id: I.RAW_IRON, count: 3 }, { id: I.COAL, count: 1 });
-S.tickFurnace(f, 4.9);
+S.tickFurnace(f, 4.9 * T);
 check('nothing is done before 5 seconds', !f.slots[2] && f.slots[0].count === 3 && f.lit);
-S.tickFurnace(f, 0.2);
+S.tickFurnace(f, 0.2 * T);
 check('one item after 5 seconds', f.slots[2] && f.slots[2].id === I.IRON_INGOT && f.slots[2].count === 1 && f.slots[0].count === 2);
-S.tickFurnace(f, 10);
+S.tickFurnace(f, 10 * T);
 check('3 items take 15 seconds, then the furnace is empty and goes out', f.slots[2].count === 3 && !f.slots[0] && !f.slots[1] === true);
-S.tickFurnace(f, 100);
+S.tickFurnace(f, 100 * T);
 check('a coal is used up once, and is not wasted on nothing', f.slots[2].count === 3 && !f.lit && f.burn === 0);
 f = furnace({ id: I.RAW_IRON, count: 1 }, { id: B.PLANKS, count: 1 });
-S.tickFurnace(f, 5);
+S.tickFurnace(f, 5 * T);
 check('a plank (5 s of fuel) smelts exactly one item', f.slots[2]?.count === 1 && !f.slots[1]);
 f = furnace({ id: I.RAW_IRON, count: 8 }, { id: I.COAL, count: 1 });
-S.tickFurnace(f, 1000);
+S.tickFurnace(f, 1000 * T);
 check('one coal smelts 8 items (40 s) even in one long step', f.slots[2]?.count === 8 && !f.slots[0]);
 f = furnace({ id: I.RAW_IRON, count: 2 }, { id: I.COAL, count: 1 });
-S.tickFurnace(f, 7);
+S.tickFurnace(f, 7 * T);
 check('fuel burning left over keeps smelting the next item', f.slots[2].count === 1 && f.slots[0].count === 1 && f.burn > 30);
 f = furnace({ id: I.RAW_IRON, count: 1 }, null);
-S.tickFurnace(f, 30);
+S.tickFurnace(f, 30 * T);
 check('no fuel, no smelting', !f.slots[2] && f.slots[0].count === 1 && !f.lit);
 f = furnace({ id: I.RAW_IRON, count: 1 }, { id: I.COAL, count: 1 }, { id: I.GOLD_INGOT, count: 1 });
-S.tickFurnace(f, 30);
+S.tickFurnace(f, 30 * T);
 check('a different item in the output blocks smelting (fuel kept)', f.slots[0].count === 1 && f.slots[1].count === 1);
 f = furnace({ id: I.RAW_IRON, count: 1 }, { id: I.COAL, count: 1 }, { id: I.IRON_INGOT, count: 64 });
-S.tickFurnace(f, 30);
+S.tickFurnace(f, 30 * T);
 check('a full output stack blocks smelting', f.slots[0].count === 1 && f.slots[2].count === 64);
 f = furnace({ id: I.COAL, count: 1 }, { id: I.COAL, count: 1 });
-S.tickFurnace(f, 30);
+S.tickFurnace(f, 30 * T);
 check('things that do not smelt stay put', f.slots[0].count === 1 && f.slots[1].count === 1);
 f = furnace({ id: B.SAND, count: 2 }, { id: I.CHARCOAL, count: 1 });
-S.tickFurnace(f, 10);
+S.tickFurnace(f, 10 * T);
 check('sand -> glass in the furnace', f.slots[2]?.id === B.GLASS && f.slots[2].count === 2);
 f = furnace({ id: I.RAW_BEEF, count: 1 }, { id: I.STICK, count: 4 });
-S.tickFurnace(f, 5.5);
+S.tickFurnace(f, 5.5 * T);
 check('sticks burn (2.5 s each): 2 sticks cook one steak', f.slots[2]?.id === I.COOKED_BEEF && f.slots[1].count === 2);
 
 // ---- furnaces in the world: registry, ticking only loaded chunks, saving ----
@@ -113,12 +114,12 @@ fb.slots = [{ id: I.RAW_IRON, count: 2 }, { id: I.COAL, count: 1 }, null];
 const fn = S.furnaceFor('nether', 10, 5, 10);                     // another dimension
 fn.slots = [{ id: I.RAW_IRON, count: 2 }, { id: I.COAL, count: 1 }, null];
 const loaded = (x, z) => x < 100 && z < 100;
-S.tickFurnaces('overworld', 6, loaded, (x, y, z, lit) => lights.push([x, y, z, lit]));
+S.tickFurnaces('overworld', 6 * T, loaded, (x, y, z, lit) => lights.push([x, y, z, lit]));
 check('only furnaces in loaded chunks of this dimension tick', fa.slots[2]?.count === 1 && !fb.slots[2] && !fn.slots[2]);
 check('the block is told when the furnace lights', lights.length === 1 && lights[0][3] === true);
-S.tickFurnaces('overworld', 20, loaded, (x, y, z, lit) => lights.push([x, y, z, lit]));
+S.tickFurnaces('overworld', 20 * T, loaded, (x, y, z, lit) => lights.push([x, y, z, lit]));
 check('it stays lit while the coal burns, even with nothing left to smelt', lights.length === 1 && fa.slots[2].count === 2 && !fa.slots[0]);
-S.tickFurnaces('overworld', 20, loaded, (x, y, z, lit) => lights.push([x, y, z, lit]));
+S.tickFurnaces('overworld', 20 * T, loaded, (x, y, z, lit) => lights.push([x, y, z, lit]));
 check('and the block is told when it goes out', lights.length === 2 && lights[1][3] === false);
 fb.slots = [{ id: B.SAND, count: 3 }, { id: I.COAL, count: 2 }, { id: B.GLASS, count: 5 }]; fb.burn = 12.5; fb.burnMax = 40; fb.cook = 2;
 const savedF = JSON.parse(JSON.stringify(S.exportFurnaces()));

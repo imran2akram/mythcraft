@@ -29,11 +29,12 @@ export const SMELTS = {
   [B.WOOD]: [I.CHARCOAL, 1],
   [B.NETHERRACK]: [I.NETHER_BRICK, 1],
 };
-// Seconds each fuel burns. One item takes 5 seconds, so a coal smelts 8 things.
-export const FUELS = {
-  [I.COAL]: 40, [I.CHARCOAL]: 40, [I.BLAZE_ROD]: 120,
-  [B.WOOD]: 10, [B.PLANKS]: 5, [I.STICK]: 2.5,
+// How long each fuel burns, in items smelted (a coal smelts 8 things), turned into seconds.
+const FUEL_ITEMS = {
+  [I.COAL]: 8, [I.CHARCOAL]: 8, [I.BLAZE_ROD]: 24,
+  [B.WOOD]: 2, [B.PLANKS]: 1, [I.STICK]: 0.5,
 };
+export const FUELS = Object.fromEntries(Object.entries(FUEL_ITEMS).map(([id, n]) => [id, n * SMELT_TIME]));
 
 export const newFurnace = () => ({ slots: [null, null, null], burn: 0, burnMax: 0, cook: 0, lit: false });
 
