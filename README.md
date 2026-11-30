@@ -528,10 +528,59 @@ challenges, give as much experience as the Wither, and drop treasure plus a Krak
   hits. When a head is cut off, two grow back after 5 seconds, up to 7 heads, unless you hit the hydra again
   in that time. More heads means harder bites. The boss bar shows the head count and a bar for each head.
 - **Cheats:** `/summon kraken_boss` and `/summon hydra_boss`. (Summoned bosses do not count as beating a lair.)
+## New biomes 🌸
+
+Seven rare biomes grow out of the old ones (find them with `/locate biome <name>`, then `/tp`):
+
+- **Cherry Grove**: pink-leaved trees, and pink petals drifting down.
+- **Mushroom Island**: a small island in the sea with mycelium and giant mushrooms. No monsters spawn here. The
+  red mushroom caps are **Bouncy Mushrooms**: land on one and it launches you about 7 blocks up, with no fall damage.
+- **Ice Spikes**: tall spikes of Packed Ice on the snow.
+- **Badlands**: striped red, orange, yellow and white terracotta, and flat-topped mesas.
+- **Bamboo Jungle**: bamboo stalks (they need an axe). **Pandas** live here: black and white, harmless, they
+  munch bamboo and sometimes roll over. `/summon panda` works anywhere.
+- **Candy Land** (very rare): frosting grass, chocolate dirt, candy cane blocks and lollipop trees.
+- **Volcano** (rare): a basalt cone with a lava crater. It erupts every few minutes while you are within about
+  80 blocks: sparks, falling lava bombs (they hurt if they hit you) and a screen shake. The bombs never break blocks.
+
+## Underground 💎
+
+Rare pockets under the ground (`pickaxe` needed for most of these):
+
+- **Crystal caves** lined with glowing Blue and Pink Crystal.
+- **Amethyst geodes**: a ball of Calcite and Amethyst Block with Budding Amethyst and Amethyst Clusters inside. Mining
+  Budding Amethyst or a Cluster drops an **Amethyst Shard** (4 shards make an Amethyst Block).
+- **Lush caves**: Moss, Azalea and hanging Glow Berries, which glow.
+- **Dripstone caves**: Dripstone Block with pointed stalactites and stalagmites. Landing on a stalagmite hurts a lot.
+- **Copper Ore** (needs a stone pickaxe) drops Raw Copper. Smelt it at the Smithing Table with coal for a Copper Ingot;
+  9 ingots make a **Copper Block**. Copper Blocks you place slowly turn green: Copper, Exposed, Weathered, Oxidized
+  (each block has a small chance every half minute while you are near).
+
+## The Sky Kingdom ☁️
+
+Very rare floating islands, up at height 34 to 46 (`/locate sky`). One big grassy island with trees and a small stone
+brick castle, a few little ones (one has a bouncy mushroom), puffs of cloud, and bridges between them: a **Rainbow Bridge**
+and paths of **Cloud** blocks. Cloud blocks are solid and white and a bit see-through. Rainbow Blocks glow. Craft 4
+Rainbow Blocks at a Crafting Table from one Red, one Orange and one Yellow Terracotta, a Cactus and a Packed Ice (any order).
+
+## Weather 🌧️
+
+Clear, rain, snow and thunderstorms. The weather is planned from the world's seed in blocks of three in-game days, so
+it is the same for everybody in a world and nothing needs to be sent over the network. Rain turns to snow in cold biomes
+and high up (height 36 or more). Rain and snow are only drawn around you, the sky gets darker and greyer, and in a
+thunderstorm there are flashes and lightning bolts. Lightning only starts a fire if the game has a Fire block.
+`/weather clear|rain|thunder|snow` (cheat) sets it until the plan changes. Other code can call `setWeather(kind)`
+from `weather.js`.
+
+## Maps 🗺️
+
+Craft a Map at the Cartography Table (8 planks around a stick). Hold it and a 128 x 128 block picture of the ground
+appears in the top right corner. It is centred on where you first held that Map, fills in as you explore (the top block
+of each column, and an arrow for you), and each Map item remembers its own picture in the saved world.
 
 ## What's in the world 🌍
 
-- Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean
+- Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean, plus the rare ones above
 - Ruined Portals: rare broken obsidian frames with a chest, in the Overworld
 - Wizard Towers: rare tall towers with a magic chest, and Crystal Ore deep underground (see Magic)
 - Strongholds: underground stone brick halls with an End Portal, one in most 256 x 256 areas
@@ -606,7 +655,9 @@ Breeding, shearing, eggs, bone meal and watering farmland, sound and music, key 
 - `magic.js`: wands, spell books and the joke book
 - `blueprint.js`: the three ghost houses; `ghost.js` draws them; `magicfx.js` has the spell flashes
 - `decor.js`: banners, signs, item frames, paintings, birthday cakes, fireworks and the sign editor
-- `weather.js`: rain, snow and thunder (used by the Weather Wand)
+- `worldblocks.js`: the blocks and textures of the new biomes, caves and Sky Kingdom (ids start at 134)
+- `worldfeatures.js`: volcanoes, cave pockets and the Sky Kingdom
+- `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
 
 ## Tests
 
@@ -632,6 +683,12 @@ THREE_MODULE=/path/to/three.module.js node test/decor.test.mjs
 ```
 
 `decor.test.mjs` covers the decoration recipes, block details (banner, sign, glow paint) and their save round-trip, and weather.
+THREE_MODULE=/path/to/three.module.js node test/worldgen.test.mjs
+```
+
+`worldgen.test.mjs` covers the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,
+cave pockets and the weather plan (it skips itself without `THREE_MODULE`).
+
 `end.test.mjs` covers the Stronghold (frames, a walkable route to the surface), filling 11 and 12 frames, the End island,
 pillars, platform and exit portal, and the new recipes.
 

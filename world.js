@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { BLOCKS, B, isSolidId, isOpaqueId, tileUV, ATLAS_GRID, BLASTPROOF } from './blocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
+import {
+  resetFeatures, volcanoShape, findVolcano, placeCavePockets, placeSkyKingdoms, findSkyKingdom,
+} from './worldfeatures.js';
 
 // The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
 // something looks at them and dropped again when the player is far away. Blocks the player changed are
@@ -9,10 +12,16 @@ export const H = 48, SEA = 20, CHUNK = 16;
 // The spot new worlds are centred on (the old 96 x 96 world's middle), so old seeds spawn in the same place.
 export const W = 96, D = 96;
 
-export const BIOME = { PLAINS: 0, FOREST: 1, DESERT: 2, SNOW: 3, JUNGLE: 4, MOUNTAINS: 5, OCEAN: 6 };
-export const BIOME_NAMES = ['Plains', 'Forest', 'Desert', 'Snowy Tundra', 'Jungle', 'Mountains', 'Ocean'];
-const GRASS_TINT = [0x8ac55a, 0x6aaa45, 0xc2b060, 0x9fc47a, 0x3fbf3a, 0x8aa070, 0x8ac55a];
-const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0x6fb04a];
+export const BIOME = {
+  PLAINS: 0, FOREST: 1, DESERT: 2, SNOW: 3, JUNGLE: 4, MOUNTAINS: 5, OCEAN: 6,
+  CHERRY: 7, MUSHROOM: 8, ICE_SPIKES: 9, BADLANDS: 10, BAMBOO: 11, CANDY: 12, VOLCANO: 13,
+};
+export const BIOME_NAMES = ['Plains', 'Forest', 'Desert', 'Snowy Tundra', 'Jungle', 'Mountains', 'Ocean',
+  'Cherry Grove', 'Mushroom Island', 'Ice Spikes', 'Badlands', 'Bamboo Jungle', 'Candy Land', 'Volcano'];
+const GRASS_TINT = [0x8ac55a, 0x6aaa45, 0xc2b060, 0x9fc47a, 0x3fbf3a, 0x8aa070, 0x8ac55a,
+  0x9ccf6a, 0x8ac55a, 0x9fc47a, 0x9e814d, 0x5fbf3a, 0xff9ccc, 0x6a6a5a];
+const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0x6fb04a,
+  0xf4a6d0, 0x8ac55a, 0x2e5e4a, 0x9e814d, 0x4fb02f, 0xff9ccc, 0x6a6a5a];
 
 // Three dimensions share one set of chunks: only the current one is loaded, and each keeps its own edits.
 export const DIMENSIONS = ['overworld', 'nether', 'end'];
@@ -72,6 +81,51 @@ export function setBlock(x, y, z, id) {
   if (lx === CHUNK - 1) markDirty(c.cx + 1, c.cz);
   if (lz === 0) markDirty(c.cx, c.cz - 1);
   if (lz === CHUNK - 1) markDirty(c.cx, c.cz + 1);
+}
+
+// Ground height of a column, for the Sky Kingdom (it keeps clear of mountains).
+const skyHeight = (x, z) => columnInfo(x, z).h;
+
+// Every block the player changed in the Overworld that is one of `ids`, as [x, y, z, id]. Cheap: only walks the edits.
+export function editedBlocksOf(ids) {
+  const out = [];
+  for (const m of editsByDim.overworld.values()) {
+    for (const [k, id] of m) if (ids.includes(id)) out.push([...k.split(',').map(Number), id]);
+  }
+  return out;
+}
+
+// The biome of a column, worked out from the seed alone (no chunk is made).
+export const biomeOfColumn = (x, z) => columnInfo(x, z).biome;
+
+// The nearest biome of this kind to x, z, searched in rings out to `maxR` blocks. null if there is none.
+export function findBiome(x, z, biome, maxR = 2400) {
+  if (TYPE === 'flat') return null;
+  const step = 16;
+  for (let ring = 0; ring * step <= maxR; ring++) {
+    const rad = ring * step;
+    for (let dz = -rad; dz <= rad; dz += step) for (let dx = -rad; dx <= rad; dx += step) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== rad) continue;
+      if (columnInfo(x + dx, z + dz).biome === biome) return { x: x + dx, z: z + dz };
+    }
+  }
+  return null;
+}
+
+// Where the nearest volcano crater is (its top and middle), or null.
+export function locateVolcano(x, z) {
+  const v = TYPE === 'flat' ? null : findVolcano(SEED, x, z);
+  return v && { x: v.x, y: columnInfo(v.x, v.z).h + 1, z: v.z };
+}
+// The volcano whose middle is within r blocks of x, z, or null.
+export function volcanoWithin(x, z, r) {
+  const v = TYPE === 'flat' ? null : findVolcano(SEED, x, z, 1);
+  return v && Math.hypot(v.x - x, v.z - z) <= r ? { x: v.x, y: columnInfo(v.x, v.z).h + 1, z: v.z } : null;
+}
+
+// The nearest Sky Kingdom's castle island, or null.
+export function locateSkyKingdom(x, z) {
+  return STRUCTURES && TYPE !== 'flat' ? findSkyKingdom(SEED, x, z, skyHeight) : null;
 }
 
 // Positions of every block with one of these ids in the chunks that are loaded. Used for redstone.
@@ -141,6 +195,7 @@ function placeTree(x, y, z, kind, put) {
     }
     return;
   }
+  if (placeSpecialTree(x, y, z, kind, r, setAir)) return;
   const jungle = kind === 'jungle';
   const th = jungle ? 8 + Math.floor(r * 3) : 4 + Math.floor(r * 2);
   for (let i = 1; i <= th; i++) setAir(x, y + i, z, B.WOOD);
@@ -149,6 +204,62 @@ function placeTree(x, y, z, kind, put) {
   for (let dy = -2; dy <= 1; dy++) for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) {
     if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy) * 0.5 <= rad + 0.5) setAir(x + dx, cy + dy, z + dz, B.LEAVES);
   }
+}
+
+// A filled flat circle of blocks.
+function disc(put, cx, y, cz, rad, id) {
+  const R = Math.ceil(rad);
+  for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) if (dx * dx + dz * dz <= rad * rad + 0.5) put(cx + dx, y, cz + dz, id);
+}
+
+// The trees and plants of the new biomes. Returns false for the ordinary kinds.
+function placeSpecialTree(x, y, z, kind, r, put) {
+  if (kind === 'cherry') {                       // a round pink crown on a short trunk
+    const th = 4 + Math.floor(r * 2);
+    for (let i = 1; i <= th; i++) put(x, y + i, z, B.WOOD);
+    for (let dy = -2; dy <= 1; dy++) disc(put, x, y + th + dy, z, dy <= -1 ? 3 : dy === 0 ? 2.6 : 1.6, B.LEAVES);
+  } else if (kind === 'bamboo') {
+    const h = 6 + Math.floor(r * 7);
+    for (let i = 1; i <= h; i++) put(x, y + i, z, B.BAMBOO);
+  } else if (kind === 'spike') {                 // an ice spike: wide at the bottom, then a thin needle
+    const h = 7 + Math.floor(r * 8);
+    for (let i = 1; i <= h; i++) {
+      put(x, y + i, z, B.PACKED_ICE);
+      if (i <= 2) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(x + dx, y + i, z + dz, B.PACKED_ICE);
+    }
+  } else if (kind === 'redmush' || kind === 'brownmush') {   // giant mushrooms; the red ones are bouncy
+    const red = kind === 'redmush', th = (red ? 5 : 3) + Math.floor(r * 2);
+    for (let i = 1; i < th; i++) put(x, y + i, z, B.MUSH_STEM);
+    if (red) { disc(put, x, y + th, z, 3, B.MUSH_RED); disc(put, x, y + th + 1, z, 2.4, B.MUSH_RED); disc(put, x, y + th + 2, z, 1.5, B.MUSH_RED); }
+    else { disc(put, x, y + th, z, 4, B.MUSH_BROWN); disc(put, x, y + th + 1, z, 2.4, B.MUSH_BROWN); }
+  } else if (kind === 'lollipop') {              // a candy cane stick with a swirly ball on top
+    const th = 4 + Math.floor(r * 3), id = r < 0.5 ? B.LOLLIPOP_PINK : B.LOLLIPOP_BLUE;
+    for (let i = 1; i <= th; i++) put(x, y + i, z, B.CANDY_STRIPE);
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) {
+      if (dx * dx + dy * dy + dz * dz <= 5) put(x + dx, y + th + 1 + dy, z + dz, id);
+    }
+  } else return false;
+  return true;
+}
+
+// The rarer biomes grow out of the ordinary ones, wherever their own noise says so.
+function subBiome(x, z, h, biome, seed) {
+  const q = (s, k) => noise2(x / k, z / k, seed + s);
+  if (biome === BIOME.SNOW && q(84, 60) > 0.62) return BIOME.ICE_SPIKES;
+  if (biome === BIOME.DESERT && q(85, 70) > 0.45) return BIOME.BADLANDS;
+  if (biome === BIOME.JUNGLE && q(87, 50) > 0.5) return BIOME.BAMBOO;
+  if (biome === BIOME.FOREST || biome === BIOME.PLAINS) {
+    if (q(83, 80) > 0.72) return BIOME.CHERRY;
+    if (h >= SEA + 2 && h < 34 && q(82, 70) > 0.83) return BIOME.CANDY;
+  }
+  return biome;
+}
+
+// The top block of a volcano column: lava in the crater, obsidian round it, basalt on the slopes.
+function volcanoTop(x, z, vol, seed) {
+  if (vol.d <= 3.5) return B.LAVA;
+  if (vol.d <= 4.5 || noise2(x / 3, z / 3, seed + 103) > 0.72) return B.OBSIDIAN;
+  return B.BASALT;
 }
 
 // Height, biome and surface blocks of one column. Works anywhere, so neighbouring chunks always agree.
@@ -171,10 +282,26 @@ function columnInfo(x, z) {
   else if (t > 0.6 && m > 0.62) biome = BIOME.JUNGLE;
   else if (m > 0.6) biome = BIOME.FOREST;
   else biome = BIOME.PLAINS;
+  biome = subBiome(x, z, h, biome, seed);
+  if (biome === BIOME.OCEAN) {                    // rare mushroom islands rise out of the sea
+    const mq = noise2(x / 55, z / 55, seed + 81);
+    if (mq > 0.78) { h = SEA + 1 + Math.floor((mq - 0.78) * 25); biome = BIOME.MUSHROOM; }
+  }
+  if (biome === BIOME.BADLANDS) {                 // flat-topped mesas in steps of 4
+    const mesa = noise2(x / 26, z / 26, seed + 86);
+    if (mesa > 0.52) h = Math.max(h, Math.min(H - 8, 24 + 4 * Math.floor((mesa - 0.52) * 10)));
+  }
+  const vol = volcanoShape(seed, x, z);
+  const onVolcano = !!vol && (vol.cone > h || vol.d <= 5);
+  if (onVolcano) { h = Math.min(H - 8, vol.cone); biome = BIOME.VOLCANO; }
   let top = B.GRASS, sub = B.DIRT;
   if (biome === BIOME.OCEAN || h <= SEA + 1 || biome === BIOME.DESERT) { top = B.SAND; sub = B.SAND; }
-  else if (biome === BIOME.SNOW) top = B.SNOW;
+  else if (biome === BIOME.SNOW || biome === BIOME.ICE_SPIKES) top = B.SNOW;
   else if (biome === BIOME.MOUNTAINS) { top = h >= 40 ? B.SNOW : B.STONE; sub = B.STONE; }
+  if (biome === BIOME.MUSHROOM) top = B.MYCELIUM;
+  else if (biome === BIOME.BADLANDS) { top = B.TERRA_ORANGE; sub = B.TERRA_RED; }
+  else if (biome === BIOME.CANDY) { top = B.FROSTING; sub = B.CHOCOLATE; }
+  else if (biome === BIOME.VOLCANO) { top = volcanoTop(x, z, vol, seed); sub = B.BASALT; }
   // gravel patches on some beaches
   if (top === B.SAND && biome !== BIOME.DESERT && noise2(x / 6, z / 6, seed + 61) > 0.68) top = B.GRAVEL;
   return { h, biome, top, sub };
@@ -189,8 +316,24 @@ function plantAt(x, z, info) {
   if (info.top === B.GRASS && info.biome === BIOME.PLAINS && r < 0.004) return 'oak';
   if (info.top === B.GRASS && info.biome === BIOME.JUNGLE && r < 0.05) return 'jungle';
   if (info.top === B.SNOW && info.biome === BIOME.SNOW && r < 0.025) return 'pine';
-  return null;
+  return newPlantAt(info, r);
 }
+
+// Trees and plants of the new biomes.
+function newPlantAt(info, r) {
+  switch (info.biome) {
+    case BIOME.CHERRY: return info.top === B.GRASS && r < 0.035 ? 'cherry' : null;
+    case BIOME.BAMBOO: return info.top !== B.GRASS || r >= 0.12 ? null : r < 0.1 ? 'bamboo' : 'jungle';
+    case BIOME.MUSHROOM: return r < 0.012 ? (r < 0.006 ? 'redmush' : 'brownmush') : null;
+    case BIOME.ICE_SPIKES: return info.top === B.SNOW && r < 0.006 ? 'spike' : r > 0.99 ? 'pine' : null;
+    case BIOME.CANDY: return r < 0.02 ? 'lollipop' : null;
+    default: return null;
+  }
+}
+
+// The terracotta stripe at height y.
+const STRIPES = [B.TERRA_RED, B.TERRA_RED, B.TERRA_ORANGE, B.TERRA_YELLOW, B.TERRA_YELLOW, B.TERRA_WHITE, B.TERRA_ORANGE, B.TERRA_ORANGE, B.TERRA_RED, B.TERRA_ORANGE];
+const stripeAt = y => STRIPES[y % STRIPES.length];
 
 // Bedrock: all of y=0, and a random part of y=1 and y=2.
 function isBedrock(x, y, z) {
@@ -379,6 +522,7 @@ function genChunk(cx, cz) {
 
 function fillOverworld(c, x0, z0, put) {
   const seed = SEED;
+  const hs = new Uint8Array(CHUNK * CHUNK);             // ground height of every column, for the cave pockets
   // ground, ores, caves and water
   for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
     const x = x0 + lx, z = z0 + lz;
@@ -389,6 +533,7 @@ function fillOverworld(c, x0, z0, put) {
       continue;
     }
     const h = info.h;
+    hs[lx + lz * CHUNK] = h;
     for (let y = 0; y <= h; y++) {
       let id = B.STONE;
       if (y === h) id = info.top;
@@ -398,8 +543,10 @@ function fillOverworld(c, x0, z0, put) {
         if (r < 0.02 && y < 14 && hash3(x, y, z, 77) < 0.2) id = B.DIAMOND;
         else if (r < 0.03 && y < 40) id = B.IRON;
         else if (r < 0.07) id = B.COAL;
+        else if (r < 0.085 && y < 34) id = B.COPPER_ORE;
         else if (r > 0.99 && y < 16) id = B.GOLD_ORE;          // gold: deeper than most iron
       }
+      if (info.biome === BIOME.BADLANDS && y >= 10 && (id === B.STONE || id === info.top || id === info.sub)) id = stripeAt(y);
       if (id === B.STONE && y > 2 && y < 15 && hash3(x, y, z, seed + 711) < 0.004) id = B.CRYSTAL_ORE;   // rare Magic Crystal ore
       if (id === B.STONE && isDeep(x, y, z)) id = B.DEEPSLATE;
       // gravel patches underground
@@ -412,11 +559,16 @@ function fillOverworld(c, x0, z0, put) {
   }
 
   // trees and cacti, including ones that grow in from the next chunk over
-  for (let z = z0 - 3; z < z0 + CHUNK + 3; z++) for (let x = x0 - 3; x < x0 + CHUNK + 3; x++) {
+  for (let z = z0 - 4; z < z0 + CHUNK + 4; z++) for (let x = x0 - 4; x < x0 + CHUNK + 4; x++) {
     const info = columnInfo(x, z);
     const kind = plantAt(x, z, info);
     if (kind) placeTree(x, info.h, z, kind, put);
   }
+
+  // pockets of crystal, geodes, lush and dripstone caves under the ground
+  if (TYPE !== 'flat') placeCavePockets(seed, x0, z0, hs, put, (x, y, z) => c.data[lidx(x - x0, y, z - z0)]);
+  // the Sky Kingdom, floating high above
+  if (STRUCTURES && TYPE !== 'flat') placeSkyKingdoms(seed, x0, z0, put, (x, y, z, kind) => placeTree(x, y, z, kind, put), skyHeight);
 
   // trial chambers whose floor reaches into this chunk
   if (STRUCTURES) {
@@ -1329,6 +1481,7 @@ export function generateWorld(seed = 1, opts = {}) {
   edits = editsByDim.overworld;
   DIM = 'overworld';
   cityCache.clear();
+  resetFeatures();
   ruinCache.clear();
   towerCache.clear();
   fortCache.clear();
@@ -1546,8 +1699,8 @@ function buildChunk(c) {
     }
     const isPortal = def.mesh === 'portal';
     const paint = details.size > 0 && details.get(lidx(lx, y, lz));
-    const liquid = def.liquid || isPortal;               // see-through blocks hide faces against their own kind
-    const bk = isPortal ? portal : def.mesh === 'glow' || (paint && paint.g) ? glow : def.liquid ? water : solid;
+    const liquid = def.liquid || isPortal || def.see;    // see-through blocks hide faces against their own kind
+    const bk = isPortal ? portal : def.mesh === 'glow' || (paint && paint.g) ? glow : def.liquid || def.see ? water : solid;
     for (const f of FACES) {
       const nx = lx + f.n[0], ny = y + f.n[1], nz = lz + f.n[2];
       // look inside this chunk directly; only the edges ask the neighbouring chunk

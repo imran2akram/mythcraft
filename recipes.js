@@ -65,6 +65,7 @@ export const RECIPES = [
   { station: 'hand', shapeless: [B.WOOL], out: [I.STRING, 4] },                      // spin wool into string (spiders drop it too)
   { station: 'hand', pattern: ['NN', 'NN'], key: { N: I.NETHER_BRICK }, out: [B.NETHER_BRICKS, 1] },
   { station: 'hand', shapeless: [B.PLANKS, B.BOOKSHELF], out: [I.JOKE_BOOK, 1] },          // a plank cover and a shelf of pages
+  { station: 'hand', pattern: ['SS', 'SS'], key: { S: I.AMETHYST_SHARD }, out: [B.AMETHYST_BLOCK, 1] },
 
   // 3x3 Crafting Table
   { station: 'crafting', pattern: ['PPP', 'P.P', 'PPP'], key: { P: B.PLANKS }, out: [B.CHEST, 1] },
@@ -115,6 +116,10 @@ export const RECIPES = [
   { station: 'crafting', pattern: ['IRI', 'IBI', 'R.R'], key: { I: I.IRON_INGOT, R: I.REDSTONE, B: I.BLAZE_POWDER }, out: [I.JETPACK, 1] },
   { station: 'crafting', pattern: ['I.I', 'RER', 'III'], key: { I: I.IRON_INGOT, R: I.REDSTONE, E: I.ENDER_PEARL }, out: [B.TELEPAD, 2] },
   { station: 'crafting', pattern: ['PP', 'RI', 'PP'], key: { P: B.PLANKS, R: I.REDSTONE, I: I.IRON_INGOT }, out: [B.PASSWORD_DOOR, 1] },
+  // Copper block (it turns green over time), and Rainbow blocks from one block of each colour:
+  // red, orange and yellow terracotta (Badlands), cactus (Desert) and packed ice (Ice Spikes).
+  { station: 'crafting', pattern: ['CCC', 'CCC', 'CCC'], key: { C: I.COPPER_INGOT }, out: [B.COPPER_BLOCK, 1] },
+  { station: 'crafting', shapeless: [B.TERRA_RED, B.TERRA_ORANGE, B.TERRA_YELLOW, B.CACTUS, B.PACKED_ICE], out: [B.RAINBOW, 4] },
 
   // Cartography Table
   { station: 'cartography', shapeless: [B.PLANKS, B.PLANKS, I.COAL], out: [I.BLUEPRINT, 1] },     // paper (planks) and ink (coal)
@@ -125,6 +130,7 @@ export const RECIPES = [
 
   // Smithing Table
   { station: 'smithing', shapeless: [I.RAW_IRON, I.COAL], out: [I.IRON_INGOT, 1] },
+  { station: 'smithing', shapeless: [I.RAW_COPPER, I.COAL], out: [I.COPPER_INGOT, 1] },
 
   // Tools, at the Crafting Table, in Minecraft's shapes. M is the material, S a stick.
   ...TOOL_RECIPES,

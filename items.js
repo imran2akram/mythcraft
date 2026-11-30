@@ -25,6 +25,7 @@ export const I = {
   KRAKEN_TOOTH: 1073, HYDRA_SCALE: 1074,
   GLOW_PAINT: 1075, GRAPPLING_HOOK: 1076, LAVA_SURFBOARD: 1077, WEATHER_WAND: 1078,
   ...MI,                                   // redstone: Minecart, Jetpack (see machineblocks.js)
+  AMETHYST_SHARD: 1081, RAW_COPPER: 1082, COPPER_INGOT: 1083,
 };
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
@@ -50,6 +51,9 @@ const ITEMS = {
   [I.FLINT]:      { name: 'Flint',       shape: 'flint' },
   [I.FLINT_STEEL]: { name: 'Flint and Steel', shape: 'flintsteel' },
   [I.QUARTZ]:     { name: 'Nether Quartz', shape: 'gem', color: '#f2ede4' },
+  [I.AMETHYST_SHARD]: { name: 'Amethyst Shard', shape: 'gem', color: '#b48be8' },
+  [I.RAW_COPPER]: { name: 'Raw Copper',  shape: 'blob', color: '#e0894a' },
+  [I.COPPER_INGOT]: { name: 'Copper Ingot', shape: 'bar', color: '#d98a58' },
   [I.ENDER_PEARL]: { name: 'Ender Pearl', shape: 'pearl', color: '#1f8f78' },
   [I.BLAZE_ROD]:  { name: 'Blaze Rod',   shape: 'rod' },
   [I.BLAZE_POWDER]: { name: 'Blaze Powder', shape: 'blob', color: '#f5b52a' },

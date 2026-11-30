@@ -5,6 +5,7 @@ import { I, itemName } from './items.js';
 import { MOB_IDS, MOBS } from './mobs.js';
 import { POWERS } from './powers.js';
 import { PLACE_IDS, placeTitle } from './places.js';
+import { BIOME_NAMES } from './world.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
@@ -30,11 +31,20 @@ export const HELP = [
   '/hunger <0-20>   (set your hunger bar; 20 is full)',
   '/locate [city|fortress|portal|stronghold|wizard_tower|kraken|hydra]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal, Stronghold, Wizard Tower, Kraken\'s Lair or Hydra Lair)',
   '/locate <place>   (a super-rare mythical place: ' + PLACE_IDS.join(', ') + ')',
+  '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
+  '/weather clear|rain|thunder|snow',
   '/dimension overworld|nether|end   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/xp add <points>   (or /xp add <n> levels)',
 ];
+
+// The biome a word means, like "cherry" or "ice_spikes": the index in BIOME_NAMES, or -1.
+function biomeIndex(word) {
+  const w = slug(word).replace(/^minecraft:/, '');
+  if (!w) return -1;
+  return BIOME_NAMES.findIndex(n => slug(n).startsWith(w) || slug(n).split('_').includes(w));
+}
 
 // Run one command. `ctx` gives access to the game. Returns lines to show in the chat.
 export function runCommand(text, ctx) {
@@ -152,8 +162,27 @@ export function runCommand(text, ctx) {
         const r = ctx.locateHydra();
         return r ? [`The nearest Hydra Lair is at ${r.x}, ${r.y}, ${r.z} in a forest or jungle. Use /tp to go there.`] : ['No Hydra Lair found nearby.'];
       }
+      if (what === 'sky' || what.match(/^(sky_?kingdom|castle)$/)) {
+        const k = ctx.locateSky();
+        return k ? [`The nearest Sky Kingdom castle is at ${k.x}, ${k.y}, ${k.z}. Use /tp to go there.`] : ['No Sky Kingdom found nearby.'];
+      }
+      if (what === 'volcano') {
+        const v = ctx.locateVolcano();
+        return v ? [`The nearest Volcano is at ${v.x}, ${v.y}, ${v.z}. Use /tp to go there (it erupts now and then!).`] : ['No Volcano found nearby.'];
+      }
+      const bi = biomeIndex(what === 'biome' ? parts[1] || '' : what);
+      if (what === 'biome' || bi >= 0) {
+        if (bi < 0) return [`Usage: /locate biome <name>, like cherry, mushroom, ice, badlands, bamboo, candy, volcano`];
+        const b = ctx.locateBiome(bi);
+        return b ? [`The nearest ${BIOME_NAMES[bi]} is at ${b.x}, ${b.y}, ${b.z}. Use /tp to go there.`] : [`No ${BIOME_NAMES[bi]} found nearby.`];
+      }
       const p = ctx.locateTrial();
       return p ? [`The nearest Trial Spawner is at ${p.join(', ')}`] : ['No Trial Spawner in this world. Craft one!'];
+    }
+    case 'weather': {
+      const k = (parts[0] || '').toLowerCase();
+      if (!ctx.setWeather(k)) return ['Usage: /weather clear|rain|thunder|snow'];
+      return [`Set the weather to ${k}`];
     }
     case 'dimension': {
       const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '');

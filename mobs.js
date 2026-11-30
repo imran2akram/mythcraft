@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt } from './world.js';
+import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt, biomeAt, BIOME } from './world.js';
+import { fxSpawn } from './fx.js';
 import { B } from './blocks.js';
 import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.js';
 
@@ -82,6 +83,16 @@ export const MOBS = {
     [0.4, 0.3, 1.2, 0, 0.25, -1.6, 0x7d8a2a]] },
   wendigo:   { name: 'Wendigo',   w: 0.9, h: 2.8, hp: 70, dmg: 9, speed: 4.2, jump: true, parts: humanoid(0x7a6a58, 0x5b4a3a, 0x4a3a2a) },
 
+  // The Panda: lives in Bamboo Jungles, never hurts anyone. It munches bamboo and sometimes rolls about.
+  panda: { name: 'Panda', passive: true, w: 1.0, h: 1.1, hp: 20, dmg: 0, speed: 1.6, jump: true, parts: [
+    [0.9, 0.7, 1.1, 0, 0.65, -0.1, 0xf4f4f4], [0.95, 0.35, 0.4, 0, 0.7, 0.3, 0x1a1a1a],
+    [0.65, 0.55, 0.55, 0, 0.9, 0.65, 0xf8f8f8],
+    [0.18, 0.18, 0.1, -0.27, 1.22, 0.6, 0x1a1a1a], [0.18, 0.18, 0.1, 0.27, 1.22, 0.6, 0x1a1a1a],
+    [0.16, 0.14, 0.04, -0.17, 0.95, 0.94, 0x1a1a1a], [0.16, 0.14, 0.04, 0.17, 0.95, 0.94, 0x1a1a1a],
+    [0.2, 0.14, 0.05, 0, 0.82, 0.95, 0x1a1a1a],
+    [0.26, 0.45, 0.26, -0.3, 0.22, 0.4, 0x1a1a1a], [0.26, 0.45, 0.26, 0.3, 0.22, 0.4, 0x1a1a1a],
+    [0.26, 0.45, 0.26, -0.3, 0.22, -0.5, 0x1a1a1a], [0.26, 0.45, 0.26, 0.3, 0.22, -0.5, 0x1a1a1a]] },
+
   // The Robot Hunter: chases players in Manhunt when nobody is a hunter. Never spawns on its own.
   // The AI Hunter: chases players in Manhunt when nobody is a hunter, like another player would. Never spawns on its own.
   robot_hunter: { name: 'AI Hunter', hunter: true, tag: 'AI Hunter', w: 0.6, h: 1.95, hp: 60, dmg: 4, speed: 5.2, jump: true,
@@ -156,7 +167,7 @@ export const MOBS = {
     [0.7, 0.9, 0.7, -1.2, 0.45, -0.8, 0x24552a], [0.7, 0.9, 0.7, 1.2, 0.45, -0.8, 0x24552a],
     [0.7, 0.5, 2.4, 0, 1.0, -2.2, 0x2e6b2e], [2.6, 0.2, 1.8, 0, 2.15, -0.1, 0x3f8f3f]] },
 };
-const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].animal && !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].animal && !MOBS[k].passive && !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -265,8 +276,10 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
   for (let i = fireballs.length - 1; i >= 0; i--) {
     const f = fireballs[i];
     if (f.player) { updatePlayerFireball(scene, f, i, dt); continue; }
+    if (f.g) f.vel.y -= f.g * dt;                       // volcano bombs arc down
     f.pos.addScaledVector(f.vel, dt);
     f.mesh.position.copy(f.pos);
+    if (f.volcano && Math.random() < 0.5) fxSpawn(f.pos.x, f.pos.y, f.pos.z, 0, 0.5, 0, 0xff7a1a, 0.6, 5);
     f.mesh.rotation.x += dt * 6;
     f.life -= dt;
     const near = Math.hypot(f.pos.x - player.pos.x, f.pos.y - (player.pos.y + 0.9), f.pos.z - player.pos.z) < 0.8 + f.size * 0.5;
@@ -275,6 +288,10 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
     if (!near && !hitBlock && f.life > 0) continue;
     scene.remove(f.mesh);
     fireballs.splice(i, 1);
+    if (f.volcano) {
+      if (callbacks.onLavaLand) callbacks.onLavaLand(f.pos);
+      if (!near) continue;
+    }
     if (f.life <= 0 && !near) continue;
     if (f.big) { if (callbacks.onBoom) callbacks.onBoom(bx, by, bz); }
     else if (near) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos);
@@ -282,11 +299,21 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
   }
 }
 
+// A fireball thrown by something other than a monster (the volcano). It falls under gravity and bursts where it lands.
+export function launchFireball(scene, from, vel, opts = {}) {
+  const size = opts.size || 0.6;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), new THREE.MeshBasicMaterial({ color: 0xff5a10 }));
+  mesh.position.copy(from);
+  scene.add(mesh);
+  fireballs.push({ mesh, pos: from.clone(), vel: vel.clone(), life: 8, dmg: opts.dmg || 6, big: false, size, g: opts.g || 22, volcano: !!opts.volcano });
+}
+
 function makeMob(scene, key, pos, opts = {}) {
   const def = MOBS[key];
   const group = buildModel(def, opts.ally ? 0x003a44 : 0);
   const scale = opts.scale || 1;
   group.scale.setScalar(scale);
+  if (def.passive) group.rotation.order = 'YXZ';          // so a rolling panda tips over its own side
   group.position.copy(pos);
   scene.add(group);
   const m = {
@@ -318,6 +345,7 @@ function spawnOne(scene, playerPos, opts) {
   const dist = 24 + rnd() * 16;
   const x = Math.floor(playerPos.x + Math.cos(angle) * dist);
   const z = Math.floor(playerPos.z + Math.sin(angle) * dist);
+  if (biomeAt(x, z) === BIOME.MUSHROOM) return;              // Mushroom Islands are safe: no monsters spawn there
 
   const pos = new THREE.Vector3();
   if (def.water) {
@@ -365,14 +393,26 @@ function spawnEndOne(scene, playerPos, opts) {
   }
 }
 
+// A panda in a Bamboo Jungle, a little way from the player. There are never more than 4.
+function spawnPandaOne(scene, playerPos, opts) {
+  if (mobs.filter(m => m.key === 'panda').length >= 4) return;
+  const angle = rnd() * Math.PI * 2, dist = 10 + rnd() * 18;
+  const x = Math.floor(playerPos.x + Math.cos(angle) * dist), z = Math.floor(playerPos.z + Math.sin(angle) * dist);
+  if (biomeAt(x, z) !== BIOME.BAMBOO) return;
+  const sy = surfaceY(x, z);
+  if (sy < 1 || getBlock(x, sy + 1, z) !== 0) return;
+  makeMob(scene, 'panda', new THREE.Vector3(x + 0.5, sy + 1, z + 0.5), opts);
+}
+
 // Keep a number of monsters around the player, more at night. In the Nether it is always "night".
 // opts: { capMul, scale } from the active mods, { dim, fortress } for the Nether.
 export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   spawnTimer -= dt;
   if (spawnTimer > 0) return;
   spawnTimer = 1.2;
+  if (opts.dim === 'overworld' && opts.biome === BIOME.BAMBOO) spawnPandaOne(scene, playerPos, { scale: opts.scale });
   if (opts.peaceful) return;
-  const hostiles = mobs.filter(m => !m.ally && !m.def.animal).length;
+  const hostiles = mobs.filter(m => !m.ally && !m.def.animal && !m.def.passive).length;
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'nether') {
     if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress });
@@ -561,7 +601,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     if ((dist > 70 && !stays) || m.hp <= 0 || (m.pos.y < -20 && !def.fly)) {      // (or fell out of the world)
       if (m.hp <= 0 && def.crystal && callbacks.onCrystal) callbacks.onCrystal(m.pos.x, m.pos.y + 0.8, m.pos.z);
       if (def.animal) { if (m.hp <= 0 && m.playerHit > 0 && callbacks.onAnimalDeath) callbacks.onAnimalDeath(m.key, m.pos); }
-      else if (m.hp <= 0 && onKill && m.playerHit > 0) onKill(m.key);   // burning up in the sun doesn't count
+      else if (m.hp <= 0 && onKill && m.playerHit > 0 && !def.passive) onKill(m.key);   // burning up in the sun doesn't count
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
     if (def.animal) { updateAnimal(m, dt); continue; }
@@ -569,7 +609,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     // invisible players are only noticed up close
     const sight = def.ranged ? def.ranged.range : 22;
     let chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3)
-      && (!def.neutral || m.angry > 0);          // piglins leave you alone until you hit one
+      && (!def.neutral || m.angry > 0) && !def.passive;          // piglins leave you alone until you hit one
     if (opts.friendly && !m.boss && m.playerHit <= 0) chase = false;      // Friendly Monsters mod: they only fight back
 
     if (m.freezeT > 0) { frozenStep(m, dt); continue; }
@@ -625,6 +665,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
           m.wanderDir.set(!scared && rnd() < 0.3 ? 0 : Math.cos(a), !scared && rnd() < 0.3 ? 0 : Math.sin(a));
         }
       }
+      if (def.passive) pandaBehave(m, dt, callbacks);
       // the AI Hunter sprints when the player is far away, like a player would
       const sprint = def.hunter && chase && hd > 6 ? 1.3 : 1;
       if (m.knockT > 0) {                     // being knocked back: no walking until it ends
@@ -666,11 +707,43 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     }
 
     // face movement direction and sync
-    if (hd > 0.01) m.group.rotation.y = Math.atan2(dx, dz);
+    if (hd > 0.01 && !def.passive) m.group.rotation.y = Math.atan2(dx, dz);
     m.group.position.copy(m.pos);
     const flash = m.hurt > 0 ? 0xff3333 : 0x000000;
     for (const mat of m.group.userData.mats) mat.emissive.setHex(m.ally ? 0x003a44 : flash);
   }
+}
+
+// A bamboo block within a few blocks of pos, as [x, y, z], or null.
+function bambooNear(pos) {
+  const bx = Math.floor(pos.x), by = Math.floor(pos.y), bz = Math.floor(pos.z);
+  for (let dy = 0; dy <= 2; dy++) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+    if (getBlock(bx + dx, by + dy, bz + dz) === B.BAMBOO) return [bx + dx, by + dy, bz + dz];
+  }
+  return null;
+}
+
+// The panda: now and then it stops to munch some bamboo, or rolls over. It always faces where it walks.
+function pandaBehave(m, dt, callbacks) {
+  const a = m.act || (m.act = { kind: '', t: 0, cd: 3 + rnd() * 5, face: rnd() * 6, food: null });
+  if (m.wanderDir.lengthSq() > 0.01) a.face = Math.atan2(m.wanderDir.x, m.wanderDir.y);
+  if (a.kind === 'eat') {
+    m.wanderDir.set(0, 0);
+    a.t -= dt;
+    m.group.rotation.x = Math.sin(performance.now() / 90) * 0.12;       // nodding while it chews
+    if (a.t <= 0) { a.kind = ''; m.group.rotation.x = 0; if (callbacks.onEat) callbacks.onEat(a.food[0], a.food[1], a.food[2]); }
+  } else if (a.kind === 'roll') {
+    a.t -= dt;
+    m.wanderDir.set(Math.sin(a.face), Math.cos(a.face));
+    m.group.rotation.x = (1 - a.t / 1.6) * Math.PI * 2;
+    if (a.t <= 0) { a.kind = ''; m.group.rotation.x = 0; }
+  } else if ((a.cd -= dt) <= 0) {
+    a.cd = 6 + rnd() * 8;
+    const food = bambooNear(m.pos);
+    if (food && rnd() < 0.7) { a.kind = 'eat'; a.t = 2.5; a.food = food; }
+    else if (rnd() < 0.5) { a.kind = 'roll'; a.t = 1.6; }
+  }
+  m.group.rotation.y = a.face;
 }
 
 // Animals wander about, stopping now and then, and run away from where they were hit for a few seconds.
