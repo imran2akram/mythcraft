@@ -45,13 +45,13 @@ function applyRemote(d) {
   if (d.id < 0 || d.id > hooks.maxBlockId) return;
   const dim = cleanDim(d.dm);
   edits.set(`${dim} ${d.x},${d.y},${d.z}`, d.id);
-  if (ready) hooks.applyBlock(d.x, d.y, d.z, d.id, dim); else pending.push({ ...d, dm: dim });
+  if (ready) hooks.applyBlock(d.x, d.y, d.z, d.id, dim, d.d); else pending.push({ ...d, dm: dim });
 }
 
 // The world has been made: apply the block changes that arrived while it was being made.
 export function markReady() {
   ready = true;
-  for (const d of pending) hooks.applyBlock(d.x, d.y, d.z, d.id, d.dm);
+  for (const d of pending) hooks.applyBlock(d.x, d.y, d.z, d.id, d.dm, d.d);
   pending.length = 0;
 }
 
@@ -161,10 +161,11 @@ export async function leave() {
 }
 
 // A block this player changed: share it.
-export function sendBlock(x, y, z, id, dim = 'overworld') {
+// `data` is the block's details (banner colour, sign text...), if it has any. Late joiners get the blocks but not the details.
+export function sendBlock(x, y, z, id, dim = 'overworld', data = null) {
   if (!world) return;
   edits.set(`${dim} ${x},${y},${z}`, id);
-  world.emit('block', { x, y, z, id, dm: dim }).catch(() => {});
+  world.emit('block', data ? { x, y, z, id, dm: dim, d: data } : { x, y, z, id, dm: dim }).catch(() => {});
 }
 
 // This page's own peer label in the world, once the room has answered.

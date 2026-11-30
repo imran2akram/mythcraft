@@ -13,6 +13,9 @@ export const B = {
   OBSIDIAN: 42, GRAVEL: 43, NETHERRACK: 44, SOUL_SAND: 45, GLOWSTONE: 46, NETHER_QUARTZ_ORE: 47,
   NETHER_BRICKS: 48, LAVA: 49, NETHER_PORTAL: 50, RUINED_CHEST: 51,
   STONE_BRICKS: 52, END_PORTAL_FRAME: 53, END_PORTAL_FRAME_EYE: 54, END_PORTAL: 55, END_STONE: 56, DRAGON_EGG: 57,
+  // decorations: banners, signs, frames, paintings and cakes are drawn as small separate meshes (deco);
+  // ladders and scaffolding are drawn with the chunk. All are see-through for walking and can be aimed at (pick).
+  BANNER: 58, SIGN: 59, ITEM_FRAME: 60, PAINTING: 61, LADDER: 62, SCAFFOLDING: 63, BIRTHDAY_CAKE: 64,
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
@@ -80,6 +83,13 @@ export const BLOCKS = [
   { name: 'End Portal', solid: false, hard: 0, all: 'end_portal', mesh: 'glow' },
   { name: 'End Stone', hard: 3, all: 'end_stone' },
   { name: 'Dragon Egg', hard: 3, all: 'dragon_egg' },
+  { name: 'Banner', hard: 0.3, solid: false, pick: true, deco: true, all: 'planks' },
+  { name: 'Sign', hard: 0.5, solid: false, pick: true, deco: true, all: 'planks' },
+  { name: 'Item Frame', hard: 0.3, solid: false, pick: true, deco: true, all: 'planks' },
+  { name: 'Painting', hard: 0.3, solid: false, pick: true, deco: true, all: 'planks' },
+  { name: 'Ladder', hard: 0.4, solid: false, pick: true, thin: true, all: 'ladder' },
+  { name: 'Scaffolding', hard: 0.01, solid: false, pick: true, all: 'scaffold' },
+  { name: 'Birthday Cake', hard: 0.5, solid: false, pick: true, deco: true, all: 'planks' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -97,6 +107,7 @@ export const TILE_NAMES = [
   'obsidian', 'gravel', 'netherrack', 'soul_sand', 'glowstone', 'quartz_ore', 'nether_bricks', 'lava', 'portal',
   'ruin_chest', 'ruin_chest_top',
   'stone_bricks', 'frame_top', 'frame_top_eye', 'frame_side', 'end_portal', 'end_stone', 'dragon_egg',
+  'ladder', 'scaffold',
 ];
 const COLORS = {
   grass_top: '#c8c8c8', grass_side: '#7a5230', dirt: '#7a5230', stone: '#7f7f7f', sand: '#dccb8c',
@@ -117,6 +128,7 @@ const COLORS = {
   ruin_chest: '#5a2a2a', ruin_chest_top: '#4a2222',
   stone_bricks: '#7a7a7a', frame_top: '#1f5a4a', frame_top_eye: '#1f5a4a', frame_side: '#d8d6a0',
   end_portal: '#05020c', end_stone: '#dcdb9a', dragon_egg: '#150f20',
+  ladder: '#a07840', scaffold: '#d8b860',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -133,6 +145,7 @@ const NOISE = {
   obsidian: 0.12, gravel: 0.25, netherrack: 0.18, soul_sand: 0.14, glowstone: 0.1, quartz_ore: 0.15,
   nether_bricks: 0.05, lava: 0.15, portal: 0.1, ruin_chest: 0.05, ruin_chest_top: 0.05,
   stone_bricks: 0.07, frame_top: 0.08, frame_top_eye: 0.08, frame_side: 0.07, end_portal: 0.02, end_stone: 0.1, dragon_egg: 0.08,
+  ladder: 0.06, scaffold: 0.06,
 };
 const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0' };
 
@@ -238,6 +251,9 @@ function paintTile(ctx, ox, oy, name, r) {
     if (name === 'dragon_egg' && r() < 0.18) base = [150, 70, 210];
     if (name === 'ruin_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [230, 120, 40];
     if (name === 'ruin_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
+    // ladder: two rails and rungs, the rest see-through; scaffolding: a frame with a cross, the rest see-through
+    if (name === 'ladder' && !((x >= 2 && x <= 3) || (x >= 12 && x <= 13) || (y % 5 === 1 && x > 3 && x < 12))) continue;
+    if (name === 'scaffold' && !(x < 2 || x > 13 || y < 2 || y > 13 || Math.abs(x - y) <= 1 || Math.abs(x + y - 15) <= 1)) continue;
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);
     if (name === 'water' && r() < 0.12) base = base.map(v => Math.min(255, v * 1.4));
     if (name === 'leaves' && r() < 0.3) continue; // gaps in the leaves show the sky
@@ -278,6 +294,17 @@ export function blockColor(id) {
   return parseInt((COLORS[def.all || def.top || def.side]).slice(1), 16);
 }
 
+// Small drawings for the decorations, which are not cubes.
+const DECOR_ICONS = {
+  [B.BANNER]: g => { g.fillStyle = '#6b4a2b'; g.fillRect(5, 3, 22, 3); g.fillStyle = '#c83a3a'; g.fillRect(8, 6, 16, 20); g.fillRect(12, 26, 8, 3); g.fillStyle = '#f4f4f4'; g.fillRect(14, 11, 4, 8); },
+  [B.SIGN]: g => { g.fillStyle = '#6b4a2b'; g.fillRect(14, 18, 4, 11); g.fillStyle = '#b58a4e'; g.fillRect(4, 5, 24, 14); g.fillStyle = '#3a2a18'; g.fillRect(8, 9, 16, 2); g.fillRect(8, 13, 11, 2); },
+  [B.ITEM_FRAME]: g => { g.fillStyle = '#7a5230'; g.fillRect(4, 4, 24, 24); g.fillStyle = '#dcc89a'; g.fillRect(8, 8, 16, 16); g.fillStyle = '#5ee6e6'; g.fillRect(13, 12, 6, 8); },
+  [B.PAINTING]: g => { g.fillStyle = '#7a5230'; g.fillRect(3, 5, 26, 22); g.fillStyle = '#6fb6ff'; g.fillRect(6, 8, 20, 16); g.fillStyle = '#4a9a3a'; g.fillRect(6, 18, 20, 6); g.fillStyle = '#ffd24a'; g.fillRect(19, 10, 4, 4); },
+  [B.LADDER]: g => { g.fillStyle = '#a07840'; g.fillRect(8, 3, 3, 26); g.fillRect(21, 3, 3, 26); for (let y = 6; y < 28; y += 6) g.fillRect(8, y, 16, 3); },
+  [B.SCAFFOLDING]: g => { g.strokeStyle = '#d8b860'; g.lineWidth = 3; g.strokeRect(5, 5, 22, 22); g.beginPath(); g.moveTo(5, 5); g.lineTo(27, 27); g.moveTo(27, 5); g.lineTo(5, 27); g.stroke(); },
+  [B.BIRTHDAY_CAKE]: g => { g.fillStyle = '#e8b0c8'; g.fillRect(4, 15, 24, 12); g.fillStyle = '#fff4f8'; g.fillRect(4, 12, 24, 5); g.fillStyle = '#ff5a5a'; g.fillRect(14, 6, 4, 6); g.fillStyle = '#ffd24a'; g.fillRect(15, 3, 2, 3); },
+};
+
 // Isometric cube icon for hotbar and inventory slots, drawn from the atlas.
 const iconCache = {};
 export function blockIcon(id) {
@@ -286,6 +313,7 @@ export function blockIcon(id) {
   const c = document.createElement('canvas');
   c.width = 32; c.height = 32;
   const g = c.getContext('2d');
+  if (DECOR_ICONS[id]) { DECOR_ICONS[id](g); iconCache[id] = c; return c; }
   g.imageSmoothingEnabled = false;
   const at = name => { const i = TILE_NAMES.indexOf(name); return [(i % 16) * 16, Math.floor(i / 16) * 16]; };
   const top = at(def.top || def.all), side = at(def.side || def.all);

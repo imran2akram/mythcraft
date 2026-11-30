@@ -19,6 +19,8 @@ let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld';
 const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water, glow, portal }
 const editsByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
 let edits = editsByDim.overworld; // "cx,cz" -> Map("x,y,z" -> block id): every block changed in this dimension
+// Extra details of some blocks (banner colours, sign text, ...): dimension -> Map("x,y,z" -> plain object).
+const dataByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
 const ckey = (cx, cz) => `${cx},${cz}`;
 const lidx = (lx, y, lz) => lx + lz * CHUNK + y * CHUNK * CHUNK;
 const chunkOf = v => Math.floor(v / CHUNK);
@@ -54,6 +56,7 @@ export function setBlock(x, y, z, id) {
   const k = ckey(c.cx, c.cz);
   if (!edits.has(k)) edits.set(k, new Map());
   edits.get(k).set(`${x},${y},${z}`, id);
+  dataByDim[DIM].delete(`${x},${y},${z}`);      // a changed block loses its details (colour, text, paint)
   c.dirty = true;
   if (lx === 0) markDirty(c.cx - 1, c.cz);
   if (lx === CHUNK - 1) markDirty(c.cx + 1, c.cz);
@@ -1032,6 +1035,7 @@ export function generateWorld(seed = 1, opts = {}) {
   for (const c of chunks.values()) disposeChunk(c);
   chunks.clear();
   for (const m of Object.values(editsByDim)) m.clear();
+  for (const m of Object.values(dataByDim)) m.clear();
   edits = editsByDim.overworld;
   DIM = 'overworld';
   cityCache.clear();
@@ -1084,7 +1088,9 @@ export function raycast(o, d, maxD) {
   let tz = (d.z > 0 ? z + 1 - o.z : o.z - z) * dz;
   let nx = 0, ny = 0, nz = 0, t = 0;
   while (t <= maxD) {
-    if (isSolid(x, y, z)) return { x, y, z, nx, ny, nz, t };
+    const id = getBlock(x, y, z);
+    // solid blocks stop the ray; so do see-through decorations (signs, ladders...) you can aim at, unless you are inside one
+    if (isSolidId(id) || (BLOCKS[id].pick && t > 0)) return { x, y, z, nx, ny, nz, t };
     if (tx < ty && tx < tz) { t = tx; tx += dx; x += sx; nx = -sx; ny = 0; nz = 0; }
     else if (ty < tz) { t = ty; ty += dy; y += sy; ny = -sy; nx = 0; nz = 0; }
     else { t = tz; tz += dz; z += sz; nz = -sz; nx = 0; ny = 0; }
@@ -1189,18 +1195,41 @@ function disposeChunk(c) {
   c.solid = c.water = c.glow = c.portal = null;
 }
 
+// A flat face pressed against the wall behind a ladder (n is the way the ladder faces).
+function thinFace(f) {
+  return { n: f.n, shade: f.shade, c: f.c.map(o => o.map((v, i) => v - f.n[i] * 0.93)) };
+}
+
+// The details of blocks inside one chunk, by chunk index (glow paint, ladder direction).
+function chunkDetails(c) {
+  const out = new Map();
+  for (const [k, v] of dataByDim[DIM]) {
+    const [x, y, z] = k.split(',').map(Number);
+    if (chunkOf(x) === c.cx && chunkOf(z) === c.cz) out.set(lidx(x - c.cx * CHUNK, y, z - c.cz * CHUNK), v);
+  }
+  return out;
+}
+
 function buildChunk(c) {
   const solid = newBucket(), water = newBucket(), glow = newBucket(), portal = newBucket();
   const x0 = c.cx * CHUNK, z0 = c.cz * CHUNK;
+  const details = chunkDetails(c);
   for (let y = 0; y < H; y++) for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
     const id = c.data[lidx(lx, y, lz)];
     if (!id) continue;
     const x = x0 + lx, z = z0 + lz;
     const biome = c.biome[lx + lz * CHUNK];
     const def = BLOCKS[id];
+    if (def.deco) continue;                               // banners, signs, frames, paintings and cakes are separate meshes
+    if (def.thin) {                                       // ladder: one flat face on the wall it hangs on
+      const d = details.get(lidx(lx, y, lz));
+      addFace(solid, x, y, z, thinFace(FACES[d && d.f >= 0 && d.f < 6 ? d.f : 4]), id, biome);
+      continue;
+    }
     const isPortal = def.mesh === 'portal';
+    const paint = details.size > 0 && details.get(lidx(lx, y, lz));
     const liquid = def.liquid || isPortal;               // see-through blocks hide faces against their own kind
-    const bk = isPortal ? portal : def.mesh === 'glow' ? glow : def.liquid ? water : solid;
+    const bk = isPortal ? portal : def.mesh === 'glow' || (paint && paint.g) ? glow : def.liquid ? water : solid;
     for (const f of FACES) {
       const nx = lx + f.n[0], ny = y + f.n[1], nz = lz + f.n[2];
       // look inside this chunk directly; only the edges ask the neighbouring chunk
@@ -1288,6 +1317,7 @@ function recordEdit(dim, x, y, z, id) {
   const k = ckey(chunkOf(x), chunkOf(z));
   if (!m.has(k)) m.set(k, new Map());
   m.get(k).set(`${x},${y},${z}`, id);
+  dataByDim[dim].delete(`${x},${y},${z}`);
   if (dim !== DIM) return false;
   const c = chunks.get(k);
   if (c && y >= 0 && y < H) { c.data[lidx(x - c.cx * CHUNK, y, z - c.cz * CHUNK)] = id; c.dirty = true; }
@@ -1307,5 +1337,47 @@ export function importBlocks(list, dim = 'overworld') {
   for (const e of list) {
     if (!Array.isArray(e) || e.length !== 4) continue;
     recordEdit(dim, e[0], e[1], e[2], e[3]);
+  }
+}
+
+// ---------- block details (banners, signs, glow paint, ...) ----------
+export const getData = (x, y, z, dim = DIM) => dataByDim[dim].get(`${x},${y},${z}`) || null;
+
+// Set (or with null remove) a block's details. Chunks are only rebuilt when the details change how the block is drawn.
+export function setData(x, y, z, obj, dim = DIM) {
+  const m = dataByDim[dim];
+  if (!m) return;
+  const k = `${x},${y},${z}`;
+  const old = m.get(k);
+  if (obj) m.set(k, obj); else m.delete(k);
+  const drawn = (old && old.g) || (obj && obj.g) || (dim === DIM && getBlock(x, y, z) === B.LADDER);
+  if (dim === DIM && drawn) markDirty(chunkOf(x), chunkOf(z));
+}
+
+// The details of the current dimension as [x, y, z, data] (for the decoration meshes).
+export function dataEntries() {
+  const out = [];
+  for (const [k, v] of dataByDim[DIM]) { const [x, y, z] = k.split(',').map(Number); out.push([x, y, z, v]); }
+  return out;
+}
+
+// Saved as { overworld: [[x, y, z, data], ...], nether: [...] }; dimensions without any are left out.
+export function exportBlockData() {
+  const out = {};
+  for (const d of DIMENSIONS) {
+    const list = [];
+    for (const [k, v] of dataByDim[d]) list.push([...k.split(',').map(Number), v]);
+    if (list.length) out[d] = list;
+  }
+  return out;
+}
+
+export function importBlockData(obj) {
+  if (!obj || typeof obj !== 'object') return;
+  for (const [d, list] of Object.entries(obj)) {
+    if (!dataByDim[d] || !Array.isArray(list)) continue;
+    for (const e of list) {
+      if (Array.isArray(e) && e.length === 4 && e.slice(0, 3).every(Number.isInteger) && e[3] && typeof e[3] === 'object') dataByDim[d].set(`${e[0]},${e[1]},${e[2]}`, e[3]);
+    }
   }
 }

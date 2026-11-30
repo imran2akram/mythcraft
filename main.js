@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { POWERS, POWER_KEYS } from './powers.js';
-import { BLOCKS, B, makeAtlas, blockColor, UNBREAKABLE } from './blocks.js';
+import { BLOCKS, B, makeAtlas, blockColor, UNBREAKABLE, isSolidId } from './blocks.js';
 import { I, itemIcon, itemName, toolOf } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
 import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
@@ -17,7 +17,13 @@ import {
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
   buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
   findStronghold, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM,
+  getData, setData, exportBlockData, importBlockData,
 } from './world.js';
+import {
+  initDecor, clearDecor, updateDecor, decorCount, updateBursts, burst, initData, cleanData, hasData, cycleBanner, cyclePainting, openSignEditor,
+  DYES, PATTERNS, COLOR_NAMES, PAINTINGS,
+} from './decor.js';
+import { nextWeather, updateWeather, weatherDarkness, lightningFlash } from './weather.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots,
@@ -39,6 +45,7 @@ const END_SKY = new THREE.Color(0x0b0614);        // dark purple-black, no sun
 const END_LIGHT = new THREE.Color(0xc8b0ff);
 const PORTAL_TIME = 3;               // seconds standing in a portal before it takes you
 const NIGHT_SKY = new THREE.Color(0x060a1f);
+const STORM_SKY = new THREE.Color(0x3c424d), FLASH_SKY = new THREE.Color(0xf0f4ff);
 const STACK = 64;
 const AIR_MAX = 15;                  // seconds of breath underwater, like Minecraft's 10 bubbles
 const NEIGH = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -490,6 +497,7 @@ const inWater = () => {
 };
 
 function respawn() {
+  endHook(); endBoard(false);
   if (dimension() !== 'overworld') { setDimension('overworld'); clearMobs(scene); portalT = 0; portalLocked = true; }   // you wake up at home
   const s = findSpawn();
   player.body.pos.set(s.x + 0.5, s.y, s.z + 0.5);
@@ -674,11 +682,14 @@ function activatePower(slotIdx) {
 
 // ---------- block placing and using ----------
 // Change a block because of something this player did, and share it with other players.
-function changeBlock(x, y, z, id) {
+// `data` is what a decoration needs to remember (colour, text...); decorations always get some.
+function changeBlock(x, y, z, id, data) {
   const old = getBlock(x, y, z);
   setBlock(x, y, z, id);
+  if (!data && hasData(id)) data = initData(id, [0, 0, 1]);
+  if (data) setData(x, y, z, data);
   redstoneDirty = true;
-  MP.sendBlock(x, y, z, id, dimension());
+  MP.sendBlock(x, y, z, id, dimension(), data);
   if (old === B.OBSIDIAN && id !== B.OBSIDIAN) unlightPortal(x, y, z);   // breaking the frame puts the portal out
 }
 
@@ -700,16 +711,36 @@ function placeBlock() {
   const cur = getBlock(x, y, z);
   if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
   if (overlapsPlayer(x, y, z)) return;
-  changeBlock(x, y, z, id);
+  if (!decorSpot(id, hit)) return;
+  changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
   if (gamemode !== 'creative') consumeSelected();
   rebuildMesh();
+  if (id === B.SIGN) editSign(x, y, z);
+}
+
+// Decorations need the right place: frames, paintings and ladders on a wall, banners and signs on a wall or the
+// ground, a cake on the ground. Scaffolding goes anywhere.
+const WALL_ONLY = new Set([B.ITEM_FRAME, B.PAINTING, B.LADDER]);
+function decorSpot(id, hit) {
+  if (id === B.SCAFFOLDING || !(hasData(id))) return true;
+  const base = getBlock(hit.x, hit.y, hit.z);
+  const ok = !BLOCKS[base].pick && isSolidId(base);
+  let right = ok && (hit.ny === 0 || (hit.ny === 1 && !WALL_ONLY.has(id)));
+  if (id === B.BIRTHDAY_CAKE) right = ok && hit.ny === 1;
+  if (!right) toast('🎀 Not there', id === B.BIRTHDAY_CAKE ? 'Put the cake on the ground.' : WALL_ONLY.has(id) ? 'Put it on a wall.' : 'Put it on a wall or the ground.');
+  return right;
 }
 
 // Right click: open a table, flip a lever, or place a block.
 function useBlock() {
+  const held = inv[slot] ? inv[slot].id : 0;
+  if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
+  if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
+  if (held === I.WEATHER_WAND) { useWand(); return; }
   const hit = raycast(eyePos(), lookDir(), REACH);
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
+    if (useDecor(hit, id, held)) return;
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
     if (id === B.ANCIENT_CHEST) { openAncientChest(hit.x, hit.y, hit.z); return; }
     if (id === B.RUINED_CHEST) { openRuinedChest(hit.x, hit.y, hit.z); return; }
@@ -727,6 +758,186 @@ function useBlock() {
   }
   if (inv[slot] && inv[slot].id === I.EYE_OF_ENDER) { useEye(); return; }
   placeBlock();
+}
+
+// ---------- decorations and gadgets ----------
+for (const [id, c] of [[I.REDSTONE, 0], [I.DIAMOND, 1], [I.BLAZE_POWDER, 7], [I.QUARTZ, 4], [I.COAL, 5]]) DYES[id] = c;
+
+// Change a decoration's details and share them with other players.
+function setDecor(x, y, z, data) {
+  setData(x, y, z, data);
+  MP.sendBlock(x, y, z, getBlock(x, y, z), dimension(), data);
+}
+
+// Right-click on a decoration, or glow paint on an ordinary block. Returns true if it did something.
+function useDecor(hit, id, held) {
+  const { x, y, z } = hit;
+  const d = getData(x, y, z);
+  if (held === I.GLOW_PAINT && !BLOCKS[id].pick && isSolidId(id)) {
+    if (d && d.g) { toast('✨ Already glowing', 'This block already has glow paint.'); return true; }
+    setDecor(x, y, z, { ...(d || {}), g: 1 });
+    if (gamemode !== 'creative') consumeSelected();
+    rebuildMesh();
+    return true;
+  }
+  if (!BLOCKS[id].deco) return false;
+  const cur = d ? { ...d } : initData(id, [0, 0, 1]);
+  if (id === B.BANNER) {
+    cycleBanner(cur, held);
+    toast('🚩 Banner', `${COLOR_NAMES[cur.c]} ${PATTERNS[cur.p]}`);
+    setDecor(x, y, z, cur);
+  } else if (id === B.SIGN) editSign(x, y, z);
+  else if (id === B.ITEM_FRAME) { cur.i = held; setDecor(x, y, z, cur); }
+  else if (id === B.PAINTING) { setDecor(x, y, z, cyclePainting(cur)); toast('🖼️ Painting', PAINTINGS[cur.k]); }
+  else if (id === B.BIRTHDAY_CAKE) eatCake(x, y, z, cur);
+  return true;
+}
+
+// Eat a slice: a little health and a firework. The last slice is the end of the cake.
+function eatCake(x, y, z, d) {
+  d.s -= 1;
+  heal(2);
+  burst(x + 0.5, y + 1.2, z + 0.5);
+  toast('🎂 Yum!', d.s > 0 ? `${d.s} slice${d.s === 1 ? '' : 's'} left. Happy birthday!` : 'That was the last slice. Happy birthday!');
+  if (d.s <= 0) changeBlock(x, y, z, 0); else setDecor(x, y, z, d);
+}
+
+// Sign editor: a box with four lines. The game pauses like the chat while it is open.
+function editSign(x, y, z) {
+  const d = getData(x, y, z);
+  if (!d || getBlock(x, y, z) !== B.SIGN) return;
+  chatOpen = true;
+  for (const k of Object.keys(keys)) keys[k] = false;
+  mouseLeft = false;
+  document.exitPointerLock();
+  $('clickHint').style.display = 'none';
+  openSignEditor(d.t || [], lines => {
+    chatOpen = false;
+    if (getBlock(x, y, z) === B.SIGN) setDecor(x, y, z, { ...getData(x, y, z), t: lines });
+    resume();
+  });
+}
+
+// Grappling hook: a hook flies to the block you aim at (up to 24 blocks) and pulls you there in about half a second.
+let hook = null;                                    // { target, t, speed, rope }
+const HOOK_RANGE = 24, HOOK_COOLDOWN = 2;
+function useGrapple() {
+  if (hook || board) return;
+  if (player.cd.hook > 0) { toast('🪝 Grappling hook', `Wait ${Math.ceil(player.cd.hook)} second${player.cd.hook > 1 ? 's' : ''}.`); return; }
+  const eye = eyePos(), dir = lookDir();
+  const hit = raycast(eye, dir, HOOK_RANGE);
+  if (!hit) { toast('🪝 Nothing to grab', 'Aim at a block up to 24 blocks away.'); return; }
+  const target = eye.clone().addScaledVector(dir, hit.t);
+  const rope = new THREE.Line(new THREE.BufferGeometry().setFromPoints([eye, target]), new THREE.LineBasicMaterial({ color: 0x8a6a3a }));
+  rope.frustumCulled = false;
+  scene.add(rope);
+  player.cd.hook = HOOK_COOLDOWN;
+  hook = { target, t: 0, speed: Math.max(14, Math.min(60, hit.t / 0.5)), rope };
+}
+function endHook() {
+  if (!hook) return;
+  scene.remove(hook.rope);
+  hook.rope.geometry.dispose(); hook.rope.material.dispose();
+  hook = null;
+}
+// While pulling: fly towards the target, stopping when close or when something is in the way.
+function pullHook(dt) {
+  const body = player.body, mid = new THREE.Vector3(body.pos.x, body.pos.y + 0.9, body.pos.z);
+  const to = hook.target.clone().sub(mid), dist = to.length();
+  hook.t += dt;
+  if (dist < 1.3 || hook.t > 1.2 || (hook.t > 0.1 && (body.bumpX || body.bumpZ))) {
+    body.vel.multiplyScalar(0.3);
+    player.fallPeak = body.pos.y;
+    endHook();
+    return;
+  }
+  body.vel.copy(to.normalize().multiplyScalar(hook.speed));
+  const eye = eyePos(), r = rightFlat();
+  hook.rope.geometry.setFromPoints([eye.addScaledVector(r, 0.3).add(new THREE.Vector3(0, -0.3, 0)), hook.target]);
+}
+
+// Lava Surfboard: put it on lava or water, glide with WASD at boat speed, immune to lava. Sneak to get off.
+let board = null;                                   // { mesh, y }
+const BOARD_SPEED = 8;
+function useBoard() {
+  if (board || hook) return;
+  const eye = eyePos(), dir = lookDir();
+  for (let t = 0.3; t <= 6; t += 0.1) {
+    const x = Math.floor(eye.x + dir.x * t), y = Math.floor(eye.y + dir.y * t), z = Math.floor(eye.z + dir.z * t);
+    const id = getBlock(x, y, z);
+    if (id === B.LAVA || id === B.WATER) {
+      if (getBlock(x, y + 1, z) !== 0) break;
+      mountBoard(x, y + 1, z);
+      return;
+    }
+    if (id !== 0 && isSolidId(id)) break;
+  }
+  toast('🏄 Lava Surfboard', 'Aim at lava or water, then right-click.');
+}
+function mountBoard(x, y, z) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.12, 1.7), new THREE.MeshLambertMaterial({ color: 0x2a1840 }));
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 1.5), new THREE.MeshBasicMaterial({ color: 0xff7a1a }));
+  stripe.position.y = 0.07;
+  mesh.add(stripe);
+  scene.add(mesh);
+  board = { mesh, y };
+  player.body.pos.set(x + 0.5, y, z + 0.5);
+  player.body.vel.set(0, 0, 0);
+  player.burnT = 0;
+  if (gamemode !== 'creative') consumeSelected();
+  toast('🏄 Surfing!', 'WASD glides. Sneak (Shift) to get off.');
+}
+// Get off: step to the nearest shore if there is one (and keep the board).
+function endBoard(giveBack) {
+  if (!board) return;
+  scene.remove(board.mesh);
+  board.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  board = null;
+  if (giveBack && gamemode !== 'creative') addItem(I.LAVA_SURFBOARD);
+  const p = player.body.pos, px = Math.floor(p.x), py = Math.floor(p.y), pz = Math.floor(p.z);
+  for (let r = 1; r <= 4; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+    for (const dy of [0, 1, -1]) {
+      const x = px + dx, y = py + dy, z = pz + dz;
+      if (getBlock(x, y, z) === 0 && getBlock(x, y + 1, z) === 0 && isSolidId(getBlock(x, y - 1, z))) {
+        p.set(x + 0.5, y, z + 0.5);
+        return;
+      }
+    }
+  }
+}
+// Glide: the board only moves over lava or water, so it stops at the shore.
+function liquidAt(x, y, z) {
+  const id = getBlock(Math.floor(x), y - 1, Math.floor(z));
+  return (id === B.LAVA || id === B.WATER) && !isSolidId(getBlock(Math.floor(x), y, Math.floor(z)));
+}
+function keepOnLiquid(prevX, prevZ) {
+  const p = player.body.pos;
+  p.y = board.y;
+  player.body.vel.y = 0;
+  if (!liquidAt(p.x, board.y, p.z)) {
+    if (liquidAt(p.x, board.y, prevZ)) p.z = prevZ;
+    else if (liquidAt(prevX, board.y, p.z)) p.x = prevX;
+    else { p.x = prevX; p.z = prevZ; }
+  }
+  board.mesh.position.set(p.x, board.y + 0.06, p.z);
+  board.mesh.rotation.y = player.yaw;
+}
+
+// Weather Wand: clear, rain, snow, thunder, round and round.
+function useWand() {
+  const k = nextWeather();
+  toast('🪄 Weather Wand', { clear: 'The sky clears up.', rain: 'It starts to rain.', snow: 'It starts to snow.', thunder: 'A thunderstorm rolls in!' }[k]);
+}
+
+// Climbing: the block the player stands in is a ladder or scaffolding (0 if neither).
+function climbing() {
+  const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
+  for (const dy of [0.1, 0.9]) {
+    const id = getBlock(x, Math.floor(p.y + dy), z);
+    if (id === B.LADDER || id === B.SCAFFOLDING) return id;
+  }
+  return 0;
 }
 
 function overlapsPlayer(x, y, z) {
@@ -1192,9 +1403,12 @@ function updateLight() {
   let L = Math.max(0, Math.min(1, (sunH + 0.15) / 0.4));
   L = Math.max(L, mods.nightLight);
   scene.background = SKY_DAY.clone().lerp(NIGHT_SKY, 1 - L);
+  const storm = weatherDarkness(), flash = lightningFlash();         // weather: a darker, greyer sky, and lightning flashes
+  if (storm) scene.background.lerp(STORM_SKY, storm * 0.8);
+  if (flash) scene.background.lerp(FLASH_SKY, flash * 0.7);
   scene.fog.color.copy(scene.background);
-  ambient.intensity = Math.max(0.05, 0.25 + 0.5 * L + (settings.brightness - 50) / 250);
-  sun.intensity = 0.05 + 0.6 * L;
+  ambient.intensity = Math.max(0.05, (0.25 + 0.5 * L) * (1 - storm * 0.35) + (settings.brightness - 50) / 250 + flash * 0.6);
+  sun.intensity = (0.05 + 0.6 * L) * (1 - storm * 0.6);
   const a = dayTime * Math.PI * 2;
   sun.position.set(Math.cos(a) * 100, Math.sin(a) * 100, 30);
   return L;
@@ -1263,8 +1477,16 @@ function update(dt) {
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
   const gravity = GRAVITY * mods.gravityMul;
+  const sneak = !!(keys.ShiftLeft || keys.ShiftRight);
+  const climb = p.flying || p.dashT > 0 || hook || board ? 0 : climbing();
+  const prevX = body.pos.x, prevZ = body.pos.z;
 
-  if (p.dashT > 0) {
+  if (hook) {
+    pullHook(dt);
+  } else if (board) {
+    if (sneak) endBoard(true);
+    else { body.vel.x = wx * BOARD_SPEED; body.vel.z = wz * BOARD_SPEED; body.vel.y = 0; }
+  } else if (p.dashT > 0) {
     p.dashT -= dt;
     body.vel.x = p.dashDir.x * 22;
     body.vel.z = p.dashDir.z * 22;
@@ -1286,7 +1508,12 @@ function update(dt) {
       body.vel.x = wx * WALK * walkMul * waterMul;
       body.vel.z = wz * WALK * walkMul * waterMul;
     }
-    if (water) {
+    if (climb) {
+      // ladder: forward or jump climbs, sneak holds, otherwise you slide down slowly; scaffolding: jump up, sneak down, else hold
+      const fwd = keys.KeyW || keys.ArrowUp || touchMove.y < -0.3;
+      if (climb === B.LADDER) body.vel.y = sneak ? 0 : fwd || keys.Space ? 4 : -2.5;
+      else body.vel.y = keys.Space ? 5 : sneak ? -4 : 0;
+    } else if (water) {
       body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
       if (keys.Space) body.vel.y = 3;
     } else {
@@ -1297,6 +1524,7 @@ function update(dt) {
   }
 
   moveBody(body, dt);
+  if (board) keepOnLiquid(prevX, prevZ);
   if (checkEndVoid()) return;
   if (body.pos.y < -10) respawn();
   // Auto-Jump: hop up a block when walking into it
@@ -1319,7 +1547,7 @@ function update(dt) {
   if (statsDirty && statsSaveT > 3) { saveStats(stats); statsDirty = false; statsSaveT = 0; }
 
   // fall damage (not when flying, not into water, not with Feather Feet)
-  if (p.flying || water) p.fallPeak = body.pos.y;
+  if (p.flying || water || climb || hook || board) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
@@ -1414,7 +1642,10 @@ function update(dt) {
     hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   updateTrial(dt);
   updateWarden(dt);
-  updateFire(dt, lava);
+  updateFire(dt, lava && !board);
+  updateDecor(dt, body.pos.x, body.pos.z, dimension());
+  updateBursts(dt);
+  updateWeather(dt, scene, camera.position, dimension());
   updatePortal(dt);
   const peaceful = settings.difficulty === 'Peaceful';
   const dim = dimension();
@@ -1882,6 +2113,8 @@ function startWorld(meta, save) {
   // old saves only have `blocks`, which are Overworld changes; other dimensions are saved separately
   if (save && save.blocks) importBlocks(save.blocks);
   if (save && save.dimBlocks) for (const [d, list] of Object.entries(save.dimBlocks)) importBlocks(list, d);
+  if (save && save.blockData) importBlockData(save.blockData);
+  clearDecor();
   redstoneDirty = true;
   builtSeed = meta.seed;
   settings.difficulty = meta.difficulty;
@@ -1956,7 +2189,7 @@ function saveWorld() {
   world.lastPlayed = Date.now();
   const p = player.body.pos;
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
-    blocks: exportBlocks(),
+    blocks: exportBlocks(), blockData: exportBlockData(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
@@ -2033,6 +2266,7 @@ function initThree() {
   const glowMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true });
   const portalMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
   initRender(scene, solidMat, waterMat, glowMat, portalMat);
+  initDecor(scene);
 
   playerModel = buildPlayer();
   playerModel.group.visible = false;
@@ -2292,9 +2526,12 @@ function setupMenu() {
     const hooks = {
       scene,
       // a change from another dimension is only remembered, until this player goes there
-      applyBlock: (x, y, z, id, dim) => {
+      applyBlock: (x, y, z, id, dim, data) => {
         if (!inBounds(x, y, z)) return;
         setBlockIn(dim, x, y, z, id);
+        const det = data && typeof data === 'object' ? cleanData(id, data) : null;
+        if (det && (hasData(id) || det.g)) setData(x, y, z, det, dim);
+        else if (hasData(id)) setData(x, y, z, initData(id, [0, 0, 1]), dim);
         if (dim === dimension()) { meshDirty = true; redstoneDirty = true; }
       },
       chat: text => chatLines([text]),
@@ -2478,3 +2715,7 @@ initThree();
 setupSlots();
 setupInput();
 if (TOUCH) setupTouch();
+// Test hook: with ?debug in the address, a script can drive the game (used by the browser checks).
+if (location.search.includes('debug')) {
+  window.mythcraftDebug = { player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
+}

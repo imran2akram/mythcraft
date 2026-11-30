@@ -5,6 +5,7 @@ export const I = {
   STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
   FLINT: 126, FLINT_STEEL: 127, QUARTZ: 128,
   ENDER_PEARL: 129, BLAZE_ROD: 130, BLAZE_POWDER: 131, EYE_OF_ENDER: 132,
+  GLOW_PAINT: 133, GRAPPLING_HOOK: 134, LAVA_SURFBOARD: 135, WEATHER_WAND: 136,
   WOOD_PICKAXE: 110, STONE_PICKAXE: 111, IRON_PICKAXE: 112, DIAMOND_PICKAXE: 113,
   WOOD_SWORD: 114, STONE_SWORD: 115, IRON_SWORD: 116, DIAMOND_SWORD: 117,
   WOOD_AXE: 118, STONE_AXE: 119, IRON_AXE: 120, DIAMOND_AXE: 121,
@@ -37,6 +38,10 @@ const ITEMS = {
   [I.BLAZE_ROD]:  { name: 'Blaze Rod',   shape: 'rod' },
   [I.BLAZE_POWDER]: { name: 'Blaze Powder', shape: 'blob', color: '#f5b52a' },
   [I.EYE_OF_ENDER]: { name: 'Eye of Ender', shape: 'pearl', color: '#2fc99a', eye: true },
+  [I.GLOW_PAINT]: { name: 'Glow Paint',  shape: 'paint' },
+  [I.GRAPPLING_HOOK]: { name: 'Grappling Hook', shape: 'hook' },
+  [I.LAVA_SURFBOARD]: { name: 'Lava Surfboard', shape: 'board' },
+  [I.WEATHER_WAND]: { name: 'Weather Wand', shape: 'wand' },
 };
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
@@ -130,6 +135,27 @@ export function itemIcon(id) {
       g.beginPath(); g.moveTo(8, 26); g.lineTo(25, 7); g.stroke();
       g.strokeStyle = '#ffd24a'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(8, 26); g.lineTo(25, 7); g.stroke();
+      break;
+    case 'paint':
+      g.fillStyle = '#6b4a2b'; g.fillRect(9, 12, 14, 14);
+      g.fillStyle = '#ffe85a'; g.fillRect(11, 8, 10, 6);
+      g.fillStyle = '#fff8b0'; g.fillRect(13, 10, 4, 2);
+      break;
+    case 'hook':
+      g.strokeStyle = '#8a5a2b'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(5, 27); g.lineTo(16, 16); g.stroke();
+      g.strokeStyle = '#e0e0e0'; g.lineWidth = 3;
+      g.beginPath(); g.arc(21, 11, 7, Math.PI * 0.9, Math.PI * 2.1); g.stroke();
+      break;
+    case 'board':
+      g.fillStyle = '#2a1840'; g.beginPath(); g.ellipse(16, 17, 13, 6, -0.3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ff7a1a'; g.beginPath(); g.ellipse(16, 17, 8, 2.5, -0.3, 0, Math.PI * 2); g.fill();
+      break;
+    case 'wand':
+      g.strokeStyle = '#5a3a20'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(6, 27); g.lineTo(21, 12); g.stroke();
+      g.fillStyle = '#9ad8ff'; g.beginPath(); g.arc(23, 10, 5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.fillRect(21, 8, 2, 2);
       break;
     case 'map':
       g.fillStyle = '#e8d49a';

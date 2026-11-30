@@ -69,6 +69,19 @@ export const RECIPES = [
   { station: 'crafting', pattern: ['DID', 'IRI', 'DID'], key: { D: I.DIAMOND, I: I.IRON_INGOT, R: I.REDSTONE }, out: [B.END_ALTAR, 1] },
   { station: 'crafting', pattern: ['CCC', 'DDD', 'CCC'], key: { C: I.COAL, D: I.DIAMOND }, out: [B.WITHER_ALTAR, 1] },
 
+  // Decorations and gadgets (no wool, string or gold in the game yet, so they use planks, sticks, snow, iron and obsidian)
+  { station: 'crafting', pattern: ['PPP', 'PPP', '.S.'], key: { P: B.PLANKS, S: I.STICK }, out: [B.BANNER, 1] },
+  { station: 'crafting', pattern: ['PPP', '.S.'], key: { P: B.PLANKS, S: I.STICK }, out: [B.SIGN, 2] },
+  { station: 'crafting', pattern: ['SSS', 'SPS', '.S.'], key: { P: B.PLANKS, S: I.STICK }, out: [B.ITEM_FRAME, 2] },
+  { station: 'crafting', pattern: ['SSS', 'SPS', 'SSS'], key: { P: B.PLANKS, S: I.STICK }, out: [B.PAINTING, 1] },
+  { station: 'crafting', pattern: ['S.S', 'SSS', 'S.S'], key: { S: I.STICK }, out: [B.LADDER, 3] },
+  { station: 'crafting', pattern: ['PSP', 'S.S', 'S.S'], key: { P: B.PLANKS, S: I.STICK }, out: [B.SCAFFOLDING, 4] },
+  { station: 'crafting', pattern: ['NNN', 'R.R', 'PPP'], key: { N: B.SNOW, R: I.REDSTONE, P: B.PLANKS }, out: [B.BIRTHDAY_CAKE, 1] },
+  { station: 'crafting', pattern: ['.II', '.SI', 'S..'], key: { I: I.IRON_INGOT, S: I.STICK }, out: [I.GRAPPLING_HOOK, 1] },
+  { station: 'crafting', pattern: ['O.O', 'PPP'], key: { O: B.OBSIDIAN, P: B.PLANKS }, out: [I.LAVA_SURFBOARD, 1] },
+  { station: 'hand', shapeless: [B.GLOWSTONE, I.REDSTONE], out: [I.GLOW_PAINT, 8] },
+  { station: 'hand', shapeless: [I.BLAZE_ROD, I.DIAMOND], out: [I.WEATHER_WAND, 1] },
+
   // Cartography Table
   { station: 'cartography', pattern: ['PPP', 'PSP', 'PPP'], key: { P: B.PLANKS, S: I.STICK }, out: [I.MAP, 1] },
 
