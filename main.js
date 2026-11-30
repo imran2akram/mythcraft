@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { POWERS, POWER_KEYS } from './powers.js';
-import { BLOCKS, B, makeAtlas, blockColor, UNBREAKABLE } from './blocks.js';
-import { I, itemIcon, itemName, toolOf } from './items.js';
+import { BLOCKS, B, makeAtlas, blockColor, UNBREAKABLE, ITEM_BASE, isBlock } from './blocks.js';
+import { I, itemIcon, itemName, toolOf, isValidId } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
 import * as S from './survival.js';
 import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
@@ -9,7 +9,7 @@ import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
 import * as MP from './mp.js';
 import { MODS, MOD_AUTHOR, MOD_VERSION, loadMods, saveMods, combineMods } from './mods.js';
-import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld } from './saves.js';
+import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
 import { buildPlayer } from './playermodel.js';
 import {
   BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
@@ -1007,7 +1007,7 @@ function blastBlocks(cx, cy, cz, R) {
 }
 function placeBlock() {
   const id = inv[slot] && inv[slot].id;
-  if (!id || id >= 100) return;          // only blocks can be placed
+  if (!id || id >= ITEM_BASE) return;          // only blocks can be placed
   const hit = raycast(eyePos(), lookDir(), REACH);
   if (!hit) return;
   const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
@@ -1805,8 +1805,8 @@ function update(dt) {
 
   // the block in hand (first person only)
   const it = inv[slot];
-  held.visible = !view3 && !!(it && it.id < 100);
-  if (it && it.id < 100) held.material.color.set(blockColor(it.id));
+  held.visible = !view3 && !!(it && isBlock(it.id));
+  if (it && isBlock(it.id)) held.material.color.set(blockColor(it.id));
 
   updateHud();
 }
@@ -2245,6 +2245,7 @@ function seedFrom(text) {
 // Start playing a world. `save` is its saved state, or null for a brand new world.
 function startWorld(meta, save) {
   world = meta;
+  migrateSave(save);
   wardenWoken.clear();
   const c = CHARACTERS.find(x => x.id === meta.charId) || CHARACTERS[0];
   char = { name: meta.playerName || c.name, powers: c.powers };
@@ -2280,7 +2281,7 @@ function startWorld(meta, save) {
 
   player.xp = 0;
   inv.fill(null);
-  if (save && save.inv) save.inv.forEach((it, i) => { inv[i] = it; });
+  if (save && Array.isArray(save.inv)) save.inv.forEach((it, i) => { inv[i] = it && isValidId(it.id) && it.count > 0 ? it : null; });
   craft = [];
   screen = null;
   cursorItem = null;
@@ -2347,6 +2348,7 @@ function saveWorld() {
   world.lastPlayed = Date.now();
   const p = player.body.pos;
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
+    v: SAVE_VERSION,
     blocks: exportBlocks(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),

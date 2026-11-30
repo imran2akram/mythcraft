@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 
+// Ids: blocks are 1..ITEM_BASE-1 (chunks store them as Uint16), items start at ITEM_BASE (see items.js).
+export const ITEM_BASE = 1000;
+export const isBlock = id => id > 0 && id < ITEM_BASE;
+
 // Block types. Index = block id stored in the world.
 export const B = {
   AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WOOD: 5, LEAVES: 6, PLANKS: 7,

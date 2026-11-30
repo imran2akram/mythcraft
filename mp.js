@@ -73,8 +73,8 @@ function sendSync() {
     const e = [...pos.split(',').map(Number), id];
     return dim === 'overworld' ? e : [...e, dim];
   });
-  for (let i = 0; i < all.length; i += 100) {
-    world.emit('sync', { e: all.slice(i, i + 100) }).catch(() => {});
+  for (let i = 0; i < all.length; i += 50) {
+    world.emit('sync', { e: all.slice(i, i + 50) }).catch(() => {});
   }
 }
 

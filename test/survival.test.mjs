@@ -22,12 +22,12 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
 
 // ---- ids: append only ----
 check('old block ids did not move', B.DRAGON_EGG === 57 && B.STONE_BRICKS === 52 && B.END_STONE === 56);
-check('old item ids did not move', I.STICK === 100 && I.EYE_OF_ENDER === 132 && I.DIAMOND_SHOVEL === 125);
+check('old item ids moved up by 900 (ITEM_BASE)', I.STICK === 1000 && I.EYE_OF_ENDER === 1032 && I.DIAMOND_SHOVEL === 1025);
 check('new blocks follow on from 57', B.FURNACE === 58 && B.POTATO_3 === 75 && BLOCKS.length === 76);
 check('every block name matches its id', Object.entries(B).every(([, id]) => BLOCKS[id] && BLOCKS[id].name));
 check('every item has a name', Object.values(I).every(id => !!itemName(id)));
 check('item ids are unique', new Set(Object.values(I)).size === Object.values(I).length);
-check('hoes follow the tool tiers (wood 1 .. diamond 4)', [157, 158, 159, 160].every((id, t) => toolOf(id) && toolOf(id).kind === 'hoe' && toolOf(id).tier === t + 1));
+check('hoes follow the tool tiers (wood 1 .. diamond 4)', [1057, 1058, 1059, 1060].every((id, t) => toolOf(id) && toolOf(id).kind === 'hoe' && toolOf(id).tier === t + 1));
 check('crops are walk-through but can be pointed at', [B.WHEAT_0, B.CARROT_3, B.POTATO_1].every(id => !isSolidId(id) && BLOCKS[id].plant));
 check('glass is solid but does not hide its neighbours', isSolidId(B.GLASS) && !isOpaqueId(B.GLASS) && isOpaqueId(B.STONE));
 
@@ -43,7 +43,7 @@ check('bread: 3 wheat in a row', JSON.stringify(out(['HHH'])) === JSON.stringify
 check('fishing rod: sticks and string', JSON.stringify(out(['..S', '.ST', 'S.T'])) === JSON.stringify([I.FISHING_ROD, 1]));
 check('wool spins into 4 string in the 2x2 grid (so the rod is reachable without spiders)',
   JSON.stringify(findRecipe([B.WOOL, 0, 0, 0], 2, 'hand')?.out) === JSON.stringify([I.STRING, 4]));
-[[B.PLANKS, 157], [B.COBBLE, 158], [I.IRON_INGOT, 159], [I.DIAMOND, 160]].forEach(([m, id]) => {
+[[B.PLANKS, 1057], [B.COBBLE, 1058], [I.IRON_INGOT, 1059], [I.DIAMOND, 1060]].forEach(([m, id]) => {
   const cells = [m, m, 0, 0, I.STICK, 0, 0, I.STICK, 0];
   check(`hoe ${id}: 2 material on top, 2 sticks down`, findRecipe(cells, 3, 'crafting')?.out[0] === id);
 });
@@ -61,7 +61,7 @@ check('sand -> glass, cobblestone -> stone, log -> charcoal, netherrack -> nethe
 check('raw meats, fish and potato cook', smelts(I.RAW_BEEF, I.COOKED_BEEF) && smelts(I.RAW_PORK, I.COOKED_PORK) && smelts(I.RAW_CHICKEN, I.COOKED_CHICKEN)
   && smelts(I.RAW_MUTTON, I.COOKED_MUTTON) && smelts(I.RAW_FISH, I.COOKED_FISH) && smelts(I.POTATO, I.BAKED_POTATO));
 check('coal, charcoal, wood, planks and a blaze rod are fuel', [I.COAL, I.CHARCOAL, B.WOOD, B.PLANKS, I.BLAZE_ROD].every(id => S.FUELS[id] > 0));
-check('every smelting result and cooked food exists', Object.values(S.SMELTS).every(([id]) => (id < 100 ? BLOCKS[id] : itemName(id))));
+check('every smelting result and cooked food exists', Object.values(S.SMELTS).every(([id]) => (id < 1000 ? BLOCKS[id] : itemName(id))));
 check('cooked food feeds more than raw', S.FOODS[I.COOKED_BEEF] > S.FOODS[I.RAW_BEEF] && S.FOODS[I.BAKED_POTATO] > S.FOODS[I.POTATO]);
 
 // ---- furnace ticking ----

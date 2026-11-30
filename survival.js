@@ -2,7 +2,7 @@
 // Everything here is plain data and small functions, so it can be tested in Node (see test/survival.test.mjs).
 // main.js does the drawing and the clicking; this file keeps the rules and the saved state.
 import { B } from './blocks.js';
-import { I } from './items.js';
+import { I, isValidId } from './items.js';
 
 const STACK = 64;
 
@@ -111,7 +111,7 @@ export function tickFurnaces(dim, dt, loaded, onLight) {
   }
 }
 
-const cleanSlot = s => (s && Number.isInteger(s.id) && Number.isInteger(s.count) && s.count > 0 && s.count <= STACK ? { id: s.id, count: s.count } : null);
+const cleanSlot = s => (s && isValidId(s.id) && Number.isInteger(s.count) && s.count > 0 && s.count <= STACK ? { id: s.id, count: s.count } : null);
 
 export function exportFurnaces() {
   const used = f => f.slots.some(Boolean) || f.burn > 0;        // empty furnaces need no saving

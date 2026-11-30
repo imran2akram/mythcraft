@@ -41,13 +41,13 @@ const TOOL_SHAPES = {
 const TOOL_RECIPES = [];
 ['pickaxe', 'sword', 'axe', 'shovel'].forEach((kind, k) => {
   MATERIALS.forEach((m, t) => {
-    TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES[kind], key: { M: m, S: I.STICK }, out: [110 + k * 4 + t, 1] });
+    TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES[kind], key: { M: m, S: I.STICK }, out: [I.WOOD_PICKAXE + k * 4 + t, 1] });
   });
 });
 
-// Hoes: wood, stone, iron, diamond (ids 157-160)
+// Hoes: wood, stone, iron, diamond (ids 1057-1060)
 MATERIALS.forEach((m, t) => {
-  TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES.hoe, key: { M: m, S: I.STICK }, out: [157 + t, 1] });
+  TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES.hoe, key: { M: m, S: I.STICK }, out: [I.WOOD_HOE + t, 1] });
 });
 
 export const RECIPES = [

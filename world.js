@@ -347,7 +347,7 @@ function placeCities(x0, z0, put) {
 const GENERATORS = { overworld: fillOverworld, nether: fillNether, end: fillEnd };
 
 function genChunk(cx, cz) {
-  const c = { cx, cz, data: new Uint8Array(CHUNK * CHUNK * H), biome: new Uint8Array(CHUNK * CHUNK),
+  const c = { cx, cz, data: new Uint16Array(CHUNK * CHUNK * H), biome: new Uint8Array(CHUNK * CHUNK),
               dirty: true, built: false, solid: null, water: null, glow: null, portal: null };
   chunks.set(ckey(cx, cz), c);
   const x0 = cx * CHUNK, z0 = cz * CHUNK;

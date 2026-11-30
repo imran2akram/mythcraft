@@ -1,6 +1,6 @@
 // Chat commands, like Minecraft's. Press T or / in the game to type one.
 // Most of them are cheats and only work when "Allow Cheats" is on in the settings.
-import { BLOCKS } from './blocks.js';
+import { BLOCKS, ITEM_BASE } from './blocks.js';
 import { I, itemName } from './items.js';
 import { MOB_IDS, MOBS } from './mobs.js';
 import { POWERS } from './powers.js';
@@ -85,7 +85,7 @@ export function runCommand(text, ctx) {
       const x = Math.floor(axis(parts[0], here.x)), y = Math.floor(axis(parts[1], here.y)), z = Math.floor(axis(parts[2], here.z));
       const name = slug((parts[3] || '').replace(/^minecraft:/, ''));
       const id = name === 'air' ? 0 : ID_OF[name];
-      if ([x, y, z].some(Number.isNaN) || id === undefined || id >= 100) return ['Usage: /setblock <x> <y> <z> <block>'];
+      if ([x, y, z].some(Number.isNaN) || id === undefined || id >= ITEM_BASE) return ['Usage: /setblock <x> <y> <z> <block>'];
       return ctx.setBlock(x, y, z, id) ? [`Changed the block at ${x}, ${y}, ${z}`] : ['That spot is out of the world.'];
     }
     case 'summon': {

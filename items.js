@@ -1,20 +1,21 @@
-// Items are things you can hold that are not blocks. Block ids are 0-99, item ids start at 100.
-import { BLOCKS, blockIcon } from './blocks.js';
+// Items are things you can hold that are not blocks. Block ids are below ITEM_BASE (1000); item ids start at ITEM_BASE.
+import { BLOCKS, blockIcon, ITEM_BASE, isBlock } from './blocks.js';
+export { ITEM_BASE, isBlock };
 
 export const I = {
-  STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
-  FLINT: 126, FLINT_STEEL: 127, QUARTZ: 128,
-  ENDER_PEARL: 129, BLAZE_ROD: 130, BLAZE_POWDER: 131, EYE_OF_ENDER: 132,
-  // survival: farming, food, animals, fishing, smelting (ids 133 and up were added after the End)
-  WHEAT_SEEDS: 133, WHEAT: 134, CARROT: 135, POTATO: 136, BAKED_POTATO: 137, BREAD: 138,
-  RAW_BEEF: 139, COOKED_BEEF: 140, RAW_PORK: 141, COOKED_PORK: 142, RAW_CHICKEN: 143, COOKED_CHICKEN: 144,
-  RAW_MUTTON: 145, COOKED_MUTTON: 146, LEATHER: 147, FEATHER: 148, STRING: 149, FISHING_ROD: 150,
-  RAW_FISH: 151, COOKED_FISH: 152, RAW_GOLD: 153, GOLD_INGOT: 154, CHARCOAL: 155, NETHER_BRICK: 156,
-  WOOD_HOE: 157, STONE_HOE: 158, IRON_HOE: 159, DIAMOND_HOE: 160,
-  WOOD_PICKAXE: 110, STONE_PICKAXE: 111, IRON_PICKAXE: 112, DIAMOND_PICKAXE: 113,
-  WOOD_SWORD: 114, STONE_SWORD: 115, IRON_SWORD: 116, DIAMOND_SWORD: 117,
-  WOOD_AXE: 118, STONE_AXE: 119, IRON_AXE: 120, DIAMOND_AXE: 121,
-  WOOD_SHOVEL: 122, STONE_SHOVEL: 123, IRON_SHOVEL: 124, DIAMOND_SHOVEL: 125,
+  STICK: 1000, COAL: 1001, DIAMOND: 1002, RAW_IRON: 1003, IRON_INGOT: 1004, ARROW: 1005, MAP: 1006, REDSTONE: 1007,
+  FLINT: 1026, FLINT_STEEL: 1027, QUARTZ: 1028,
+  ENDER_PEARL: 1029, BLAZE_ROD: 1030, BLAZE_POWDER: 1031, EYE_OF_ENDER: 1032,
+  // survival: farming, food, animals, fishing, smelting (ids 1033 and up were added after the End)
+  WHEAT_SEEDS: 1033, WHEAT: 1034, CARROT: 1035, POTATO: 1036, BAKED_POTATO: 1037, BREAD: 1038,
+  RAW_BEEF: 1039, COOKED_BEEF: 1040, RAW_PORK: 1041, COOKED_PORK: 1042, RAW_CHICKEN: 1043, COOKED_CHICKEN: 1044,
+  RAW_MUTTON: 1045, COOKED_MUTTON: 1046, LEATHER: 1047, FEATHER: 1048, STRING: 1049, FISHING_ROD: 1050,
+  RAW_FISH: 1051, COOKED_FISH: 1052, RAW_GOLD: 1053, GOLD_INGOT: 1054, CHARCOAL: 1055, NETHER_BRICK: 1056,
+  WOOD_HOE: 1057, STONE_HOE: 1058, IRON_HOE: 1059, DIAMOND_HOE: 1060,
+  WOOD_PICKAXE: 1010, STONE_PICKAXE: 1011, IRON_PICKAXE: 1012, DIAMOND_PICKAXE: 1013,
+  WOOD_SWORD: 1014, STONE_SWORD: 1015, IRON_SWORD: 1016, DIAMOND_SWORD: 1017,
+  WOOD_AXE: 1018, STONE_AXE: 1019, IRON_AXE: 1020, DIAMOND_AXE: 1021,
+  WOOD_SHOVEL: 1022, STONE_SHOVEL: 1023, IRON_SHOVEL: 1024, DIAMOND_SHOVEL: 1025,
 };
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
@@ -23,9 +24,9 @@ const TIER_COLORS = ['', '#a0743e', '#8a8a8a', '#e6e6e6', '#5ee6e6'];
 const KIND_NAMES = { pickaxe: 'Pickaxe', sword: 'Sword', axe: 'Axe', shovel: 'Shovel', hoe: 'Hoe' };
 export const TOOLS = {};
 ['pickaxe', 'sword', 'axe', 'shovel'].forEach((kind, k) => {
-  for (let tier = 1; tier <= 4; tier++) TOOLS[110 + k * 4 + tier - 1] = { kind, tier };
+  for (let tier = 1; tier <= 4; tier++) TOOLS[I.WOOD_PICKAXE + k * 4 + tier - 1] = { kind, tier };
 });
-for (let tier = 1; tier <= 4; tier++) TOOLS[156 + tier] = { kind: 'hoe', tier };      // hoes: 157-160
+for (let tier = 1; tier <= 4; tier++) TOOLS[I.WOOD_HOE - 1 + tier] = { kind: 'hoe', tier };      // hoes: 1057-1060
 export const toolOf = id => TOOLS[id] || null;
 
 const ITEMS = {
@@ -73,16 +74,20 @@ for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
 
+// False for ids this version does not know (e.g. from a newer save): they are dropped instead of crashing.
+export const isValidId = id => Number.isInteger(id) && id > 0 && (id < ITEM_BASE ? !!BLOCKS[id] : !!ITEMS[id]);
+
 export function itemName(id) {
-  return id < 100 ? BLOCKS[id].name : ITEMS[id].name;
+  if (!isValidId(id)) return id === 0 ? BLOCKS[0].name : 'Unknown';
+  return id < ITEM_BASE ? BLOCKS[id].name : ITEMS[id].name;
 }
 
 const cache = {};
 // Canvas icon for any id: blocks use the isometric cube, items get a small drawing.
 export function itemIcon(id) {
-  if (id < 100) return blockIcon(id);
+  if (id < ITEM_BASE) return blockIcon(id);
   if (cache[id]) return cache[id];
-  const it = ITEMS[id];
+  const it = ITEMS[id] || { shape: 'blob', color: '#888888' };
   const c = document.createElement('canvas');
   c.width = 32; c.height = 32;
   const g = c.getContext('2d');

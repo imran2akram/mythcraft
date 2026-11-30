@@ -51,3 +51,22 @@ export function deleteWorld(id) {
     // nothing else to do
   }
 }
+
+// ---------- save versions ----------
+// v1 (no `v` field): item ids were 100-159. v2: items start at ITEM_BASE (1000), so a stored item id 100..999 moves up by 900.
+export const SAVE_VERSION = 2;
+const OLD_ITEM_MIN = 100, OLD_ITEM_MAX = 999, ITEM_SHIFT = 900;
+export const migrateId = id => (Number.isInteger(id) && id >= OLD_ITEM_MIN && id <= OLD_ITEM_MAX ? id + ITEM_SHIFT : id);
+export function migrateStack(s) {
+  if (s && typeof s === 'object' && 'id' in s) s.id = migrateId(s.id);
+  return s;
+}
+// Bring a loaded world save up to the current version (in place). Add every place a save stores item stacks here.
+export function migrateSave(save) {
+  if (!save || typeof save !== 'object') return save;
+  if (Number.isInteger(save.v) && save.v >= SAVE_VERSION) return save;
+  if (Array.isArray(save.inv)) save.inv.forEach(migrateStack);
+  if (Array.isArray(save.furnaces)) for (const e of save.furnaces) if (Array.isArray(e) && e[4] && Array.isArray(e[4].slots)) e[4].slots.forEach(migrateStack);
+  save.v = SAVE_VERSION;
+  return save;
+}
