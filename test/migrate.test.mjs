@@ -30,6 +30,9 @@ check('unknown future ids are kept but not valid', old.inv[4].id === 5000 && !is
 const again = JSON.parse(JSON.stringify(old)); migrateSave(again);
 check('a v2 save is not migrated twice', again.inv[0].id === 1004);
 check('null and junk do not crash', migrateSave(null) === null && migrateId('x') === 'x');
+const { migrateStats } = await import('../progress.js');
+const st = migrateStats({ 'item:104': 5, 'craft:105': 2, 'item:5': 9, 'item:1004': 1, 'mine:5': 7 });
+check('old stats keyed by item id move up too', st['item:1004'] === 6 && st['craft:1005'] === 2 && st['item:5'] === 9 && st['mine:5'] === 7 && !('item:104' in st));
 check('boundary', isBlock(999) && !isBlock(ITEM_BASE) && !isBlock(0));
 console.log(bad ? `${bad} FAILED` : 'all passed');
 process.exit(bad ? 1 : 0);

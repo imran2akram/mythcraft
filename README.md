@@ -22,8 +22,12 @@ python3 -m http.server 8000
   side can't hurt each other.
 - **AI Hunter:** if nobody is a Hunter, an AI Hunter chases the players. Turn it on in Create New World
   to play Manhunt on your own. It comes back 30 seconds after being beaten.
-- **Super Hunter:** a human Hunter facing more than 5 players hits twice as hard, runs faster, takes
-  half damage and has all their creature's powers.
+- **Super Hunter:** a human Hunter facing more than 5 players hits twice as hard, runs faster and takes
+  half damage. Super Hunters have **no powers**: they can't use or unlock any.
+- **Hunter characters:** a Hunter picks a hunter character (Wolf, Eagle, Shark, Cheetah, Owl, Robot,
+  Drone, Mech Suit or Cyborg) or the plain Minecraft Player. Each has two hunter-only powers, unlocked by
+  hunter challenges (hit and catch players). They only work, and only count, in Manhunt games.
+  Players can't pick hunter characters, and Hunters can't pick myths.
 - **Player list:** hold Tab (or tap List) to see everyone, their side and their hearts.
 - **Quest tracker:** click a challenge on the Power Challenges screen to pin it. Pinned quests (up to 5)
   stay in a list on the side of the screen with what to do and how far along you are.
@@ -80,8 +84,9 @@ In modes with rounds, press **R** (or the Start Round button on the pause screen
   see each other, share block changes and chat. Friends need the game shared with them. A
   multiplayer world lasts while people are in it; monsters are not shared.
 - **Mods:** a mod list with categories and details; switch each one on or off, or make your own mod.
-- **Character:** the normal Minecraft Player (no powers) or one of 22 creatures. Each creature comes
-  with two powers that suit it. You don't pick the powers; the creature does.
+- **Character:** the normal Minecraft Player (no powers), one of 22 classic creatures, or one of about
+  190 myths, gods and heroes from 20 civilisations. A picker with a search box and civilisation tabs lists
+  them (see Characters below). You don't pick the powers; the character does.
 - **Seed:** type any text. The same text always makes the same world.
 - **Power Challenges:** each power unlocks from one hard challenge, like defeating the Ender Dragon (see below).
 - **Options:** settings (see below). Cheats are set for each world when you create it.
@@ -89,7 +94,7 @@ In modes with rounds, press **R** (or the Start Round button on the pause screen
 ## Powers 🔓
 
 Every power is locked until you beat its challenge. There are no levels: one hard challenge
-unlocks one power for good. E uses a creature's first power, Q the second.
+unlocks one power for good. E uses a character's first power, Q the second. Gods have up to four powers: R and F use the third and fourth.
 When you unlock a power, the message says whether your creature can use it, and if not, which
 creatures can. To check your unlocked powers during a game, press Esc and click **Power Challenges**.
 
@@ -115,6 +120,97 @@ creatures can. To check your unlocked powers during a game, press Esc and click 
 | Top of the World | Climb to height 45 | Glide |
 | Speed Digger | Trial: dig down to height 3 within 3 minutes of pressing Play | Tunnel |
 | Marathon | Walk 5000 blocks | Swift |
+
+### More powers from myths and hunters
+
+The newer powers are described by data in `characters.js` and run by one shared engine (`powerfx.js`): projectiles,
+area effects, leaps, buffs, shields, summons, radar, a bridge and more. Each still needs its own challenge.
+Hunter powers (🎯) need hunter challenges and only work in Manhunt.
+
+| Challenge | How to beat it | Power |
+| --- | --- | --- |
+| Deep Diver | Dig down to height 10 or lower | Water Breathing |
+| Moon Watcher | Survive 3 whole nights | Night Vision |
+| Cloud Hopper | Climb to height 60 | Wing Leap |
+| Above the Clouds | Climb to height 70 | Cloud Somersault |
+| Long Walk | Walk 12000 blocks | Winged Sandals |
+| Eye Contact | Defeat 8 basilisks | Stone Gaze |
+| Monster Hunter | Defeat 150 monsters | Divine Shield |
+| Heavy Hitter | Mine 600 stone | Heavy Throw |
+| Brighter Than Fire | Defeat 6 phoenixes | Sun Blast |
+| Kraken Catcher | Defeat 6 krakens | Trident Bolt |
+| Fletcher | Craft arrows 16 times at the Fletching Table | Arrow Shot |
+| Weaponsmith | Craft 3 diamond swords | Spear Throw |
+| Strongest Around | Defeat 300 monsters | Mighty Strength |
+| Web Cleaner | Defeat 40 spiders | Venom Spit |
+| Bone Collector | Defeat 60 skeletons | Hex |
+| Storm Chaser | Complete 8 Trials | Thunderstorm |
+| Lumberjack | Chop 300 logs | Wild Growth |
+| Battle Frenzy | Trial: defeat 25 monsters within 60 seconds | War Cry |
+| Desert Digger | Mine 300 sand | Sandstorm |
+| Pack Leader | Defeat 15 endermen | Call the Pack |
+| Fire Fighter | Defeat 15 blazes | Inferno |
+| Cool Down | Defeat 25 magma cubes | Whirlpool |
+| Sweet Dreams | Defeat 5 ghasts | Lullaby |
+| Obsidian Miner | Mine 12 obsidian with a diamond pickaxe | Far Sight |
+| Quiet Please | Defeat the Warden | Soul Harvest |
+| Master Builder | Craft 12 furniture blocks (chests, beds, shelves, barrels) | Shining Bridge |
+| Cobble Maker | Mine 400 cobblestone | Net Trap |
+| Good Vibrations | Collect 60 redstone | Rally Song |
+| Wanderer | Walk 25000 blocks | Fairy Mist |
+| Pot of Gold | Collect 64 iron ingots | Lucky Find |
+| 🎯 First Catch | Catch a player as a hunter | Scent Tracking |
+| 🎯 Sharp Eyes | Catch 3 players as a hunter | Eagle Eye |
+| 🎯 Deep Sea Hunter | Catch 6 players as a hunter | Blood Scent |
+| 🎯 Sneak Attack | Hit players 20 times as a hunter | Pounce |
+| 🎯 Top Predator | Hit players 60 times as a hunter | Dive Attack |
+| 🎯 Feeding Frenzy | Trial: hit players 10 times within 30 seconds | Frenzy |
+| 🎯 Double Catch | Trial: catch 2 players within 2 minutes | Sprint Burst |
+| 🎯 Target Locked | Catch 10 players as a hunter | Laser Beam |
+| 🎯 Power Cut | Hit players 150 times as a hunter | EMP Pulse |
+| 🎯 Rocket Scientist | Catch 15 players as a hunter | Rocket Boost |
+| 🎯 Big Stomper | Catch 20 players as a hunter | Mech Stomp |
+| 🎯 Night Shift | Catch 4 players as a hunter | Night Sight |
+| 🎯 Full Upgrade | Catch 30 players as a hunter | Overclock |
+
+
+### Characters 🧙
+
+Every character is a row in `characters.js`: name, civilisation, kind (creature, god or hero), a one-line story,
+colours and extras (wings, horns, tail, crown...) for the blocky model, and its powers. The picker on Create New
+World and Multiplayer shows the civilisation, kind, story, each power with its description and 🔒 or ✅, and for gods
+a "story" line with abilities that aren't game powers. Saved worlds keep the character by its id.
+
+Gods come only from ancient religions that few people practise today (Greek, Roman, Egyptian, Norse, Celtic,
+Mesopotamian, Maya, Aztec, Inca and Slavic). For traditions that are still lived today (Indian, Chinese, Japanese,
+Persian, African, Polynesian, Aboriginal Australian, Native American, Korean, Arabian) there are only creatures and
+folk heroes.
+
+| Civilisation | Characters | Gods |
+| --- | --- | --- |
+| 🐉 Classic Creatures (23) | Minecraft Player, Dragon, Phoenix, Hydra, Necromancer, Lich, Vampire, Werewolf, Wendigo, Yeti, Griffin, Valkyrie, Djinn, Pixie, Centaur, Unicorn, Mermaid, Kraken, Troll, Minotaur, Golem, Sphinx, Kitsune | - |
+| 🏛️ Greek (18) | Medusa, Pegasus, Cerberus, Cyclops, Siren, Daedalus, Icarus, Hercules, Perseus, Achilles, Atalanta | Zeus, Poseidon, Athena, Hermes, Artemis, Apollo, Hades |
+| 🦅 Roman (10) | Romulus, Aeneas, Lupa | Jupiter, Mars, Neptune, Minerva, Mercury, Vulcan, Diana |
+| 🔺 Egyptian (10) | Ammit, Apep, Bennu | Ra, Anubis, Horus, Isis, Thoth, Bastet, Sobek |
+| ⚡ Norse (10) | Fenrir, Sleipnir, Frost Giant, Beowulf | Thor, Odin, Loki, Freyja, Heimdall, Skadi |
+| 🍀 Celtic (11) | Kelpie, Leprechaun, Cu Chulainn, King Arthur, Merlin | The Dagda, Lugh, The Morrigan, Brigid, Cernunnos, Manannan mac Lir |
+| 🏺 Mesopotamian (10) | Lamassu, Anzu, Gilgamesh, Enkidu | Marduk, Ishtar, Enki, Shamash, Ereshkigal, Enlil |
+| 🦚 Persian (10) | Simurgh, Peri, Div, Karkadann, Azhdaha, Huma Bird, Rakhsh, Rostam, Kaveh the Blacksmith, Arash the Archer | - |
+| 🐘 Indian (10) | Naga, Garuda, Makara, Airavata, Yali, Jatayu, Arjuna, Bhima, Karna, Savitri | - |
+| 🐲 Chinese (10) | Chinese Dragon, Qilin, Fenghuang, Nian, Jiangshi, Pixiu, Huli Jing, Sun Wukong, Mulan, Hou Yi | - |
+| 🦊 Japanese (10) | Tengu, Kappa, Oni, Tanuki, Yuki-onna, Ryu, Baku, Momotaro, Kintaro, Issun-boshi | - |
+| 🐯 Korean (10) | Dokkaebi, Haetae, Gumiho, Bulgasari, Imugi, Samjoko, Bonghwang, Chollima, Hong Gildong, Jumong | - |
+| 🌽 Maya (10) | Hero Twins, Camazotz, Seven Macaw, Alux, Zipacna | Kukulkan, Itzamna, Chaac, Ixchel, Ah Puch |
+| 🦜 Aztec (10) | Ahuizotl, Cipactli, Xoloitzcuintli, Eagle Warrior | Quetzalcoatl, Huitzilopochtli, Tlaloc, Tezcatlipoca, Xolotl, Chalchiuhtlicue |
+| 🏔️ Inca (10) | Amaru, Apu Kuntur, Ukuku, Chullachaqui, Manco Capac | Inti, Viracocha, Mama Quilla, Illapa, Mama Cocha |
+| 🕷️ African (10) | Anansi, Ninki Nanka, Grootslang, Mokele-mbembe, Impundulu, Tikoloshe, Kongamato, Abada, Adze, Sundiata Keita | - |
+| 🌺 Polynesian (10) | Maui, Rata, Kupe, Taniwha, Moo, Menehune, Patupaiarehe, Pouakai, Manaia, Marakihau | - |
+| 🦘 Aboriginal Australian (9) | Bunyip, Yowie, Tiddalik, Muldjewangk, Min Min Light, Burrunjor, Drop Bear, Yara-ma-yha-who, Quinkan | - |
+| 🦅 Native American (9) | Thunderbird, Mishipeshu, Horned Serpent, Piasa Bird, Sasquatch, Pukwudgie, Wampus Cat, Ogopogo, Memegwesi | - |
+| 🪆 Slavic (10) | Baba Yaga, Koschei, Firebird, Leshy, Ilya Muromets | Perun, Veles, Svarog, Dazhbog, Morana |
+| 🐪 Arabian (10) | Roc, Ghoul, Marid, Ifrit, Sand Jinn, Sinbad, Aladdin, Ali Baba, Scheherazade, Flying Carpet | - |
+| 🎯 Hunters (9) | Wolf, Eagle, Shark, Cheetah, Owl, Robot, Drone, Mech Suit, Cyborg | - |
+
 
 ### Trials and bosses ⚔️
 
@@ -156,7 +252,7 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 - 1-9 pick a hotbar slot
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
 - **V** switches between first and third person
-- E and Q use your powers
+- E and Q use your powers; gods also have R and F
 - T or / opens the chat. You can start a command with `/` or with the word `command`, e.g. `command powers`. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
 - F1 hides the HUD, F3 shows the debug screen
 
@@ -165,7 +261,7 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 The game spots a touch screen and shows touch controls:
 
 - Left stick: walk. Drag anywhere on the right side: look around. A quick tap there hits.
-- Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q
+- Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q (and R, F for gods)
 - Top row: Pause, Items (inventory), View (third person), Chat (commands)
 - Tap a hotbar slot to pick it. Tap the inventory's Close button to go back.
 
@@ -679,12 +775,15 @@ Breeding, shearing, eggs, bone meal and watering farmland, sound and music, key 
 ## Files 📁
 
 - `index.html`: the menu, hotbar, inventory and page styles
-- `main.js`: player, powers, mining, inventory, crafting screens, wireless redstone, achievements and the menu
+- `main.js`: player, powers (the older ones), mining, inventory, crafting screens, wireless redstone, achievements and the menu
 - `redstone.js`: machine rules (dust power, pistons, rails, hoppers, pads, doors) and the saved `blockData`; `machines.js`: what you see and hear (TNT, minecarts, items, jetpack, sounds); `machineblocks.js`: their blocks and textures
-- `playermodel.js`: the blocky player model used in third person
+- `playermodel.js`: the blocky player model, drawn from a look (colours, wings, horns, tail...)
+- `characters.js`: the myth, god, hero and hunter characters, civilisations and the newer powers with their challenges
+- `charpicker.js`: the searchable character picker with civilisation tabs
+- `powerfx.js`: the shared engine for data-driven powers
 - `mods.js`: the mod list, the Mod Maker controls and how mods change the rules
-- `powers.js`: all 20 powers
-- `progress.js`: power challenges, the creature list and saved progress
+- `powers.js`: all the powers (20 classic ones, the rest come from `characters.js`)
+- `progress.js`: power challenges, the classic creature list, the full character list and saved progress
 - `settings.js`: the options screen
 - `commands.js`: chat commands and cheats
 - `mp.js`: multiplayer (other players, shared blocks, chat, Manhunt hits)
@@ -734,6 +833,11 @@ THREE_MODULE=/path/to/three.module.js node test/worldgen.test.mjs
 
 `worldgen.test.mjs` covers the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,
 cave pockets and the weather plan (it skips itself without `THREE_MODULE`).
+THREE_MODULE=/path/to/three.module.js node test/characters.test.mjs
+```
+
+`characters.test.mjs` checks the character data: every power exists and has exactly one challenge, ids are unique,
+gods come only from the allowed civilisations, and hunters and players stay separate. It skips itself without `THREE_MODULE`.
 
 `end.test.mjs` covers the Stronghold (frames, a walkable route to the surface), filling 11 and 12 frames, the End island,
 pillars, platform and exit portal, and the new recipes.

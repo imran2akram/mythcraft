@@ -4,7 +4,10 @@ import { BLOCKS, B, makeAtlas, blockColor, UNBREAKABLE, ITEM_BASE, isBlock, isSo
 import { I, itemIcon, itemName, toolOf, isValidId } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
 import * as S from './survival.js';
-import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
+import { CHALLENGES, CHARACTERS, characterById, canPick, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
+import { lookFor } from './characters.js';
+import { makePicker, civName, kindName } from './charpicker.js';
+import { createFx } from './powerfx.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
 import { placeTitle } from './places.js';
@@ -192,9 +195,14 @@ function toast(title, text) {
   toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, text.length > 90 ? 9000 : 5000);
 }
 
-// A Super Hunter: a human hunter facing more than 5 players starts with extra strong powers.
+// A Super Hunter: a human hunter facing more than 5 players is stronger, but has no powers at all.
 const superHunter = () => !!manhunt && manhunt.role === 'hunter' && MP.players().filter(o => o.role === 'player').length > 5;
-const hasPower = k => !!char && char.powers.includes(k) && (unlocked.has(k) || superHunter());
+const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyF'];       // a god can have four powers: E, Q, R, F
+const SLOT_NAMES = ['E', 'Q', 'R', 'F'];
+const KIND_ICONS = { creature: '🐾', god: '⚡', hero: '🛡️' };
+// Hunter powers only work for a hunter in a manhunt game.
+const roleAllows = k => !POWERS[k].hunter || (!!manhunt && manhunt.role === 'hunter');
+const hasPower = k => !!char && !superHunter() && char.powers.includes(k) && unlocked.has(k) && roleAllows(k);
 
 // ---------- quest tracker ----------
 // Challenges pinned on the Power Challenges screen show in a list in the corner while you play.
@@ -263,16 +271,17 @@ function addXp(n) {
 }
 
 function unlockPower(power, title, text) {
-  if (unlocked.has(power)) return;
+  if (unlocked.has(power) || superHunter()) return;      // Super Hunters can't unlock powers
   unlocked.add(power);
   saveUnlocked(unlocked);
   const name = POWERS[power].name;
   let how;
   if (char && char.powers.includes(power)) {
-    how = `You can use it now: press ${char.powers.indexOf(power) === 0 ? 'E' : 'Q'}.`;
+    how = `You can use it now: press ${SLOT_NAMES[char.powers.indexOf(power)]}.`;
   } else {
     const who = CHARACTERS.filter(c => c.powers.includes(power)).map(c => c.name);
-    how = `${char ? char.name : 'Your character'} doesn't have this power. Play as ${who.join(' or ')} to use it.`;
+    const list = who.length > 4 ? `${who.slice(0, 4).join(', ')} or ${who.length - 4} more` : who.join(' or ');
+    how = `${char ? char.name : 'Your character'} doesn't have this power. Play as ${list} to use it.`;
   }
   toast(`🏆 ${title}`, `${text} Power unlocked: ${name}. ${how} (${unlocked.size} of ${CHALLENGES.length} unlocked)`);
   refreshMenuAchievements();
@@ -745,6 +754,7 @@ function damage(n) {
   if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative') return;
   if (superHunter()) n /= 2;              // Super Hunters take half damage
   n = Math.max(1, Math.round(n * mods.takeMul));   // Iron Skin, Glass Cannon
+  n *= fx.shieldMul();                    // Divine Shield and friends
   player.health = Math.max(0, player.health - n);
   player.invuln = 0.5;
   player.sinceHurt = 0;
@@ -801,18 +811,38 @@ function revive() {
   player.cd = {};
   player.rushT = 0;
   player.invisT = 0;
+  fx.reset();
   clearMobs(scene);
   respawn();
   resume();
 }
 
+// ---------- generic powers (powerfx.js) ----------
+// Hit another player. A hunter's hits count for the hunter challenges.
+function hitPlayer(peer, dmg) {
+  MP.sendHit(peer, dmg);
+  if (manhunt && manhunt.role === 'hunter') record('hunt:hit');
+}
+// The players on the other side of a manhunt (empty when there is no manhunt).
+const enemyPlayers = () => (manhunt ? MP.players().filter(o => !o.isMe && o.role !== manhunt.role && o.dim === dimension() && Number.isFinite(o.x)) : []);
+const fx = createFx({
+  get scene() { return scene; },
+  player, eye: eyePos, dir: lookDir, forward: forwardFlat, heal, hitPlayer,
+  enemies: enemyPlayers, players: () => MP.players(), arrow: arrowTo,
+  getBlock, changeBlock, rebuild: () => rebuildMesh(), giveItem: id => addItem(id), toast,
+  sendEmp: secs => MP.sendEmp(secs),
+});
+
 // ---------- powers ----------
-// slotIdx 0 is E, 1 is Q. Each creature has two powers that suit it.
+// slotIdx 0 is E, 1 is Q, 2 is R, 3 is F. Creatures have two powers; gods can have up to four.
 function activatePower(slotIdx) {
   const k = char.powers[slotIdx];
   if (!k) return;
-  if (!unlocked.has(k) && !superHunter()) { toast('🔒 Locked', `${POWERS[k].name} unlocks with a challenge. Check the menu to see which.`); return; }
+  if (superHunter()) { toast('⚡ Super Hunter', 'Super Hunters are strong enough without powers.'); return; }
+  if (!unlocked.has(k)) { toast('🔒 Locked', `${POWERS[k].name} unlocks with a challenge. Check the menu to see which.`); return; }
+  if (!roleAllows(k)) { toast('🎯 Hunters only', `${POWERS[k].name} only works for a hunter in a manhunt game.`); return; }
   if (POWERS[k].type !== 'active') return;
+  if (fx.emped()) { toast('⚡ EMP!', 'Your powers are switched off for a moment.'); return; }
   const cd = player.cd;
   if ((cd[k] || 0) > 0) return;
   const body = player.body;
@@ -918,6 +948,9 @@ function activatePower(slotIdx) {
       player.invisT = 6;
       cd[k] = 20;
       break;
+    default:
+      // newer powers are described by data in characters.js and run by powerfx.js
+      if (POWERS[k].fx && fx.use(k)) cd[k] = POWERS[k].cd;
   }
 }
 
@@ -2297,6 +2330,7 @@ function update(dt) {
   updateBlueprint();
   updateRainbow(dt);
   updateItemRain(dt);
+  if (fx.nightOn()) ambient.intensity = Math.max(ambient.intensity, 0.9);   // Night Vision
   fpsT += dt; fpsN++;
   if (fpsT >= 0.5) { fps = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
 
@@ -2315,6 +2349,7 @@ function update(dt) {
   p.hurtFlash = Math.max(0, p.hurtFlash - dt);
   p.rushT = Math.max(0, p.rushT - dt);
   p.invisT = Math.max(0, p.invisT - dt);
+  fx.update(dt);
   p.sinceHurt += dt;
   // you heal on your own, but not while you are starving
   if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20 && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(20, p.health + dt * 0.5);
@@ -2324,14 +2359,14 @@ function update(dt) {
   // sprinting stops when you stop moving forward, like Minecraft
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
-  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
+  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul;
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
 
   // Breath: runs out while your head is underwater, then you lose a heart every second.
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
-  if (headUnder && gamemode !== 'creative') {
+  if (headUnder && gamemode !== 'creative' && !fx.waterOn()) {
     p.air = Math.max(0, p.air - dt);
     if (p.air === 0) {
       p.drownT += dt;
@@ -2403,7 +2438,8 @@ function update(dt) {
       if (keys.Space && !frz) body.vel.y = 3;
     } else {
       body.vel.y -= gravity * dt;
-      if (hasPower('glide') && (keys.KeyE || keys.KeyQ) && body.vel.y < -3) body.vel.y = -3;
+      const glideKey = SLOT_KEYS[char.powers.indexOf('glide')];
+      if ((hasPower('glide') && keys[glideKey] || fx.floating()) && body.vel.y < -3) body.vel.y = -3;
       if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul; jumped = true; }
       levitate(body);
     }
@@ -2411,6 +2447,8 @@ function update(dt) {
 
   M.jetpackThrust(dt);
   const vyBefore = body.vel.y;
+  const leap = fx.lungeVel();
+  if (leap) { body.vel.x = leap.x; body.vel.z = leap.z; }   // a leap keeps its speed
   moveBody(body, dt);
   // a Bouncy Mushroom launches you about 7 blocks up and you take no fall damage landing on it
   const under = body.onGround ? getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y - 0.1), Math.floor(body.pos.z)) : 0;
@@ -2457,7 +2495,7 @@ function update(dt) {
     const fall = p.fallPeak - body.pos.y;
     if (mods.bouncy && fall > 1.5 && !keys.ShiftLeft && !keys.ShiftRight) body.vel.y = Math.min(16, Math.sqrt(2 * gravity * fall) * 0.8);   // bounce
     else if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2)); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
-    else if (fall > 3.5 && !mods.noFall) damage(Math.floor(fall - 3));   // same as Minecraft: a heart for every 2 blocks past 3
+    else if (fall > 3.5 && !mods.noFall && !fx.noFall()) damage(Math.floor(fall - 3));   // same as Minecraft: a heart for every 2 blocks past 3
     p.fallPeak = body.pos.y;
   }
   if (body.onGround) p.fallPeak = body.pos.y;
@@ -2498,7 +2536,7 @@ function update(dt) {
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
       if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
-      else if (manhunt && playerHit.role !== manhunt.role) MP.sendHit(playerHit.peer, superHunter() ? 8 : 4);
+      else if (manhunt && playerHit.role !== manhunt.role) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(8, 4 * fx.strMul()));
       attackCd = 0.4;
     }
     mineProgress = 0;
@@ -2508,7 +2546,7 @@ function update(dt) {
     if (attackQueued && attackCd <= 0) {
       Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
       const sword = heldTool();
-      hitMob(mobHit.mob, sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5, eye);   // swords hit harder
+      hitMob(mobHit.mob, (sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5) * fx.strMul(), eye);   // swords hit harder
       attackCd = 0.4;
     }
     mineProgress = 0;
@@ -2641,9 +2679,11 @@ function powerLine(i) {
   const k = char.powers[i];
   if (!k) return '';
   const p = POWERS[k];
-  const key = i === 0 ? 'E' : 'Q';
+  const key = SLOT_NAMES[i];
   let state;
   if (!unlocked.has(k)) state = '🔒 locked';
+  else if (!roleAllows(k)) state = 'hunters only';
+  else if (superHunter()) state = 'off for Super Hunters';
   else if (p.type === 'passive') state = 'always on';
   else if ((player.cd[k] || 0) > 0) state = `${player.cd[k].toFixed(1)}s`;
   else state = 'ready';
@@ -2681,7 +2721,9 @@ function updateHud() {
   const wx = getWeather();
   $('hudWorld').textContent = placeName() + (wx.precip ? (wx.kind === 'thunder' ? ' ⛈️' : wx.precip === 'snow' ? ' ❄️' : ' 🌧️') : '')
     + (MP.active() ? `  ·  ${MP.playerCount()} player${MP.playerCount() === 1 ? '' : 's'} here` : '');
-  const lines = [powerLine(0), powerLine(1)].filter(Boolean);
+  const lines = char.powers.map((k, i) => powerLine(i)).filter(Boolean);
+  const radar = fx.radarLines();
+  if (radar) lines.push(radar);
   $('hudPower').textContent = lines.length ? lines.join('\n')
     : `${char.name} has no powers. ${unlocked.size} of ${CHALLENGES.length} powers unlocked: see Power Challenges on the pause screen.`;
   const full = Math.ceil(player.health / 2);
@@ -2789,6 +2831,8 @@ function setupInput() {
     if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
+    if (!e.repeat && e.code === 'KeyR') activatePower(2);
+    if (!e.repeat && e.code === 'KeyF') activatePower(3);
     if (!e.repeat && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
       const now = performance.now();
       if (now - lastForward < 300) sprinting = true;
@@ -2916,6 +2960,8 @@ function setupTouch() {
   hold('tE', () => { keys.KeyE = true; activatePower(0); }, () => { keys.KeyE = false; });
   hold('tQ', () => { keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
   hold('tPlace', startRightClick, () => { mouseRight = false; });
+  hold('tR', () => { keys.KeyR = true; activatePower(2); }, () => { keys.KeyR = false; });
+  hold('tF', () => { keys.KeyF = true; activatePower(3); }, () => { keys.KeyF = false; });
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
   tap('tRun', () => { sprinting = !sprinting; });
@@ -2975,7 +3021,7 @@ const commandCtx = {
   powers: () => {
     const lines = [`Powers unlocked: ${unlocked.size} of ${CHALLENGES.length}`];
     if (char.powers.length === 0) lines.push(`${char.name} has no powers of its own.`);
-    char.powers.forEach((k, i) => lines.push(`${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ you can use it' : '🔒 locked'}`));
+    char.powers.forEach((k, i) => lines.push(`${SLOT_NAMES[i]}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ you can use it' : '🔒 locked'}`));
     lines.push('Still locked:');
     for (const ch of CHALLENGES) if (!unlocked.has(ch.power)) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
     if (unlocked.size === CHALLENGES.length) lines.push('Nothing. You unlocked them all! 🎉');
@@ -3063,6 +3109,14 @@ const commandCtx = {
   },
   setDifficulty: d => changeSetting('difficulty', d),
   unlock: k => unlockPower(k, 'Power unlocked', 'Unlocked with a command.'),
+  // /character <id>: try another character (same rules as the picker: hunters play hunter characters)
+  setCharacter: id => {
+    const c = CHARACTERS.find(x => x.id === id);
+    if (!c || !canPick(c, manhunt ? manhunt.role : 'player')) return null;
+    world.charId = c.id;
+    applyCharacter(c, '');
+    return c.name;
+  },
   addXp: (n, levels) => {
     if (!levels) { addXp(n); return; }
     let pts = 0;
@@ -3119,6 +3173,18 @@ function seedFrom(text) {
   return h;
 }
 
+// Become a character: its powers, its look, and the touch buttons for its R and F powers.
+function applyCharacter(c, playerName) {
+  char = { name: playerName || c.name, powers: c.powers };
+  scene.remove(playerModel.group);
+  playerModel = buildPlayer(lookFor(c.id));
+  playerModel.group.visible = false;
+  scene.add(playerModel.group);
+  fx.reset();
+  $('tR').hidden = char.powers.length < 3;
+  $('tF').hidden = char.powers.length < 4;
+}
+
 // Start playing a world. `save` is its saved state, or null for a brand new world.
 function startWorld(meta, save) {
   world = meta;
@@ -3127,8 +3193,11 @@ function startWorld(meta, save) {
   wardenWoken.clear();
   minotaurWoken.clear();
   placesSeen = new Set((save && save.places) || []);
-  const c = CHARACTERS.find(x => x.id === meta.charId) || CHARACTERS[0];
-  char = { name: meta.playerName || c.name, powers: c.powers };
+  let c = characterById(meta.charId);
+  // hunters play hunter characters, players play myths: fix an old save or a mismatch
+  if (!canPick(c, meta.role || 'player')) c = characterById(meta.role === 'hunter' ? 'wolf' : 'player');
+  meta.charId = c.id;
+  applyCharacter(c, meta.playerName);
   $('menu').style.display = 'none';
   $('hud').style.display = 'block';
   $('hotbar').style.display = 'flex';
@@ -3423,7 +3492,8 @@ function refreshMenuAchievements() {
     const li = document.createElement('li');
     const done = unlocked.has(ch.power);
     const pin = tracked.has(ch.power) ? '📌 ' : '';
-    li.textContent = `${pin}${done ? '✅' : '⬜'} ${ch.title}: ${ch.text} ${done ? '' : progressText(ch, stats)} → ${POWERS[ch.power].name}`;
+    const tag = POWERS[ch.power].hunter ? '🎯 Hunter: ' : '';
+    li.textContent = `${pin}${done ? '✅' : '⬜'} ${tag}${ch.title}: ${ch.text} ${done ? '' : progressText(ch, stats)} → ${POWERS[ch.power].name}`;
     if (done) li.classList.add('done');
     li.classList.add('pinnable');
     li.tabIndex = 0;
@@ -3435,9 +3505,12 @@ function refreshMenuAchievements() {
   $('unlockCount').textContent = `${unlocked.size} of ${CHALLENGES.length} powers unlocked · click a quest to pin it to your screen (${tracked.size}/${MAX_TRACKED})`;
 }
 
-function showCharacter(c) {
-  $('charBlurb').textContent = c.blurb;
-  const list = $('charPowers');
+// Show a character's civilisation, story and powers. `p` is the id prefix: 'char' (Create World) or 'mpChar' (Multiplayer).
+function showCharacter(c, p = 'char') {
+  $(`${p}Meta`).textContent = `${KIND_ICONS[c.kind] || ''} ${kindName(c.kind)} · ${civName(c.civ)}`;
+  $(`${p}Blurb`).textContent = c.blurb;
+  $(`${p}Lore`).textContent = c.lore || '';
+  const list = $(`${p}Powers`);
   list.innerHTML = '';
   if (c.powers.length === 0) {
     const li = document.createElement('li');
@@ -3446,7 +3519,8 @@ function showCharacter(c) {
   }
   c.powers.forEach((k, i) => {
     const li = document.createElement('li');
-    li.textContent = `${i === 0 ? 'E' : 'Q'}: ${POWERS[k].name}. ${POWERS[k].desc} ${unlocked.has(k) ? '✅ unlocked' : '🔒 locked'}`;
+    const only = POWERS[k].hunter ? ' (hunters only)' : '';
+    li.textContent = `${SLOT_NAMES[i]}: ${POWERS[k].name}${only}. ${POWERS[k].desc} ${unlocked.has(k) ? '✅ unlocked' : '🔒 locked'}`;
     list.appendChild(li);
   });
 }
@@ -3677,16 +3751,15 @@ const TYPE_DESC = {
 
 function setupMenu() {
   // character picker (Create New World, Character tab)
-  const sel = $('character');
-  for (const c of CHARACTERS) {
-    const o = document.createElement('option');
-    o.value = c.id;
-    o.textContent = c.name;
-    sel.appendChild(o);
-  }
-  const current = () => CHARACTERS.find(c => c.id === sel.value);
-  sel.addEventListener('change', () => showCharacter(current()));
-  showCharacter(current());
+  const showBoth = () => {
+    showCharacter(characterById($('character').value), 'char');
+    showCharacter(characterById($('mpCharacter').value), 'mpChar');
+  };
+  makePicker($('characterPicker'), $('character'), 'player');
+  const mpPicker = makePicker($('mpCharacterPicker'), $('mpCharacter'), 'player');
+  $('character').addEventListener('change', showBoth);
+  $('mpCharacter').addEventListener('change', showBoth);
+  showBoth();
 
   // title screen
   $('toSingleplayer').addEventListener('click', () => showMenu('worldsScreen'));
@@ -3695,12 +3768,6 @@ function setupMenu() {
     $('mpStatus').textContent = MP.available() ? '' : 'Multiplayer needs the game open on claude.ai while signed in.';
     showMenu('mpScreen');
   });
-  for (const c of CHARACTERS) {
-    const o = document.createElement('option');
-    o.value = c.id;
-    o.textContent = c.name;
-    $('mpCharacter').appendChild(o);
-  }
   $('mpBack').addEventListener('click', () => showMenu('titleScreen'));
   // Manhunt choices on the Multiplayer screen
   const GOALS = [1, 3, 10, 100];
@@ -3713,7 +3780,7 @@ function setupMenu() {
     $('mpRobot').textContent = mpOpts.robot ? 'ON' : 'OFF';
     $('mpGoal').textContent = `Survive ${mpOpts.goal} day${mpOpts.goal === 1 ? '' : 's'}`;
   };
-  $('mpRole').addEventListener('click', () => { mpOpts.role = mpOpts.role === 'player' ? 'hunter' : 'player'; paintMp(); });
+  $('mpRole').addEventListener('click', () => { mpOpts.role = mpOpts.role === 'player' ? 'hunter' : 'player'; paintMp(); mpPicker.setRole(mpOpts.role); });
   $('mpRobot').addEventListener('click', () => { mpOpts.robot = !mpOpts.robot; paintMp(); });
   $('mpGoal').addEventListener('click', () => { mpOpts.goal = GOALS[(GOALS.indexOf(mpOpts.goal) + 1) % GOALS.length]; paintMp(); });
   paintMp();
@@ -3752,7 +3819,7 @@ function setupMenu() {
     const worldName = $('mpWorld').value.trim();
     if (!worldName) { $('mpStatus').textContent = 'Type a world name first.'; return; }
     $('mpStatus').textContent = 'Joining...';
-    const c = CHARACTERS.find(x => x.id === $('mpCharacter').value) || CHARACTERS[0];
+    const c = characterById($('mpCharacter').value);
     const hardcore = mpW.mode === 'Hardcore';
     const seedText = $('mpSeed').value.trim();
     const mine = {
@@ -3779,6 +3846,9 @@ function setupMenu() {
       },
       notice: text => chatLines([text]),
       game: (d, peer) => Modes.onGame(d, peer),
+      // a player we hit was defeated: that is a catch (counts for hunter challenges)
+      onDied: by => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); },
+      onEmp: secs => { if (manhunt && manhunt.role === 'player') fx.empFor(secs); },
       onHit: (dmg, from, name, peer) => {
         if (Modes.onPvpHit(dmg, from, name, peer)) return;     // Hide and Seek, Snowball Fight
         lastAttacker = name;
@@ -3937,7 +4007,7 @@ function setupMenu() {
   $('cwCancel').addEventListener('click', () => showMenu('worldsScreen'));
 
   const create = () => {
-    const c = current();
+    const c = characterById($('character').value);
     const hardcore = cw.mode === 'Hardcore';
     const seedText = $('seed').value.trim();
     const meta = {
@@ -3968,7 +4038,7 @@ function setupMenu() {
     saveUnlocked(unlocked);
     saveStats(stats);
     refreshMenuAchievements();
-    showCharacter(current());
+    showBoth();
     toast('🧹 Progress wiped', 'Back to zero. Like a fresh Minecraft world, but with more snacks.');
   });
 
