@@ -67,10 +67,13 @@ export function migrateSave(save) {
   if (Number.isInteger(save.v) && save.v >= SAVE_VERSION) return save;
   if (Array.isArray(save.inv)) save.inv.forEach(migrateStack);
   if (Array.isArray(save.furnaces)) for (const e of save.furnaces) if (Array.isArray(e) && e[4] && Array.isArray(e[4].slots)) e[4].slots.forEach(migrateStack);
-  // item frames keep the id of what is in them (blockData: { dimension: [[x, y, z, { i: id }], ...] })
+  // block details (blockData: { dimension: [[x, y, z, { ... }], ...] }): item frames keep an id, containers keep stacks
   if (save.blockData && typeof save.blockData === 'object') {
     for (const list of Object.values(save.blockData)) {
-      if (Array.isArray(list)) for (const e of list) if (Array.isArray(e) && e[3] && typeof e[3] === 'object' && 'i' in e[3]) e[3].i = migrateId(e[3].i);
+      if (Array.isArray(list)) for (const e of list) if (Array.isArray(e) && e[3] && typeof e[3] === 'object') {
+        if ('i' in e[3]) e[3].i = migrateId(e[3].i);                              // item frame
+        if (Array.isArray(e[3].slots)) e[3].slots.forEach(migrateStack);          // chest, barrel, hopper, dropper
+      }
     }
   }
   save.v = SAVE_VERSION;

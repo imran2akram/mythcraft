@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MB, MACHINE_BLOCKS, MACHINE_TILES, MACHINE_COLORS, paintMachineTile } from './machineblocks.js';
 
 // Ids: blocks are 1..ITEM_BASE-1 (chunks store them as Uint16), items start at ITEM_BASE (see items.js).
 export const ITEM_BASE = 1000;
@@ -33,6 +34,7 @@ export const B = {
   // decorations: banners, signs, frames, paintings and cakes are drawn as small separate meshes (deco);
   // ladders and scaffolding are drawn with the chunk. All are see-through for walking and can be aimed at (pick).
   BANNER: 101, SIGN: 102, ITEM_FRAME: 103, PAINTING: 104, LADDER: 105, SCAFFOLDING: 106, BIRTHDAY_CAKE: 107,
+  ...MB,                                   // redstone machines: 108-133 (see machineblocks.js)
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
@@ -151,6 +153,7 @@ export const BLOCKS = [
   { name: 'Ladder', hard: 0.4, solid: false, pick: true, thin: true, all: 'ladder' },
   { name: 'Scaffolding', hard: 0.01, solid: false, pick: true, all: 'scaffold' },
   { name: 'Birthday Cake', hard: 0.5, solid: false, pick: true, deco: true, all: 'planks' },
+  ...MACHINE_BLOCKS,                       // ids 108-133
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -179,6 +182,7 @@ export const TILE_NAMES = [
   'treasure_top', 'treasure_side', 'block_red', 'block_blue', 'block_yellow', 'block_black',
   'prismarine', 'hydra_top', 'hydra_side', 'lair_chest', 'lair_chest_top',
   'ladder', 'scaffold',
+  ...MACHINE_TILES,
 ];
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
@@ -216,6 +220,7 @@ const COLORS = {
   lair_chest: '#3a5a3a', lair_chest_top: '#2e4a2e',
   ladder: '#a07840', scaffold: '#d8b860',
 };
+Object.assign(COLORS, MACHINE_COLORS);
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
@@ -274,6 +279,13 @@ function seeded(seed) {
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 function paintTile(ctx, ox, oy, name, r) {
+  if (MACHINE_TILES.includes(name)) {            // redstone machines paint themselves (null = see-through)
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const c = paintMachineTile(name, x, y, r);
+      if (c) { ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(ox + x, oy + y, 1, 1); }
+    }
+    return;
+  }
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);

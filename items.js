@@ -1,5 +1,6 @@
 // Items are things you can hold that are not blocks. Block ids are below ITEM_BASE (1000); item ids start at ITEM_BASE.
 import { BLOCKS, blockIcon, ITEM_BASE, isBlock } from './blocks.js';
+import { MI } from './machineblocks.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -23,6 +24,7 @@ export const I = {
   // bosses: lair treasures
   KRAKEN_TOOTH: 1073, HYDRA_SCALE: 1074,
   GLOW_PAINT: 1075, GRAPPLING_HOOK: 1076, LAVA_SURFBOARD: 1077, WEATHER_WAND: 1078,
+  ...MI,                                   // redstone: Minecart, Jetpack (see machineblocks.js)
 };
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
@@ -94,6 +96,8 @@ const ITEMS = {
   [I.GRAPPLING_HOOK]: { name: 'Grappling Hook', shape: 'hook' },
   [I.LAVA_SURFBOARD]: { name: 'Lava Surfboard', shape: 'board' },
   [I.WEATHER_WAND]: { name: 'Weather Wand', shape: 'weatherwand' },
+  [I.MINECART]:   { name: 'Minecart',    shape: 'cart' },
+  [I.JETPACK]:    { name: 'Jetpack',     shape: 'jetpack' },
 };
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
@@ -320,6 +324,19 @@ export function itemIcon(id) {
       g.beginPath(); g.moveTo(6, 27); g.lineTo(21, 12); g.stroke();
       g.fillStyle = '#9ad8ff'; g.beginPath(); g.arc(23, 10, 5, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#ffffff'; g.fillRect(21, 8, 2, 2);
+    case 'cart':
+      g.fillStyle = '#9a9aa2';
+      g.beginPath(); g.moveTo(4, 10); g.lineTo(28, 10); g.lineTo(24, 22); g.lineTo(8, 22); g.closePath(); g.fill();
+      g.fillStyle = '#5a5a62'; g.fillRect(6, 10, 20, 3);
+      g.fillStyle = '#2a2a30';
+      g.beginPath(); g.arc(11, 25, 3, 0, Math.PI * 2); g.arc(21, 25, 3, 0, Math.PI * 2); g.fill();
+      break;
+    case 'jetpack':
+      g.fillStyle = '#c9c9d0'; g.fillRect(6, 6, 8, 18); g.fillRect(18, 6, 8, 18);
+      g.fillStyle = '#d0201f'; g.fillRect(6, 6, 8, 4); g.fillRect(18, 6, 8, 4);
+      g.fillStyle = '#ff9a2a';
+      g.beginPath(); g.moveTo(7, 24); g.lineTo(13, 24); g.lineTo(10, 30); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(19, 24); g.lineTo(25, 24); g.lineTo(22, 30); g.closePath(); g.fill();
       break;
     case 'map':
       g.fillStyle = '#e8d49a';

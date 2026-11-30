@@ -9,6 +9,7 @@ import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
 import { placeTitle } from './places.js';
 import * as MP from './mp.js';
+import * as M from './machines.js';
 import * as Modes from './modes.js';
 import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_CUSTOM, loadMods, saveMods, combineMods,
   loadCustomMods, saveCustomMods, cleanCustomMod, newCustomId } from './mods.js';
@@ -79,7 +80,7 @@ let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
 const CREATIVE_ITEMS = [
   ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON && id !== B.NETHER_PORTAL
-    && id !== B.END_PORTAL && id !== B.END_PORTAL_FRAME_EYE && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
+    && id !== B.END_PORTAL && id !== B.END_PORTAL_FRAME_EYE && !M.HIDDEN_BLOCKS.has(id) && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
@@ -363,6 +364,8 @@ function slideTo(body, tx, tz, dt) {
 }
 
 function dropOf(id) {
+  const machine = M.dropOf(id);
+  if (machine !== undefined) return machine;
   switch (id) {
     case B.GRASS: return B.DIRT;
     case B.STONE: return B.COBBLE;
@@ -525,11 +528,11 @@ function renderHotbar() {
   }
 }
 
-function buildCraftGrid(size) {
+function buildCraftGrid(size, cells = size * size) {
   const grid = $('craftGrid');
   grid.innerHTML = '';
   grid.style.gridTemplateColumns = `repeat(${size}, 40px)`;
-  for (let i = 0; i < size * size; i++) grid.appendChild(makeSlot(() => clickIn(craft, i), () => rightClickIn(craft, i)));
+  for (let i = 0; i < cells; i++) grid.appendChild(makeSlot(() => clickIn(craft, i), () => rightClickIn(craft, i)));
   $('craftOut').onclick = takeOutput;
 }
 
@@ -577,11 +580,16 @@ function renderScreen() {
     renderFurnace();
   } else {
     const grid = $('craftGrid');
-    const size = STATION_SIZE[screen];   // 2 for the inventory, 3 for tables
-    if (grid.children.length !== size * size) { buildCraftGrid(size); craft = new Array(size * size).fill(null); }
+    const box = screen === 'chest';      // chests, hoppers and droppers show their slots in place of the crafting grid
+    const size = box ? 3 : STATION_SIZE[screen];   // 2 for the inventory, 3 for tables
+    if (box) {
+      const cols = craft.length === 27 ? 9 : craft.length === 5 ? 5 : 3;
+      if (grid.children.length !== craft.length) buildCraftGrid(cols, craft.length);
+    } else if (grid.children.length !== size * size) { buildCraftGrid(size); craft = new Array(size * size).fill(null); }
+    $('craftArrow').style.display = $('craftOut').style.display = box ? 'none' : '';
     [...grid.children].forEach((el, i) => setSlot(el, craft[i]));
 
-    const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
+    const recipe = box ? null : findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
     setSlot($('craftOut'), recipe ? { id: recipe.out[0], count: recipe.out[1] } : null);
   }
 
@@ -620,10 +628,25 @@ function openScreen(name) {
   renderScreen();
 }
 
+// Open a chest, barrel, hopper or dropper: its slots (a list the machine keeps) take the place of the crafting grid.
+function openContainer(slots, title) {
+  if (screen) closeScreen();
+  STATION_NAME.chest = title;
+  screen = 'chest';
+  craft = slots;
+  for (const k of Object.keys(keys)) keys[k] = false;
+  mouseLeft = false;
+  document.exitPointerLock();
+  $('craftGrid').innerHTML = '';
+  renderScreen();
+}
+
 function closeScreen() {
+  const wasBox = screen === 'chest';
   screen = null;
   openFurnace = null;
-  for (const c of craft) if (c) for (let n = 0; n < c.count; n++) addItem(c.id);
+  if (wasBox) $('craftGrid').innerHTML = '';       // what is inside stays in the machine; rebuild the grid next time
+  else for (const c of craft) if (c) for (let n = 0; n < c.count; n++) addItem(c.id);
   craft = [];
   if (cursorItem) {
     for (let n = 0; n < cursorItem.count; n++) addItem(cursorItem.id);
@@ -1058,6 +1081,7 @@ function changeBlock(x, y, z, id, data) {
   if (!data && hasData(id)) data = initData(id, [0, 0, 1]);
   if (data) setData(x, y, z, data);
   redstoneDirty = true;
+  M.blockChanged(x, y, z, old, id);          // redstone machines: wires, pistons, rails and so on
   MP.sendBlock(x, y, z, id, dimension(), data);
   if (old === B.OBSIDIAN && id !== B.OBSIDIAN) unlightPortal(x, y, z);   // breaking the frame puts the portal out
 }
@@ -1079,9 +1103,10 @@ function placeBlock() {
   if (!inBounds(x, y, z)) return;
   const cur = getBlock(x, y, z);
   if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
-  if (overlapsPlayer(x, y, z) || !Modes.canEdit(x, y, z)) return;
-  if (!decorSpot(id, hit)) return;
+  if ((overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false)) || !Modes.canEdit(x, y, z)) return;
+  if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id)) return;
   changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
+  M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
   record('place');
   if (gamemode !== 'creative') consumeSelected();
   rebuildMesh();
@@ -1111,6 +1136,7 @@ function useBlock() {
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
   const hit = raycast(eyePos(), lookDir(), REACH);
+  if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (useDecor(hit, id, held)) return;
@@ -2205,7 +2231,9 @@ function update(dt) {
     }
   }
 
+  M.jetpackThrust(dt);
   moveBody(body, dt);
+  M.update(dt);                              // redstone machines, TNT, minecarts, pads (the rider's position too)
   if (board) keepOnLiquid(prevX, prevZ);
   if (checkEndVoid()) return;
   if (body.pos.y < -10) respawn();
@@ -2273,6 +2301,7 @@ function update(dt) {
   const mobHit = raycastMobs(eye, dir, REACH - 1);
   const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
   lookTarget = '';
+  if (attackQueued && M.punch(blockHit)) attackQueued = false;     // hit a minecart, or tap a note block
   if (playerHit && (!blockHit || playerHit.t <= blockHit.t) && (!mobHit || playerHit.t <= mobHit.t)) {
     const hearts = Math.ceil(playerHit.hp / 2);
     lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'}) ${'♥'.repeat(hearts)}${'♡'.repeat(10 - hearts)}`;
@@ -2589,7 +2618,7 @@ function setupInput() {
     if (e.key === 'Enter') {
       // "command powers" works the same as "/powers"
       const text = e.target.value.trim().replace(/^command\s+/i, '/');
-      if (text && !text.startsWith('/')) MP.sendChat(text);
+      if (text && !text.startsWith('/')) { MP.sendChat(text); M.hear(text, player.body.pos); }
       if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
       chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
       e.target.value = '';                      // stay open so you can read the answer
@@ -2916,7 +2945,9 @@ function startWorld(meta, save) {
   // old saves only have `blocks`, which are Overworld changes; other dimensions are saved separately
   if (save && save.blocks) importBlocks(save.blocks);
   if (save && save.dimBlocks) for (const [d, list] of Object.entries(save.dimBlocks)) importBlocks(list, d);
+  M.reset();                                       // redstone machines: timers and pending pad pairing
   if (save && save.blockData) importBlockData(save.blockData);
+  M.afterLoad();                                   // pairs teleporter pads and restarts timed doors and buttons
   clearDecor();
   redstoneDirty = true;
   builtSeed = meta.seed;
@@ -2960,6 +2991,7 @@ function startWorld(meta, save) {
     player.xp = save.xp || 0;
     player.fallPeak = save.pos[1];
     if (save.dim) setDimension(save.dim);          // missing (an old save) means the Overworld
+    if (save.carts) M.importCarts(save.carts);
     dayTime = save.dayTime ?? dayTime;
     if (dimension() === 'end') startEndFight();    // mobs are not saved: the dragon and crystals come back
   } else if (meta.bonus) {
@@ -2995,7 +3027,7 @@ function saveWorld() {
   const p = player.body.pos;
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
     v: SAVE_VERSION,
-    blocks: exportBlocks(), blockData: exportBlockData(),
+    blocks: exportBlocks(), blockData: exportBlockData(), carts: M.exportCarts(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(it => (it ? { id: it.id, count: it.count, left: it.left } : null)),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
@@ -3015,6 +3047,7 @@ function quitToTitle() {
   if (screen) closeScreen();
   if (chatOpen) closeChat();
   saveWorld();
+  M.reset();
   world = null;
   char = null;
   trial = null;
@@ -3083,6 +3116,25 @@ function initThree() {
   const portalMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
   initRender(scene, solidMat, waterMat, glowMat, portalMat);
   initDecor(scene);
+
+  M.init({
+    scene, player, keys, inv,
+    set: changeBlock, rebuild: rebuildMesh, toast, addItem, consumeSelected, changed: renderHotbar,
+    heldId: () => (inv[slot] ? inv[slot].id : 0),
+    hurt: (n, x, z) => { damage(Math.round(n * DIFFICULTY_DMG[settings.difficulty])); if (n > 0) knockPlayer({ x, z }, 12); },
+    look: lookDir, eye: eyePos, gamemode: () => gamemode,
+    openContainer,
+    pause: on => {
+      if (on) {
+        chatOpen = true;
+        for (const k of Object.keys(keys)) keys[k] = false;
+        mouseLeft = false;
+        document.exitPointerLock();
+        $('clickHint').style.display = 'none';
+      } else { chatOpen = false; resume(); }
+    },
+    teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  });
 
   playerModel = buildPlayer();
   playerModel.group.visible = false;
@@ -3491,7 +3543,12 @@ function setupMenu() {
         else if (hasData(id)) setData(x, y, z, initData(id, [0, 0, 1]), dim);
         if (dim === dimension()) { meshDirty = true; redstoneDirty = true; }
       },
-      chat: text => chatLines([text]),
+      chat: text => {
+        chatLines([text]);
+        const m = /^<(.+?)> (.*)$/.exec(text);           // a password door close to the speaker may open
+        const who = m && MP.players().find(o => o.name === m[1]);
+        if (who) M.hear(m[2], { x: who.x, y: who.y, z: who.z });
+      },
       notice: text => chatLines([text]),
       game: (d, peer) => Modes.onGame(d, peer),
       onHit: (dmg, from, name, peer) => {

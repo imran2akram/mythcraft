@@ -22,6 +22,13 @@ const editsByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
 let edits = editsByDim.overworld; // "cx,cz" -> Map("x,y,z" -> block id): every block changed in this dimension
 // Extra details of some blocks (banner colours, sign text, ...): dimension -> Map("x,y,z" -> plain object).
 const dataByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
+// One store for every kind of block detail: decoration details (face f, rotation r, banner colour c, text t, glow
+// paint g...) and redstone machine state (facing f, container slots, passwords, pad links; never an `r`).
+// A changed block loses its details only when they are decoration details, so redstone state survives its own block swaps.
+function clearDecorData(dim, x, y, z) {
+  const k = `${x},${y},${z}`, d = dataByDim[dim].get(k);
+  if (d && ('r' in d || d.g === 1)) dataByDim[dim].delete(k);
+}
 const ckey = (cx, cz) => `${cx},${cz}`;
 const lidx = (lx, y, lz) => lx + lz * CHUNK + y * CHUNK * CHUNK;
 const chunkOf = v => Math.floor(v / CHUNK);
@@ -59,7 +66,7 @@ export function setBlock(x, y, z, id) {
   const k = ckey(c.cx, c.cz);
   if (!edits.has(k)) edits.set(k, new Map());
   edits.get(k).set(`${x},${y},${z}`, id);
-  dataByDim[DIM].delete(`${x},${y},${z}`);      // a changed block loses its details (colour, text, paint)
+  clearDecorData(DIM, x, y, z);
   c.dirty = true;
   if (lx === 0) markDirty(c.cx - 1, c.cz);
   if (lx === CHUNK - 1) markDirty(c.cx + 1, c.cz);
@@ -1377,6 +1384,13 @@ export function raycast(o, d, maxD) {
     const id = getBlock(x, y, z);
     // solid blocks stop the ray; so do crops and see-through decorations (signs, ladders...) you can aim at, unless you are inside one
     if (isSolidId(id) || BLOCKS[id].plant || (BLOCKS[id].pick && t > 0)) return { x, y, z, nx, ny, nz, t };
+    const def = BLOCKS[id];
+    if (def.target) {                                // thin things you can aim at (dust, rails, buttons, pads)
+      const top = y + (def.flat || 1), tOut = Math.min(tx, ty, tz);
+      const yIn = o.y + d.y * t, yOut = o.y + d.y * tOut;
+      if (yIn <= top) return { x, y, z, nx, ny, nz, t };
+      if (yOut <= top && d.y < 0) return { x, y, z, nx: 0, ny: 1, nz: 0, t: t + (yIn - top) / -d.y };
+    }
     if (tx < ty && tx < tz) { t = tx; tx += dx; x += sx; nx = -sx; ny = 0; nz = 0; }
     else if (ty < tz) { t = ty; ty += dy; y += sy; ny = -sy; nx = 0; nz = 0; }
     else { t = tz; tz += dz; z += sz; nz = -sz; nx = 0; ny = 0; }
@@ -1451,7 +1465,7 @@ function addFace(bk, x, y, z, f, id, biome) {
   const b = (tint & 255) / 255 * f.shade;
   for (let i = 0; i < 4; i++) {
     const o = f.c[i];
-    bk.pos.push(x + o[0], y + o[1], z + o[2]);
+    bk.pos.push(x + o[0], y + o[1] * (def.flat || 1), z + o[2]);
     bk.nor.push(f.n[0], f.n[1], f.n[2]);
     bk.col.push(r, g, b);
     bk.uv.push(u0 + CORNER_UV[i][0] / ATLAS_GRID, v0 + CORNER_UV[i][1] / ATLAS_GRID);
@@ -1621,7 +1635,7 @@ function recordEdit(dim, x, y, z, id) {
   const k = ckey(chunkOf(x), chunkOf(z));
   if (!m.has(k)) m.set(k, new Map());
   m.get(k).set(`${x},${y},${z}`, id);
-  dataByDim[dim].delete(`${x},${y},${z}`);
+  clearDecorData(dim, x, y, z);
   if (dim !== DIM) return false;
   const c = chunks.get(k);
   if (c && y >= 0 && y < H) { c.data[lidx(x - c.cx * CHUNK, y, z - c.cz * CHUNK)] = id; c.dirty = true; }
