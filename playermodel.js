@@ -1,14 +1,16 @@
 // A blocky player character in the Minecraft style. The skin is painted here, not copied from the game.
 import * as THREE from 'three';
 
-function paintFace() {
+const css = n => `#${n.toString(16).padStart(6, '0')}`;
+
+function paintFace(skin = 0xd9a477, hair = 0x4a2f1d) {
   // One 8x8 face for the front of the head. The other sides are plain skin.
   const c = document.createElement('canvas');
   c.width = 8; c.height = 8;
   const g = c.getContext('2d');
-  g.fillStyle = '#d9a477';
+  g.fillStyle = css(skin);
   g.fillRect(0, 0, 8, 8);
-  g.fillStyle = '#4a2f1d';
+  g.fillStyle = css(hair);
   g.fillRect(0, 0, 8, 2);
   g.fillStyle = '#ffffff'; g.fillRect(1, 3, 2, 2); g.fillRect(5, 3, 2, 2);
   g.fillStyle = '#2b5fa6'; g.fillRect(2, 3, 1, 2); g.fillRect(5, 3, 1, 2);
@@ -19,13 +21,16 @@ function paintFace() {
   return tex;
 }
 
-// Build the player. Returns { group, update(dt, walkedDistance) }.
-export function buildPlayer() {
-  const skinMat = new THREE.MeshLambertMaterial({ color: 0xd9a477 });
-  const faceMat = new THREE.MeshLambertMaterial({ map: paintFace() });
-  const hairMat = new THREE.MeshLambertMaterial({ color: 0x4a2f1d });
-  const shirt = new THREE.MeshLambertMaterial({ color: 0x3cb4c8 });
-  const pants = new THREE.MeshLambertMaterial({ color: 0x3a3a8a });
+// Build the player. `look` (from characters.js) sets colours and extras like wings, horns or a tail.
+// Returns { group, update(walkedDistance) }.
+export function buildPlayer(look = null) {
+  const L = look || {};
+  const mat = c => new THREE.MeshLambertMaterial({ color: c });
+  const skinMat = mat(L.skin ?? 0xd9a477);
+  const faceMat = new THREE.MeshLambertMaterial({ map: paintFace(L.skin, L.hair) });
+  const hairMat = mat(L.hair ?? 0x4a2f1d);
+  const shirt = mat(L.shirt ?? 0x3cb4c8);
+  const pants = mat(L.pants ?? 0x3a3a8a);
   const shoes = new THREE.MeshLambertMaterial({ color: 0x2b2b2b });
 
   const group = new THREE.Group();
@@ -65,6 +70,9 @@ export function buildPlayer() {
   add(legR, new THREE.BoxGeometry(0.26, 0.1, 0.3), shoes, 0, -0.75, 0.03);
   group.add(legL, legR);
 
+  const extras = addExtras(group, head, L, add);
+  if (L.scale) group.scale.setScalar(L.scale);
+
   let phase = 0;
   return {
     group,
@@ -76,6 +84,38 @@ export function buildPlayer() {
       legR.rotation.x = -swing;
       armL.rotation.x = -swing;
       armR.rotation.x = swing;
+      if (extras.wings) extras.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (0.5 + Math.sin(phase * 0.5) * 0.15); });
     },
   };
+}
+
+// Extras from the look: each is one or two boxes, so 200 characters need no hand-made models.
+function addExtras(group, head, L, add) {
+  const out = {};
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const colour = key => new THREE.MeshLambertMaterial({ color: typeof L[key] === 'number' ? L[key] : 0xcccccc });
+  if (L.wings) {
+    const m = colour('wings');
+    out.wings = [1, -1].map(side => {
+      const pivot = new THREE.Group();
+      pivot.position.set(0.1 * side, 1.4, -0.15);
+      add(pivot, box(0.9, 0.7, 0.04), m, 0.45 * side, 0.1, -0.05);
+      group.add(pivot);
+      return pivot;
+    });
+  }
+  if (L.horns) for (const s of [1, -1]) add(head, box(0.08, 0.28, 0.08), colour('horns'), 0.18 * s, 0.62, 0);
+  if (L.antlers) for (const s of [1, -1]) { add(head, box(0.06, 0.45, 0.06), colour('antlers'), 0.2 * s, 0.72, 0); add(head, box(0.2, 0.05, 0.05), colour('antlers'), 0.28 * s, 0.82, 0); }
+  if (L.ears) for (const s of [1, -1]) add(head, box(0.12, 0.2, 0.08), colour('ears'), 0.17 * s, 0.6, 0);
+  if (L.snout) add(head, box(0.22, 0.16, 0.2), colour('snout'), 0, 0.17, 0.33);
+  if (L.beak) add(head, box(0.14, 0.12, 0.2), colour('beak'), 0, 0.2, 0.33);
+  if (L.tail) add(group, box(0.12, 0.12, 0.6), colour('tail'), 0, 0.75, -0.4);
+  if (L.fin) add(group, box(0.05, 0.4, 0.25), colour('fin'), 0, 1.3, -0.2);
+  if (L.antenna) add(head, box(0.05, 0.3, 0.05), colour('antenna'), 0.12, 0.65, 0);
+  if (L.cape) add(group, box(0.5, 0.95, 0.05), colour('cape'), 0, 1.0, -0.17);
+  if (L.crown) add(head, box(0.54, 0.1, 0.54), colour('crown'), 0, 0.55, 0);
+  if (L.halo) add(head, box(0.6, 0.04, 0.6), colour('halo'), 0, 0.85, 0);
+  if (L.helmet) add(head, box(0.56, 0.2, 0.56), colour('helmet'), 0, 0.5, 0);
+  if (L.hat) add(head, box(0.64, 0.12, 0.64), colour('hat'), 0, 0.56, 0);
+  return out;
 }

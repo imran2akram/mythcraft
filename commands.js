@@ -26,6 +26,7 @@ export const HELP = [
   '/dimension overworld|nether|end   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
+  '/character <id>   (try another character, e.g. /character zeus)',
   '/xp add <points>   (or /xp add <n> levels)',
 ];
 
@@ -139,6 +140,10 @@ export function runCommand(text, ctx) {
       const levels = (parts[2] || '').toLowerCase().startsWith('level');
       ctx.addXp(Math.min(n, 100000), levels);
       return [levels ? `Gave ${n} levels` : `Gave ${n} experience points`];
+    }
+    case 'character': {
+      const name = ctx.setCharacter((parts[0] || '').toLowerCase());
+      return [name ? `You are now ${name}` : 'Unknown character, or not allowed for your side. Use its id, like zeus or wolf.'];
     }
     case 'unlock': {
       const p = parts[0] || '';

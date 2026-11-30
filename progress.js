@@ -3,6 +3,7 @@
 // Unlocked powers are saved in this browser only (localStorage).
 import { B } from './blocks.js';
 import { I } from './items.js';
+import { NEW_POWERS, MYTHS, HUNTER_CHARACTERS } from './characters.js';
 
 // type:
 //   'count'  - reach `goal` of `stat` in total (stat 'height' = highest point, 'kill:x' = monsters, ...)
@@ -30,6 +31,8 @@ export const CHALLENGES = [
   { power: 'glide',        type: 'count',  stat: 'height',            goal: 45,   title: 'Top of the World',     text: 'Climb to height 45',                        joke: 'You can see your house from here. 🏔️' },
   { power: 'tunnel',       type: 'race',   stat: 'depth', lower: true, goal: 3, secs: 180, title: 'Speed Digger', text: 'Trial: dig down to height 3 within 3 minutes of pressing Play', joke: 'Dig, dig, dig. Do not dig straight down. Oops. ⛏️' },
   { power: 'speed',        type: 'count',  stat: 'walk',              goal: 5000, title: 'Marathon',             text: 'Walk 5000 blocks',                          joke: 'Your legs have filed a complaint. 🦵' },
+  // one challenge for each power from characters.js (myth powers, then hunter powers)
+  ...Object.entries(NEW_POWERS).map(([power, p]) => ({ power, ...p.challenge })),
 ];
 
 // How far along a challenge is, e.g. "(12/50)". Timed trials show nothing.
@@ -42,7 +45,7 @@ export function progressText(ch, stats) {
 }
 
 // Creatures. Each has two powers that suit it. E uses the first, Q uses the second.
-export const CHARACTERS = [
+const BASE_CHARACTERS = [
   { id: 'player',      name: 'Minecraft Player', powers: [],                              blurb: 'A normal player. Hits things with a pickaxe. No powers, just effort.' },
   { id: 'dragon',      name: 'Dragon',           powers: ['fireBreath', 'flight'],        blurb: 'Breathes fire and sits on gold. Very bad for your wallpaper. 🐉' },
   { id: 'phoenix',     name: 'Phoenix',          powers: ['fireBreath', 'healingLight'],  blurb: 'Burns, then comes back for more. 🔥' },
@@ -67,6 +70,17 @@ export const CHARACTERS = [
   { id: 'sphinx',      name: 'Sphinx',           powers: ['blast', 'invisibility'],       blurb: 'Asks riddles. Gets cross when you guess wrong. 🦁' },
   { id: 'kitsune',     name: 'Kitsune',          powers: ['invisibility', 'blink'],       blurb: 'A fox spirit with many tails and zero patience. 🦊' },
 ];
+
+// All characters: the classic creatures above, hunter characters, then the myths from characters.js.
+// Ids never change, so saved worlds keep their character.
+export const CHARACTERS = [
+  ...BASE_CHARACTERS.map(c => ({ kind: 'creature', civ: 'classic', hunter: false, ...c })),
+  ...HUNTER_CHARACTERS,
+  ...MYTHS,
+];
+export const characterById = id => CHARACTERS.find(c => c.id === id) || CHARACTERS[0];
+// Who may pick a character: hunter characters are for Hunters, myths are for Players. The plain player is for both.
+export const canPick = (c, role) => (role === 'hunter' ? c.hunter || c.id === 'player' : !c.hunter);
 
 const POWERS_KEY = 'blockRealms.unlocked';
 const STATS_KEY = 'blockRealms.stats2';

@@ -1,3 +1,5 @@
+import { NEW_POWERS } from './characters.js';
+
 // Every power a creature can have. Each creature in progress.js gets two of these, chosen to suit it.
 // Active powers are used with E (first power) or Q (second power). Passive ones are always on.
 
@@ -27,4 +29,9 @@ export const POWERS = {
   fastMine:    { name: 'Fast Mine',     type: 'passive', desc: 'Breaking blocks takes a quarter of the time.' },
   speed:       { name: 'Swift',         type: 'passive', desc: 'Walk 50% faster.' },
 };
+// The newer powers live in characters.js with their effects and challenges; add them here without the challenge.
+for (const [k, p] of Object.entries(NEW_POWERS)) {
+  const { challenge, ...rest } = p;
+  POWERS[k] = rest;
+}
 export const POWER_KEYS = Object.keys(POWERS);

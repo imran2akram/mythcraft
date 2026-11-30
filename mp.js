@@ -4,6 +4,7 @@
 // lasts while people are in it; someone joining later gets the changes from the players already there.
 import * as THREE from 'three';
 import { buildPlayer } from './playermodel.js';
+import { lookFor } from './characters.js';
 
 let room = null;            // the room capability, or null when this view cannot connect
 let world = null;           // the named room for the world being played
@@ -127,6 +128,14 @@ export async function join(worldName, gameHooks, myOpts) {
     const who = nameOf(world.peers().find(p => p.peer === msg.peer));
     const by = typeof msg.data.by === 'string' ? msg.data.by.slice(0, 16) : '';
     hooks.chat(by ? `${who} was defeated by ${by}` : `${who} was defeated`);
+    if (hooks.onDied) hooks.onDied(by);
+  });
+  // a hunter's EMP: switches off powers for a few seconds (only if the sender is a hunter)
+  world.on('emp', msg => {
+    if (msg.sameTab || !msg.data) return;
+    const from = world.peers().find(p => p.peer === msg.peer);
+    const secs = Number(msg.data.secs);
+    if (from && from.presence && from.presence.r === 'hunter' && secs > 0 && secs <= 10 && hooks.onEmp) hooks.onEmp(secs);
   });
   world.on('chat', msg => {
     if (msg.sameTab || !msg.data || typeof msg.data.t !== 'string') return;
@@ -165,6 +174,11 @@ export function sendBlock(x, y, z, id, dim = 'overworld') {
   if (!world) return;
   edits.set(`${dim} ${x},${y},${z}`, id);
   world.emit('block', { x, y, z, id, dm: dim }).catch(() => {});
+}
+
+// A hunter's EMP pulse: tell everyone to switch their powers off for `secs` seconds.
+export function sendEmp(secs) {
+  if (world) world.emit('emp', { secs }).catch(() => {});
 }
 
 // This page's own peer label in the world, once the room has answered.
@@ -274,12 +288,13 @@ export function update(dt, me) {
     if (cleanDim(pr.dm) !== myDim) continue;                // in another dimension: hidden (dropped below)
     seen.add(p.peer);
     let r = remotes.get(p.peer);
-    if (!r || r.name !== nameOf(p)) {
+    const charId = typeof pr.c === 'string' ? pr.c.slice(0, 24) : '';
+    if (!r || r.name !== nameOf(p) || r.charId !== charId) {
       dropRemote(p.peer);
-      const model = buildPlayer();
+      const model = buildPlayer(lookFor(charId));
       model.group.add(nameTag(nameOf(p)));
       hooks.scene.add(model.group);
-      r = { model, name: nameOf(p) };
+      r = { model, name: nameOf(p), charId };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }
