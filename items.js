@@ -16,6 +16,9 @@ export const I = {
   WOOD_SWORD: 1014, STONE_SWORD: 1015, IRON_SWORD: 1016, DIAMOND_SWORD: 1017,
   WOOD_AXE: 1018, STONE_AXE: 1019, IRON_AXE: 1020, DIAMOND_AXE: 1021,
   WOOD_SHOVEL: 1022, STONE_SHOVEL: 1023, IRON_SHOVEL: 1024, DIAMOND_SHOVEL: 1025,
+  // magic: crystal, wands, spell books, joke book, house blueprint
+  CRYSTAL: 1061, FIRE_WAND: 1062, ICE_WAND: 1063, HEAL_WAND: 1064,
+  BOOK_LEVITATE: 1065, BOOK_NIGHT: 1066, BOOK_SPEED: 1067, JOKE_BOOK: 1068, BLUEPRINT: 1069,
 };
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
@@ -69,6 +72,15 @@ const ITEMS = {
   [I.GOLD_INGOT]: { name: 'Gold Ingot',   shape: 'bar',  color: '#f5c518' },
   [I.CHARCOAL]:   { name: 'Charcoal',     shape: 'blob', color: '#3a3a3a' },
   [I.NETHER_BRICK]: { name: 'Nether Brick', shape: 'bar', color: '#5a2a30' },
+  [I.CRYSTAL]:    { name: 'Magic Crystal', shape: 'gem', color: '#c06bff' },
+  [I.FIRE_WAND]:  { name: 'Fire Wand',   shape: 'wand', color: '#ff7a1a' },
+  [I.ICE_WAND]:   { name: 'Ice Wand',    shape: 'wand', color: '#7fd8ff' },
+  [I.HEAL_WAND]:  { name: 'Healing Wand', shape: 'wand', color: '#7dff9a' },
+  [I.BOOK_LEVITATE]: { name: 'Spell Book: Levitate',     shape: 'book', color: '#b9a4ff' },
+  [I.BOOK_NIGHT]:    { name: 'Spell Book: Night Vision', shape: 'book', color: '#2a4a9a' },
+  [I.BOOK_SPEED]:    { name: 'Spell Book: Speed',        shape: 'book', color: '#e0a020' },
+  [I.JOKE_BOOK]:  { name: 'Joke Book',   shape: 'book', color: '#e0457b', smile: true },
+  [I.BLUEPRINT]:  { name: 'House Blueprint', shape: 'blueprint' },
 };
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
@@ -228,6 +240,32 @@ export function itemIcon(id) {
       g.beginPath(); g.moveTo(8, 26); g.lineTo(25, 7); g.stroke();
       g.strokeStyle = '#ffd24a'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(8, 26); g.lineTo(25, 7); g.stroke();
+      break;
+    case 'wand':
+      g.strokeStyle = '#6b4a2b'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(7, 27); g.lineTo(21, 13); g.stroke();
+      g.fillStyle = it.color;
+      g.beginPath(); g.moveTo(24, 4); g.lineTo(29, 9); g.lineTo(24, 16); g.lineTo(19, 9); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      g.beginPath(); g.moveTo(24, 4); g.lineTo(26, 8); g.lineTo(22, 8); g.closePath(); g.fill();
+      break;
+    case 'book':
+      g.fillStyle = it.color;
+      g.fillRect(7, 5, 18, 22);
+      g.fillStyle = '#f3ead0';
+      g.fillRect(9, 7, 15, 18);
+      g.fillStyle = it.color;
+      g.fillRect(9, 7, 4, 18);
+      g.fillStyle = '#ffffff';
+      if (it.smile) { g.fillRect(16, 12, 2, 2); g.fillRect(21, 12, 2, 2); g.fillRect(16, 18, 7, 2); }
+      else { g.beginPath(); g.moveTo(19, 11); g.lineTo(21, 16); g.lineTo(26, 16); g.lineTo(22, 19); g.lineTo(24, 24); g.lineTo(19, 21); g.lineTo(14, 24); g.lineTo(16, 19); g.lineTo(12, 16); g.lineTo(17, 16); g.closePath(); g.fillStyle = it.color; g.fill(); }
+      break;
+    case 'blueprint':
+      g.fillStyle = '#2a6fd0';
+      g.fillRect(5, 6, 22, 20);
+      g.strokeStyle = '#bfe0ff'; g.lineWidth = 1;
+      g.strokeRect(10.5, 14.5, 12, 9);
+      g.beginPath(); g.moveTo(9.5, 14.5); g.lineTo(16.5, 8.5); g.lineTo(23.5, 14.5); g.moveTo(14.5, 23.5); g.lineTo(14.5, 18.5); g.lineTo(18.5, 18.5); g.lineTo(18.5, 23.5); g.stroke();
       break;
     case 'map':
       g.fillStyle = '#e8d49a';

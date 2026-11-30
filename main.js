@@ -13,17 +13,24 @@ import { MODS, MOD_AUTHOR, MOD_VERSION, loadMods, saveMods, combineMods } from '
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
 import { buildPlayer } from './playermodel.js';
 import {
+  WANDS, WAND_USES, FIRE_DAMAGE, FIRE_SPEED, ICE_RADIUS, ICE_SECONDS, ICE_RANGE, HEAL_AMOUNT, UNSTACKABLE,
+  SPELLS, SPELL_SECONDS, SPELL_MUL, LEVITATE_UP, LEVITATE_SINK, LEVITATE_TAIL, LEVITATE_FALL, towerLoot, makeJokeBag,
+} from './magic.js';
+import { DESIGNS, DESIGN_COUNT, facingFromYaw, houseCells } from './blueprint.js';
+import { createGhost } from './ghost.js';
+import { flashSphere, updateFx } from './magicfx.js';
+import {
   BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
   biomeAt, raycast, moveBody, collidesBox, explode, findBlocks, surfaceY, exportBlocks, importBlocks,
   updateChunks, setViewRadius, CHUNK, findAncientCity, ancientCityWithin, SEA,
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
   buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
-  findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM, chunkLoaded, isSolid,
+  findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots,
-  spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick,
+  spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, shootPlayerFireball, iceMobs,
 } from './mobs.js';
 
 // ---------- config ----------
@@ -281,6 +288,7 @@ const NEEDS_PICKAXE = {
   [B.DIAMOND]: 3,
   [B.GOLD_ORE]: 3,                     // gold needs an iron pickaxe
   [B.FURNACE]: 1, [B.FURNACE_LIT]: 1,
+  [B.CRYSTAL_ORE]: 3,                  // Crystal Ore needs an iron pickaxe or better
   [B.DEEPSLATE]: 1, [B.COBBLED_DEEPSLATE]: 1, [B.DEEPSLATE_BRICKS]: 1, [B.DEEPSLATE_TILES]: 1,
   [B.NETHERRACK]: 1, [B.NETHER_BRICKS]: 1, [B.NETHER_QUARTZ_ORE]: 1,
   [B.STONE_BRICKS]: 1, [B.END_STONE]: 1,
@@ -318,6 +326,8 @@ function dropOf(id) {
     case B.NETHER_QUARTZ_ORE: return I.QUARTZ;
     case B.COAL: return I.COAL;
     case B.DIAMOND: return I.DIAMOND;
+    case B.CRYSTAL_ORE: return I.CRYSTAL;
+    case B.WIZARD_CHEST: return B.CHEST;
     case B.IRON: return I.RAW_IRON;
     case B.GOLD_ORE: return I.RAW_GOLD;
     case B.GLASS: return 0;                                  // glass breaks
@@ -355,7 +365,7 @@ function blockDrops(id, x, y, z, gives) {
 
 function addItem(id) {
   fire('item', id);
-  for (const s of inv) if (s && s.id === id && s.count < STACK) { s.count++; return true; }
+  if (!UNSTACKABLE.has(id)) for (const s of inv) if (s && s.id === id && s.count < STACK) { s.count++; return true; }
   const empty = inv.findIndex(s => !s);
   if (empty < 0) return false;
   inv[empty] = { id, count: 1 };
@@ -376,7 +386,7 @@ function clickIn(arr, i) {
     if (a) { cursorItem = a; arr[i] = null; }
   } else if (!a) {
     arr[i] = cursorItem; cursorItem = null;
-  } else if (a.id === cursorItem.id && a.count < STACK) {
+  } else if (a.id === cursorItem.id && a.count < STACK && !UNSTACKABLE.has(a.id)) {
     const t = Math.min(STACK - a.count, cursorItem.count);
     a.count += t;
     cursorItem.count -= t;
@@ -438,7 +448,7 @@ function setSlot(el, item) {
     const url = iconURL(item.id);
     if (img.dataset.src !== url) { img.src = url; img.dataset.src = url; }
     img.hidden = false;
-    em.textContent = item.count > 1 ? item.count : '';
+    em.textContent = item.count > 1 ? item.count : WANDS[item.id] ? (item.left ?? WAND_USES) : '';
     el.title = itemName(item.id);                    // the name shows when the mouse rests on the slot
   } else {
     el.title = '';
@@ -463,6 +473,9 @@ function renderHotbar() {
     const el = bar.children[i];
     setSlot(el, inv[i]);
     el.classList.toggle('sel', i === slot);
+    const wandCd = inv[i] && WANDS[inv[i].id] ? player.cd[`wand:${inv[i].id}`] || 0 : 0;   // a wand shows its cooldown
+    if (wandCd > 0) el.querySelector('em').textContent = `${Math.ceil(wandCd)}s`;
+    el.style.opacity = wandCd > 0 ? '0.5' : '';
   }
 }
 
@@ -534,7 +547,7 @@ function renderScreen() {
   $('creativeArea').hidden = !creative;
   if (creative && !$('creativeGrid').children.length) {
     for (const id of CREATIVE_ITEMS) {
-      const el = makeSlot(() => { cursorItem = { id, count: STACK }; renderScreen(); });
+      const el = makeSlot(() => { cursorItem = { id, count: UNSTACKABLE.has(id) ? 1 : STACK }; renderScreen(); });
       setSlot(el, { id, count: 1 });
       $('creativeGrid').appendChild(el);
     }
@@ -1039,6 +1052,7 @@ function useBlock() {
     if (id === B.ANCIENT_CHEST) { openAncientChest(hit.x, hit.y, hit.z); return; }
     if (id === B.RUINED_CHEST) { openRuinedChest(hit.x, hit.y, hit.z); return; }
     if (id === B.MYTHIC_CHEST) { openMythicChest(hit.x, hit.y, hit.z); return; }
+    if (id === B.WIZARD_CHEST) { openWizardChest(hit.x, hit.y, hit.z); return; }
     if (id === B.OBSIDIAN && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z); return; }
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
@@ -1053,6 +1067,7 @@ function useBlock() {
   }
   if (useHeld(hit)) return true;
   if (inv[slot] && inv[slot].id === I.EYE_OF_ENDER) { useEye(); return; }
+  if (useMagicItem()) return;
   placeBlock();
   return false;
 }
@@ -1268,6 +1283,143 @@ function openRuinedChest(x, y, z) {
     takeLoot(x, y, z, loot, '🧰 Fortress chest!');
   } else {
     takeLoot(x, y, z, [[B.OBSIDIAN, 10], [I.FLINT_STEEL, 1]], '🧰 Ruined portal chest!');
+  }
+}
+
+// Wizard tower chest: crystals, a wand and spell books.
+function openWizardChest(x, y, z) {
+  takeLoot(x, y, z, towerLoot(n => chestRoll(x, y, z, n)), '🔮 Wizard chest!');
+}
+
+// ---------- magic: wands, spell books, joke book, blueprint ----------
+const spells = { levitate: 0, night: 0, speed: 0 };    // seconds left on each spell book's effect
+let levitateTail = 0;                                  // gentle landing after Levitate, until you touch down
+const nextJoke = makeJokeBag();
+let ghost = null;                                      // the blueprint ghost (a picture only, never in the world)
+let blueprint = null;                                  // { design, door: [x, z], y, face, dim } while a house is shown
+const SPELL_HUD = [['levitate', 'Levitate'], ['night', 'Night Vision'], ['speed', 'Speed']];
+
+// Right click with a magic item in hand. Returns true if the click was used.
+function useMagicItem() {
+  const it = inv[slot];
+  if (!it) return false;
+  if (WANDS[it.id]) { castWand(it); return true; }
+  if (SPELLS[it.id]) { readSpellBook(it.id); return true; }
+  if (it.id === I.JOKE_BOOK) { toast('📖 Joke Book', nextJoke()); return true; }
+  if (it.id === I.BLUEPRINT) { useBlueprint(); return true; }
+  return false;
+}
+
+function castWand(it) {
+  const w = WANDS[it.id], key = `wand:${it.id}`;
+  const wait = player.cd[key] || 0;
+  if (wait > 0) { toast(`⏳ ${w.name} is recharging`, `Ready in ${Math.ceil(wait)} second${Math.ceil(wait) === 1 ? '' : 's'}.`); return; }
+  const eye = eyePos(), dir = lookDir();
+  if (w.kind === 'fire') shootPlayerFireball(scene, eye, dir, FIRE_DAMAGE, FIRE_SPEED);
+  else if (w.kind === 'ice') castIce(eye, dir);
+  else { heal(HEAL_AMOUNT); flashSphere(scene, new THREE.Vector3(eye.x, eye.y - 0.8, eye.z), 1.6, 0x7dff9a); toast('💚 Healing Wand', 'You feel better.'); }
+  player.cd[key] = w.cd;
+  if (gamemode === 'creative') return;
+  it.left = (it.left ?? WAND_USES) - 1;
+  if (it.left <= 0) { inv[slot] = null; toast('✨ Your wand crumbles', `It had ${WAND_USES} spells in it. Find more Magic Crystals!`); }
+}
+
+// Ice: freeze the monsters round the spot you aim at (a monster, a block, or a bit ahead of you).
+function castIce(eye, dir) {
+  const m = raycastMobs(eye, dir, ICE_RANGE), b = raycast(eye, dir, ICE_RANGE);
+  const t = m && (!b || m.t <= b.t) ? m.t : b ? Math.max(0, b.t - 0.5) : 6;
+  const at = eye.clone().addScaledVector(dir, t);
+  const n = iceMobs(at, ICE_RADIUS, ICE_SECONDS);
+  flashSphere(scene, at, ICE_RADIUS, 0x7fd8ff, 0.8);
+  toast('❄️ Ice Wand', n ? `${n} monster${n === 1 ? '' : 's'} frozen for ${ICE_SECONDS} seconds.` : 'Nothing there to freeze. Aim at a monster.');
+}
+
+// Read a spell book: the effect lasts SPELL_SECONDS and the book is used up.
+function readSpellBook(id) {
+  const sp = SPELLS[id];
+  spells[sp.key] = SPELL_SECONDS;
+  levitateTail = 0;
+  consumeSelected();
+  toast(`📜 ${sp.name}!`, `${sp.text} It lasts ${SPELL_SECONDS} seconds.`);
+}
+
+function updateSpells(dt) {
+  for (const k of Object.keys(spells)) spells[k] = Math.max(0, spells[k] - dt);
+  if (spells.levitate > 0) levitateTail = LEVITATE_TAIL;
+  else if (levitateTail > 0) levitateTail = player.body.onGround ? 0 : levitateTail - dt;
+}
+
+// Levitate: float up (Shift to sink). After it ends, a slow fall until you land.
+function levitate(body) {
+  if (spells.levitate > 0) body.vel.y = keys.ShiftLeft || keys.ShiftRight ? LEVITATE_SINK : LEVITATE_UP;
+  else if (levitateTail > 0) body.vel.y = Math.max(body.vel.y, LEVITATE_FALL);
+}
+
+// Night Vision: bright air and far fog, even in the dark.
+function nightVision() {
+  ambient.intensity = Math.max(ambient.intensity, 1.1);
+  sun.intensity = Math.max(sun.intensity, 0.5);
+  scene.fog.near = fogFar * 0.7;
+  scene.fog.far = fogFar * 1.5;
+  if (dimension() === 'overworld') { scene.background = scene.background.clone().lerp(SKY_DAY, 0.7); scene.fog.color.copy(scene.background); }
+}
+
+// The HUD lines for spells in effect and the blueprint counter.
+function magicLines() {
+  const out = SPELL_HUD.filter(([k]) => spells[k] > 0).map(([k, name]) => `${name}: ${Math.ceil(spells[k])}s`);
+  if (blueprint) {
+    const st = ghost.status();
+    out.push(`Blueprint: ${st.filled} of ${st.total} blocks`);
+  }
+  return out.join('\n');
+}
+
+// ---------- house blueprint ----------
+function showBlueprint() {
+  ghost.set(houseCells(blueprint.design, blueprint.door, blueprint.y, blueprint.face));
+}
+
+function clearBlueprint() {
+  blueprint = null;
+  if (ghost) ghost.clear();
+}
+
+// Right click with the blueprint: put a house in front of you, change the design, or (Shift) put it away.
+function useBlueprint() {
+  if (keys.ShiftLeft || keys.ShiftRight) {
+    if (blueprint) { clearBlueprint(); toast('📐 Blueprint put away', 'The ghost house is gone.'); }
+    return;
+  }
+  if (blueprint) { cycleBlueprint(); return; }
+  const hit = raycast(eyePos(), lookDir(), REACH + 4);
+  if (!hit || hit.ny !== 1) { toast('📐 House Blueprint', 'Aim at the ground and right click to see a house.'); return; }
+  blueprint = { design: 0, door: [hit.x, hit.z], y: hit.y + 1, face: facingFromYaw(player.yaw), dim: dimension() };
+  showBlueprint();
+  announceBlueprint(true);
+}
+
+function cycleBlueprint() {
+  if (!blueprint) return;
+  blueprint.design = (blueprint.design + 1) % DESIGN_COUNT;
+  showBlueprint();
+  announceBlueprint(false);
+}
+
+function announceBlueprint(first) {
+  const text = first ? 'The blue ghost is only a picture: build it yourself with blocks. Right click again (or press B) for another house. Shift + right click puts it away.'
+    : 'Right click again for the next house.';
+  toast(`📐 ${DESIGNS[blueprint.design].name}`, `${ghost.status().total} blocks. ${text}`);
+}
+
+// Every frame: hide the ghost blocks that are built, and celebrate when the house is done.
+function updateBlueprint() {
+  if (!blueprint) return;
+  if (blueprint.dim !== dimension()) { clearBlueprint(); return; }
+  ghost.update();
+  const st = ghost.status();
+  if (st.total > 0 && st.filled >= st.total) {
+    toast('🏠 House finished!', `You built the whole ${DESIGNS[blueprint.design].name} yourself. Amazing!`);
+    clearBlueprint();
   }
 }
 
@@ -1586,6 +1738,10 @@ function update(dt) {
   if (manhunt && dayTime < prevTime) newDay();
   if (manhunt) updateManhunt(dt);
   const light = updateLight();
+  updateSpells(dt);
+  if (spells.night > 0) nightVision();
+  updateFx(scene, dt);
+  updateBlueprint();
   fpsT += dt; fpsN++;
   if (fpsT >= 0.5) { fps = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
 
@@ -1613,7 +1769,7 @@ function update(dt) {
   // sprinting stops when you stop moving forward, like Minecraft
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
-  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 : 1) * (hasPower('speed') ? 1.5 : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
+  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * mods.walkMul;
   const lava = inLava();
   const water = inWater() || lava;                 // lava slows you down like water, and you can swim up out of it
 
@@ -1673,6 +1829,7 @@ function update(dt) {
       body.vel.y -= gravity * dt;
       if (hasPower('glide') && (keys.KeyE || keys.KeyQ) && body.vel.y < -3) body.vel.y = -3;
       if (keys.Space && body.onGround) { body.vel.y = JUMP; jumped = true; }
+      levitate(body);
     }
   }
 
@@ -1706,7 +1863,7 @@ function update(dt) {
   if (statsDirty && statsSaveT > 3) { saveStats(stats); statsDirty = false; statsSaveT = 0; }
 
   // fall damage (not when flying, not into water, not with Feather Feet)
-  if (p.flying || water) p.fallPeak = body.pos.y;
+  if (p.flying || water || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
@@ -1779,7 +1936,7 @@ function update(dt) {
     if (mineProgress >= 1) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
-      if (mi.drops) addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
+      if (mi.drops) addXp({ [B.COAL]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
       for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop);
       rebuildMesh();
       mineProgress = 0;
@@ -1933,6 +2090,7 @@ function updateHud() {
   $('xpFill').style.width = `${(lv.frac * 100).toFixed(1)}%`;
   $('xpLevel').textContent = lv.level > 0 ? String(lv.level) : '';
   renderPlayerList();
+  $('hudMagic').textContent = magicLines();
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
   renderHotbar();
@@ -1987,6 +2145,7 @@ function setupInput() {
     if (screen && e.code === 'Escape') { closeScreen(); return; }
     if (screen || !active()) return;
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
+    if (!e.repeat && e.code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
     if (!e.repeat && e.code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
     if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
@@ -2227,6 +2386,10 @@ const commandCtx = {
     const p = player.body.pos, k = dimension() === 'nether' ? 1 : 1 / 8;
     return findNetherFortress(p.x * k, p.z * k);
   },
+  locateWizardTower: () => {
+    const p = player.body.pos, k = dimension() === 'nether' ? 8 : 1;
+    return findWizardTower(p.x * k, p.z * k);
+  },
   locateRuinedPortal: () => {
     const p = player.body.pos, k = dimension() === 'nether' ? 8 : 1;
     return findRuinedPortal(p.x * k, p.z * k);
@@ -2409,7 +2572,7 @@ function saveWorld() {
     v: SAVE_VERSION,
     blocks: exportBlocks(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
-    inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
+    inv: inv.map(it => (it ? { id: it.id, count: it.count, left: it.left } : null)),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated, places: [...placesSeen],
@@ -2422,6 +2585,7 @@ function saveWorld() {
 // Save and Quit to Title, like Minecraft's pause menu.
 function quitToTitle() {
   MP.leave();
+  clearBlueprint();
   if (screen) closeScreen();
   if (chatOpen) closeChat();
   saveWorld();
@@ -2483,6 +2647,7 @@ function initThree() {
   stars.frustumCulled = false;
   scene.add(stars);
 
+  ghost = createGhost(scene);
   const atlas = makeAtlas();
   solidMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
   waterMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false });

@@ -62,6 +62,7 @@ export const RECIPES = [
   { station: 'hand', pattern: ['CC', 'CC'], key: { C: B.COBBLE }, out: [B.STONE_BRICKS, 4] },
   { station: 'hand', shapeless: [B.WOOL], out: [I.STRING, 4] },                      // spin wool into string (spiders drop it too)
   { station: 'hand', pattern: ['NN', 'NN'], key: { N: I.NETHER_BRICK }, out: [B.NETHER_BRICKS, 1] },
+  { station: 'hand', shapeless: [B.PLANKS, B.BOOKSHELF], out: [I.JOKE_BOOK, 1] },          // a plank cover and a shelf of pages
 
   // 3x3 Crafting Table
   { station: 'crafting', pattern: ['PPP', 'P.P', 'PPP'], key: { P: B.PLANKS }, out: [B.CHEST, 1] },
@@ -80,7 +81,13 @@ export const RECIPES = [
   { station: 'crafting', pattern: ['DID', 'IRI', 'DID'], key: { D: I.DIAMOND, I: I.IRON_INGOT, R: I.REDSTONE }, out: [B.END_ALTAR, 1] },
   { station: 'crafting', pattern: ['CCC', 'DDD', 'CCC'], key: { C: I.COAL, D: I.DIAMOND }, out: [B.WITHER_ALTAR, 1] },
 
+  // Wands: a Magic Crystal with its element beside it, on two sticks. Fire: Blaze Powder, Ice: Snow, Healing: Glowstone.
+  { station: 'crafting', pattern: ['EC', '.S', '.S'], key: { E: I.BLAZE_POWDER, C: I.CRYSTAL, S: I.STICK }, out: [I.FIRE_WAND, 1] },
+  { station: 'crafting', pattern: ['EC', '.S', '.S'], key: { E: B.SNOW, C: I.CRYSTAL, S: I.STICK }, out: [I.ICE_WAND, 1] },
+  { station: 'crafting', pattern: ['EC', '.S', '.S'], key: { E: B.GLOWSTONE, C: I.CRYSTAL, S: I.STICK }, out: [I.HEAL_WAND, 1] },
+
   // Cartography Table
+  { station: 'cartography', shapeless: [B.PLANKS, B.PLANKS, I.COAL], out: [I.BLUEPRINT, 1] },     // paper (planks) and ink (coal)
   { station: 'cartography', pattern: ['PPP', 'PSP', 'PPP'], key: { P: B.PLANKS, S: I.STICK }, out: [I.MAP, 1] },
 
   // Fletching Table

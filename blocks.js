@@ -25,6 +25,8 @@ export const B = {
   // mythical places
   GOLD_BLOCK: 76, MARBLE: 77, CLOUD: 78, RAINBOW: 79, MOSSY_BRICKS: 80, MYTHIC_CHEST: 81, SHIELD: 82,
   FLOWER_PINK: 83, FLOWER_YELLOW: 84, SANDSTONE: 85, HIEROGLYPH: 86, JADE: 87, BLUE_BRICK: 88, CLAY_BRICK: 89,
+  // magic (wizard towers and crystals)
+  CRYSTAL_ORE: 90, PURPLE_ROOF: 91, WIZARD_CHEST: 92,
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
@@ -125,6 +127,9 @@ export const BLOCKS = [
   { name: 'Jade', hard: 2.5, all: 'jade' },
   { name: 'Blue Glazed Brick', hard: 2, all: 'blue_brick' },
   { name: 'Clay Brick', hard: 1.5, all: 'clay_brick' },
+  { name: 'Crystal Ore', hard: 4, all: 'crystal_ore' },
+  { name: 'Purple Roof', hard: 2, all: 'purple_roof' },
+  { name: 'Wizard Chest', hard: 2.5, top: 'wizard_chest_top', side: 'wizard_chest', bottom: 'planks' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -149,6 +154,7 @@ export const TILE_NAMES = [
   'potato_0', 'potato_1', 'potato_2', 'potato_3',
   'gold_block', 'marble', 'cloud', 'rainbow', 'mossy_bricks', 'mythic_chest', 'mythic_chest_top', 'shield',
   'flower_pink', 'flower_yellow', 'sandstone', 'hieroglyph', 'jade', 'blue_brick', 'clay_brick',
+  'crystal_ore', 'purple_roof', 'wizard_chest', 'wizard_chest_top',
 ];
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
@@ -180,6 +186,7 @@ const COLORS = {
   mythic_chest: '#e8e2d0', mythic_chest_top: '#d8d0b8', shield: '#b33a3a', flower_pink: '#7ac05a',
   flower_yellow: '#7ac05a', sandstone: '#dcc48a', hieroglyph: '#d2b87a', jade: '#3fae7a', blue_brick: '#2a56b8',
   clay_brick: '#b8734a',
+  crystal_ore: '#7f7f7f', purple_roof: '#6a2fa8', wizard_chest: '#5a2f8a', wizard_chest_top: '#4a2476',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -200,8 +207,9 @@ const NOISE = {
   gold_block: 0.05, marble: 0.04, cloud: 0.04, rainbow: 0.02, mossy_bricks: 0.08, mythic_chest: 0.04, mythic_chest_top: 0.04,
   shield: 0.05, flower_pink: 0.1, flower_yellow: 0.1, sandstone: 0.06, hieroglyph: 0.05, jade: 0.05, blue_brick: 0.05,
   clay_brick: 0.06,
+  crystal_ore: 0.12, purple_roof: 0.06, wizard_chest: 0.05, wizard_chest_top: 0.05,
 };
-const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0', gold: '#f5d030' };
+const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0', gold: '#f5d030', crystal_ore: '#c06bff' };
 
 // Crop tiles: a green stalk (or a golden one when ripe) that gets taller each stage. Returns an [r, g, b]
 // colour, or null for a see-through pixel. `kind` is wheat, carrot or potato.
@@ -384,6 +392,9 @@ function paintTile(ctx, ox, oy, name, r) {
     if (name === 'clay_brick' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = base.map(v => v * 0.7);
     if (name === 'ruin_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [230, 120, 40];
     if (name === 'ruin_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
+    if (name === 'purple_roof' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = base.map(v => v * 0.7);
+    if (name === 'wizard_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [240, 210, 90];
+    if (name === 'wizard_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);
     if (name === 'water' && r() < 0.12) base = base.map(v => Math.min(255, v * 1.4));
     if (name === 'leaves' && r() < 0.3) continue; // gaps in the leaves show the sky
