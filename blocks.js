@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { NEW_B, NEW_BLOCKS, WORLD_TILE_NAMES, WORLD_COLORS, paintWorldTile } from './worldblocks.js';
 import { EB, END_BLOCKS, END_TILE_NAMES, END_COLORS, paintEndTile } from './endblocks.js';
+import { LB, LEGEND_BLOCKS, LEGEND_TILE_NAMES, LEGEND_COLORS, paintLegendTile } from './legendblocks.js';
 import { MB, MACHINE_BLOCKS, MACHINE_TILES, MACHINE_COLORS, paintMachineTile } from './machineblocks.js';
 
 // Ids: blocks are 1..ITEM_BASE-1 (chunks store them as Uint16), items start at ITEM_BASE (see items.js).
@@ -40,11 +41,12 @@ export const B = {
 };
 Object.assign(B, NEW_B);      // world-feature blocks (worldblocks.js) follow on from the ones above
 Object.assign(B, EB);         // outer End blocks (endblocks.js) come last
+Object.assign(B, LB);         // Legends blocks (legendblocks.js): the Moon, ice, pirates, slime
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.TREASURE_CHEST, B.END_GATEWAY]);
 // Blocks that explosions (creepers, ghast fireballs) leave alone: obsidian keeps portal frames safe.
-export const BLASTPROOF = new Set([...UNBREAKABLE, B.OBSIDIAN, B.NETHER_PORTAL, B.END_PORTAL]);
+export const BLASTPROOF = new Set([...UNBREAKABLE, B.OBSIDIAN, B.NETHER_PORTAL, B.END_PORTAL, B.MOON_PORTAL_FRAME, B.MOON_PORTAL]);
 
 // The 12 crop blocks (wheat, carrot, potato; 4 stages each). They are not solid: you walk through them.
 // `plant` blocks can still be pointed at, so you can harvest them.
@@ -161,6 +163,7 @@ export const BLOCKS = [
 ];
 BLOCKS.push(...NEW_BLOCKS);
 BLOCKS.push(...END_BLOCKS);
+BLOCKS.push(...LEGEND_BLOCKS);
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
 // Blocks that hide the faces of their neighbours. Glass is solid but see-through, so it does not.
@@ -192,6 +195,7 @@ export const TILE_NAMES = [
 ];
 TILE_NAMES.push(...WORLD_TILE_NAMES);
 TILE_NAMES.push(...END_TILE_NAMES);
+TILE_NAMES.push(...LEGEND_TILE_NAMES);
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
 const COLORS = {
@@ -231,6 +235,7 @@ const COLORS = {
 Object.assign(COLORS, MACHINE_COLORS);
 Object.assign(COLORS, WORLD_COLORS);
 Object.assign(COLORS, END_COLORS);
+Object.assign(COLORS, LEGEND_COLORS);
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
@@ -298,6 +303,7 @@ function paintTile(ctx, ox, oy, name, r) {
   }
   if (paintWorldTile(ctx, ox, oy, name, r)) return;
   if (paintEndTile(ctx, ox, oy, name, r)) return;
+  if (paintLegendTile(ctx, ox, oy, name, r)) return;
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);

@@ -534,7 +534,8 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/locate fortress`, `/locate portal`, `/locate stronghold` | The nearest Nether Fortress (in the Nether), Ruined Portal or Stronghold (in the Overworld) |
 | `/locate wizard_tower` | The nearest Wizard Tower (Overworld) |
 | `/locate end_city` | The nearest End City on the outer End islands (then `/dimension end` and `/tp`) |
-| `/dimension overworld`, `nether` or `end` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
+| `/locate ice_dragon`, `pirate_ship`, `goblin_shop`, `haunted_house`, `slime_arena`, `moon_base` | The nearest Legends place (see Legends; `moon_base` works on the Moon) |
+| `/dimension overworld`, `nether`, `end` or `moon` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
 | `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
 | `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
@@ -748,7 +749,7 @@ of each column, and an arrow for you), and each Map item remembers its own pictu
 - Breath: underwater, 10 bubbles show how much air is left (about 15 seconds). When they run out you lose a heart every second until you come up. Creative mode doesn't drown.
 - Monsters: Zombie, Skeleton, Spider, Creeper, Slime, Enderman. Mythic: Dragon, Griffin, Phoenix,
   Hydra, Kraken (lives in the sea), Basilisk, Wendigo. Nether: Blaze, Piglin, Magma Cube, Ghast.
-  End: End Crystal. Endermen drop Ender Pearls and Blazes drop Blaze Rods. Animals: Cow, Pig, Sheep, Chicken.
+  End: End Crystal. Legends: Ice Dragon, Pirates and their Captain, Goblin, Ghosts, Giant Slime, Moon Bunny, Alien. Endermen drop Ender Pearls and Blazes drop Blaze Rods. Animals: Cow, Pig, Sheep, Chicken.
 
 ## Mythical places 🏛️
 
@@ -824,6 +825,51 @@ Wolf Armor, Phoenix Feather.
 
 Not done: riders are not shown to other players in multiplayer, and the second camel seat is only a look.
 
+## Legends: dragons, pirates, goblins, ghosts, slime and the Moon 🌙
+
+Five rare places in the Overworld and a whole new dimension. All of them are made from the seed (the same world always
+has them in the same spots), are not made in Superflat or with Generate Structures off, and have a `/locate` name (cheats).
+Beating a boss stays remembered in the world save (`legends.done`); cheat-summoned bosses never count as beating a place.
+
+| `/locate` name | What it is |
+| --- | --- |
+| `ice_dragon` | A frozen lair on an ice mound in the snow (Snowy Tundra or Ice Spikes): packed ice, ice spikes, a back wall and the Ice Dragon's chest |
+| `pirate_ship` | A ship on the deep sea: black sail, 4 cannons, a captain's cabin, and a hold with a treasure chest (hatch in the deck, scaffolding ladder down) |
+| `goblin_shop` | A stair going down into a hill, then a small brick cave shop with a goblin |
+| `haunted_house` | A dark two-storey house in a forest or on the plains, with ghosts, a creaky dark floor and a secret room behind a bookshelf |
+| `slime_arena` | A mossy swamp crater with pools, dripstone pillars and glowing berries, where the Giant Slime lives |
+| `moon_base` | On the Moon only (`/dimension moon` first): a glass dome with an airlock, a bed, a crafting table and supplies |
+
+- **Ice Dragon** (400 health, boss bar): wakes when you come within 30 blocks (once per session, until beaten). It circles you in the
+  air and every few seconds breathes a cone of frost: it hurts, **slows you down** while you are in it, and **freezes water into Ice**.
+  It bites if you are right next to it. Beating it gives 6 Diamonds, 6 Iron, an **Ice Dragon Scale**, and the lair chest holds more.
+- **Pirate ship:** pirates (Zombie and Skeleton Pirates) and the **Pirate Captain** (120 health, mini-boss with a boss bar) wake when you come
+  within 45 blocks. The **cannons** fire cannonballs at you from up to 32 blocks (every 3 to 4 seconds): they hurt a bit if they land next to you, make a
+  small puff and **never break blocks**. Break a cannon block and it stops. The ship is anchored; it does not sail.
+- **Goblin gem shop:** right click the goblin (friendly, can't be hurt). Sell and buy **Diamonds, Magic Crystals, Amethyst Shards, Nether Quartz,
+  Blue and Pink Crystal and Amethyst Blocks** for coins (the world's coins from the Coin Shop; in a world without coins, in diamonds). It also buys Ice Dragon Scales.
+- **Haunted house:** **friendly ghosts** float about, see-through, and never hurt you. Right click one for a joke or a riddle (right click again within 15
+  seconds for the riddle's answer). Walking on the dark planks creaks. Mine one of the three middle bookshelves in the big room to find the secret room and its chest.
+- **Giant Slime** (8 x 8 x 8, 240 health, boss bar): when it dies it splits into **2 medium slimes** (4 x 4 x 4), and each of those into **2 small slimes**
+  (2 x 2 x 2); small ones just die. That is 7 slimes in all. It drops lots of Slimeballs and a **Slime Crown** (wear it: it is shown on your head in third person while it is in your bag).
+- **`/summon`:** `ice_dragon`, `pirate_zombie`, `pirate_skeleton`, `pirate_captain`, `goblin`, `ghost`, `giant_slime`, `slime_medium`, `slime_small`, `moon_bunny`, `alien`.
+
+### The Moon 🌙
+
+1. Craft **Moon Portal Frames** at a Crafting Table: 6 Iron Ingots in the top and bottom rows, 2 Amethyst Shards (or 2 Magic Crystals) either side of 1 Redstone in
+   the middle row. It makes 4, and a portal needs 10, so craft 3 times.
+2. Build a frame like the Nether's: a rectangle of Moon Portal Frames around an empty inside (2 wide and 3 high inside, up to 21 x 21, either way round,
+   corners not needed: a 4 x 5 frame). Hold a **Flint and Steel**, right click a frame block: the inside fills with a pale portal. Stand in it 3 seconds.
+   Breaking a frame block puts it out. Or use `/dimension moon`.
+3. The Moon is the same size as the Overworld, x and z stay the same. If there is no portal within about 16 blocks, the game builds a little one on a panel platform, so you can go home.
+
+**On the Moon:** a grey cratered ground (Moon Dust over Moon Rock, bedrock at the bottom), a black starry sky with the big blue-green **Earth** hanging in it,
+**low gravity** (0.3 times: you jump about 4 times as high and fall slowly; fall damage counts the fall at 0.3), no water and no air problems (there is no air mechanic).
+**Moon Cheese Ore** (yellow, needs a wooden pickaxe) drops **Moon Cheese**, which you can eat (5 hunger points). Moon Rock, Moon Dust, Moon Base Panels (4 from 4 Moon Rock in the inventory), plus some
+iron, diamonds and crystal ore. **Moon Bases** (about one in every 160 x 160 blocks) have a glass dome, an airlock door and a chest.
+**Mobs:** friendly **Moon Bunnies** hop about and can't be hurt; tiny green **Aliens** (8 health, light hits) come out at night (the sun still sets).
+Dying on the Moon wakes you at home. Block changes on the Moon are saved (`dimBlocks.moon`) and shared in multiplayer like the Nether's (`dm: 'moon'`).
+
 ## Not in it yet 🚧
 
 Breeding, shearing, eggs, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
@@ -848,6 +894,7 @@ its ids (`BLOCKS[id]`):
 | World features (`worldblocks.js`, `FIRST_ID`) | 134-166 (Cloud and Rainbow are the Places blocks) | 1081-1083 |
 | Rides and pets (`petitems.js`) | | 1084-1093 (Apple is the Game modes one) |
 | Outer End (`endblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 167-176 (Purpur Block, Purpur Pillar, End Stone Bricks, Chorus Plant, Chorus Flower, End Gateway, Shulker Box, Dragon Head, End City Chest, End Ship Chest) | 1094-1097 (Elytra, Chorus Fruit, Firework Rocket, Shulker Shell) |
+| Legends (`legendblocks.js`, `legenditems.js`) | 177-186: Moon Rock, Moon Dust, Moon Cheese Ore, Moon Base Panel, Moon Portal Frame, Moon Portal, Slime Block, Ice, Dark Planks, Ship Cannon | 1098-1100: Ice Dragon Scale, Moon Cheese, Slime Crown |
 
 A new feature takes the next free ids. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (186 tiles are used).
@@ -893,6 +940,7 @@ stays under 4 KiB.
 - `decor.js`: banners, signs, item frames, paintings, birthday cakes, fireworks and the sign editor
 - `worldblocks.js`: the blocks and textures of the new biomes, caves and Sky Kingdom (ids start at 134)
 - `worldfeatures.js`: volcanoes, cave pockets and the Sky Kingdom
+- `legends.js`: the five Legends places (where they are and what they are built of); `moon.js`: the Moon's ground, craters and Moon Bases; `legendmobs.js`: the new mobs, slime splitting, ghost jokes, gem prices and the Ice Dragon's moves (no Three.js); `legendgame.js`: waking things up, cannons, the frost breath, the goblin shop and the Moon's sky; `legendblocks.js`, `legenditems.js`, `legendrecipes.js`: their blocks, items and recipes
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
 
 ## Tests
@@ -924,5 +972,6 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
   cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
   civilisations, and hunters and players stay separate.
+- `legends.test.mjs`: the five Legends places (same every time, built with their chests), slime splitting (1 + 2 + 4), the Moon (same every time, craters, cheese ore, a Moon Base, saves) and the Moon portal frame detection and recipes.
 - `migrate.test.mjs`: a version 1 save (item 104) loads as 1004, including furnaces, containers, item frames and
   challenge stats, and unknown ids do not crash.

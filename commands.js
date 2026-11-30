@@ -5,6 +5,7 @@ import { I, itemName } from './items.js';
 import { MOB_IDS, MOBS } from './mobs.js';
 import { POWERS } from './powers.js';
 import { PLACE_IDS, placeTitle } from './places.js';
+import { LEGEND_IDS, LEGEND_NAMES } from './legends.js';
 import { BIOME_NAMES } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
 
@@ -34,9 +35,10 @@ export const HELP = [
   '/hunger <0-20>   (set your hunger bar; 20 is full)',
   '/locate [city|fortress|portal|stronghold|wizard_tower|kraken|hydra|end_city]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal, Stronghold, Wizard Tower, Kraken\'s Lair, Hydra Lair or End City)',
   '/locate <place>   (a super-rare mythical place: ' + PLACE_IDS.join(', ') + ')',
+  '/locate ice_dragon|pirate_ship|goblin_shop|haunted_house|slime_arena|moon_base   (the Legends places; moon_base needs /dimension moon)',
   '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
   '/weather clear|rain|thunder|snow',
-  '/dimension overworld|nether|end   (go there; you land at a portal or platform so you can get back)',
+  '/dimension overworld|nether|end|moon   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/character <id>   (try another character, e.g. /character zeus)',
@@ -48,6 +50,14 @@ function biomeIndex(word) {
   const w = slug(word).replace(/^minecraft:/, '');
   if (!w) return -1;
   return BIOME_NAMES.findIndex(n => slug(n).startsWith(w) || slug(n).split('_').includes(w));
+}
+
+// The Legends place a word means (ice_dragon, pirate, goblin, haunted, slime, moon...), or null.
+const LEGEND_WORDS = { ice_dragon: ['icedragon', 'dragonlair', 'icelair'], pirate_ship: ['pirateship', 'pirate', 'ship'], goblin_shop: ['goblinshop', 'goblin', 'gemshop'],
+  haunted_house: ['hauntedhouse', 'haunted', 'ghosthouse'], slime_arena: ['slimearena', 'slime', 'arena'], moon_base: ['moonbase', 'moon'] };
+function legendId(word) {
+  const w = word.replace(/[_-]/g, '');
+  return [...LEGEND_IDS, 'moon_base'].find(id => id.replace(/_/g, '') === w || LEGEND_WORDS[id].includes(w)) || null;
 }
 
 // Run one command. `ctx` gives access to the game. Returns lines to show in the chat.
@@ -157,6 +167,14 @@ export function runCommand(text, ctx) {
         return r ? [`${cap(placeTitle(place))} is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`]
           : [`No ${placeTitle(place)} found nearby. They are super rare, and need Generate Structures (not Superflat).`];
       }
+      const legend = legendId(what);
+      if (legend) {
+        const moon = legend === 'moon_base', here = ctx.dimension();
+        if (moon !== (here === 'moon')) return [moon ? 'The Moon Base is on the Moon. Use /dimension moon first.' : `${LEGEND_NAMES[legend]} is in the Overworld. Use /dimension overworld first.`];
+        const r = ctx.locateLegend(legend);
+        return r ? [`The nearest ${LEGEND_NAMES[legend]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
+          : [`No ${LEGEND_NAMES[legend]} found nearby. They are rare, and need Generate Structures (not Superflat).`];
+      }
       if (what.match(/^(wizard_?)?tower$/)) {
         const w = ctx.locateWizardTower();
         return w ? [`The nearest Wizard Tower is at ${w.x}, ${w.y}, ${w.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Wizard Tower found nearby.'];
@@ -197,8 +215,8 @@ export function runCommand(text, ctx) {
     }
     case 'dimension': {
       const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '');
-      const names = { overworld: 'Overworld', nether: 'Nether', end: 'End' };
-      if (!names[d]) return ['Usage: /dimension overworld|nether|end'];
+      const names = { overworld: 'Overworld', nether: 'Nether', end: 'End', moon: 'Moon' };
+      if (!names[d]) return ['Usage: /dimension overworld|nether|end|moon'];
       if (ctx.dimension() === d) return [`You are already in the ${names[d]}`];
       ctx.setDimension(d);
       return [`Went to the ${names[d]}`];

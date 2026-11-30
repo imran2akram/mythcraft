@@ -3,6 +3,7 @@ import { BLOCKS, blockIcon, ITEM_BASE, isBlock } from './blocks.js';
 import { MI } from './machineblocks.js';
 import { PET_I, PET_ITEMS, drawPetItem } from './petitems.js';
 import { END_I, END_ITEMS } from './endblocks.js';
+import { LEGEND_I, LEGEND_ITEMS } from './legenditems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -30,8 +31,9 @@ export const I = {
   AMETHYST_SHARD: 1081, RAW_COPPER: 1082, COPPER_INGOT: 1083,
 };
 
-Object.assign(I, PET_I);
-Object.assign(I, END_I);          // outer End items (Elytra, Chorus Fruit, ...: endblocks.js)          // rides and pets items (133 and up)
+Object.assign(I, PET_I);          // rides and pets items (133 and up)
+Object.assign(I, END_I);          // outer End items (Elytra, Chorus Fruit, ...: endblocks.js)
+Object.assign(I, LEGEND_I);       // Legends items (legenditems.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond'];
@@ -110,6 +112,7 @@ const ITEMS = {
 };
 Object.assign(ITEMS, PET_ITEMS);
 Object.assign(ITEMS, END_ITEMS);
+Object.assign(ITEMS, LEGEND_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
@@ -148,6 +151,18 @@ export function itemIcon(id) {
       g.beginPath(); g.moveTo(16, 5); g.lineTo(27, 14); g.lineTo(16, 27); g.lineTo(5, 14); g.closePath(); g.fill();
       g.fillStyle = 'rgba(255,255,255,.5)';
       g.beginPath(); g.moveTo(16, 5); g.lineTo(21, 12); g.lineTo(11, 12); g.closePath(); g.fill();
+      break;
+    case 'cheese':
+      g.fillStyle = '#ffd23f';
+      g.beginPath(); g.moveTo(5, 22); g.lineTo(27, 22); g.lineTo(27, 13); g.lineTo(5, 18); g.closePath(); g.fill();
+      g.fillStyle = '#d8a416';
+      g.beginPath(); g.arc(12, 20, 2, 0, Math.PI * 2); g.arc(21, 18, 2.5, 0, Math.PI * 2); g.arc(17, 22, 1.4, 0, Math.PI * 2); g.fill();
+      break;
+    case 'crown':
+      g.fillStyle = it.color;
+      g.beginPath(); g.moveTo(5, 24); g.lineTo(5, 10); g.lineTo(11, 17); g.lineTo(16, 7); g.lineTo(21, 17); g.lineTo(27, 10); g.lineTo(27, 24); g.closePath(); g.fill();
+      g.fillStyle = '#ffe566'; g.fillRect(5, 22, 22, 3);
+      g.fillStyle = '#ff6fd0'; g.beginPath(); g.arc(16, 19, 2, 0, Math.PI * 2); g.fill();
       break;
     case 'bar':
       g.fillStyle = it.color;
