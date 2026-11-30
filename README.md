@@ -432,7 +432,7 @@ All of them are in the Creative inventory and work with `/give` (for example `/g
 Banners, signs, frames, paintings and cakes are drawn as small meshes only near you (30 blocks). What they remember (banner
 colours, sign text, cake slices, glow paint) is saved with the world in `blockData`. In multiplayer the details come with each block
 change, so others see your signs and banners; players who join later get the blocks but not the details.
-Weather is not saved, and `setWeather(kind)` in `weather.js` is the one call a future natural weather system needs.
+The Weather Wand and the `/weather` command both call `setWeather(kind)` in `weather.js` (see Weather).
 On phones and tablets there is no Shift, so ladders slide down and scaffolding holds still.
 
 ## Wireless redstone 📡
@@ -665,8 +665,8 @@ Clear, rain, snow and thunderstorms. The weather is planned from the world's see
 it is the same for everybody in a world and nothing needs to be sent over the network. Rain turns to snow in cold biomes
 and high up (height 36 or more). Rain and snow are only drawn around you, the sky gets darker and greyer, and in a
 thunderstorm there are flashes and lightning bolts. Lightning only starts a fire if the game has a Fire block.
-`/weather clear|rain|thunder|snow` (cheat) sets it until the plan changes. Other code can call `setWeather(kind)`
-from `weather.js`.
+`/weather clear|rain|thunder|snow` (cheat) sets it until the plan changes. The Weather Wand (see Decorations) steps through
+clear, rain, snow and thunder with `nextWeather()`; it and the command both use `setWeather(kind)` in `weather.js`.
 
 ## Maps 🗺️
 
@@ -737,30 +737,30 @@ Wild ones come and go (at most 14 around you).
 | Horse | Plains, 6 coats | Ride it bareback: it bucks you off 3 times, then it is tame. Apples help (2 apples). Then right-click with a Saddle | Fast, jumps 2 blocks |
 | Camel | Desert | Same as the horse | Tall, slow. Sprint dashes. It has two seats, but singleplayer uses one |
 | Unicorn | Plains (rare) | Feed a Golden Apple (or 3 Apples) | White, gold horn, rainbow mane. Fast, leaves a rainbow trail and slowly heals its rider. No saddle needed |
-| Royal Griffin | Mountains (rare, flying) | 2 Raw Meat, then a Saddle | Flies: Space up, Shift down |
-| T-Rex, Triceratops | Jungle | T-Rex 2 Raw Meat, Triceratops 2 Apples, then a Saddle | Original blocky dinosaurs |
+| Royal Griffin | Mountains (rare, flying) | 2 meat (any raw or cooked beef, porkchop, chicken or mutton), then a Saddle | Flies: Space up, Shift down |
+| T-Rex, Triceratops | Jungle | T-Rex 2 meat, Triceratops 2 Apples, then a Saddle | Original blocky dinosaurs |
 | Boat | Water | Craft it | Fast on water, stops at the shore. Left-click the empty boat to pick it up |
 | Magic Carpet | Anywhere | Craft it | Flies slowly, no fall damage. Left-click to pick it up |
 
 **Pets:** tame them, then right-click to make them sit or follow. They teleport to you if you get far away.
 - **Wolf** (forests, snow): 3 Bones. Fights what you hit and what hits you. A pet that is hurt too much rests for a bit.
   Right-click with **Wolf Armor** (4 Scutes) and it takes half damage.
-- **Cat** (plains): 3 Raw Meat. Creepers keep away from a tamed cat.
-- **Pet Slime** (low ground, or rarely at night): a Slimeball, Apple or Raw Meat. Bounces after you and never hurts you.
+- **Cat** (plains): 3 meat. Creepers keep away from a tamed cat.
+- **Pet Slime** (low ground, or rarely at night): a Slimeball, Apple or meat. Bounces after you and never hurts you.
 - **Armadillo** (desert): rolls into a ball when scared. Right-click it for a **Scute** (once every 45 seconds).
 - **Robot Miner:** craft it, place it, right-click: **Mine!** Every 10 seconds it mines one ore (coal, iron, diamond,
   redstone, quartz) within 6 blocks and gives it to you. Right-click again to stop. It does not keep track of blocks
   you placed, so it only looks at ore ids.
 - **Pet Dragon:** after the Ender Dragon is beaten, right-click the **Dragon Egg**. It wobbles for 60 seconds and a baby
-  dragon hatches and flies beside you. After 10 minutes of being your pet (or 20 Raw Meat) it grows up: ride it,
+  dragon hatches and flies beside you. After 10 minutes of being your pet (or 20 meat) it grows up: ride it,
   Space up, Shift down, left-click shoots a fireball (hurts monsters, never blocks).
 
 **Phoenix Feather:** flying monsters sometimes drop one (and Ancient Chests). If you would die while you have one,
 it burns up and you come back on the spot with 4 hearts.
 
-**New items:** Bone (skeletons, zombies), Raw Meat (zombies, spiders), Slimeball (slimes), Apple (5% from leaves),
-Saddle (3 planks + 2 iron ingots at a Crafting Table), Boat (5 planks in a U), Magic Carpet (3 planks over a diamond),
-Robot Miner (2 rows: iron, redstone, iron / three iron), Golden Apple (apple + diamond, there is no gold), Scute,
+**New items:** Bone (skeletons, zombies), Slimeball (slimes), Apple (5% from leaves, the same Apple as the game modes),
+Saddle (3 leather + 2 iron ingots at a Crafting Table), Boat (5 planks in a U), Magic Carpet (3 planks over a diamond),
+Robot Miner (2 rows: iron, redstone, iron / three iron), Golden Apple (apple + diamond), Scute,
 Wolf Armor, Phoenix Feather.
 
 **Commands (cheats):** `/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner`,
@@ -771,6 +771,39 @@ Not done: riders are not shown to other players in multiplayer, and the second c
 ## Not in it yet 🚧
 
 Breeding, shearing, eggs, bone meal and watering farmland, sound and music, key rebinding, shared monsters in multiplayer and outer End islands.
+
+## Ids (for developers) 🔢
+
+Every block and item has a number. **Blocks are 1 to 999** and **items start at `ITEM_BASE`, 1000**
+(`blocks.js` exports `ITEM_BASE` and `isBlock(id)`; never write 100 or 99 for this boundary). Chunks store blocks as
+`Uint16Array`. Ids are handed out in the order the features were merged, and each block list is in the same order as
+its ids (`BLOCKS[id]`):
+
+| Feature | Blocks | Items |
+| --- | --- | --- |
+| Base game (up to the End) | 1-57 | 1000-1032 (tools 1010-1025) |
+| Survival | 58-75 | 1033-1060 |
+| Places | 76-89 | |
+| Magic | 90-92 | 1061-1069 |
+| Game modes | 93-97 | 1070-1072 (Snowball, Clue Scroll, Apple) |
+| Bosses | 98-100 (Mossy Bricks is the Places block) | 1073-1074 |
+| Decorations | 101-107 | 1075-1078 |
+| Redstone machines (`machineblocks.js`) | 108-133 | 1079-1080 |
+| World features (`worldblocks.js`, `FIRST_ID`) | 134-166 (Cloud and Rainbow are the Places blocks) | 1081-1083 |
+| Rides and pets (`petitems.js`) | | 1084-1093 (Apple is the Game modes one) |
+
+A new feature takes the next free ids. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+(256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (186 tiles are used).
+
+**Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
+stored item id from 100 to 999 moves up by 900: the inventory, furnaces, chests and other containers and item frames
+(`blockData`), and the challenge stats keyed by item (`item:104`). Ids this version does not know (for example from a
+newer save) are dropped instead of crashing. If you add something that stores item ids in a save, add it to `migrateSave`
+in `saves.js` and to `test/migrate.test.mjs`.
+
+**Multiplayer topics** (the room `emit` names, see `mp.js`): `opts`, `block`, `hello`, `sync`, `hit`, `died`, `chat`,
+`gm` (game mode messages) and `emp` (a hunter's EMP). A `sync` message carries at most 50 block changes, so each one
+stays under 4 KiB.
 
 ## Files 📁
 
@@ -812,36 +845,25 @@ A zero-dependency smoke test catches bad merges (conflict markers, syntax errors
 node test/smoke.mjs
 ```
 
-The Nether tests (generation, structures, portal frames, saves) need a local copy of three.module.js:
+Every other test is a Node script in `test/`. Most import `world.js`, which imports Three.js, so point `THREE_MODULE` at a
+local copy of `three.module.js` (version 0.160.0); without it they skip themselves. Run them all with:
 
 ```
-THREE_MODULE=/path/to/three.module.js node test/nether.test.mjs
-THREE_MODULE=/path/to/three.module.js node test/end.test.mjs
-THREE_MODULE=/path/to/three.module.js node test/places.test.mjs
-THREE_MODULE=/path/to/three.module.js node test/bosses.test.mjs
+for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 ```
 
-`survival.test.mjs` (also needs `THREE_MODULE`; it skips itself without it) covers the new recipes, the smelting table and
-furnace ticking, crop growth and catching up, hunger, bed spots, fishing odds, animals and the furnace and crop saves.
-
-THREE_MODULE=/path/to/three.module.js node test/decor.test.mjs
-```
-
-`decor.test.mjs` covers the decoration recipes, block details (banner, sign, glow paint) and their save round-trip, and weather.
-THREE_MODULE=/path/to/three.module.js node test/worldgen.test.mjs
-```
-
-`worldgen.test.mjs` covers the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,
-cave pockets and the weather plan (it skips itself without `THREE_MODULE`).
-THREE_MODULE=/path/to/three.module.js node test/characters.test.mjs
-```
-
-`characters.test.mjs` checks the character data: every power exists and has exactly one challenge, ids are unique,
-gods come only from the allowed civilisations, and hunters and players stay separate. It skips itself without `THREE_MODULE`.
-
-`end.test.mjs` covers the Stronghold (frames, a walkable route to the surface), filling 11 and 12 frames, the End island,
-pillars, platform and exit portal, and the new recipes.
-
-`magic.test.mjs` covers the magic recipes, the Wizard Tower (same every time, and a walkable route to its chest), the
-jokes and the three blueprint shapes. It needs `THREE_MODULE` too, and skips itself without it.
-`bosses.test.mjs` covers the Hydra head rules (cut, regrow, cancel, cap of 7) and where the lairs go.
+- `nether.test.mjs`: dimensions, structures, portal frames and saves. `end.test.mjs`: the Stronghold (frames, a walkable
+  route to the surface), filling 11 and 12 frames, the End island, pillars, platform, exit portal and the new recipes.
+- `survival.test.mjs`: recipes, smelting, crop growth and catching up, hunger, bed spots, fishing odds, animals and the furnace and crop saves.
+- `places.test.mjs`: the 14 mythical places. `magic.test.mjs`: magic recipes, the Wizard Tower (same every time, a walkable
+  route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,
+  cap of 7) and where the lairs go.
+- `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
+- `decor.test.mjs`: decoration recipes, block details (banner, sign, glow paint) and their save round-trip, and weather.
+  `redstone.test.mjs`: dust power, pistons, rails, hoppers, pads, doors, and the `blockData` save round-trip.
+- `worldgen.test.mjs`: the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,
+  cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
+- `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
+  civilisations, and hunters and players stay separate.
+- `migrate.test.mjs`: a version 1 save (item 104) loads as 1004, including furnaces, containers, item frames and
+  challenge stats, and unknown ids do not crash.

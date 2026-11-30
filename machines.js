@@ -2,7 +2,7 @@
 // dropped items, minecarts, the jetpack, teleporter pads, facing markers and the password prompt.
 // The rules (what powers what, what a piston pushes) live in redstone.js. main.js talks only to this file.
 import * as THREE from 'three';
-import { B, BLASTPROOF, blockColor } from './blocks.js';
+import { B, BLASTPROOF, blockColor, ITEM_BASE } from './blocks.js';
 import { I } from './items.js';
 import { getBlock, moveBody, dimension } from './world.js';
 import { blastMobs } from './mobs.js';
@@ -138,7 +138,7 @@ function syncMarkers(force) {
 const items = [];                      // { id, count, body, mesh, age }
 const MAX_ITEMS = 80;
 function itemColor(id) {
-  if (id < 100) { try { return blockColor(id); } catch (e) { return 0xcccccc; } }
+  if (id < ITEM_BASE) { try { return blockColor(id); } catch (e) { return 0xcccccc; } }
   return id === I.REDSTONE ? 0xd0201f : id === I.COAL ? 0x222222 : id === I.IRON_INGOT ? 0xe0e0e0 : id === I.DIAMOND ? 0x5ee6e6 : 0xd8c070;
 }
 function makeBody(x, y, z, half, height) {
