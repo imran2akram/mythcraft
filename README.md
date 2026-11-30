@@ -526,6 +526,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/hunger <0-20>` | Set your hunger bar (20 is full) |
 | `/tp <x> <y> <z>` | Teleport (`~` means where you are) |
 | `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither`, `/summon end_crystal`. Also the animals: `/summon cow`, `pig`, `sheep`, `chicken` |
+| `/summon cod`, `axolotl gold`, `frog warm`, `allay`, `sniffer`, `bee`, `mermaid` ... | The new creatures (see Creatures). `/creature list`, `grow`, `honey` help to try them out |
 | `/kill`, `/kill @e` | Kill yourself, or remove every monster |
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
@@ -533,6 +534,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/locate <place>` | The nearest mythical place (see Mythical places) |
 | `/locate fortress`, `/locate portal`, `/locate stronghold` | The nearest Nether Fortress (in the Nether), Ruined Portal or Stronghold (in the Overworld) |
 | `/locate wizard_tower` | The nearest Wizard Tower (Overworld) |
+| `/locate mermaid_kingdom` | The nearest sunken Mermaid Kingdom (deep ocean) |
 | `/dimension overworld`, `nether` or `end` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
 | `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
@@ -772,9 +774,49 @@ Wolf Armor, Phoenix Feather.
 
 Not done: riders are not shown to other players in multiplayer, and the second camel seat is only a look.
 
+## Creatures 🐸🐝🧜
+
+New animals and helpers with their own code (`creatures.js`, rules in `creaturelogic.js`). They are friendly, and `/summon`
+works for all of them (`/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen`; add a colour
+for `axolotl pink|blue|gold|cyan` and `frog temperate|cold|warm`). `/creature list|grow|honey` helps when trying things out.
+There is a spawn cap for each kind, so the world never fills up.
+
+**Buckets.** Craft a **Bucket** at a Crafting Table from 3 iron ingots in a V. Right click water with it for a **Water Bucket**, or
+lava for a **Lava Bucket**; right click a block to pour it out again (water dries up in the Nether and the End). Right click an
+axolotl, a fish (cod, salmon, tropical) or a tadpole with a Water Bucket to carry it home (**Bucket of Axolotl**, **Bucket of Cod**...),
+and right click a block with that bucket to let it go. Water is a single block (it doesn't flow).
+
+| Creature | Where | What it does |
+| --- | --- | --- |
+| **Fish** (cod, salmon, tropical) | Ocean water, 3 or more deep | Swim about. Hit one for Raw Fish |
+| **Axolotl** (pink, cyan, gold, rare blue) | Water pools in lush caves (lush caves now have a pool on the floor) | Fights sea monsters (water monsters like the Kraken), plays dead for 6 seconds and heals when hurt |
+| **Frog** (green, cold green-white, warm orange) | Low ground near water (the colour follows the biome) | Hops, and chases and eats slimes |
+| **Tadpole** | Shallow fresh water | Grows into a frog after 10 minutes; the frog's colour comes from the biome where it grew up |
+| **Allay** | Rare in forests and cherry groves, by day | Right click it holding an item: it collects that item lying nearby and brings it to you, or to a note block it heard. It dances when a note block plays. Right click with an empty hand to stop |
+| **Sniffer** | Hatches from a **Sniffer Egg** (rare in Ancient chests, Atlantis chests and the Queen's treasure). Right click the ground with the egg; it hatches in 60 seconds | Sniffs and digs up **Torchflower Seeds** and **Pitcher Pods**. Right click grass or dirt with a seed to grow a Torchflower or a Pitcher Plant |
+| **Bee** | Cherry groves, flowers, and around Bee Nests | Visits flowers (Pink and Yellow Flowers, ancient flowers, cherry blossom) and carries pollen home |
+
+**Bees and honey.** Bee Nests hang under the leaves of some oak and cherry trees. Each trip a bee makes with pollen adds honey; a hive is
+full at 5 (right click it to see how full). Right click a full hive with an empty hand for 3 **Honeycomb**, or with a **Glass Bottle**
+(3 glass in a V) for a **Honey Bottle** (food, 6 points). A **Beehive** is 6 planks around 3 honeycomb, and bees move in to a Beehive
+too. Break a hive or nest and 4 angry bees chase you and sting (1 heart each).
+
+**The Mermaid Kingdom.** `/locate mermaid_kingdom`. A rare sunken city on the deep sea floor (one in some 192 x 192 areas): a bowl
+of coral blocks with a palace, a throne room, four towers, four little houses, lit paths and a ring of kelp. In the palace water you
+can breathe (air bubbles). **Mermaids** are friendly: give one a fish (or a Kraken Tooth) and they give you a **Sea Pearl** (or 5).
+The **Mermaid Queen** on her throne gives you her **Trident** once for each world when you bring her 10 pearls. The chest in the
+palace has pearls, diamonds, sea lanterns and sometimes a Sniffer Egg.
+
+**Trident.** Hits like a diamond sword, and right click throws it: it flies out, hits monsters on the way (9 damage), and comes back.
+It never leaves your inventory.
+
+**Saves.** The world save has a `creatures` field: kept animals (the ones you let out of a bucket, hatched sniffers, allays), eggs,
+honey in each hive and whether the Queen gave the Trident. Wild animals and the mermaids are not saved (they come back).
+Beehives and bee nests, coral, sea lanterns, kelp and the ancient flowers are blocks 167 to 176.
+
 ## Not in it yet 🚧
 
-Breeding, shearing, eggs, bone meal and watering farmland, sound and music, key rebinding, shared monsters in multiplayer and outer End islands.
+Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding, shared monsters in multiplayer and outer End islands.
 
 ## Ids (for developers) 🔢
 
@@ -795,6 +837,7 @@ its ids (`BLOCKS[id]`):
 | Redstone machines (`machineblocks.js`) | 108-133 | 1079-1080 |
 | World features (`worldblocks.js`, `FIRST_ID`) | 134-166 (Cloud and Rainbow are the Places blocks) | 1081-1083 |
 | Rides and pets (`petitems.js`) | | 1084-1093 (Apple is the Game modes one) |
+| Creatures (`creatureblocks.js`, `creatureitems.js`) | 167-176 | 1094-1112 |
 
 A new feature takes the next free ids. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (186 tiles are used).
@@ -839,6 +882,7 @@ stays under 4 KiB.
 - `decor.js`: banners, signs, item frames, paintings, birthday cakes, fireworks and the sign editor
 - `worldblocks.js`: the blocks and textures of the new biomes, caves and Sky Kingdom (ids start at 134)
 - `worldfeatures.js`: volcanoes, cave pockets and the Sky Kingdom
+- `creatures.js`, `creaturelogic.js`, `creatureitems.js`, `creatureblocks.js`, `creaturerecipes.js`: fish, axolotls, frogs, allays, sniffers, bees, mermaids, buckets and the Trident (models, AI, clicks and saves; rules, spawn tables and the kingdom's layout with no Three.js; the items; the blocks; the recipes)
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
 
 ## Tests
@@ -867,6 +911,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
   `redstone.test.mjs`: dust power, pistons, rails, hoppers, pads, doors, and the `blockData` save round-trip.
 - `worldgen.test.mjs`: the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,
   cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
+- `creatures.test.mjs`: spawn tables and caps, tadpole growth, buckets, hives, trading, the Trident, saves, and the Mermaid Kingdom (same place and blocks for a seed; the world checks need `THREE_MODULE`).
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
   civilisations, and hunters and players stay separate.
 - `migrate.test.mjs`: a version 1 save (item 104) loads as 1004, including furnaces, containers, item frames and

@@ -2,6 +2,7 @@
 import { BLOCKS, blockIcon, ITEM_BASE, isBlock } from './blocks.js';
 import { MI } from './machineblocks.js';
 import { PET_I, PET_ITEMS, drawPetItem } from './petitems.js';
+import { CI, CREATURE_ITEMS, drawCreatureItem } from './creatureitems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -30,6 +31,7 @@ export const I = {
 };
 
 Object.assign(I, PET_I);          // rides and pets items (133 and up)
+Object.assign(I, CI);             // creatures items: buckets, honey, pearls, trident (creatureitems.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond'];
@@ -107,9 +109,12 @@ const ITEMS = {
   [I.JETPACK]:    { name: 'Jetpack',     shape: 'jetpack' },
 };
 Object.assign(ITEMS, PET_ITEMS);
+Object.assign(ITEMS, CREATURE_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
+
+TOOLS[CI.TRIDENT] = { kind: 'sword', tier: 4 };      // the Trident hits like a diamond sword
 
 // False for ids this version does not know (e.g. from a newer save): they are dropped instead of crashing.
 export const isValidId = id => Number.isInteger(id) && id > 0 && (id < ITEM_BASE ? !!BLOCKS[id] : !!ITEMS[id]);
@@ -130,6 +135,7 @@ export function itemIcon(id) {
   const g = c.getContext('2d');
   g.lineCap = 'round';
   if (it.pet) { drawPetItem(g, it); cache[id] = c; return c; }
+  if (it.cr) { drawCreatureItem(g, it); cache[id] = c; return c; }
   switch (it.shape) {
     case 'stick':
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 4;

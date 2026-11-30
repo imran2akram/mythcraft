@@ -230,7 +230,7 @@ export const FOODS = {
   [I.BREAD]: 5, [I.CARROT]: 3, [I.POTATO]: 1, [I.BAKED_POTATO]: 5,
   [I.RAW_BEEF]: 3, [I.COOKED_BEEF]: 8, [I.RAW_PORK]: 3, [I.COOKED_PORK]: 8,
   [I.RAW_CHICKEN]: 2, [I.COOKED_CHICKEN]: 6, [I.RAW_MUTTON]: 2, [I.COOKED_MUTTON]: 6,
-  [I.RAW_FISH]: 2, [I.COOKED_FISH]: 5,
+  [I.RAW_FISH]: 2, [I.COOKED_FISH]: 5, [I.HONEY_BOTTLE]: 6,
 };
 const STARVE_FLOOR = 2;                            // hunger never takes you below one heart
 

@@ -32,11 +32,12 @@ import {
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
   buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
   findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
-  BIOME, findKrakenLair, findHydraLair, krakenLairWithin,
+  BIOME, findKrakenLair, findHydraLair, krakenLairWithin, findMermaidKingdom, mermaidKingdomWithin,
   H, findBiome, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
   getData, setData, exportBlockData, importBlockData,
 } from './world.js';
 import * as Pets from './pets.js';
+import * as Creatures from './creatures.js';
 import { PET_KEYS } from './petlogic.js';
 import {
   initDecor, clearDecor, updateDecor, decorCount, updateBursts, burst, initData, cleanData, hasData, cycleBanner, cyclePainting, openSignEditor,
@@ -485,6 +486,35 @@ const petCtx = {
     if (drop && addItem(drop)) return itemName(drop);
     return null;
   },
+};
+
+// What the creatures (fish, frogs, allays, bees, mermaids, buckets...) can use from the game.
+const crCtx = {
+  get scene() { return scene; },
+  player,
+  held: () => inv[slot],
+  consume: () => { if (gamemode !== 'creative') consumeSelected(); },
+  addItem: id => addItem(id),
+  takeItem: id => {                       // remove one of an item from anywhere in the inventory
+    const i = inv.findIndex(s => s && s.id === id);
+    if (i < 0) return false;
+    if (--inv[i].count <= 0) inv[i] = null;
+    return true;
+  },
+  countItem: id => inv.reduce((n, s) => n + (s && s.id === id ? s.count : 0), 0),
+  // the held item turns into another (a bucket fills up): one of a stack changes, the rest stay
+  swapHeld: id => {
+    const s = inv[slot];
+    if (!s || s.count <= 1) { inv[slot] = { id, count: 1 }; return; }
+    s.count--;
+    if (!addItem(id)) toast('🎒 Inventory full', 'The bucket was left behind.');
+  },
+  toast: (t, x) => toast(t, x),
+  hurt: (n, from) => { damage(n); knockPlayer(from, 4); },
+  dim: () => dimension(),
+  night: () => dayTime > 0.5,
+  setBlock: (x, y, z, id) => { changeBlock(x, y, z, id); rebuildMesh(); },
+  attackDamage: () => { const t = heldTool(); return (t && t.kind === 'sword' ? 5 + t.tier * 1.5 : 5) * fx.strMul(); },
 };
 
 // Click a slot in any grid (inventory or crafting). Picks up, puts down, merges or swaps.
@@ -1223,6 +1253,7 @@ function useBlock() {
   if (held === I.WEATHER_WAND) { useWand(); return; }
   const hit = raycast(eyePos(), lookDir(), REACH);
   if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
+  if (Creatures.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;   // buckets, hives, seeds, allays, mermaids, the trident
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
@@ -1604,6 +1635,7 @@ function openAncientChest(x, y, z) {
   const loot = [[I.DIAMOND, 2 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 3 + Math.floor(r(2) * 6)], [pickaxeOrSword(r(3)), 1]];
   if (r(4) < 0.5) loot.push([B.DEEPSLATE_BRICKS, 8]);
   if (r(5) < 0.3) loot.push([I.PHOENIX_FEATHER, 1]);
+  if (r(6) < 0.2) loot.push([I.SNIFFER_EGG, 1]);                    // a Sniffer Egg, now and then
   takeLoot(x, y, z, loot, '🧰 Ancient chest!');
 }
 
@@ -1625,8 +1657,16 @@ const PLACE_LOOT = {
   babylon: [[B.BLUE_BRICK, 16], [B.GOLD_BLOCK, 6], [B.CLAY_BRICK, 16]],
 };
 function openMythicChest(x, y, z) {
+  if (mermaidKingdomWithin(x, z, 18)) {            // the Mermaid Queen's treasure
+    const r = n => chestRoll(x, y, z, n);
+    const loot = [[I.PEARL, 4 + Math.floor(r(1) * 4)], [I.DIAMOND, 2], [B.SEA_LANTERN, 6], [I.GLASS_BOTTLE, 3]];
+    if (r(2) < 0.5) loot.push([I.SNIFFER_EGG, 1]);
+    takeLoot(x, y, z, loot, "🧜 The Mermaid Queen's treasure!");
+    return;
+  }
   const place = placeAround(x, z);
   const loot = [[I.DIAMOND, 3 + Math.floor(chestRoll(x, y, z, 1) * 4)], ...(place ? PLACE_LOOT[place.id] : [[I.IRON_INGOT, 8]])];
+  if (place && place.id === 'atlantis' && chestRoll(x, y, z, 2) < 0.5) loot.push([I.SNIFFER_EGG, 1]);   // ocean ruins
   takeLoot(x, y, z, loot, `🏛️ ${place ? placeTitle(place.id)[0].toUpperCase() + placeTitle(place.id).slice(1) : 'A mythic'} treasure!`);
 }
 
@@ -2382,7 +2422,8 @@ function update(dt) {
 
   // Breath: runs out while your head is underwater, then you lose a heart every second.
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
-  if (headUnder && gamemode !== 'creative' && !fx.waterOn()) {
+  if (headUnder && Creatures.breathing() && !p.kingToast) { p.kingToast = true; toast('🫧 Air bubbles!', 'You can breathe in the Mermaid Kingdom.'); }
+  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && !Creatures.breathing()) {
     p.air = Math.max(0, p.air - dt);
     if (p.air === 0) {
       p.drownT += dt;
@@ -2414,6 +2455,7 @@ function update(dt) {
 
   // riding: the mount moves (and carries the player); see pets.js
   const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx);
+  Creatures.update(dt, crCtx);
   if (riding) {
     body.vel.set(0, 0, 0);
   } else if (hook) {
@@ -2541,6 +2583,7 @@ function update(dt) {
   // attack or mine
   const dir = lookDir();
   if (attackQueued && (Pets.fire(eye, dir) || Pets.leftClick({ eye, dir, blockT: Infinity }, petCtx))) attackQueued = false;   // dragon fireball, or pick up a boat
+  if (attackQueued && Creatures.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;   // hit a fish or a frog
   const blockHit = raycast(eye, dir, REACH);
   const mobHit = raycastMobs(eye, dir, REACH - 1);
   const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
@@ -2588,6 +2631,7 @@ function update(dt) {
     mineProgress += dt / time;
     if (mineProgress >= 1) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
+      Creatures.blockBroken(blockHit.x, blockHit.y, blockHit.z, id, crCtx);      // a hive full of bees
       fire('mine', id);
       Modes.onMined(id);
       if (mi.drops) addXp({ [B.COAL]: 1, [B.COPPER_ORE]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
@@ -3050,8 +3094,15 @@ const commandCtx = {
   skipTime: sec => { dayTime = (dayTime + sec / DAY_LENGTH) % 1; stepSurvival(sec, true); },
   playerPos: () => player.body.pos,
   tp: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
-  summon: key => {
+  summon: (key, word) => {
     const d = forwardFlat(), p = player.body.pos;
+    if (Creatures.KEYS.includes(key)) {              // fish, axolotls, frogs, allays, sniffers, bees, mermaids
+      const cx = Math.floor(p.x + d.x * 4), cz = Math.floor(p.z + d.z * 4), ground = spawnY(cx, cz, p.y + 3);
+      const swim = getBlock(cx, Math.floor(p.y), cz) === B.WATER ? p.y + 0.5 : getBlock(cx, SEA - 1, cz) === B.WATER ? SEA - 2 : ground;
+      const fly = key === 'allay' || key === 'bee';
+      Creatures.summon(scene, key, { x: cx + 0.5, y: ['cod', 'salmon', 'tropical', 'axolotl', 'tadpole', 'mermaid', 'mermaid_queen'].includes(key) ? swim : fly ? p.y + 2 : ground, z: cz + 0.5 }, word);
+      return;
+    }
     const x = Math.floor(p.x + d.x * 6), z = Math.floor(p.z + d.z * 6);
     const seaSpot = MOBS[key] && MOBS[key].water && getBlock(x, SEA - 1, z) === B.WATER;          // water monsters go in the sea
     const y = seaSpot ? SEA - 2 : MOBS[key] && MOBS[key].fly ? p.y + 5 : spawnY(x, z, p.y + 3);
@@ -3059,6 +3110,8 @@ const commandCtx = {
     else spawnMob(scene, key, { x: x + 0.5, y, z: z + 0.5 });
   },
   pet: sub => Pets.petCommand(sub, petCtx),
+  creature: sub => Creatures.command(sub, crCtx),
+  locateKingdom: () => { const p = player.body.pos; return findMermaidKingdom(p.x, p.z); },
   killSelf: () => { player.health = 0; die(undefined, true); },
   killAll: () => clearHostiles(scene),
   heal: () => { player.health = 20; },
@@ -3286,6 +3339,7 @@ function startWorld(meta, save) {
   player.flying = false;
   clearMobs(scene);
   Pets.clearPets(scene);
+  Creatures.clear(scene);
   respawn(false);
   if (save && save.pos) {
     player.body.pos.set(save.pos[0], save.pos[1], save.pos[2]);
@@ -3302,6 +3356,7 @@ function startWorld(meta, save) {
   } else if (meta.bonus) {
     giveBonusChest();
   }
+  if (save && save.creatures) Creatures.importState(scene, save.creatures);        // kept fish, frogs, allays, sniffers, hives and the Queen
   if (save && save.pets) Pets.importPets(scene, save.pets, petCtx);      // tamed animals, pets, boats and what you were riding
   // draw everything around the player before play starts; later chunks load a few per frame
   updateChunks(player.body.pos.x, player.body.pos.z, 9999);
@@ -3340,7 +3395,7 @@ function saveWorld() {
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen],
-    pets: Pets.exportPets(),
+    pets: Pets.exportPets(), creatures: Creatures.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
   });
@@ -3370,6 +3425,7 @@ function quitToTitle() {
   mouseLeft = false;
   clearMobs(scene);
   Pets.clearPets(scene);
+  Creatures.clear(scene);
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
