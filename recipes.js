@@ -12,6 +12,7 @@ export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3
 export const STATION_NAME = {
   hand: 'Inventory', crafting: 'Crafting Table', cartography: 'Cartography Table',
   fletching: 'Fletching Table', smithing: 'Smithing Table',
+  chest: 'Chest',                    // chests, hoppers and droppers open this screen (it renames itself)
 };
 // Which recipe stations each open screen can use.
 export const SCREEN_STATIONS = {
@@ -20,6 +21,7 @@ export const SCREEN_STATIONS = {
   cartography: ['cartography'],
   fletching: ['fletching'],
   smithing: ['smithing'],
+  chest: [],
 };
 // Which table block opens which screen.
 export const TABLE_SCREEN = {
@@ -68,6 +70,23 @@ export const RECIPES = [
   { station: 'crafting', pattern: ['CIC', 'IDI', 'CIC'], key: { C: B.COBBLE, I: I.IRON_INGOT, D: I.DIAMOND }, out: [B.TRIAL_SPAWNER, 1] },
   { station: 'crafting', pattern: ['DID', 'IRI', 'DID'], key: { D: I.DIAMOND, I: I.IRON_INGOT, R: I.REDSTONE }, out: [B.END_ALTAR, 1] },
   { station: 'crafting', pattern: ['CCC', 'DDD', 'CCC'], key: { C: I.COAL, D: I.DIAMOND }, out: [B.WITHER_ALTAR, 1] },
+
+  // Redstone machines (see README). C cobble, I iron ingot, R redstone, P planks, S stick.
+  { station: 'hand', shapeless: [B.COBBLE, I.REDSTONE], out: [B.BUTTON, 2] },
+  { station: 'hand', shapeless: [B.PISTON, I.FLINT], out: [B.STICKY_PISTON, 1] },
+  { station: 'crafting', pattern: ['RRR', 'RRR', 'RRR'], key: { R: I.REDSTONE }, out: [B.REDSTONE_BLOCK, 1] },
+  { station: 'crafting', pattern: ['PPP', 'PRP', 'PPP'], key: { P: B.PLANKS, R: I.REDSTONE }, out: [B.NOTE_BLOCK, 1] },
+  { station: 'crafting', pattern: ['PPP', 'CIC', 'CRC'], key: { P: B.PLANKS, C: B.COBBLE, I: I.IRON_INGOT, R: I.REDSTONE }, out: [B.PISTON, 1] },
+  { station: 'crafting', pattern: ['CSC', 'SCS', 'CSC'], key: { C: I.COAL, S: B.SAND }, out: [B.TNT, 1] },
+  { station: 'crafting', pattern: ['I.I', 'ITI', 'III'], key: { I: I.IRON_INGOT, T: B.TNT }, out: [B.CANNON, 1] },
+  { station: 'crafting', pattern: ['I.I', 'ICI', '.I.'], key: { I: I.IRON_INGOT, C: B.CHEST }, out: [B.HOPPER, 1] },
+  { station: 'crafting', pattern: ['CCC', 'C.C', 'CRC'], key: { C: B.COBBLE, R: I.REDSTONE }, out: [B.DROPPER, 1] },
+  { station: 'crafting', pattern: ['I.I', 'ISI', 'I.I'], key: { I: I.IRON_INGOT, S: I.STICK }, out: [B.RAIL_NS, 8] },
+  { station: 'crafting', pattern: ['I.I', 'ISI', 'IRI'], key: { I: I.IRON_INGOT, S: I.STICK, R: I.REDSTONE }, out: [B.POWERED_RAIL_NS, 4] },
+  { station: 'crafting', pattern: ['I.I', 'III'], key: { I: I.IRON_INGOT }, out: [I.MINECART, 1] },
+  { station: 'crafting', pattern: ['IRI', 'IBI', 'R.R'], key: { I: I.IRON_INGOT, R: I.REDSTONE, B: I.BLAZE_POWDER }, out: [I.JETPACK, 1] },
+  { station: 'crafting', pattern: ['I.I', 'RER', 'III'], key: { I: I.IRON_INGOT, R: I.REDSTONE, E: I.ENDER_PEARL }, out: [B.TELEPAD, 2] },
+  { station: 'crafting', pattern: ['PP', 'RI', 'PP'], key: { P: B.PLANKS, R: I.REDSTONE, I: I.IRON_INGOT }, out: [B.PASSWORD_DOOR, 1] },
 
   // Cartography Table
   { station: 'cartography', pattern: ['PPP', 'PSP', 'PPP'], key: { P: B.PLANKS, S: I.STICK }, out: [I.MAP, 1] },

@@ -1084,7 +1084,15 @@ export function raycast(o, d, maxD) {
   let tz = (d.z > 0 ? z + 1 - o.z : o.z - z) * dz;
   let nx = 0, ny = 0, nz = 0, t = 0;
   while (t <= maxD) {
-    if (isSolid(x, y, z)) return { x, y, z, nx, ny, nz, t };
+    const id = getBlock(x, y, z);
+    if (isSolidId(id)) return { x, y, z, nx, ny, nz, t };
+    const def = BLOCKS[id];
+    if (def.target) {                                // thin things you can aim at (dust, rails, buttons, pads)
+      const top = y + (def.flat || 1), tOut = Math.min(tx, ty, tz);
+      const yIn = o.y + d.y * t, yOut = o.y + d.y * tOut;
+      if (yIn <= top) return { x, y, z, nx, ny, nz, t };
+      if (yOut <= top && d.y < 0) return { x, y, z, nx: 0, ny: 1, nz: 0, t: t + (yIn - top) / -d.y };
+    }
     if (tx < ty && tx < tz) { t = tx; tx += dx; x += sx; nx = -sx; ny = 0; nz = 0; }
     else if (ty < tz) { t = ty; ty += dy; y += sy; ny = -sy; nx = 0; nz = 0; }
     else { t = tz; tz += dz; z += sz; nz = -sz; nx = 0; ny = 0; }
@@ -1157,7 +1165,7 @@ function addFace(bk, x, y, z, f, id, biome) {
   const b = (tint & 255) / 255 * f.shade;
   for (let i = 0; i < 4; i++) {
     const o = f.c[i];
-    bk.pos.push(x + o[0], y + o[1], z + o[2]);
+    bk.pos.push(x + o[0], y + o[1] * (def.flat || 1), z + o[2]);
     bk.nor.push(f.n[0], f.n[1], f.n[2]);
     bk.col.push(r, g, b);
     bk.uv.push(u0 + CORNER_UV[i][0] / 16, v0 + CORNER_UV[i][1] / 16);

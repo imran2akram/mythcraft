@@ -163,7 +163,7 @@ Press I for the 2x2 grid. Stand at a table and right click it for the 3x3 grid.
 - Smithing Table: iron ingot (from raw iron and coal)
 
 Tables: Crafting, Cartography, Fletching, Smithing.
-Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels don't store anything yet.
+Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels hold 27 stacks each: right click to open (see Machines).
 
 ## Wireless redstone 📡
 
@@ -172,6 +172,42 @@ Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels don't store anythin
 - Wireless Receiver: a lamp that lights up when powered
 
 All transmitters and receivers share one channel. Separate frequencies are not built yet.
+
+## Redstone machines ⚙️
+
+Everything here is made at the Crafting Table unless it says Inventory. Machines react to a block changing
+nearby, so they cost almost nothing when nothing is happening.
+
+**Power.** Levers, Buttons (on for 1 second) and Redstone Blocks power things. **Redstone Dust** (hold it and
+right click the floor) carries power up to 15 blocks, and climbs one block up or down. Anything touching a lit
+source or lit dust is powered.
+
+| Machine | How to make it | What it does |
+| --- | --- | --- |
+| Button | Inventory: Cobblestone + Redstone, makes 2 | Right click: power for 1 second |
+| Redstone Block | 9 Redstone | Always powered |
+| Note Block | planks around 1 Redstone | Right click to change the pitch (25 steps, shown as "Note: F#"). Plays when powered or punched. Wood below = bass, stone = drum, sand or gravel = snare, glowstone = flute, anything else = bell |
+| Piston | 3 planks, 2 cobblestone, 1 iron, 1 redstone (row 1 planks, row 2 cobble-iron-cobble, row 3 cobble-redstone-cobble) | Pushes up to 12 blocks the way you were looking when you placed it (a coloured nozzle shows the front). Pulls back when the power goes. Can't push bedrock, obsidian or other unbreakable blocks |
+| Sticky Piston | Inventory: Piston + Flint | Like a piston, and pulls one block back |
+| TNT | Coal and Sand in a checker pattern | Light with Flint and Steel (right click) or power. 4 second fuse that flashes. Blasts other TNT nearby into the air |
+| Cannon | 6 iron + TNT | Fires a primed TNT the way it faces when powered, every 1.5 seconds. It explodes when it lands |
+| Hopper | 5 iron + Chest | Moves 1 item every 0.4 seconds from the container above (or an item lying above it) into the container it faces |
+| Dropper | 7 cobblestone + 1 redstone | Drops one item from its 9 slots when powered |
+| Rail | 6 iron + 1 stick, makes 8 | Joins up with the rails next to it, straight or round a corner |
+| Powered Rail | 6 iron + stick + redstone, makes 4 | Lit by power (or by a lit powered rail up to 8 rails away): speeds carts up. Dark ones brake |
+| Minecart | 5 iron | Right click it on a rail. Walk into it to push it, right click to ride (W faster, S slower, Shift to get off), hit it to pick it up |
+| Jetpack | iron, redstone and blaze powder | Keep it in your inventory and hold Space to fly up. Each Redstone Dust in your inventory is 10 seconds of fuel |
+| Teleporter Pads | iron, redstone, ender pearl, makes 2 | Pads link in pairs in the order you place them ("Pad A linked to pad B"). Step on one to go to the other. 3 second cool-down |
+| Password Door | planks, redstone, iron | 2 blocks high. You pick the password when you place it. Right click for a keypad, or say the password in chat within 5 blocks. Open for 5 seconds |
+
+Chests, barrels, hoppers and droppers open a screen when you right click them. A broken chest drops what is
+inside on the floor. Dropped items are small blocks you walk over to pick up; they disappear after 2 minutes
+and are not saved.
+
+Machine details (which way a piston faces, what is in a chest, passwords, pad links) are saved with the world
+as `blockData`. In multiplayer other players see the blocks move, but only the player who flips a switch runs
+the machines, and machine details are not shared. Not built yet: sloped rails, hopper minecarts, TNT in
+multiplayer, pressure plates.
 
 ## Mods 🔧
 
@@ -302,13 +338,13 @@ Not built: outer End islands, chorus plants and End Cities.
 
 ## Not in it yet 🚧
 
-Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, outer End islands, chests that store
-things, items dropped by explosions, and redstone beyond levers, transmitters and lamps.
+Hunger and food, music, key rebinding, shared monsters in multiplayer and outer End islands.
 
 ## Files 📁
 
 - `index.html`: the menu, hotbar, inventory and page styles
-- `main.js`: player, powers, mining, inventory, crafting screens, redstone, achievements and the menu
+- `main.js`: player, powers, mining, inventory, crafting screens, wireless redstone, achievements and the menu
+- `redstone.js`: machine rules (dust power, pistons, rails, hoppers, pads, doors) and the saved `blockData`; `machines.js`: what you see and hear (TNT, minecarts, items, jetpack, sounds); `machineblocks.js`: their blocks and textures
 - `playermodel.js`: the blocky player model used in third person
 - `mods.js`: the mod list and how mods change the rules
 - `powers.js`: all 20 powers
