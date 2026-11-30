@@ -37,6 +37,7 @@ const COIN_FOR = {
   zombie: 1, skeleton: 1, spider: 1, slime: 1, creeper: 2, enderman: 3, blaze: 2, piglin: 2, magma_cube: 2, ghast: 3,
   basilisk: 4, dragon: 5, griffin: 5, phoenix: 5, hydra: 5, kraken: 5, wendigo: 5, robot_hunter: 5, warden: 5,
   wither: 5, ender_dragon: 5, end_crystal: 0,
+  ice_dragon: 5, pirate_captain: 5, pirate_zombie: 2, pirate_skeleton: 2, giant_slime: 5, slime_medium: 1, slime_small: 1, alien: 2,   // Legends
 };
 export const coinsForKill = key => Math.max(0, Math.min(5, COIN_FOR[key] ?? 1));
 
@@ -124,6 +125,7 @@ export const TROPHY_BOSSES = [
   ['ender_dragon', 'Ender Dragon'], ['wither', 'Wither'], ['warden', 'Warden'], ['kraken', 'Kraken'],
   ['hydra', 'Hydra'], ['dragon', 'Dragon'], ['griffin', 'Griffin'], ['phoenix', 'Phoenix'],
   ['basilisk', 'Basilisk'], ['wendigo', 'Wendigo'], ['robot_hunter', 'AI Hunter'],
+  ['ice_dragon', 'Ice Dragon'], ['pirate_captain', 'Pirate Captain'], ['giant_slime', 'Giant Slime'],
 ];
 // Mode wins: [key, name].
 export const TROPHY_WINS = [

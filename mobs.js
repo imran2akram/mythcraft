@@ -3,6 +3,7 @@ import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt, b
 import { fxSpawn } from './fx.js';
 import { B } from './blocks.js';
 import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.js';
+import { LEGEND_MOBS, legendStep, splitKinds } from './legendmobs.js';
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
 function humanoid(skin, shirt, pants, arm = skin) {
@@ -167,7 +168,8 @@ export const MOBS = {
     [0.7, 0.9, 0.7, -1.2, 0.45, -0.8, 0x24552a], [0.7, 0.9, 0.7, 1.2, 0.45, -0.8, 0x24552a],
     [0.7, 0.5, 2.4, 0, 1.0, -2.2, 0x2e6b2e], [2.6, 0.2, 1.8, 0, 2.15, -0.1, 0x3f8f3f]] },
 };
-const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].animal && !MOBS[k].passive && !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
+Object.assign(MOBS, LEGEND_MOBS);          // Legends: ice dragon, pirates, goblin, ghosts, slimes, moon mobs (see legendmobs.js)
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].legend && !MOBS[k].animal && !MOBS[k].passive && !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -279,6 +281,7 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
     if (f.g) f.vel.y -= f.g * dt;                       // volcano bombs arc down
     f.pos.addScaledVector(f.vel, dt);
     f.mesh.position.copy(f.pos);
+    if (f.ball && Math.random() < 0.6) fxSpawn(f.pos.x, f.pos.y, f.pos.z, 0, 0.3, 0, 0x888890, 0.5, 0);
     if (f.volcano && Math.random() < 0.5) fxSpawn(f.pos.x, f.pos.y, f.pos.z, 0, 0.5, 0, 0xff7a1a, 0.6, 5);
     f.mesh.rotation.x += dt * 6;
     f.life -= dt;
@@ -288,6 +291,12 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
     if (!near && !hitBlock && f.life > 0) continue;
     scene.remove(f.mesh);
     fireballs.splice(i, 1);
+    if (f.ball) {                                       // a cannonball: a small thump where it lands, never breaks blocks, never sets you on fire
+      if (callbacks.onBallLand) callbacks.onBallLand(f.pos);
+      const d = Math.hypot(f.pos.x - player.pos.x, f.pos.y - (player.pos.y + 0.9), f.pos.z - player.pos.z);
+      if (d < 2.2) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos);
+      continue;
+    }
     if (f.volcano) {
       if (callbacks.onLavaLand) callbacks.onLavaLand(f.pos);
       if (!near) continue;
@@ -305,7 +314,8 @@ export function launchFireball(scene, from, vel, opts = {}) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), new THREE.MeshBasicMaterial({ color: 0xff5a10 }));
   mesh.position.copy(from);
   scene.add(mesh);
-  fireballs.push({ mesh, pos: from.clone(), vel: vel.clone(), life: 8, dmg: opts.dmg || 6, big: false, size, g: opts.g || 22, volcano: !!opts.volcano });
+  if (opts.ball) mesh.material.color.setHex(0x2a2a32);
+  fireballs.push({ mesh, pos: from.clone(), vel: vel.clone(), life: 8, dmg: opts.dmg || 6, big: false, size, g: opts.g || 22, volcano: !!opts.volcano, ball: !!opts.ball });
 }
 
 function makeMob(scene, key, pos, opts = {}) {
@@ -313,6 +323,7 @@ function makeMob(scene, key, pos, opts = {}) {
   const group = buildModel(def, opts.ally ? 0x003a44 : 0);
   const scale = opts.scale || 1;
   group.scale.setScalar(scale);
+  if (def.ghost) for (const mat of group.userData.mats) { mat.transparent = true; mat.opacity = 0.55; mat.depthWrite = false; }
   if (def.passive) group.rotation.order = 'YXZ';          // so a rolling panda tips over its own side
   group.position.copy(pos);
   scene.add(group);
@@ -393,6 +404,24 @@ function spawnEndOne(scene, playerPos, opts) {
   }
 }
 
+// Moon bunnies (friendly, never more than 6) and, at night, tiny aliens (never more than 8), on the Moon's ground.
+function moonSpot(playerPos, d0, d1) {
+  const angle = rnd() * Math.PI * 2, dist = d0 + rnd() * d1;
+  const x = Math.floor(playerPos.x + Math.cos(angle) * dist), z = Math.floor(playerPos.z + Math.sin(angle) * dist);
+  const sy = surfaceY(x, z);
+  return sy >= 1 && getBlock(x, sy + 1, z) === 0 && getBlock(x, sy + 2, z) === 0 ? new THREE.Vector3(x + 0.5, sy + 1, z + 0.5) : null;
+}
+function spawnBunnyOne(scene, playerPos, opts) {
+  if (mobs.filter(m => m.key === 'moon_bunny').length >= 6) return;
+  const pos = moonSpot(playerPos, 10, 20);
+  if (pos) makeMob(scene, 'moon_bunny', pos, opts);
+}
+function spawnMoonOne(scene, playerPos, opts, night) {
+  if (!night || mobs.filter(m => m.key === 'alien').length >= 8) return;
+  const pos = moonSpot(playerPos, 18, 16);
+  if (pos) makeMob(scene, 'alien', pos, opts);
+}
+
 // A panda in a Bamboo Jungle, a little way from the player. There are never more than 4.
 function spawnPandaOne(scene, playerPos, opts) {
   if (mobs.filter(m => m.key === 'panda').length >= 4) return;
@@ -411,9 +440,11 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   if (spawnTimer > 0) return;
   spawnTimer = 1.2;
   if (opts.dim === 'overworld' && opts.biome === BIOME.BAMBOO) spawnPandaOne(scene, playerPos, { scale: opts.scale });
+  if (opts.dim === 'moon' && !opts.peaceful) spawnBunnyOne(scene, playerPos, { scale: opts.scale });
   if (opts.peaceful) return;
-  const hostiles = mobs.filter(m => !m.ally && !m.def.animal && !m.def.passive).length;
+  const hostiles = mobs.filter(m => !m.ally && !m.def.animal && !m.def.passive && !m.def.friendly).length;
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
+  if (opts.dim === 'moon') { spawnMoonOne(scene, playerPos, { scale: opts.scale }, night); return; }
   if (opts.dim === 'nether') {
     if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress });
     return;
@@ -437,6 +468,8 @@ export function bossStatus() {
 }
 
 // How many trial monsters are still alive.
+// Every living mob of one kind (the goblin, ghosts: legendgame.js keeps the right number near their places).
+export const mobsOfKey = key => mobs.filter(m => m.key === key && m.hp > 0);
 export const mobAlive = key => mobs.some(m => m.key === key && m.hp > 0);
 export const crystalsAlive = () => mobs.filter(m => m.def.crystal && m.hp > 0).length;
 export const trialAlive = () => mobs.filter(m => m.trial && m.hp > 0).length;
@@ -448,7 +481,7 @@ export function clearTrial(scene) {
 
 // Remove every monster that is not an ally (/kill @e and Peaceful). Farm animals stay.
 export function clearHostiles(scene) {
-  for (let i = mobs.length - 1; i >= 0; i--) if (!mobs[i].ally && !mobs[i].def.animal) { scene.remove(mobs[i].group); mobs.splice(i, 1); }
+  for (let i = mobs.length - 1; i >= 0; i--) if (!mobs[i].ally && !mobs[i].def.animal && !mobs[i].def.friendly) { scene.remove(mobs[i].group); mobs.splice(i, 1); }
   clearFireballs(scene);
 }
 
@@ -479,13 +512,13 @@ export function raiseAllies(scene, pos, count) {
 
 // Monsters within `r` of a point. Allies are left out.
 export function hostilesWithin(pos, r) {
-  return mobs.filter(m => !m.ally && !m.def.animal && Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y, m.pos.z - pos.z) <= r);
+  return mobs.filter(m => !m.ally && !m.def.animal && !m.def.friendly && Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y, m.pos.z - pos.z) <= r);
 }
 
 export function nearestHostile(pos, r) {
   let best = null, bd = r;
   for (const m of mobs) {
-    if (m.ally || m.def.animal) continue;
+    if (m.ally || m.def.animal || m.def.friendly) continue;
     const d = Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y, m.pos.z - pos.z);
     if (d < bd) { bd = d; best = m; }
   }
@@ -496,7 +529,7 @@ export function nearestHostile(pos, r) {
 export function hostilesInCone(pos, dir, range, cosLimit) {
   const out = [];
   for (const m of mobs) {
-    if (m.ally || m.def.animal) continue;
+    if (m.ally || m.def.animal || m.def.friendly) continue;
     const dx = m.pos.x - pos.x, dy = m.pos.y + m.height / 2 - pos.y, dz = m.pos.z - pos.z;
     const d = Math.hypot(dx, dy, dz);
     if (d === 0 || d > range) continue;
@@ -571,7 +604,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       if (m.life <= 0 || m.hp <= 0) { scene.remove(m.group); mobs.splice(i, 1); continue; }
       let target = null, bd = 16;
       for (const o of mobs) {
-        if (o.ally || o.def.animal) continue;
+        if (o.ally || o.def.animal || o.def.friendly) continue;
         const d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
         if (d < bd) { bd = d; target = o; }
       }
@@ -600,6 +633,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const stays = m.trial || m.boss || def.hunter || def.crystal;   // trial monsters, bosses, the robot and crystals never wander off
     if ((dist > 70 && !stays) || m.hp <= 0 || (m.pos.y < -20 && !def.fly)) {      // (or fell out of the world)
       if (m.hp <= 0 && def.crystal && callbacks.onCrystal) callbacks.onCrystal(m.pos.x, m.pos.y + 0.8, m.pos.z);
+      if (m.hp <= 0 && def.splits) splitSlime(scene, m);
       if (def.animal) { if (m.hp <= 0 && m.playerHit > 0 && callbacks.onAnimalDeath) callbacks.onAnimalDeath(m.key, m.pos); }
       else if (m.hp <= 0 && onKill && m.playerHit > 0 && !def.passive) onKill(m.key);   // burning up in the sun doesn't count
       scene.remove(m.group); mobs.splice(i, 1); continue;
@@ -613,6 +647,18 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     if (opts.friendly && !m.boss && m.playerHit <= 0) chase = false;      // Friendly Monsters mod: they only fight back
 
     if (m.freezeT > 0) { frozenStep(m, dt); continue; }
+
+    // legend mobs that move in their own way: the goblin, ghosts, bunnies and the Ice Dragon
+    if (def.legend) {
+      const own = legendStep(m, dt, { player, dx, dy, dz, hd, dist, callbacks, opts, moveBody });
+      if (own) {
+        if (own !== 'own' && hd > 0.01) m.group.rotation.y = Math.atan2(dx, dz);
+        m.group.position.copy(m.pos);
+        const lit = m.hurt > 0 ? 0xff3333 : 0x000000;
+        for (const mat of m.group.userData.mats) mat.emissive.setHex(lit);
+        continue;
+      }
+    }
 
     // crystals just spin where they are
     if (def.crystal) {
@@ -656,6 +702,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
         const l = hd || 1;
         m.wanderDir.set(dx / l, dz / l);
         if (def.creeper && hd < 2.5) m.wanderDir.set(0, 0);
+        if (def.w >= 4 && !def.fly && hd < def.w / 2 + 0.3) m.wanderDir.set(0, 0);       // big slimes stop at the edge instead of swallowing you
       } else {
         m.wanderT -= dt;
         if (m.wanderT <= 0) {
@@ -883,6 +930,15 @@ function bossActs(m, dt, hd, dy, dist, chase, callbacks, opts) {
   animateHeads(m, t);
 }
 
+// A slime that dies splits into two smaller ones (see legendmobs.js: giant -> 2 medium -> 2 small -> none).
+function splitSlime(scene, m) {
+  splitKinds(m.key).forEach((key, i) => {
+    const side = i === 0 ? -1 : 1, off = m.def.w / 4;
+    const kid = makeMob(scene, key, new THREE.Vector3(m.pos.x + side * off, m.pos.y + 0.3, m.pos.z + side * off * 0.5), { scale: m.baseScale });
+    kid.vel.y = 6; kid.kx = side * 4; kid.kz = side * 2; kid.knockT = 0.3;
+  });
+}
+
 // Each live End Crystal heals every Ender Dragon a little, so break the crystals first.
 function healDragons(dt) {
   const crystals = mobs.filter(m => m.def.crystal && m.hp > 0).length;
@@ -959,6 +1015,7 @@ export function raycastMobs(o, d, maxD) {
 
 // Damage a monster and knock it back, away from `from`. Big monsters are pushed less.
 export function hitMob(mob, dmg, from) {
+  if (mob.def.invulnerable) return;              // goblins, friendly ghosts and moon bunnies can't be hurt
   mob.hp -= dmg;
   if (mob.heads && hydraHit(mob.heads, dmg)) mob.headsDirty = true;      // a head may fall off
   mob.hurt = 0.25;

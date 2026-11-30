@@ -30,7 +30,7 @@ import {
   biomeAt, raycast, moveBody, collidesBox, explode, findBlocks, surfaceY, exportBlocks, importBlocks,
   updateChunks, setViewRadius, CHUNK, findAncientCity, ancientCityWithin, SEA,
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
-  buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
+  buildPortalAt, NETHER_KIT, MOON_KIT, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
   findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
   BIOME, findKrakenLair, findHydraLair, krakenLairWithin,
   H, findBiome, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
@@ -43,6 +43,9 @@ import {
   DYES, PATTERNS, COLOR_NAMES, PAINTINGS,
 } from './decor.js';
 import { COPPER_STAGES } from './worldblocks.js';
+import * as Legends from './legendgame.js';
+import { LEGEND_XP } from './legendmobs.js';
+import { LEGEND_FOODS } from './legenditems.js';
 import { initFx, fxSpawn, fxBurst, fxUpdate, fxClear } from './fx.js';
 import { initWeather, updateWeather, weatherLook, setWeather, getWeather, resetWeather, hideWeather, nextWeather } from './weather.js';
 import { newMapId, showMap, hideMap, exportMaps, importMaps } from './maps.js';
@@ -66,6 +69,7 @@ const NETHER_SKY = new THREE.Color(0x3a0a0a);     // dark red fog, no sun
 const NETHER_LIGHT = new THREE.Color(0xff9a70);
 const END_SKY = new THREE.Color(0x0b0614);        // dark purple-black, no sun
 const END_LIGHT = new THREE.Color(0xc8b0ff);
+const MOON_SKY = new THREE.Color(0x000004);       // black sky with stars and the Earth
 const PORTAL_TIME = 3;               // seconds standing in a portal before it takes you
 const NIGHT_SKY = new THREE.Color(0x060a1f);
 const STACK = 64;
@@ -89,7 +93,7 @@ let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
 const CREATIVE_ITEMS = [
   ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON && id !== B.NETHER_PORTAL
-    && id !== B.END_PORTAL && id !== B.END_PORTAL_FRAME_EYE && !M.HIDDEN_BLOCKS.has(id) && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
+    && id !== B.MOON_PORTAL && id !== B.END_PORTAL && id !== B.END_PORTAL_FRAME_EYE && !M.HIDDEN_BLOCKS.has(id) && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
@@ -262,6 +266,7 @@ const XP_FOR = {
   hydra: 40, kraken: 30, basilisk: 20, wendigo: 30, robot_hunter: 50, ender_dragon: 500, wither: 300, kraken_boss: 300, hydra_boss: 300,
   blaze: 10, piglin: 6, magma_cube: 6, ghast: 15, end_crystal: 5,
 };
+Object.assign(XP_FOR, LEGEND_XP);                  // Legends: ice dragon, pirates, giant slime, aliens
 function addXp(n) {
   if (gamemode === 'creative' || !n) return;
   const before = levelInfo(player.xp).level;
@@ -350,12 +355,12 @@ const NEEDS_PICKAXE = {
   [B.COPPER_ORE]: 2,
   ...Object.fromEntries([B.TERRA_RED, B.TERRA_ORANGE, B.TERRA_YELLOW, B.TERRA_WHITE, B.BASALT, B.CALCITE, B.AMETHYST_BLOCK,
     B.BUDDING_AMETHYST, B.AMETHYST_CLUSTER, B.CRYSTAL_BLUE, B.CRYSTAL_PINK, B.DRIPSTONE, B.STALAGMITE, B.STALACTITE,
-    B.PACKED_ICE, ...COPPER_STAGES].map(id => [id, 1])),
+    B.PACKED_ICE, B.MOON_ROCK, B.MOON_CHEESE_ORE, B.MOON_PANEL, B.MOON_PORTAL_FRAME, B.SHIP_CANNON, ...COPPER_STAGES].map(id => [id, 1])),
 };
 const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
 // What each other tool is good at.
-const AXE_BLOCKS = new Set([B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON]);
-const SHOVEL_BLOCKS = new Set([B.MYCELIUM, B.FROSTING, B.CHOCOLATE, B.MOSS, B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND, B.FARMLAND]);
+const AXE_BLOCKS = new Set([B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON, B.DARK_PLANKS]);
+const SHOVEL_BLOCKS = new Set([B.MOON_DUST, B.MYCELIUM, B.FROSTING, B.CHOCOLATE, B.MOSS, B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND, B.FARMLAND]);
 const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
 
 // How long a block takes to break with what's in your hand, and whether it drops anything.
@@ -398,6 +403,7 @@ function dropOf(id) {
     case B.GRAVEL: return Math.random() < 1 / 3 ? I.FLINT : B.GRAVEL;     // flint about 1 time in 3
     case B.NETHER_QUARTZ_ORE: return I.QUARTZ;
     case B.COAL: return I.COAL;
+    case B.MOON_CHEESE_ORE: return I.MOON_CHEESE;
     case B.DIAMOND: return I.DIAMOND;
     case B.CRYSTAL_ORE: return I.CRYSTAL;
     case B.WIZARD_CHEST: return B.CHEST;
@@ -412,7 +418,7 @@ function dropOf(id) {
     case B.MYCELIUM: return B.DIRT;
     case B.END_PORTAL_FRAME_EYE: return B.END_PORTAL_FRAME;     // (Creative only: the frames can't be broken in Survival)
     case B.LEAVES: return Math.random() < 0.05 ? I.APPLE : 0;            // now and then an apple (horses like them)
-    case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.END_PORTAL: return 0;
+    case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.MOON_PORTAL: case B.END_PORTAL: return 0;
     default: return id;
   }
 }
@@ -1170,6 +1176,7 @@ function changeBlock(x, y, z, id, data) {
   M.blockChanged(x, y, z, old, id);          // redstone machines: wires, pistons, rails and so on
   MP.sendBlock(x, y, z, id, dimension(), data);
   if (old === B.OBSIDIAN && id !== B.OBSIDIAN) unlightPortal(x, y, z);   // breaking the frame puts the portal out
+  if (old === B.MOON_PORTAL_FRAME && id !== old) unlightPortal(x, y, z, B.MOON_PORTAL);
 }
 
 // Blast power: clear a ball of blocks, shared with other players.
@@ -1223,11 +1230,13 @@ function useBlock() {
   if (held === I.WEATHER_WAND) { useWand(); return; }
   const hit = raycast(eyePos(), lookDir(), REACH);
   if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
+  if (Legends.useMob(eyePos(), lookDir(), hit ? hit.t : Infinity)) return;      // the goblin's shop and friendly ghosts
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (useDecor(hit, id, held)) return;
     if (Modes.useBlock(hit)) return;               // a treasure chest
+    if (Legends.useBlock(hit, id)) return;         // chests of the Ice Dragon, pirate ships, haunted houses, slime arenas, moon bases
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
     if (id === B.FURNACE || id === B.FURNACE_LIT) {
       openFurnace = [hit.x, hit.y, hit.z];
@@ -1243,6 +1252,7 @@ function useBlock() {
     if (id === B.LAIR_CHEST) { openLairChest(hit.x, hit.y, hit.z); return; }
     if (id === B.HYDRA_ALTAR) { useHydraAltar(hit.x, hit.y, hit.z); return; }
     if (id === B.OBSIDIAN && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z); return; }
+    if (id === B.MOON_PORTAL_FRAME && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z, MOON_KIT); return; }
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
     if (id === B.WITHER_ALTAR) { summonBoss('wither'); return; }
@@ -1817,23 +1827,24 @@ function openLairChest(x, y, z) {
 
 // ---------- the Nether ----------
 let portalT = 0, portalLocked = false;       // seconds standing in a portal; locked after arriving until you step out
-const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End' };
+const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End', moon: 'the Moon' };
 
 // Right click obsidian with Flint and Steel: if it is part of a valid frame, fill the inside with portal.
-function lightPortal(x, y, z) {
-  const frame = findPortalFrame(x, y, z);
+// kit says which blocks make the frame and the portal: obsidian for the Nether, Moon Portal Frames for the Moon.
+function lightPortal(x, y, z, kit = NETHER_KIT) {
+  const frame = findPortalFrame(x, y, z, kit.frame);
   if (!frame) {
-    toast('🔥 Nothing happens', 'A portal needs a rectangle of obsidian with an empty inside, at least 2 wide and 3 high. Corners are not needed.');
+    toast('🔥 Nothing happens', `A portal needs a rectangle of ${kit === MOON_KIT ? 'Moon Portal Frames' : 'obsidian'} with an empty inside, at least 2 wide and 3 high. Corners are not needed.`);
     return;
   }
-  for (const [px, py, pz] of frame.cells) changeBlock(px, py, pz, B.NETHER_PORTAL);
+  for (const [px, py, pz] of frame.cells) changeBlock(px, py, pz, kit.portal);
   rebuildMesh();
-  toast('🌀 Portal lit!', `Stand inside it for ${PORTAL_TIME} seconds to travel.`);
+  toast(kit === MOON_KIT ? '🌙 Moon portal lit!' : '🌀 Portal lit!', `Stand inside it for ${PORTAL_TIME} seconds to travel.`);
 }
 
 // A frame block was broken: every portal block joined to it goes out.
-function unlightPortal(x, y, z) {
-  for (const [px, py, pz] of portalBlocksNear(x, y, z)) {
+function unlightPortal(x, y, z, portalId = B.NETHER_PORTAL) {
+  for (const [px, py, pz] of portalBlocksNear(x, y, z, portalId)) {
     setBlock(px, py, pz, 0);
     MP.sendBlock(px, py, pz, 0, dimension());
   }
@@ -1842,6 +1853,11 @@ function unlightPortal(x, y, z) {
 const inPortal = () => {
   const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
   return getBlock(x, Math.floor(p.y + 0.1), z) === B.NETHER_PORTAL || getBlock(x, Math.floor(p.y + 1), z) === B.NETHER_PORTAL;
+};
+
+const inMoonPortal = () => {
+  const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
+  return getBlock(x, Math.floor(p.y + 0.1), z) === B.MOON_PORTAL || getBlock(x, Math.floor(p.y + 1), z) === B.MOON_PORTAL;
 };
 
 const inEndPortal = () => {
@@ -1855,30 +1871,34 @@ function updatePortal(dt) {
     if (!portalLocked) travel(dimension() === 'end' ? 'overworld' : 'end');
     return;
   }
-  if (!inPortal()) {
+  const moonPortal = inMoonPortal();
+  if (!inPortal() && !moonPortal) {
     portalLocked = false;
     portalT = Math.max(0, portalT - dt * 2);
   } else if (!portalLocked) {
     portalT += dt;
-    if (gamemode === 'creative' || portalT >= PORTAL_TIME) travel(dimension() === 'nether' ? 'overworld' : 'nether');
+    if (gamemode === 'creative' || portalT >= PORTAL_TIME) travel(moonPortal ? (dimension() === 'moon' ? 'overworld' : 'moon') : dimension() === 'nether' ? 'overworld' : 'nether');
   }
   $('portalFx').style.opacity = String(Math.min(0.85, portalT / PORTAL_TIME));
 }
 
 // Where to stand in the new dimension: in a portal that is already there, or in a new small one we build
 // (an obsidian frame on an obsidian platform), so there is always a way back.
-function arrivalSpot(dim, tx, tz) {
+function arrivalSpot(dim, tx, tz, from = 'overworld') {
   tx = Math.round(tx); tz = Math.round(tz);
-  const found = findPortalNear(tx, tz, 16);
+  const kit = dim === 'moon' || from === 'moon' ? MOON_KIT : NETHER_KIT;       // the Moon has its own portal frames
+  const found = findPortalNear(tx, tz, 16, kit.portal);
   if (found) return { x: found.x + 0.5, y: found.y, z: found.z + 0.5 };
   let x = tx, z = tz, floor;
   if (dim === 'nether') {
     const s = findNetherSpot(tx, tz);
     if (s) { x = s.x; z = s.z; floor = s.y - 1; } else floor = 27;           // no cave here: carve out room
+  } else if (dim === 'moon') {
+    floor = Math.min(Math.max(surfaceY(tx, tz), 6), 38);
   } else {
     floor = Math.min(Math.max(surfaceY(tx, tz), SEA), 38);
   }
-  for (const [bx, by, bz, id] of buildPortalAt(x, floor, z, 'x')) MP.sendBlock(bx, by, bz, id, dim);
+  for (const [bx, by, bz, id] of buildPortalAt(x, floor, z, 'x', kit)) MP.sendBlock(bx, by, bz, id, dim);
   return { x: x + 1.5, y: floor + 1, z: z + 0.5 };
 }
 
@@ -1895,7 +1915,7 @@ function travel(dim) {
   if (trial) { clearTrial(scene); trial = null; }
   clearMobs(scene);
   Pets.dropRider();
-  const spot = dim === 'end' ? endArrival() : from === 'end' ? homeSpot() : arrivalSpot(dim, tx, tz);
+  const spot = dim === 'end' ? endArrival() : from === 'end' ? homeSpot() : arrivalSpot(dim, tx, tz, from);
   p.set(spot.x, spot.y, spot.z);
   player.body.vel.set(0, 0, 0);
   player.fallPeak = spot.y;
@@ -1905,7 +1925,9 @@ function travel(dim) {
   updateChunks(spot.x, spot.z, 9999);
   meshDirty = false;
   rebuildMesh();
+  Legends.resetSession();
   if (dim === 'end') startEndFight();
+  else if (dim === 'moon') toast('🌙 The Moon', 'Low gravity: jump high! Look up to see the Earth. Step back into the portal to go home.');
   else toast(dim === 'nether' ? '🔥 The Nether' : '🌍 The Overworld', dim === 'nether'
     ? 'Dark, hot and full of lava. Step back into the portal to go home.' : 'Welcome back.');
   saveWorld();
@@ -2165,10 +2187,27 @@ function weatherLight(L) {
   scene.fog.color.copy(scene.background);
 }
 
+// The Moon: a black starry sky with the Earth in it. The sun still rises and sets (it is "night" for the aliens when it is down).
+function updateMoonLight() {
+  const sunH = Math.sin(dayTime * Math.PI * 2);
+  const L = Math.max(0, Math.min(1, (sunH + 0.15) / 0.4));
+  scene.background = MOON_SKY;
+  scene.fog.color.copy(MOON_SKY);
+  scene.fog.near = fogFar * 0.6;
+  scene.fog.far = fogFar * 1.1;
+  ambient.color.setHex(0xe4eaff);
+  ambient.intensity = 0.3 + 0.4 * L + (settings.brightness - 50) / 250;
+  sun.intensity = 0.1 + 0.6 * L;
+  const a = dayTime * Math.PI * 2;
+  sun.position.set(Math.cos(a) * 100, Math.sin(a) * 100, 30);
+  return L;
+}
+
 function updateLight() {
-  stars.visible = dimension() === 'end';
+  stars.visible = dimension() === 'end' || dimension() === 'moon';
   if (stars.visible) { stars.position.copy(camera.position); stars.scale.setScalar(camera.far * 0.9); }
   if (dimension() === 'end') return updateEndLight();
+  if (dimension() === 'moon') return updateMoonLight();
   if (dimension() === 'nether') return updateNetherLight();
   ambient.color.setHex(0xffffff);
   scene.fog.near = fogFar * 0.45;
@@ -2375,7 +2414,7 @@ function update(dt) {
   // sprinting stops when you stop moving forward, like Minecraft
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
-  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul;
+  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul();
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -2407,7 +2446,7 @@ function update(dt) {
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
-  const gravity = GRAVITY * mods.gravityMul;
+  const gravity = GRAVITY * mods.gravityMul * (dimension() === 'moon' ? Legends.MOON_GRAVITY : 1);        // the Moon pulls 0.3 times as hard
   const sneak = !!(keys.ShiftLeft || keys.ShiftRight);
   const climb = p.flying || p.dashT > 0 || hook || board ? 0 : climbing();
   const prevX = body.pos.x, prevZ = body.pos.z;
@@ -2508,7 +2547,7 @@ function update(dt) {
   if (p.flying || water || climb || hook || board || riding || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
-    const fall = p.fallPeak - body.pos.y;
+    const fall = (p.fallPeak - body.pos.y) * (dimension() === 'moon' ? Legends.MOON_GRAVITY : 1);
     if (mods.bouncy && fall > 1.5 && !keys.ShiftLeft && !keys.ShiftRight) body.vel.y = Math.min(16, Math.sqrt(2 * gravity * fall) * 0.8);   // bounce
     else if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2)); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
     else if (fall > 3.5 && !mods.noFall && !fx.noFall()) damage(Math.floor(fall - 3));   // same as Minecraft: a heart for every 2 blocks past 3
@@ -2670,6 +2709,8 @@ function update(dt) {
     },
     onInk: () => { inkT = 3; toast('🦑 Ink!', 'The Kraken squirts ink. You cannot see for 3 seconds!'); },
     onNote: toast,
+    onFrost: Legends.onFrost,                // the Ice Dragon's breath
+    onBallLand: Legends.onBallLand,          // a cannonball landed
     onAnimalDeath: animalDrops,
     onIgnite: () => { if (gamemode !== 'creative' && !mods.fireImmune && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
@@ -2680,6 +2721,8 @@ function update(dt) {
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
   }, { invisible: p.invisT > 0, friendly: mods.friendlyMobs, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
   if (endVictory) { endVictory = false; finishDragon(); }
+  Legends.update(dt);
+  Legends.updateSky(camera, dt);
 
   // the block in hand (first person only)
   const it = inv[slot];
@@ -2712,6 +2755,7 @@ function placeName() {
   const d = dimension();
   if (d === 'nether') return 'The Nether';
   if (d === 'end') return 'The End';
+  if (d === 'moon') return 'The Moon';
   return BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
 }
 
@@ -3072,6 +3116,7 @@ const commandCtx = {
     }
     return best;
   },
+  locateLegend: kind => { const p = player.body.pos; return Legends.locate(kind, p.x, p.z); },
   locateKraken: () => { const p = player.body.pos; return findKrakenLair(p.x, p.z); },
   locateHydra: () => { const p = player.body.pos; return findHydraLair(p.x, p.z); },
   locateCity: () => {
@@ -3229,6 +3274,7 @@ function startWorld(meta, save) {
   krakenDefeated = !!(save && save.krakenDefeated);
   hydraDefeated = !!(save && save.hydraDefeated);
   krakenSpawned = false; lairFights.clear(); inkT = 0;
+  Legends.importState(save && save.legends);
   endVictory = false;
   stopFishing();
   sleep = null; bedRest = 0; eatT = 0; mouseRight = false; openFurnace = null;
@@ -3339,7 +3385,7 @@ function saveWorld() {
     dayCount, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
-    endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen],
+    endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
     pets: Pets.exportPets(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
@@ -3417,6 +3463,7 @@ function initThree() {
   stars.visible = false;
   stars.frustumCulled = false;
   scene.add(stars);
+  Legends.initSky(scene);
 
   ghost = createGhost(scene);
   const atlas = makeAtlas();
@@ -4083,6 +4130,7 @@ setKillListener(key => {
   for (const id of Pets.dropsFor(key)) if (addItem(id)) toast(`✨ ${itemName(id)}`, 'The monster dropped something.');
   if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
   if (BOSS_LOOT[key]) bossDefeated(key);
+  Legends.onKill(key);
   if (key === 'spider') for (let i = Math.floor(Math.random() * 3); i > 0; i--) addItem(I.STRING);   // spiders drop 0 to 2 string
   if (key === 'ender_dragon' && dimension() === 'end') endVictory = true;
 });
@@ -4108,6 +4156,15 @@ Modes.init({
   mobRay: (o, d, len) => raycastMobs(o, d, len), hitMob: (m, dmg, from) => hitMob(m, dmg, from),
   sendHit: MP.sendHit, send: MP.sendGame, players: MP.players, myPeer: MP.myPeer,
   name: () => (char ? char.name : 'Player'), spawn: findSpawn,
+});
+// The Legends update (legendgame.js): Ice Dragon, pirates, goblin shop, ghosts, slime arena, the Moon.
+Object.assign(S.FOODS, LEGEND_FOODS);                 // Moon Cheese can be eaten
+Legends.init({
+  get scene() { return scene; }, player, playerModel: () => playerModel,
+  toast, addItem: id => addItem(id), takeItem: petCtx.takeItem,
+  countItem: id => inv.reduce((n, s) => n + (s && s.id === id ? s.count : 0), 0),
+  hurt: n => damage(Math.max(1, Math.round(n * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT * mods.dmgMul))),
+  changeBlock, rebuild: rebuildMesh, lootMul: () => mods.lootMul, peaceful: () => settings.difficulty === 'Peaceful', save: saveWorld,
 });
 setupSlots();
 setupInput();

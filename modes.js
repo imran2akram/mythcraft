@@ -304,6 +304,15 @@ export function giveCoins(n, why) {
   if (why) ctx.chat(`🪙 +${n} coins: ${why}`);
 }
 export const coins = () => (st ? st.coins : 0);
+export const hasCoins = () => !!st;
+// Pay `n` coins. Returns false (and takes nothing) when you do not have that many.
+export function spendCoins(n) {
+  if (!st || !(n > 0) || !(st.coins >= n)) return false;
+  st.coins -= n;
+  markDirty();
+  save();
+  return true;
+}
 
 // ---------- Treasure Hunt ----------
 function startTreasure() {
@@ -983,6 +992,8 @@ export function openShop() {
   const panel = el('shopPanel');
   if (!panel) return;
   try { document.exitPointerLock(); } catch (e) { /* not locked */ }
+  const title = panel.querySelector('h2');
+  if (title) title.textContent = 'Coin Shop';           // the goblin's gem shop borrows this panel and changes the title
   renderShop();
   panel.hidden = false;
 }

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { BLOCKS, B, isSolidId, isOpaqueId, tileUV, ATLAS_GRID, BLASTPROOF } from './blocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
+import { createLegends } from './legends.js';
+import { moonChunk, findMoonBase } from './moon.js';
 import {
   resetFeatures, volcanoShape, findVolcano, placeCavePockets, placeSkyKingdoms, findSkyKingdom,
 } from './worldfeatures.js';
@@ -24,7 +26,7 @@ const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0
   0xf4a6d0, 0x8ac55a, 0x2e5e4a, 0x9e814d, 0x4fb02f, 0xff9ccc, 0x6a6a5a];
 
 // Three dimensions share one set of chunks: only the current one is loaded, and each keeps its own edits.
-export const DIMENSIONS = ['overworld', 'nether', 'end'];
+export const DIMENSIONS = ['overworld', 'nether', 'end', 'moon'];
 let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld';
 const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water, glow, portal }
 const editsByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
@@ -498,7 +500,10 @@ function placeCities(x0, z0, put) {
 }
 
 // One generator per dimension. Each fills the chunk `c` through `put`.
-const GENERATORS = { overworld: fillOverworld, nether: fillNether, end: fillEnd };
+const GENERATORS = { overworld: fillOverworld, nether: fillNether, end: fillEnd, moon: fillMoon };
+
+// The Moon (see moon.js): grey craters, no water, Moon Bases.
+function fillMoon(c, x0, z0, put) { moonChunk(SEED, x0, z0, CHUNK, put); }
 
 function genChunk(cx, cz) {
   const c = { cx, cz, data: new Uint16Array(CHUNK * CHUNK * H), biome: new Uint8Array(CHUNK * CHUNK),
@@ -591,11 +596,24 @@ function fillOverworld(c, x0, z0, put) {
   if (STRUCTURES) placeWizardTowers(x0, z0, put);
   if (STRUCTURES) placeBossLairs(x0, z0, put);
   places.writeChunk(x0, z0, CHUNK, put);       // mythical places (they check for themselves whether they are on)
+  legends.writeChunk(x0, z0, CHUNK, put);      // ice dragon lairs, pirate ships, goblin shops, haunted houses, slime arenas
 }
 
 // ---------- mythical places (overworld) ----------
 // Super rare: see places.js. Not in Superflat, and not when Generate Structures is off.
 const places = createPlaces({ seed: () => SEED, col: columnInfo, enabled: () => STRUCTURES && TYPE !== 'flat', hash: hash2 });
+
+// ---------- legends (overworld) ----------
+// The Ice Dragon's lair, pirate ships, goblin shops, haunted houses and the slime arena: see legends.js.
+const legends = createLegends({
+  seed: () => SEED, col: columnInfo, hash: hash2, enabled: () => STRUCTURES && TYPE !== 'flat', biome: BIOME,
+});
+export const findLegend = (kind, x, z) => legends.find(kind, x, z);
+export const legendsWithin = (kind, x, z, r) => legends.within(kind, x, z, r);
+export const legendChestAt = (x, y, z) => legends.chestAt(x, y, z);
+export const legendSiteIn = (kind, rx, rz) => legends.siteIn(kind, rx, rz);
+// The nearest Moon Base (only on the Moon).
+export const findMoonBaseNear = (x, z) => (DIM === 'moon' ? findMoonBase(SEED, x, z) : null);
 
 // A spot to stand in or beside a place: low down first (inside the hall), then anywhere.
 function placeSpot(p) {
@@ -1374,10 +1392,10 @@ function floodPlane(axis, fixed, u0, v0) {
   return { minU, maxU, minV, maxV, count: seen.size };
 }
 
-function checkFrame(axis, fixed, r) {
+function checkFrame(axis, fixed, r, frameId) {
   const w = r.maxU - r.minU + 1, h = r.maxV - r.minV + 1;
   if (r.count !== w * h || w < MIN_PORTAL[0] || h < MIN_PORTAL[1]) return null;   // must be a full rectangle
-  const ob = (u, v) => planeBlock(axis, fixed, u, v) === B.OBSIDIAN;
+  const ob = (u, v) => planeBlock(axis, fixed, u, v) === frameId;
   for (let u = r.minU; u <= r.maxU; u++) if (!ob(u, r.minV - 1) || !ob(u, r.maxV + 1)) return null;
   for (let v = r.minV; v <= r.maxV; v++) if (!ob(r.minU - 1, v) || !ob(r.maxU + 1, v)) return null;
   const cells = [];
@@ -1387,14 +1405,14 @@ function checkFrame(axis, fixed, r) {
 
 // The empty inside of a valid obsidian frame that the obsidian block at x, y, z belongs to, or null.
 // Returns { axis, w, h, cells: [[x, y, z], ...] }.
-export function findPortalFrame(x, y, z) {
-  if (getBlock(x, y, z) !== B.OBSIDIAN) return null;
+export function findPortalFrame(x, y, z, frameId = B.OBSIDIAN) {
+  if (getBlock(x, y, z) !== frameId) return null;
   for (const axis of ['x', 'z']) {
     const u = axis === 'x' ? x : z, fixed = axis === 'x' ? z : x;
     for (let du = -1; du <= 1; du++) for (let dv = -1; dv <= 1; dv++) {
       if (planeBlock(axis, fixed, u + du, y + dv) !== B.AIR) continue;
       const r = floodPlane(axis, fixed, u + du, y + dv);
-      const frame = r && checkFrame(axis, fixed, r);
+      const frame = r && checkFrame(axis, fixed, r, frameId);
       if (frame) return frame;
     }
   }
@@ -1402,12 +1420,12 @@ export function findPortalFrame(x, y, z) {
 }
 
 // All the portal blocks joined to the ones next to x, y, z. Used when a frame block is broken.
-export function portalBlocksNear(x, y, z) {
+export function portalBlocksNear(x, y, z, portalId = B.NETHER_PORTAL) {
   const out = [], seen = new Set();
   const stack = NEIGH6.map(([dx, dy, dz]) => [x + dx, y + dy, z + dz]);
   while (stack.length && out.length < 1000) {
     const [px, py, pz] = stack.pop(), k = `${px},${py},${pz}`;
-    if (seen.has(k) || getBlock(px, py, pz) !== B.NETHER_PORTAL) continue;
+    if (seen.has(k) || getBlock(px, py, pz) !== portalId) continue;
     seen.add(k);
     out.push([px, py, pz]);
     for (const [dx, dy, dz] of NEIGH6) stack.push([px + dx, py + dy, pz + dz]);
@@ -1416,34 +1434,37 @@ export function portalBlocksNear(x, y, z) {
 }
 
 // The portal block nearest to x, z within `r` blocks (sideways), at its lowest spot. null if none.
-export function findPortalNear(x, z, r) {
+export function findPortalNear(x, z, r, portalId = B.NETHER_PORTAL) {
   let best = null, bd = Infinity;
   for (let px = Math.floor(x) - r; px <= Math.floor(x) + r; px++) for (let pz = Math.floor(z) - r; pz <= Math.floor(z) + r; pz++) {
     const d = Math.hypot(px - x, pz - z);
     if (d >= bd) continue;
-    for (let y = 1; y < H - 1; y++) if (getBlock(px, y, pz) === B.NETHER_PORTAL) { best = { x: px, y, z: pz }; bd = d; break; }
+    for (let y = 1; y < H - 1; y++) if (getBlock(px, y, pz) === portalId) { best = { x: px, y, z: pz }; bd = d; break; }
   }
   return best;
 }
 
 // Build a small obsidian frame with its portal lit, on an obsidian platform whose floor is at height y.
 // Clears the space around it. Returns the [x, y, z, id] changes it made, so they can be shared.
-export function buildPortalAt(x, y, z, axis = 'x') {
+// kit: which blocks make the frame, the platform and the portal (the Moon has its own).
+export const NETHER_KIT = { frame: B.OBSIDIAN, platform: B.OBSIDIAN, portal: B.NETHER_PORTAL };
+export const MOON_KIT = { frame: B.MOON_PORTAL_FRAME, platform: B.MOON_PANEL, portal: B.MOON_PORTAL };
+export function buildPortalAt(x, y, z, axis = 'x', kit = NETHER_KIT) {
   const placed = [];
   const set = (px, py, pz, id) => { if (py > 0 && py < H - 1 && getBlock(px, py, pz) !== id) { setBlock(px, py, pz, id); placed.push([px, py, pz, id]); } };
   const at = (u, w) => (axis === 'x' ? [x + u, z + w] : [x + w, z + u]);         // u along the frame, w across it
   for (let u = -2; u <= 3; u++) for (let w = -2; w <= 2; w++) {
     const [px, pz] = at(u, w);
-    set(px, y, pz, B.OBSIDIAN);                                                  // platform
+    set(px, y, pz, kit.platform);                                                // platform
     for (let dy = 1; dy <= 5; dy++) set(px, y + dy, pz, B.AIR);                  // room to stand
   }
   for (let v = 0; v <= 4; v++) for (let u = 0; u <= 3; u++) {
     const edge = u === 0 || u === 3 || v === 0 || v === 4;
     if (!edge || (u % 3 === 0 && v % 4 === 0)) continue;                         // no corners
     const [px, pz] = at(u, 0);
-    set(px, y + v, pz, B.OBSIDIAN);
+    set(px, y + v, pz, kit.frame);
   }
-  for (let v = 1; v <= 3; v++) for (let u = 1; u <= 2; u++) { const [px, pz] = at(u, 0); set(px, y + v, pz, B.NETHER_PORTAL); }
+  for (let v = 1; v <= 3; v++) for (let u = 1; u <= 2; u++) { const [px, pz] = at(u, 0); set(px, y + v, pz, kit.portal); }
   return placed;
 }
 
@@ -1487,6 +1508,7 @@ export function generateWorld(seed = 1, opts = {}) {
   fortCache.clear();
   strongCache.clear();
   places.clear();
+  legends.clear();
   lairCache.clear();
   pillarCache = null;
   SEED = seed;
