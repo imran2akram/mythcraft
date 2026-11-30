@@ -7,6 +7,7 @@ import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadS
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
 import * as MP from './mp.js';
+import * as Modes from './modes.js';
 import { MODS, MOD_AUTHOR, MOD_VERSION, loadMods, saveMods, combineMods } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld } from './saves.js';
 import { buildPlayer } from './playermodel.js';
@@ -164,10 +165,19 @@ function toggleTracked(power) {
 function renderQuests() {
   const box = $('questList');
   const pinned = CHALLENGES.filter(ch => tracked.has(ch.power));
-  box.hidden = pinned.length === 0;
-  if (!pinned.length) return;
+  const extra = Modes.questRows();                    // the daily challenge and the treasure clue
+  box.hidden = pinned.length === 0 && extra.length === 0;
+  if (box.hidden) return;
   const rows = $('questRows');
   rows.innerHTML = '';
+  for (const q of extra) {
+    const row = document.createElement('div');
+    row.className = 'quest' + (q.done ? ' done' : '');
+    row.innerHTML = '<b></b><span></span>';
+    row.children[0].textContent = q.title;
+    row.children[1].textContent = q.text;
+    rows.appendChild(row);
+  }
   for (const ch of pinned) {
     const done = unlocked.has(ch.power);
     const row = document.createElement('div');
@@ -241,6 +251,7 @@ function checkChallenges(stat) {
 // Count something that happened, then check the challenges that count it.
 function record(stat, amount = 1) {
   if (gamemode === 'creative') return;   // Creative doesn't count, like Minecraft's achievements
+  Modes.onStat(stat, amount);
   stats[stat] = (stats[stat] || 0) + amount;
   const now = performance.now() / 1000;
   const list = recent[stat] || (recent[stat] = []);
@@ -699,17 +710,20 @@ function placeBlock() {
   if (!inBounds(x, y, z)) return;
   const cur = getBlock(x, y, z);
   if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
-  if (overlapsPlayer(x, y, z)) return;
+  if (overlapsPlayer(x, y, z) || !Modes.canEdit(x, y, z)) return;
   changeBlock(x, y, z, id);
+  record('place');
   if (gamemode !== 'creative') consumeSelected();
   rebuildMesh();
 }
 
 // Right click: open a table, flip a lever, or place a block.
 function useBlock() {
+  if (Modes.frozen()) return;
   const hit = raycast(eyePos(), lookDir(), REACH);
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
+    if (Modes.useBlock(hit)) return;               // a treasure chest
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
     if (id === B.ANCIENT_CHEST) { openAncientChest(hit.x, hit.y, hit.z); return; }
     if (id === B.RUINED_CHEST) { openRuinedChest(hit.x, hit.y, hit.z); return; }
@@ -725,6 +739,7 @@ function useBlock() {
       return;
     }
   }
+  if (inv[slot] && Modes.useItem(inv[slot].id)) return;      // snowball, apple, clue scroll
   if (inv[slot] && inv[slot].id === I.EYE_OF_ENDER) { useEye(); return; }
   placeBlock();
 }
@@ -1205,7 +1220,7 @@ function update(dt) {
   const body = p.body;
   const prevTime = dayTime;
   dayTime = (dayTime + dt / DAY_LENGTH) % 1;
-  if (manhunt && dayTime < prevTime) newDay();
+  if (dayTime < prevTime) { Modes.onNewDay(); if (manhunt) newDay(); }
   if (manhunt) updateManhunt(dt);
   const light = updateLight();
   fpsT += dt; fpsN++;
@@ -1259,6 +1274,8 @@ function update(dt) {
     wx += f.x * -touchMove.y + r.x * touchMove.x;
     wz += f.z * -touchMove.y + r.z * touchMove.x;
   }
+  const frz = Modes.frozen();                  // race countdown, the seeker's 30 seconds, viewing builds
+  if (frz) { wx = 0; wz = 0; attackQueued = false; }
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
@@ -1277,7 +1294,8 @@ function update(dt) {
     const speed = WALK * 1.6;
     body.vel.x = wx * speed;
     body.vel.z = wz * speed;
-    body.vel.y = (keys.Space ? 8 : 0) - (keys.ShiftLeft || keys.ShiftRight ? 8 : 0);
+    body.vel.y = (keys.Space && !frz ? 8 : 0) - (keys.ShiftLeft || keys.ShiftRight ? 8 : 0);
+    if (frz) body.vel.y = 0;
   } else {
     if (p.knockT > 0) {                       // knocked back: the push wins over walking for a moment
       p.knockT -= dt;
@@ -1288,11 +1306,11 @@ function update(dt) {
     }
     if (water) {
       body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
-      if (keys.Space) body.vel.y = 3;
+      if (keys.Space && !frz) body.vel.y = 3;
     } else {
       body.vel.y -= gravity * dt;
       if (hasPower('glide') && (keys.KeyE || keys.KeyQ) && body.vel.y < -3) body.vel.y = -3;
-      if (keys.Space && body.onGround) body.vel.y = JUMP;
+      if (keys.Space && body.onGround && !frz) body.vel.y = JUMP;
     }
   }
 
@@ -1360,7 +1378,8 @@ function update(dt) {
     lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'}) ${'♥'.repeat(hearts)}${'♡'.repeat(10 - hearts)}`;
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
-      if (manhunt && playerHit.role !== manhunt.role) MP.sendHit(playerHit.peer, superHunter() ? 8 : 4);
+      if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
+      else if (manhunt && playerHit.role !== manhunt.role) MP.sendHit(playerHit.peer, superHunter() ? 8 : 4);
       attackCd = 0.4;
     }
     mineProgress = 0;
@@ -1374,11 +1393,15 @@ function update(dt) {
     }
     mineProgress = 0;
     p.lastMineKey = null;
-  } else if (mouseLeft && blockHit && active()) {
+  } else if (mouseLeft && blockHit && active() && !frz) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     const mi = mineInfo(id);
     lookTarget = BLOCKS[id].name + (mi.drops || gamemode === 'creative' ? '' : ` (needs a ${PICKAXE_NAMES[mi.need]})`);
-    if (UNBREAKABLE.has(id) && gamemode !== 'creative') {
+    if (!Modes.canEdit(blockHit.x, blockHit.y, blockHit.z)) {
+      lookTarget = 'You can only build on your own plot';
+      mineProgress = 0;
+      p.lastMineKey = null;
+    } else if (UNBREAKABLE.has(id) && gamemode !== 'creative') {
       lookTarget = `${BLOCKS[id].name} can't be broken`;
       mineProgress = 0;
       p.lastMineKey = null;
@@ -1392,6 +1415,7 @@ function update(dt) {
     if (mineProgress >= 1) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
+      Modes.onMined(id);
       if (mi.drops) addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
       const drop = mi.drops || gamemode === 'creative' ? dropOf(id) : 0;
       if (drop) addItem(drop);
@@ -1411,7 +1435,8 @@ function update(dt) {
   updateRedstone(dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
-    hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
+    hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: Modes.presenceExtra() });
+  Modes.update(dt);
   updateTrial(dt);
   updateWarden(dt);
   updateFire(dt, lava);
@@ -1532,6 +1557,7 @@ function setupInput() {
   $('clickHint').addEventListener('click', e => { if (!e.target.closest('button')) lock(); });
   document.addEventListener('pointerlockchange', () => {
     $('clickHint').style.display = document.pointerLockElement || player.dead || screen || chatOpen ? 'none' : 'flex';
+    $('pauseRound').hidden = !Modes.needsStart();
   });
   document.addEventListener('pointerdown', e => {
     if (!screen) return;
@@ -1566,6 +1592,7 @@ function setupInput() {
     if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
     if (screen && e.code === 'Escape') { closeScreen(); return; }
     if (screen || !active()) return;
+    if (!e.repeat && (e.code === 'KeyR' || e.code === 'KeyB') && Modes.key(e.code)) return;     // start a round / the shop
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && e.code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
     if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
@@ -1583,7 +1610,7 @@ function setupInput() {
       lastSpace = now;
     }
     const m = /^Digit([1-9])$/.exec(e.code);
-    if (m) slot = Number(m[1]) - 1;
+    if (m && !Modes.digit(Number(m[1]))) slot = Number(m[1]) - 1;     // 1-5 vote while viewing builds
     keys[e.code] = true;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
   });
@@ -1936,6 +1963,8 @@ function startWorld(meta, save) {
     : null;
   lastAttacker = '';
   saveT = 0;
+  Modes.start(meta, !!meta.multiplayer);
+  $('pauseRound').hidden = !Modes.needsStart();
   renderScreen();
   saveWorld();
 }
@@ -1968,6 +1997,7 @@ function saveWorld() {
 
 // Save and Quit to Title, like Minecraft's pause menu.
 function quitToTitle() {
+  Modes.stop();
   MP.leave();
   if (screen) closeScreen();
   if (chatOpen) closeChat();
@@ -1994,6 +2024,7 @@ function quitToTitle() {
   $('questList').hidden = true;
   $('controlsBox').hidden = true;
   $('hudGoal').textContent = '';
+  $('questList').hidden = true;
   showMenu('titleScreen');
 }
 
@@ -2148,7 +2179,7 @@ function renderWorldList() {
     row.innerHTML = '<b></b><small></small><small></small>';
     row.children[0].textContent = w.name;
     row.children[1].textContent = `${when}`;
-    row.children[2].textContent = w.gameOver ? 'Hardcore: game over' : `${mode} Mode${w.cheats ? ', Cheats' : ''}, ${TYPE_NAMES[w.type]}`;
+    row.children[2].textContent = w.gameOver ? 'Hardcore: game over' : `${mode} Mode${w.cheats ? ', Cheats' : ''}, ${TYPE_NAMES[w.type]}${w.play && w.play !== 'normal' ? ', ' + Modes.PLAYS.find(x => x.id === w.play).name : ''}`;
     row.addEventListener('click', () => { selectedWorld = w.id; deleteArmed = false; $('deleteWorld').textContent = 'Delete'; renderWorldList(); });
     row.addEventListener('dblclick', playSelectedWorld);
     list.appendChild(row);
@@ -2254,7 +2285,7 @@ function setupMenu() {
   $('mpGoal').addEventListener('click', () => { mpOpts.goal = GOALS[(GOALS.indexOf(mpOpts.goal) + 1) % GOALS.length]; paintMp(); });
   paintMp();
   // the same world settings as Create New World
-  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false };
+  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10 };
   const paintMpWorld = () => {
     const hardcore = mpW.mode === 'Hardcore';
     $('mpMode').textContent = mpW.mode;
@@ -2266,6 +2297,11 @@ function setupMenu() {
     $('mpType').textContent = TYPE_NAMES[mpW.type];
     $('mpStructures').textContent = mpW.structures ? 'ON' : 'OFF';
     $('mpBonus').textContent = mpW.bonus ? 'ON' : 'OFF';
+    const pl = Modes.PLAYS.find(x => x.id === mpW.play);
+    $('mpPlay').textContent = pl.name;
+    $('mpPlayDesc').textContent = pl.desc;
+    $('mpMinsRow').hidden = mpW.play !== 'contest';
+    $('mpMins').textContent = `${mpW.cm} minutes`;
   };
   const cyc = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   $('mpMode').addEventListener('click', () => { mpW.mode = cyc(['Survival', 'Hardcore', 'Creative'], mpW.mode); mpW.cheats = mpW.mode === 'Creative'; paintMpWorld(); });
@@ -2274,6 +2310,8 @@ function setupMenu() {
   $('mpType').addEventListener('click', () => { mpW.type = cyc(['default', 'flat', 'amplified', 'large'], mpW.type); paintMpWorld(); });
   $('mpStructures').addEventListener('click', () => { mpW.structures = !mpW.structures; paintMpWorld(); });
   $('mpBonus').addEventListener('click', () => { mpW.bonus = !mpW.bonus; paintMpWorld(); });
+  $('mpPlay').addEventListener('click', () => { mpW.play = cyc(Modes.PLAY_IDS, mpW.play); paintMpWorld(); });
+  $('mpMins').addEventListener('click', () => { mpW.cm = cyc(Modes.CONTEST_MINUTES, mpW.cm); paintMpWorld(); });
   paintMpWorld();
 
   const mpJoin = async () => {
@@ -2286,7 +2324,7 @@ function setupMenu() {
     const seedText = $('mpSeed').value.trim();
     const mine = {
       mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
-      type: mpW.type, structures: mpW.structures,
+      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm,
       seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
     };
     const hooks = {
@@ -2299,7 +2337,9 @@ function setupMenu() {
       },
       chat: text => chatLines([text]),
       notice: text => chatLines([text]),
-      onHit: (dmg, from, name) => {
+      game: (d, peer) => Modes.onGame(d, peer),
+      onHit: (dmg, from, name, peer) => {
+        if (Modes.onPvpHit(dmg, from, name, peer)) return;     // Hide and Seek, Snowball Fight
         lastAttacker = name;
         const before = player.health;
         damage(dmg);
@@ -2313,7 +2353,7 @@ function setupMenu() {
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
       mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
-      bonus: mpW.bonus, seed: o.seed,
+      bonus: mpW.bonus, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10,
       charId: c.id, playerName: ($('mpName').value.trim() || c.name).slice(0, 16),
       role: mpOpts.role, robot: mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
@@ -2355,6 +2395,27 @@ function setupMenu() {
     $('clickHint').style.display = 'none';
     showMenu('challengesScreen');
   });
+  // Trophies (from Power Challenges or the pause screen) and the Shop
+  let trophiesInGame = false;
+  const showTrophies = () => { Modes.renderTrophies($('trophyList'), $('trophyBest')); showMenu('trophiesScreen'); };
+  $('toTrophies').addEventListener('click', showTrophies);
+  $('trophiesDone').addEventListener('click', () => {
+    if (!trophiesInGame) { showMenu('challengesScreen'); return; }
+    trophiesInGame = false;
+    $('menu').style.display = 'none';
+    $('clickHint').style.display = 'flex';
+    showMenu('titleScreen');
+  });
+  $('pauseTrophies').addEventListener('click', e => {
+    e.stopPropagation();
+    trophiesInGame = true;
+    $('menu').style.display = 'block';
+    $('clickHint').style.display = 'none';
+    showTrophies();
+  });
+  $('pauseShop').addEventListener('click', e => { e.stopPropagation(); Modes.openShop(); });
+  $('shopDone').addEventListener('click', () => Modes.closeShop());
+  $('pauseRound').addEventListener('click', e => { e.stopPropagation(); Modes.startRound(); resume(); });
   $('openSettings').addEventListener('click', openSettings);
   $('pauseSettings').addEventListener('click', e => { e.stopPropagation(); openSettings(); });
   $('pauseQuit').addEventListener('click', e => { e.stopPropagation(); quitToTitle(); });
@@ -2394,10 +2455,15 @@ function setupMenu() {
     $('cwRobot').textContent = cw.robot ? 'ON' : 'OFF';
     $('cwGoal').textContent = `Survive ${cw.goal} day${cw.goal === 1 ? '' : 's'}`;
     $('cwGoal').disabled = !cw.robot;
+    const pl = Modes.PLAYS.find(x => x.id === cw.play);
+    $('cwPlay').textContent = pl.name;
+    $('cwPlayDesc').textContent = pl.desc;
+    $('cwMinsRow').hidden = cw.play !== 'contest';
+    $('cwMins').textContent = `${cw.cm} minutes`;
   };
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   function resetCreate() {
-    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, robot: false, goal: 100 });
+    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, robot: false, goal: 100, play: 'normal', cm: 10 });
     const n = listWorlds().length;
     $('worldName').value = n ? `New World (${n})` : 'New World';
     $('seed').value = '';
@@ -2421,6 +2487,8 @@ function setupMenu() {
   $('cwStructures').addEventListener('click', () => { cw.structures = !cw.structures; paint(); });
   $('cwBonus').addEventListener('click', () => { cw.bonus = !cw.bonus; paint(); });
   $('cwRobot').addEventListener('click', () => { cw.robot = !cw.robot; paint(); });
+  $('cwPlay').addEventListener('click', () => { cw.play = cycle(Modes.playsFor(false).map(x => x.id), cw.play); paint(); });
+  $('cwMins').addEventListener('click', () => { cw.cm = cycle(Modes.CONTEST_MINUTES, cw.cm); paint(); });
   $('cwGoal').addEventListener('click', () => { const G = [1, 3, 10, 100]; cw.goal = G[(G.indexOf(cw.goal) + 1) % G.length]; paint(); });
   $('cwCancel').addEventListener('click', () => showMenu('worldsScreen'));
 
@@ -2437,7 +2505,7 @@ function setupMenu() {
       type: cw.type,
       structures: cw.structures,
       bonus: cw.bonus,
-      robot: cw.robot, goalDays: cw.goal, role: 'player',
+      robot: cw.robot, goalDays: cw.goal, role: 'player', play: cw.play, cm: cw.cm,
       seed: seedFrom(seedText),
       charId: c.id,
       playerName: $('name').value.trim().slice(0, 16),
@@ -2469,12 +2537,33 @@ function setupMenu() {
 const MOB_DROPS = { enderman: I.ENDER_PEARL, blaze: I.BLAZE_ROD };
 setKillListener(key => {
   fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5);
+  Modes.onKill(key);
   if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
   if (key === 'ender_dragon' && dimension() === 'end') endVictory = true;
 });
 setupMenu();
 MP.connect();
 initThree();
+Modes.init({
+  get scene() { return scene; },
+  toast, chat: t => chatLines([t]),
+  addItem, countItem: id => inv.reduce((n, s) => n + (s && s.id === id ? s.count : 0), 0), consumeHeld: consumeSelected,
+  pos: () => player.body.pos, eye: eyePos, look: lookDir, yaw: () => player.yaw,
+  tp: (x, y, z) => commandCtx.tp(x, y, z),
+  setView: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
+  setFlying: v => { player.flying = !!v && gamemode === 'creative'; },
+  gamemode: () => gamemode, setMode: m => commandCtx.setMode(m),
+  softHit: from => {                              // a snowball: one heart and a push, but never the last heart
+    if (player.dead || gamemode === 'creative') return;
+    player.health = Math.max(2, player.health - 2);
+    player.hurtFlash = 0.35; player.sinceHurt = 0;
+    knockPlayer(from, 8);
+  },
+  heal, changeBlock, rebuild: rebuildMesh, active,
+  mobRay: (o, d, len) => raycastMobs(o, d, len), hitMob: (m, dmg, from) => hitMob(m, dmg, from),
+  sendHit: MP.sendHit, send: MP.sendGame, players: MP.players, myPeer: MP.myPeer,
+  name: () => (char ? char.name : 'Player'), spawn: findSpawn,
+});
 setupSlots();
 setupInput();
 if (TOUCH) setupTouch();

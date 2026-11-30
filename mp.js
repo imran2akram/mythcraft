@@ -58,11 +58,14 @@ export function markReady() {
 const MODES = ['survival', 'hardcore', 'creative'];
 const DIFFICULTIES = ['Peaceful', 'Easy', 'Normal', 'Hard'];
 const TYPES = ['default', 'flat', 'amplified', 'large'];
+const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow'];
 // Settings from another player are checked before use.
 function cleanOpts(o) {
   if (!o || !MODES.includes(o.mode) || !DIFFICULTIES.includes(o.difficulty) || !TYPES.includes(o.type)) return null;
   if (!Number.isInteger(o.seed)) return null;
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false };
+  const play = PLAYS.includes(o.play) ? o.play : 'normal';                  // game mode: Treasure Hunt, Race, ...
+  const cm = [5, 10, 15].includes(o.cm) ? o.cm : 10;                         // Building Contest minutes
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).
@@ -120,7 +123,12 @@ export async function join(worldName, gameHooks, myOpts) {
     const from = world.peers().find(p => p.peer === msg.peer);
     const pr = (from && from.presence) || {};
     if (cleanDim(pr.dm) !== myDim) return;                  // can't be hit from another dimension
-    hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from));
+    hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from), msg.peer);
+  });
+  // game mode messages (topic "gm"): small { k: kind, ... } objects, handled in modes.js
+  world.on('gm', msg => {
+    if (msg.sameTab || !msg.data || typeof msg.data !== 'object' || !hooks.game) return;
+    hooks.game(msg.data, msg.peer);
   });
   world.on('died', msg => {
     if (msg.sameTab || !msg.data) return;
@@ -183,6 +191,7 @@ export function players() {
       peer: p.peer, name: nameOf(p), isMe: p.isMe && p.sameTab,
       role: pr.r === 'hunter' ? 'hunter' : 'player',
       hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(20, pr.hp)) : 20,
+      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1,        // snowball team, name tag hidden (Hide and Seek)
       x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm),
     };
   });
@@ -220,6 +229,13 @@ export function sendHit(peer, dmg) {
 
 export function sendDied(byName) {
   if (world) world.emit('died', { by: byName || '' }).catch(() => {});
+}
+
+// A game mode message to everyone (kept small: each message must stay under 4 KiB).
+export function sendGame(obj) {
+  if (!world) return;
+  if (JSON.stringify(obj).length > 1000) return;
+  world.emit('gm', obj).catch(() => {});
 }
 
 export function sendChat(text) {
@@ -263,7 +279,7 @@ export function update(dt, me) {
     world.presence({
       n: me.name.slice(0, 16), c: me.charId, r: me.role || 'player', hp: Math.round(me.hp ?? 20),
       x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, z: Math.round(me.z * 100) / 100,
-      yw: Math.round(me.yaw * 100) / 100, dm: myDim,
+      yw: Math.round(me.yaw * 100) / 100, dm: myDim, ...(me.extra || {}),
     }).catch(() => {});
   }
   const seen = new Set();
@@ -277,9 +293,10 @@ export function update(dt, me) {
     if (!r || r.name !== nameOf(p)) {
       dropRemote(p.peer);
       const model = buildPlayer();
-      model.group.add(nameTag(nameOf(p)));
+      const tag = nameTag(nameOf(p));
+      model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: nameOf(p) };
+      r = { model, name: nameOf(p), tag };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }
@@ -287,9 +304,11 @@ export function update(dt, me) {
     // flash red when hit
     r.flashT = Math.max(0, (r.flashT || 0) - dt);
     const red = r.flashT > 0;
-    if (red !== r.red) {
-      r.red = red;
-      g.traverse(o => { if (o.material && o.material.emissive) o.material.emissive.setHex(red ? 0xaa0000 : 0x000000); });
+    r.tag.visible = pr.hd !== 1;                            // hiders in Hide and Seek have no name tag
+    const glow = red ? 0xaa0000 : pr.tm === 'r' ? 0x771111 : pr.tm === 'b' ? 0x112288 : 0x000000;   // flash red, or tint by team
+    if (glow !== r.glow) {
+      r.glow = glow;
+      g.traverse(o => { if (o.material && o.material.emissive) o.material.emissive.setHex(glow); });
     }
     const before = g.position.clone();
     g.position.lerp(new THREE.Vector3(pr.x, pr.y, pr.z), Math.min(1, dt * 10));

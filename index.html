@@ -143,6 +143,25 @@
   #dead .row { display: flex; gap: 10px; justify-content: center; }
   #dead .note { font-size: 9px; line-height: 1.8; max-width: 360px; }
 
+  /* game modes: shop, trophies, round overlays */
+  #hudMode { white-space: pre-line; color: #ffe9a8; }
+  #modeBig { position: fixed; left: 0; right: 0; top: 26%; z-index: 13; text-align: center; font-size: 56px;
+    pointer-events: none; text-shadow: 4px 4px #000; }
+  #modeDark { position: fixed; inset: 0; z-index: 14; background: #000; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; line-height: 2; font-size: 12px; }
+  #shopPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.8); overflow: auto; display: flex; justify-content: center; padding: 16px; }
+  #shopPanel .box { width: min(520px, 100%); display: flex; flex-direction: column; gap: 10px; }
+  #shopPanel h2 { font-size: 14px; text-align: center; margin: 8px 0; }
+  #shopCoins { text-align: center; color: #ffdd55; font-size: 12px; }
+  #shopMsg { text-align: center; min-height: 14px; color: #9fe68a; font-size: 9px; }
+  .shop-row { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; background: rgba(255,255,255,.08); padding: 6px 8px; }
+  .shop-row img { width: 32px; height: 32px; image-rendering: pixelated; }
+  .shop-row button { width: auto; padding: 8px 10px; font-size: 9px; }
+  .shop-row button:disabled { opacity: .45; cursor: default; }
+  .trophy-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 8px; }
+  .trophy { background: rgba(0,0,0,.45); padding: 8px; line-height: 1.7; font-size: 8px; color: #888; }
+  .trophy.got { color: #ffe27a; background: rgba(120,90,10,.5); }
+  .trophy b { display: block; font-weight: normal; font-size: 9px; }
   [hidden] { display: none !important; }
   body.hud-hidden #hud, body.hud-hidden #hotbar, body.hud-hidden #hearts, body.hud-hidden #crosshair,
   body.hud-hidden #debugInfo { visibility: hidden; }
@@ -328,6 +347,9 @@
       <div class="row2"><span>Difficulty</span><button id="cwDifficulty" type="button">Normal</button></div>
       <div class="row2"><span>Allow Cheats</span><button id="cwCheats" type="button">OFF</button></div>
       <div class="note">Cheats let you use commands like /gamemode, /give and /summon.</div>
+      <div class="row2"><span>Mode</span><button id="cwPlay" type="button">Normal</button></div>
+      <div class="note" id="cwPlayDesc"></div>
+      <div class="row2" id="cwMinsRow" hidden><span>Contest time</span><button id="cwMins" type="button">10 minutes</button></div>
       <div class="row2"><span>AI Hunter</span><button id="cwRobot" type="button">OFF</button></div>
       <div class="note">Manhunt on your own: an AI Hunter hunts you. It comes back 30 seconds after you beat it.</div>
       <div class="row2"><span>Goal</span><button id="cwGoal" type="button">Survive 100 days</button></div>
@@ -377,6 +399,9 @@
       <div class="row2"><span>Generate Structures</span><button id="mpStructures" type="button">ON</button></div>
       <div class="row2"><span>Bonus Chest</span><button id="mpBonus" type="button">OFF</button></div>
       <div class="note" style="margin-top:8px">The first player in a world picks these. If friends are already playing there, you join their world as it is.</div>
+      <div class="row2"><span>Mode</span><button id="mpPlay" type="button">Normal</button></div>
+      <div class="note" id="mpPlayDesc"></div>
+      <div class="row2" id="mpMinsRow" hidden><span>Contest time</span><button id="mpMins" type="button">10 minutes</button></div>
       <div class="row2"><span>I am a</span><button id="mpRole" type="button">Player</button></div>
       <div class="note" id="mpRoleDesc"></div>
       <div class="row2"><span>AI Hunter</span><button id="mpRobot" type="button">ON</button></div>
@@ -408,6 +433,17 @@
     <button id="modsDone" type="button">Done</button>
   </div>
 
+  <!-- Trophy room -->
+  <div class="box" id="trophiesScreen" hidden>
+    <h2>Trophies</h2>
+    <div class="panel">
+      <div class="note">A trophy for every boss you defeat and every game mode you win.</div>
+      <div class="note" id="trophyBest" style="margin-top:6px;color:#ffff55"></div>
+      <div class="trophy-list" id="trophyList"></div>
+    </div>
+    <button id="trophiesDone" type="button">Done</button>
+  </div>
+
   <!-- Power challenges -->
   <div class="box" id="challengesScreen" hidden>
     <h2>Power Challenges</h2>
@@ -417,6 +453,7 @@
       <ul id="achList"></ul>
       <p><button id="resetProgress" type="button">Wipe progress</button></p>
     </div>
+    <button id="toTrophies" type="button">Trophies</button>
     <button id="challengesDone" type="button">Done</button>
   </div>
 </div>
@@ -430,6 +467,7 @@
   <div id="hudWorld"></div>
   <div id="hudPower"></div>
   <div id="hudGoal"></div>
+  <div id="hudMode"></div>
   <div id="hudMine"></div>
 </div>
 <div id="hearts"></div>
@@ -477,7 +515,18 @@
 
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="modeBig" hidden></div>
+<div id="modeDark" hidden></div>
+<div id="shopPanel" hidden>
+  <div class="box">
+    <h2>Coin Shop</h2>
+    <div id="shopCoins"></div>
+    <div id="shopMsg"></div>
+    <div id="shopList"></div>
+    <button id="shopDone" type="button">Done</button>
+  </div>
+</div>
 <div id="bossbar" hidden><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
 <div id="debugInfo"></div>
 <div id="chatLog"></div>

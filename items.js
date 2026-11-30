@@ -5,6 +5,7 @@ export const I = {
   STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
   FLINT: 126, FLINT_STEEL: 127, QUARTZ: 128,
   ENDER_PEARL: 129, BLAZE_ROD: 130, BLAZE_POWDER: 131, EYE_OF_ENDER: 132,
+  SNOWBALL: 133, CLUE_SCROLL: 134, APPLE: 135,            // game modes
   WOOD_PICKAXE: 110, STONE_PICKAXE: 111, IRON_PICKAXE: 112, DIAMOND_PICKAXE: 113,
   WOOD_SWORD: 114, STONE_SWORD: 115, IRON_SWORD: 116, DIAMOND_SWORD: 117,
   WOOD_AXE: 118, STONE_AXE: 119, IRON_AXE: 120, DIAMOND_AXE: 121,
@@ -37,6 +38,9 @@ const ITEMS = {
   [I.BLAZE_ROD]:  { name: 'Blaze Rod',   shape: 'rod' },
   [I.BLAZE_POWDER]: { name: 'Blaze Powder', shape: 'blob', color: '#f5b52a' },
   [I.EYE_OF_ENDER]: { name: 'Eye of Ender', shape: 'pearl', color: '#2fc99a', eye: true },
+  [I.SNOWBALL]:   { name: 'Snowball',    shape: 'snowball' },
+  [I.CLUE_SCROLL]: { name: 'Clue Scroll', shape: 'scroll' },
+  [I.APPLE]:      { name: 'Apple',       shape: 'apple' },
 };
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
@@ -130,6 +134,28 @@ export function itemIcon(id) {
       g.beginPath(); g.moveTo(8, 26); g.lineTo(25, 7); g.stroke();
       g.strokeStyle = '#ffd24a'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(8, 26); g.lineTo(25, 7); g.stroke();
+      break;
+    case 'snowball':
+      g.fillStyle = '#e8f1fb';
+      g.beginPath(); g.arc(16, 16, 10, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(12, 12, 4, 0, Math.PI * 2); g.fill();
+      break;
+    case 'scroll':
+      g.fillStyle = '#f0e0b0';
+      g.fillRect(7, 7, 18, 18);
+      g.fillStyle = '#c9a050';
+      g.fillRect(5, 5, 22, 4); g.fillRect(5, 23, 22, 4);
+      g.fillStyle = '#8a5a2b';
+      g.fillRect(10, 12, 12, 2); g.fillRect(10, 16, 9, 2);
+      break;
+    case 'apple':
+      g.fillStyle = '#d02828';
+      g.beginPath(); g.arc(13, 18, 8, 0, Math.PI * 2); g.arc(19, 18, 8, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#6b4a2b'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(16, 11); g.lineTo(17, 5); g.stroke();
+      g.fillStyle = '#4caf3a';
+      g.beginPath(); g.ellipse(21, 7, 4, 2, 0.5, 0, Math.PI * 2); g.fill();
       break;
     case 'map':
       g.fillStyle = '#e8d49a';
