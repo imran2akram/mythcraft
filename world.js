@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCKS, B, isSolidId, tileUV } from './blocks.js';
+import { BLOCKS, B, isSolidId, tileUV, UNBREAKABLE } from './blocks.js';
 
 // The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
 // something looks at them and dropped again when the player is far away. Blocks the player changed are
@@ -172,6 +172,16 @@ function plantAt(x, z, info) {
   return null;
 }
 
+// Bedrock: all of y=0, and a random part of y=1 and y=2.
+function isBedrock(x, y, z) {
+  if (y === 0) return true;
+  return y <= 2 && hash3(x, y, z, SEED + 30) < (y === 1 ? 0.66 : 0.33);
+}
+// Deepslate: all stone below y=5, thinning out up to about y=10.
+function isDeep(x, y, z) {
+  return y < 5 || (y < 11 && hash3(x, y, z, SEED + 31) < (11 - y) / 6);
+}
+
 // Trial chambers: at most one in each 64 x 64 area, only on flat ground (so they are never pits).
 const REGION = 64;
 function trialChamberIn(rx, rz) {
@@ -185,6 +195,143 @@ function trialChamberIn(rx, rz) {
     if (Math.abs(columnInfo(x + dx, z + dz).h - h) > 1) return null;
   }
   return { x, z, h };
+}
+
+// ---------- ancient cities ----------
+// At most one in each 128 x 128 area, only in some areas. A 25 x 25 hall carved at y=3..14 under land,
+// with a walk-in stair shaft to the surface on one side, so you can always walk in and out.
+const CITY_REGION = 128, CITY_R = 12, CITY_SHAFT = 16;
+const cityCache = new Map();
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];       // which way the shaft can go from the hall
+// The 8 cells around the middle of the shaft, in walking order, as [sideways, along the shaft direction].
+const SHAFT_RING = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+
+// The shaft is 3 x 3 with a pillar in the middle and steps spiralling round it. It needs flat ground on top.
+function shaftSpot(x, z, side) {
+  const sx = x + side[0] * CITY_SHAFT, sz = z + side[1] * CITY_SHAFT;
+  const h = columnInfo(sx, sz).h;
+  if (h < SEA + 2) return null;
+  for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+    if (Math.abs(columnInfo(sx + dx, sz + dz).h - h) > 1) return null;
+  }
+  return { sx, sz, h, side };
+}
+
+function ancientCityIn(rx, rz) {
+  const k = ckey(rx, rz);
+  if (cityCache.has(k)) return cityCache.get(k);
+  let city = null;
+  if (TYPE !== 'flat' && hash2(rx, rz, SEED + 40) < 0.6) {
+    const x = rx * CITY_REGION + 24 + Math.floor(hash2(rx, rz, SEED + 41) * (CITY_REGION - 48));
+    const z = rz * CITY_REGION + 24 + Math.floor(hash2(rx, rz, SEED + 42) * (CITY_REGION - 48));
+    let onLand = true;                                  // not under the sea, and with rock above the roof
+    for (const [dx, dz] of [[0, 0], [-12, -12], [12, -12], [-12, 12], [12, 12], [0, -12], [0, 12], [-12, 0], [12, 0]]) {
+      if (columnInfo(x + dx, z + dz).h < SEA + 2) onLand = false;
+    }
+    const start = Math.floor(hash2(rx, rz, SEED + 43) * 4);
+    for (let i = 0; onLand && i < 4 && !city; i++) {
+      const shaft = shaftSpot(x, z, SIDES[(start + i) % 4]);
+      if (shaft) city = { x, z, shaft };
+    }
+  }
+  cityCache.set(k, city);
+  return city;
+}
+
+// Every ancient city whose area could reach x, z (within `pad` blocks).
+function citiesNear(x, z, pad) {
+  const out = [];
+  if (!STRUCTURES) return out;
+  const r = CITY_R + CITY_SHAFT + pad;
+  for (let rz = Math.floor((z - r) / CITY_REGION); rz <= Math.floor((z + r) / CITY_REGION); rz++) {
+    for (let rx = Math.floor((x - r) / CITY_REGION); rx <= Math.floor((x + r) / CITY_REGION); rx++) {
+      const c = ancientCityIn(rx, rz);
+      if (c) out.push(c);
+    }
+  }
+  return out;
+}
+
+// The nearest ancient city to x, z, looking a few regions out. null if there is none.
+export function findAncientCity(x, z) {
+  let best = null, bd = Infinity;
+  for (let ring = 0; ring <= 6 && !best; ring++) {
+    const rx0 = Math.floor(x / CITY_REGION), rz0 = Math.floor(z / CITY_REGION);
+    for (let rz = rz0 - ring; rz <= rz0 + ring; rz++) for (let rx = rx0 - ring; rx <= rx0 + ring; rx++) {
+      if (Math.max(Math.abs(rx - rx0), Math.abs(rz - rz0)) !== ring || !STRUCTURES) continue;
+      const c = ancientCityIn(rx, rz);
+      const d = c ? Math.hypot(c.x - x, c.z - z) : Infinity;
+      if (d < bd) { bd = d; best = c; }
+    }
+  }
+  return best && { x: best.x, y: 4, z: best.z };
+}
+
+// The city (or null) whose hall middle is within `r` blocks of x, z.
+export function ancientCityWithin(x, z, r) {
+  for (const c of citiesNear(x, z, r)) if (Math.hypot(c.x - x, c.z - z) <= r) return { x: c.x, y: 4, z: c.z };
+  return null;
+}
+
+// Chest spots in the hall (sideways, forward from the middle). 2 to 4 of them are used.
+const CITY_CHESTS = [[6, 6], [-6, 6], [-6, -6], [6, -6]];
+const PILLARS = [[8, 8], [-8, 8], [8, -8], [-8, -8], [8, 0], [-8, 0], [0, 8], [0, -8]];
+const has = (list, a, b) => list.some(p => p[0] === a && p[1] === b);
+
+// What block (or -1 for "leave it") the hall puts at offset dx, dz from its middle and height y.
+function hallBlock(city, dx, y, dz, x, z) {
+  const edge = Math.max(Math.abs(dx), Math.abs(dz));
+  if (y < 3 || y > 14) return -1;
+  if (edge === CITY_R || y === 14) return (x + z + y) % 2 ? B.DEEPSLATE_BRICKS : B.DEEPSLATE_TILES;
+  if (y === 3) {                                          // floor: tiles and bricks, with sculk patches
+    if (noise2(x / 3, z / 3, SEED + 44) > 0.66) return hash2(x, z, SEED + 45) < 0.1 ? B.SCULK_SENSOR : B.SCULK;
+    return (x + z) % 2 ? B.DEEPSLATE_TILES : B.DEEPSLATE_BRICKS;
+  }
+  if (has(PILLARS, dx, dz)) return B.DEEPSLATE_BRICKS;
+  if (y === 6 && PILLARS.some(p => Math.abs(p[0] - dx) + Math.abs(p[1] - dz) === 1)) return B.SOUL_LANTERN;
+  if (y === 4 && (Math.abs(dx) === 10 && Math.abs(dz) === 10)) return B.SOUL_LANTERN;
+  // the portal: a 5 wide, 6 high frame of reinforced deepslate
+  if (dz === 0 && Math.abs(dx) <= 2 && y >= 4 && y <= 9) {
+    return Math.abs(dx) === 2 || y === 4 || y === 9 ? B.REINFORCED_DEEPSLATE : B.AIR;
+  }
+  if (y === 4 && has(CITY_CHESTS.slice(0, 2 + Math.floor(hash2(city.x, city.z, SEED + 46) * 3)), dx, dz)) return B.ANCIENT_CHEST;
+  return B.AIR;
+}
+
+// The tunnel and spiral stair on one side. u runs away from the hall, v sideways.
+function shaftBlock(city, dx, y, dz, x, z) {
+  const s = city.shaft, side = s.side;
+  const u = dx * side[0] + dz * side[1], v = dx * side[1] + dz * side[0];
+  if (u > CITY_R && u < CITY_SHAFT - 1 && Math.abs(v) <= 1 && y >= 3 && y <= 8) {   // tunnel, 4 high
+    return y === 3 ? B.DEEPSLATE_BRICKS : B.AIR;
+  }
+  if (u === CITY_R && Math.abs(v) <= 1 && y >= 4 && y <= 7) return B.AIR;           // door in the wall
+  const ru = u - CITY_SHAFT;
+  if (Math.abs(ru) > 1 || Math.abs(v) > 1 || y < 3) return -1;
+  if (y > s.h + 8) return -1;
+  if (ru === 0 && v === 0) return y <= s.h ? B.DEEPSLATE_BRICKS : B.AIR;             // pillar in the middle
+  const k = SHAFT_RING.findIndex(p => p[0] === v && p[1] === ru);
+  const step = y - 3;                                                              // step n is at y = 3 + n
+  return step <= s.h - 3 && step % 8 === k ? B.DEEPSLATE_BRICKS : B.AIR;
+}
+
+// Carve the part of every nearby ancient city that lies in this chunk.
+function placeCities(x0, z0, put) {
+  for (const city of citiesNear(x0 + CHUNK / 2, z0 + CHUNK / 2, CHUNK)) {
+    for (let z = Math.max(z0, city.z - CITY_SHAFT - 2); z < Math.min(z0 + CHUNK, city.z + CITY_SHAFT + 3); z++) {
+      for (let x = Math.max(x0, city.x - CITY_SHAFT - 2); x < Math.min(x0 + CHUNK, city.x + CITY_SHAFT + 3); x++) {
+        const dx = x - city.x, dz = z - city.z;
+        const inHall = Math.abs(dx) <= CITY_R && Math.abs(dz) <= CITY_R;
+        for (let y = 3; y <= H - 1; y++) {
+          const id = inHall ? hallBlock(city, dx, y, dz, x, z) : -1;
+          const sid = shaftBlock(city, dx, y, dz, x, z);
+          // the door and tunnel belong to the shaft; the hall wall otherwise wins
+          const pick = sid !== -1 && !(inHall && sid !== B.AIR) ? sid : id;
+          if (pick !== -1) put(x, y, z, pick);
+        }
+      }
+    }
+  }
 }
 
 function genChunk(cx, cz) {
@@ -206,7 +353,7 @@ function genChunk(cx, cz) {
     const info = columnInfo(x, z);
     c.biome[lx + lz * CHUNK] = info.biome;
     if (TYPE === 'flat') {
-      put(x, 0, z, B.STONE); put(x, 1, z, B.DIRT); put(x, 2, z, B.DIRT); put(x, 3, z, B.GRASS);
+      put(x, 0, z, B.BEDROCK); put(x, 1, z, B.DIRT); put(x, 2, z, B.DIRT); put(x, 3, z, B.GRASS);
       continue;
     }
     const h = info.h;
@@ -220,8 +367,9 @@ function genChunk(cx, cz) {
         else if (r < 0.03 && y < 40) id = B.IRON;
         else if (r < 0.07) id = B.COAL;
       }
+      if (id === B.STONE && isDeep(x, y, z)) id = B.DEEPSLATE;
       if (y > 2 && y < h - 3 && noise3(x / 8, y / 6, z / 8, seed + 7) > 0.66) id = B.AIR;
-      if (y === 0) id = B.STONE;
+      if (isBedrock(x, y, z)) id = B.BEDROCK;
       put(x, y, z, id);
     }
     for (let y = h + 1; y <= SEA && h < SEA; y++) put(x, y, z, B.WATER);
@@ -249,6 +397,8 @@ function genChunk(cx, cz) {
     }
   }
 
+  if (STRUCTURES) placeCities(x0, z0, put);
+
   // the player's own changes
   const mine = edits.get(ckey(cx, cz));
   if (mine) for (const [k, id] of mine) { const [x, y, z] = k.split(',').map(Number); put(x, y, z, id); }
@@ -261,6 +411,7 @@ export function generateWorld(seed = 1, opts = {}) {
   for (const c of chunks.values()) disposeChunk(c);
   chunks.clear();
   edits.clear();
+  cityCache.clear();
   SEED = seed;
   TYPE = opts.type || 'default';
   STRUCTURES = opts.structures !== false;
@@ -280,7 +431,7 @@ export function explode(cx, cy, cz, R) {
   for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy + dz * dz > R * R) continue;
     const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
-    if (y > 0 && y < H && getBlock(x, y, z) !== 0) { setBlock(x, y, z, 0); changed = true; }
+    if (y > 0 && y < H && getBlock(x, y, z) !== 0 && !UNBREAKABLE.has(getBlock(x, y, z))) { setBlock(x, y, z, 0); changed = true; }
   }
   return changed;
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { POWERS, POWER_KEYS } from './powers.js';
-import { BLOCKS, B, makeAtlas, blockColor } from './blocks.js';
+import { BLOCKS, B, makeAtlas, blockColor, UNBREAKABLE } from './blocks.js';
 import { I, itemIcon, itemName, toolOf } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
 import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
@@ -13,12 +13,12 @@ import { buildPlayer } from './playermodel.js';
 import {
   BIOME_NAMES, generateWorld, initRender, rebuildMesh, findSpawn, getBlock, setBlock, inBounds,
   biomeAt, raycast, moveBody, collidesBox, explode, findBlocks, surfaceY, exportBlocks, importBlocks,
-  updateChunks, setViewRadius, CHUNK,
+  updateChunks, setViewRadius, CHUNK, findAncientCity, ancientCityWithin,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots,
-  spawnMob, bossStatus, trialAlive, clearTrial, clearHostiles, MOBS,
+  spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS,
 } from './mobs.js';
 
 // ---------- config ----------
@@ -258,6 +258,7 @@ const NEEDS_PICKAXE = {
   [B.STONE]: 1, [B.COBBLE]: 1, [B.COAL]: 1, [B.REDSTONE_ORE]: 1,
   [B.IRON]: 2,
   [B.DIAMOND]: 3,
+  [B.DEEPSLATE]: 1, [B.COBBLED_DEEPSLATE]: 1, [B.DEEPSLATE_BRICKS]: 1, [B.DEEPSLATE_TILES]: 1,
 };
 const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
 // What each other tool is good at.
@@ -285,6 +286,8 @@ function dropOf(id) {
   switch (id) {
     case B.GRASS: return B.DIRT;
     case B.STONE: return B.COBBLE;
+    case B.DEEPSLATE: return B.COBBLED_DEEPSLATE;
+    case B.ANCIENT_CHEST: return B.CHEST;
     case B.COAL: return I.COAL;
     case B.DIAMOND: return I.DIAMOND;
     case B.IRON: return I.RAW_IRON;
@@ -663,7 +666,7 @@ function blastBlocks(cx, cy, cz, R) {
   for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy + dz * dz > R * R) continue;
     const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
-    if (y > 0 && inBounds(x, y, z) && getBlock(x, y, z) !== 0) changeBlock(x, y, z, 0);
+    if (y > 0 && inBounds(x, y, z) && getBlock(x, y, z) !== 0 && !UNBREAKABLE.has(getBlock(x, y, z))) changeBlock(x, y, z, 0);
   }
 }
 function placeBlock() {
@@ -687,6 +690,7 @@ function useBlock() {
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
+    if (id === B.ANCIENT_CHEST) { openAncientChest(hit.x, hit.y, hit.z); return; }
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
     if (id === B.WITHER_ALTAR) { summonBoss('wither'); return; }
@@ -825,6 +829,39 @@ function updateTrial(dt) {
   toast('🏆 Trial complete!', 'You beat all 3 waves. Reward: 2 diamonds and 4 iron ingots.');
   record('trial');
   addXp(50);
+}
+
+// Ancient city chests: right click to get the loot (decided by the chest's spot), then it is an ordinary chest.
+function openAncientChest(x, y, z) {
+  const r = n => { let h = Math.imul(x, 374761393) ^ Math.imul(y + n, 668265263) ^ Math.imul(z, 982451653); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  const loot = [[I.DIAMOND, 2 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 3 + Math.floor(r(2) * 6)]];
+  const rare = r(3);
+  loot.push([rare < 0.34 ? I.DIAMOND_PICKAXE : rare < 0.67 ? I.DIAMOND_SWORD : I.DIAMOND_AXE, 1]);
+  if (r(4) < 0.5) loot.push([B.DEEPSLATE_BRICKS, 8]);
+  for (const [id, n] of loot) for (let i = 0; i < n; i++) addItem(id);
+  changeBlock(x, y, z, B.CHEST);
+  rebuildMesh();
+  toast('🧰 Ancient chest!', 'Found ' + loot.map(([id, n]) => `${n} ${itemName(id)}`).join(', ') + '.');
+}
+
+// The Warden wakes up when you come near an ancient city's middle, or step on a sculk sensor.
+const wardenWoken = new Set();
+let sensorCd = 0;
+function updateWarden(dt) {
+  sensorCd = Math.max(0, sensorCd - dt);
+  const p = player.body.pos;
+  if (p.y > 16 || mobAlive('warden')) return;
+  const city = ancientCityWithin(p.x, p.z, 12);
+  if (!city) return;
+  const key = `${city.x},${city.z}`;
+  const onSensor = getBlock(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z)) === B.SCULK_SENSOR;
+  const near = Math.hypot(city.x - p.x, city.z - p.z) <= 12;
+  if ((near && !wardenWoken.has(key)) || (onSensor && sensorCd <= 0)) {
+    wardenWoken.add(key);
+    sensorCd = 60;
+    spawnMob(scene, 'warden', { x: city.x + 0.5, y: 4, z: city.z + 5.5 });
+    toast('👁️ The Warden wakes!', 'It is slow, but it hits very hard. Run for the stairs!');
+  }
 }
 
 // Summon a boss at its altar. Only one boss at a time.
@@ -1044,6 +1081,11 @@ function update(dt) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     const mi = mineInfo(id);
     lookTarget = BLOCKS[id].name + (mi.drops || gamemode === 'creative' ? '' : ` (needs a ${PICKAXE_NAMES[mi.need]})`);
+    if (UNBREAKABLE.has(id) && gamemode !== 'creative') {
+      lookTarget = `${BLOCKS[id].name} can't be broken`;
+      mineProgress = 0;
+      p.lastMineKey = null;
+    } else {
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
     const time = gamemode === 'creative' ? 0.05
       : mi.time * (hasPower('fastMine') ? 0.25 : 1) / mods.mineMul;
@@ -1060,6 +1102,7 @@ function update(dt) {
       mineProgress = 0;
       p.lastMineKey = null;
     }
+    }
   } else {
     mineProgress = 0;
     p.lastMineKey = null;
@@ -1073,6 +1116,7 @@ function update(dt) {
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
     hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw });
   updateTrial(dt);
+  updateWarden(dt);
   const peaceful = settings.difficulty === 'Peaceful';
   spawnTick(scene, dt, body.pos, light < 0.4,
     { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful });
@@ -1093,7 +1137,7 @@ function update(dt) {
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
     aiBreak: (x, y, z) => {
       const id = getBlock(x, y, z);
-      if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER) { changeBlock(x, y, z, 0); meshDirty = true; }
+      if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
   }, { invisible: p.invisT > 0, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: light >= 0.4 });
@@ -1419,6 +1463,11 @@ const commandCtx = {
     }
     return best;
   },
+  locateCity: () => {
+    const p = player.body.pos;
+    const c = findAncientCity(p.x, p.z);
+    return c && { x: c.x, y: c.y, z: c.z };
+  },
   setDifficulty: d => changeSetting('difficulty', d),
   unlock: k => unlockPower(k, 'Power unlocked', 'Unlocked with a command.'),
   addXp: (n, levels) => {
@@ -1479,6 +1528,7 @@ function seedFrom(text) {
 // Start playing a world. `save` is its saved state, or null for a brand new world.
 function startWorld(meta, save) {
   world = meta;
+  wardenWoken.clear();
   const c = CHARACTERS.find(x => x.id === meta.charId) || CHARACTERS[0];
   char = { name: meta.playerName || c.name, powers: c.powers };
   $('menu').style.display = 'none';

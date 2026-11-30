@@ -8,7 +8,12 @@ export const B = {
   CHEST: 19, BED: 20, BOOKSHELF: 21, BARREL: 22,
   REDSTONE_ORE: 23, LEVER_OFF: 24, LEVER_ON: 25, WIRELESS_TX: 26, WIRELESS_RX_OFF: 27, WIRELESS_RX_ON: 28,
   TRIAL_SPAWNER: 29, END_ALTAR: 30, WITHER_ALTAR: 31,
+  BEDROCK: 32, DEEPSLATE: 33, COBBLED_DEEPSLATE: 34, DEEPSLATE_BRICKS: 35, DEEPSLATE_TILES: 36,
+  SCULK: 37, SCULK_SENSOR: 38, SOUL_LANTERN: 39, REINFORCED_DEEPSLATE: 40, ANCIENT_CHEST: 41,
 };
+
+// Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
+export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE]);
 
 // hard = seconds-ish to mine (scaled in game). top/side/bottom/all name textures.
 export const BLOCKS = [
@@ -44,6 +49,16 @@ export const BLOCKS = [
   { name: 'Trial Spawner', hard: 6, all: 'trial' },
   { name: 'End Altar', hard: 6, top: 'end_top', side: 'end_side', bottom: 'end_side' },
   { name: 'Wither Altar', hard: 6, top: 'wither_top', side: 'wither_side', bottom: 'wither_side' },
+  { name: 'Bedrock', hard: 60, all: 'bedrock' },
+  { name: 'Deepslate', hard: 3, all: 'deepslate' },
+  { name: 'Cobbled Deepslate', hard: 3, all: 'cobbled_deepslate' },
+  { name: 'Deepslate Bricks', hard: 3.5, all: 'deepslate_bricks' },
+  { name: 'Deepslate Tiles', hard: 3.5, all: 'deepslate_tiles' },
+  { name: 'Sculk', hard: 0.6, all: 'sculk' },
+  { name: 'Sculk Sensor', hard: 1, top: 'sculk_sensor_top', side: 'sculk_sensor', bottom: 'sculk' },
+  { name: 'Soul Lantern', hard: 1, all: 'soul_lantern' },
+  { name: 'Reinforced Deepslate', hard: 60, all: 'reinforced' },
+  { name: 'Ancient Chest', hard: 2.5, top: 'ancient_chest_top', side: 'ancient_chest', bottom: 'deepslate' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -56,6 +71,8 @@ export const TILE_NAMES = [
   'smith_top', 'smith_side', 'chest_side', 'bed_top', 'bed_side', 'bookshelf', 'barrel_top', 'barrel_side',
   'redstone_ore', 'lever', 'lever_on', 'tx', 'rx_off', 'rx_on',
   'trial', 'end_top', 'end_side', 'wither_top', 'wither_side',
+  'bedrock', 'deepslate', 'cobbled_deepslate', 'deepslate_bricks', 'deepslate_tiles', 'sculk',
+  'sculk_sensor', 'sculk_sensor_top', 'soul_lantern', 'reinforced', 'ancient_chest', 'ancient_chest_top',
 ];
 const COLORS = {
   grass_top: '#c8c8c8', grass_side: '#7a5230', dirt: '#7a5230', stone: '#7f7f7f', sand: '#dccb8c',
@@ -68,6 +85,9 @@ const COLORS = {
   barrel_top: '#8a6a3a', barrel_side: '#7a5a30',
   redstone_ore: '#7f7f7f', lever: '#7a5a30', lever_on: '#a07a40', tx: '#9aa0aa', rx_off: '#6b3a3a', rx_on: '#ffd24a',
   trial: '#3a3a44', end_top: '#1d1630', end_side: '#d8d6a0', wither_top: '#3a2a22', wither_side: '#2b2b2b',
+  bedrock: '#555555', deepslate: '#4a4a52', cobbled_deepslate: '#4d4d55', deepslate_bricks: '#44444c',
+  deepslate_tiles: '#40404a', sculk: '#0f2d3a', sculk_sensor: '#123846', sculk_sensor_top: '#16475a',
+  soul_lantern: '#3bb8d8', reinforced: '#2e3138', ancient_chest: '#2a4a52', ancient_chest_top: '#223c44',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -78,6 +98,9 @@ const NOISE = {
   barrel_top: 0.05, barrel_side: 0.05,
   redstone_ore: 0.12, lever: 0.05, lever_on: 0.05, tx: 0.05, rx_off: 0.05, rx_on: 0.05,
   trial: 0.08, end_top: 0.1, end_side: 0.06, wither_top: 0.1, wither_side: 0.08,
+  bedrock: 0.3, deepslate: 0.1, cobbled_deepslate: 0.14, deepslate_bricks: 0.06, deepslate_tiles: 0.06,
+  sculk: 0.1, sculk_sensor: 0.08, sculk_sensor_top: 0.08, soul_lantern: 0.05, reinforced: 0.05,
+  ancient_chest: 0.05, ancient_chest_top: 0.05,
 };
 const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f' };
 
@@ -145,6 +168,24 @@ function paintTile(ctx, ox, oy, name, r) {
     if (name === 'wither_top' && Math.abs(x - 7.5) < 5 && Math.abs(y - 7.5) < 5) base = [30, 30, 30];
     if (name === 'wither_top' && (y === 6 && (x === 5 || x === 10))) base = [200, 200, 200];
     if (name === 'wither_side' && ((x - 3) % 5 === 0 && y > 4 && y < 9)) base = [90, 90, 90];
+    if (name === 'bedrock' && r() < 0.35) base = base.map(v => v * (r() < 0.5 ? 0.6 : 1.4));
+    if (name === 'deepslate' && y % 4 === 0) base = base.map(v => v * 0.85);
+    if (name === 'cobbled_deepslate' && (x % 8 === 0 || y % 8 === 0)) base = base.map(v => v * 0.7);
+    if (name === 'deepslate_bricks' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = base.map(v => v * 0.65);
+    if (name === 'deepslate_tiles' && (x % 8 === 0 || y % 8 === 0 || x % 8 === 7 || y % 8 === 7)) base = base.map(v => v * 0.7);
+    if (name === 'sculk' && r() < 0.18) base = [60, 200, 220];
+    if (name === 'sculk_sensor_top' && Math.hypot(x - 7.5, y - 7.5) < 3.5) base = [80, 220, 235];
+    if (name === 'sculk_sensor' && y < 4) base = [60, 200, 220];
+    if (name === 'soul_lantern') {
+      const glow = x > 3 && x < 12 && y > 3 && y < 12;
+      if (glow) base = [90, 220, 245];
+      if (glow && x > 5 && x < 10 && y > 5 && y < 10) base = [220, 255, 255];
+      if (!glow) base = [40, 42, 50];
+    }
+    if (name === 'reinforced' && (x < 2 || x > 13 || y < 2 || y > 13)) base = [20, 24, 28];
+    if (name === 'reinforced' && Math.abs(x - 7.5) + Math.abs(y - 7.5) < 4) base = [90, 230, 220];
+    if (name === 'ancient_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [90, 230, 220];
+    if (name === 'ancient_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);
     if (name === 'water' && r() < 0.12) base = base.map(v => Math.min(255, v * 1.4));
     if (name === 'leaves' && r() < 0.3) continue; // gaps in the leaves show the sky

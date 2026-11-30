@@ -89,6 +89,13 @@ creatures can. To check your unlocked powers during a game, press Esc and click 
   click it. The dragon has 400 health.
 - **Wither:** craft a Wither Altar (3 coal, 3 diamonds, 3 coal), place it and right click it. The
   Wither has 300 health and breaks blocks as it flies.
+- **Ancient Cities** are rare halls deep underground (`/locate city` finds the nearest one). Walk in
+  down a spiral stair shaft from the surface. The floor is deepslate tiles and bricks with patches of
+  sculk, lit by soul lanterns, with a portal frame of reinforced deepslate in the middle and 2 to 4
+  Ancient Chests (right click one for diamonds, iron ingots and a diamond tool).
+- **Warden:** wakes when you walk within 12 blocks of a city's middle, or step on a Sculk Sensor. It has
+  500 health, hits harder than the Wither (14 damage) and walks slowly, so you can outrun it. You can also
+  `/summon warden`.
 - A purple health bar shows at the top while a boss is alive.
 
 Creatures and their powers: Dragon (Fire Breath, Flight), Phoenix (Fire Breath, Healing Light),
@@ -133,7 +140,7 @@ Craft pickaxes, swords, axes and shovels at a Crafting Table, in wood (planks), 
 iron and diamond, in Minecraft's shapes (a pickaxe is 3 of the material across the top and 2 sticks
 down the middle).
 
-- Stone, cobblestone, coal and redstone ore need a **wooden pickaxe** or better
+- Stone, cobblestone, deepslate, coal and redstone ore need a **wooden pickaxe** or better
 - Iron ore needs a **stone pickaxe** or better
 - Diamond ore needs an **iron pickaxe** or better
 
@@ -187,7 +194,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/kill`, `/kill @e` | Kill yourself, or remove every monster |
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
-| `/locate` | Where the nearest Trial Spawner is |
+| `/locate`, `/locate city` | Where the nearest Trial Spawner or Ancient City is |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
 | `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
 | `/seed`, `/help` | Work without cheats too |
@@ -198,6 +205,9 @@ Like Minecraft's achievements, nothing done in Creative Mode counts towards the 
 
 - Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean
 - Water, sand beaches, caves, coal, iron, diamond and redstone ore
+- Bedrock at the very bottom (it can't be broken in Survival, but Creative can break it), and Deepslate
+  below about height 8. Deepslate, Cobbled Deepslate, Deepslate Bricks and Deepslate Tiles need a wooden
+  pickaxe; Reinforced Deepslate can't be broken in Survival. Also Sculk, Sculk Sensor and Soul Lantern.
 - Trees and cacti, with different shapes per biome
 - Painted block textures (original, not copied from Minecraft), and a day and night cycle
 - Health: 10 hearts. Monsters and falls hurt you, and your health slowly comes back. Monsters hit half as hard as before, and hitting anything knocks it back (monsters knock you back too).

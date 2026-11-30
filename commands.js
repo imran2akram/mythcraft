@@ -20,7 +20,8 @@ export const HELP = [
   '/tp <x> <y> <z>   (~ means where you are)',
   '/summon <monster>   e.g. /summon ender_dragon',
   '/kill   or   /kill @e (all monsters)',
-  '/heal   /clear   /locate   /seed',
+  '/heal   /clear   /seed',
+  '/locate [city]   (nearest Trial Spawner, or the nearest Ancient City)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/xp add <points>   (or /xp add <n> levels)',
@@ -85,6 +86,10 @@ export function runCommand(text, ctx) {
       ctx.clear();
       return ['Cleared your inventory'];
     case 'locate': {
+      if ((parts[0] || '').toLowerCase().replace(/^minecraft:/, '').match(/^(ancient_?city|city)$/)) {
+        const a = ctx.locateCity();
+        return a ? [`The nearest Ancient City is at ${a.x}, ${a.y}, ${a.z}. Use /tp to go there.`] : ['No Ancient City found nearby.'];
+      }
       const p = ctx.locateTrial();
       return p ? [`The nearest Trial Spawner is at ${p.join(', ')}`] : ['No Trial Spawner in this world. Craft one!'];
     }

@@ -62,6 +62,15 @@ export const MOBS = {
   robot_hunter: { name: 'AI Hunter', hunter: true, tag: 'AI Hunter', w: 0.6, h: 1.95, hp: 60, dmg: 4, speed: 5.2, jump: true,
     parts: [...humanoid(0xd9a477, 0xb3261e, 0x3a3a8a), [0.52, 0.12, 0.52, 0, 1.97, 0, 0x4a2f1d]] },
 
+  // The Warden: lives in ancient cities and never spawns on its own. Slow, tall and very strong.
+  warden: { name: 'Warden', cityOnly: true, w: 1.1, h: 3.3, hp: 500, dmg: 14, speed: 3.2, jump: true, parts: [
+    [0.45, 1.2, 0.45, -0.3, 0.6, 0, 0x0b2e34], [0.45, 1.2, 0.45, 0.3, 0.6, 0, 0x0b2e34],
+    [1.2, 1.3, 0.7, 0, 1.85, 0, 0x0e3b42], [0.55, 0.45, 0.1, 0, 1.95, 0.4, 0x5ff5e0],
+    [1.2, 0.8, 0.85, 0, 2.9, 0, 0x14505a], [0.2, 0.12, 0.05, -0.28, 2.95, 0.44, 0x9ffff0],
+    [0.2, 0.12, 0.05, 0.28, 2.95, 0.44, 0x9ffff0],
+    [0.4, 1.9, 0.4, -0.85, 1.65, 0, 0x0b2e34], [0.4, 1.9, 0.4, 0.85, 1.65, 0, 0x0b2e34],
+    [0.3, 0.3, 0.3, -0.5, 3.4, 0, 0x1f6f78], [0.3, 0.3, 0.3, 0.5, 3.4, 0, 0x1f6f78]] },
+
   // Bosses: never spawn on their own. Summon them at an End Altar or a Wither Altar.
   ender_dragon: { name: 'Ender Dragon', boss: true, w: 4, h: 3, hp: 400, dmg: 10, speed: 7, fly: true, parts: [
     [3.6, 1.6, 1.6, 0, 1.5, 0, 0x1a1a1f], [1.2, 1, 1, 0, 1.9, 2.2, 0x22222a],
@@ -74,7 +83,7 @@ export const MOBS = {
     [0.5, 0.5, 0.5, 0.8, 2.55, 0, 0x1e1e1e], [0.12, 0.1, 0.05, -0.15, 2.8, 0.36, 0x9fe6ff],
     [0.12, 0.1, 0.05, 0.15, 2.8, 0.36, 0x9fe6ff], [0.6, 0.15, 0.4, 0, 1.0, 0, 0x2b2b2b]] },
 };
-const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss && !MOBS[k].hunter);
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -202,6 +211,7 @@ export function bossStatus() {
 }
 
 // How many trial monsters are still alive.
+export const mobAlive = key => mobs.some(m => m.key === key && m.hp > 0);
 export const trialAlive = () => mobs.filter(m => m.trial && m.hp > 0).length;
 
 // Remove trial monsters (the trial failed).
