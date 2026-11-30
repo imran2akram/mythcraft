@@ -3,6 +3,7 @@ import { POWERS, POWER_KEYS } from './powers.js';
 import { BLOCKS, B, makeAtlas, blockColor, UNBREAKABLE } from './blocks.js';
 import { I, itemIcon, itemName, toolOf } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
+import * as S from './survival.js';
 import { CHALLENGES, CHARACTERS, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
@@ -16,12 +17,12 @@ import {
   updateChunks, setViewRadius, CHUNK, findAncientCity, ancientCityWithin, SEA,
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
   buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
-  findStronghold, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM,
+  findStronghold, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM, chunkLoaded, isSolid,
 } from './world.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots,
-  spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS,
+  spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick,
 } from './mobs.js';
 
 // ---------- config ----------
@@ -47,6 +48,12 @@ const NEIGH = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
 const $ = id => document.getElementById(id);
 const keys = {};
 let mouseLeft = false, attackQueued = false;
+let mouseRight = false, rightEat = false, eatT = 0;   // holding right click with food in hand eats it
+let openFurnace = null;              // the furnace whose screen is open: [x, y, z]
+let sleep = null;                    // going to bed: { t, done } while the screen fades and the night passes
+let bedRest = 0;                     // multiplayer: seconds left that this player counts as asleep
+let fishing = null;                  // a cast line: { x, y, z, t, wait, bite, biteT, bobber, line }
+const splashes = [];                 // little water drops from a bite
 let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel;
 let char = null, builtSeed = null;
 let world = null;                    // the world being played: its saved details (name, mode, cheats, ...)
@@ -54,7 +61,7 @@ let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
 const CREATIVE_ITEMS = [
   ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON && id !== B.NETHER_PORTAL
-    && id !== B.END_PORTAL && id !== B.END_PORTAL_FRAME_EYE),
+    && id !== B.END_PORTAL && id !== B.END_PORTAL_FRAME_EYE && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
@@ -128,6 +135,8 @@ const player = {
   knockT: 0, kx: 0, kz: 0,
   air: AIR_MAX, drownT: 0,             // breath underwater, in seconds
   burnT: 0, burnTick: 0, lavaT: 0,     // seconds left on fire, and the timers for burning and lava damage
+  hunger: S.newHunger(),               // food 0-20 (10 drumsticks)
+  spawn: null,                         // [x, y, z] of the bed you last used
 };
 
 // ---------- achievements and toasts ----------
@@ -269,6 +278,8 @@ const NEEDS_PICKAXE = {
   [B.STONE]: 1, [B.COBBLE]: 1, [B.COAL]: 1, [B.REDSTONE_ORE]: 1,
   [B.IRON]: 2,
   [B.DIAMOND]: 3,
+  [B.GOLD_ORE]: 3,                     // gold needs an iron pickaxe
+  [B.FURNACE]: 1, [B.FURNACE_LIT]: 1,
   [B.DEEPSLATE]: 1, [B.COBBLED_DEEPSLATE]: 1, [B.DEEPSLATE_BRICKS]: 1, [B.DEEPSLATE_TILES]: 1,
   [B.NETHERRACK]: 1, [B.NETHER_BRICKS]: 1, [B.NETHER_QUARTZ_ORE]: 1,
   [B.STONE_BRICKS]: 1, [B.END_STONE]: 1,
@@ -277,7 +288,7 @@ const NEEDS_PICKAXE = {
 const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
 // What each other tool is good at.
 const AXE_BLOCKS = new Set([B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON]);
-const SHOVEL_BLOCKS = new Set([B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND]);
+const SHOVEL_BLOCKS = new Set([B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND, B.FARMLAND]);
 const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
 
 // How long a block takes to break with what's in your hand, and whether it drops anything.
@@ -307,11 +318,38 @@ function dropOf(id) {
     case B.COAL: return I.COAL;
     case B.DIAMOND: return I.DIAMOND;
     case B.IRON: return I.RAW_IRON;
+    case B.GOLD_ORE: return I.RAW_GOLD;
+    case B.GLASS: return 0;                                  // glass breaks
+    case B.FARMLAND: return B.DIRT;
+    case B.FURNACE_LIT: return B.FURNACE;
     case B.REDSTONE_ORE: return I.REDSTONE;
     case B.END_PORTAL_FRAME_EYE: return B.END_PORTAL_FRAME;     // (Creative only: the frames can't be broken in Survival)
     case B.LEAVES: case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.END_PORTAL: return 0;
     default: return id;
   }
+}
+
+// Everything a broken block gives you, as a list of item ids: its own drop (if `gives`), seeds from grass, the
+// harvest from a crop, and whatever was left inside a furnace (you always get that back).
+function blockDrops(id, x, y, z, gives) {
+  const out = [];
+  if (id === B.FURNACE || id === B.FURNACE_LIT) {
+    const f = S.furnaceAt(dimension(), x, y, z);
+    if (f) for (const s of f.slots) if (s) for (let n = 0; n < s.count; n++) out.push(s.id);
+    S.removeFurnace(dimension(), x, y, z);
+  }
+  if (!gives) return out;
+  if (S.cropOfBlock(id)) {
+    for (const [item, n] of S.cropDrops(id)) for (let k = 0; k < n; k++) out.push(item);
+    return out;
+  }
+  const d = dropOf(id);
+  if (d) out.push(d);
+  if (id === B.GRASS) {                                    // grass sometimes gives seeds, and now and then a carrot or a potato
+    const r = Math.random();
+    if (r < 0.12) out.push(I.WHEAT_SEEDS); else if (r < 0.15) out.push(I.CARROT); else if (r < 0.18) out.push(I.POTATO);
+  }
+  return out;
 }
 
 function addItem(id) {
@@ -348,6 +386,27 @@ function clickIn(arr, i) {
   renderScreen();
 }
 
+// Right click a slot: with an empty hand pick up half the stack; holding something, put down just one.
+// (This is how you spread a stack over a recipe, like the 8 cobblestone of a furnace.)
+let screenOpenedAt = 0;               // the right click that opens a screen must not also click a slot under the pointer
+function rightClickIn(arr, i, accepts) {
+  if (performance.now() - screenOpenedAt < 400) return;
+  const a = arr[i];
+  if (!cursorItem) {
+    if (a) {
+      const take = Math.ceil(a.count / 2);
+      cursorItem = { id: a.id, count: take };
+      a.count -= take;
+      if (a.count <= 0) arr[i] = null;
+    }
+  } else if (!accepts || accepts(cursorItem.id)) {
+    if (!a) { arr[i] = { id: cursorItem.id, count: 1 }; cursorItem.count--; }
+    else if (a.id === cursorItem.id && a.count < STACK) { a.count++; cursorItem.count--; }
+    if (cursorItem.count <= 0) cursorItem = null;
+  }
+  renderScreen();
+}
+
 // Take the result of the current recipe.
 function takeOutput() {
   const size = STATION_SIZE[screen];
@@ -379,18 +438,21 @@ function setSlot(el, item) {
     if (img.dataset.src !== url) { img.src = url; img.dataset.src = url; }
     img.hidden = false;
     em.textContent = item.count > 1 ? item.count : '';
+    el.title = itemName(item.id);                    // the name shows when the mouse rests on the slot
   } else {
+    el.title = '';
     img.hidden = true;
     img.dataset.src = '';
     em.textContent = '';
   }
 }
 
-function makeSlot(onClick) {
+function makeSlot(onClick, onRightClick) {
   const el = document.createElement('div');
   el.className = 'slot';
   el.innerHTML = '<img alt=""><em></em>';
   if (onClick) el.addEventListener('click', onClick);
+  if (onRightClick) el.addEventListener('contextmenu', e => { e.preventDefault(); onRightClick(); });
   return el;
 }
 
@@ -407,8 +469,38 @@ function buildCraftGrid(size) {
   const grid = $('craftGrid');
   grid.innerHTML = '';
   grid.style.gridTemplateColumns = `repeat(${size}, 40px)`;
-  for (let i = 0; i < size * size; i++) grid.appendChild(makeSlot(() => clickIn(craft, i)));
+  for (let i = 0; i < size * size; i++) grid.appendChild(makeSlot(() => clickIn(craft, i), () => rightClickIn(craft, i)));
   $('craftOut').onclick = takeOutput;
+}
+
+// The furnace that is open, or null (it was broken, or no screen is open).
+const currentFurnace = () => (openFurnace ? S.furnaceFor(dimension(), ...openFurnace) : null);
+
+// Click one of the furnace's slots: 0 input, 1 fuel, 2 output. Only things that smelt go in the input, only fuel
+// in the fuel slot, and the output is take-only.
+function clickFurnace(i) {
+  const f = currentFurnace();
+  if (!f) return;
+  if (i === 2) {
+    const out = f.slots[2];
+    if (out && !cursorItem) { cursorItem = out; f.slots[2] = null; }
+    else if (out && cursorItem.id === out.id && cursorItem.count + out.count <= STACK) { cursorItem.count += out.count; f.slots[2] = null; }
+  } else {
+    const ok = id => (i === 0 ? !!S.SMELTS[id] : !!S.FUELS[id]);
+    if (cursorItem && !ok(cursorItem.id)) { toast(i === 0 ? '🔥 Not for smelting' : '🔥 Not a fuel', i === 0 ? 'Try ore, sand, raw meat, a potato or a log.' : 'Try coal, charcoal, wood, planks or a blaze rod.'); return; }
+    clickIn(f.slots, i);
+  }
+  renderScreen();
+}
+
+function renderFurnace() {
+  const f = currentFurnace();
+  if (!f) return;
+  setSlot($('fIn'), f.slots[0]);
+  setSlot($('fFuel'), f.slots[1]);
+  setSlot($('fOut'), f.slots[2]);
+  $('fArrowFill').style.width = `${Math.round(100 * f.cook / S.SMELT_TIME)}%`;
+  $('fFlameFill').style.height = f.burnMax > 0 ? `${Math.round(100 * f.burn / f.burnMax)}%` : '0%';
 }
 
 // Show or hide the open screen and redraw it.
@@ -416,15 +508,22 @@ function renderScreen() {
   const overlay = $('inv');
   if (!screen) { overlay.style.display = 'none'; return; }
   overlay.style.display = 'flex';
-  $('screenTitle').textContent = STATION_NAME[screen];
+  const furnaceScreen = screen === 'furnace';
+  $('screenTitle').textContent = furnaceScreen ? 'Furnace' : STATION_NAME[screen];
+  $('craftArea').hidden = furnaceScreen;
+  $('furnaceArea').hidden = !furnaceScreen;
 
-  const grid = $('craftGrid');
-  const size = STATION_SIZE[screen];   // 2 for the inventory, 3 for tables
-  if (grid.children.length !== size * size) { buildCraftGrid(size); craft = new Array(size * size).fill(null); }
-  [...grid.children].forEach((el, i) => setSlot(el, craft[i]));
+  if (furnaceScreen) {
+    renderFurnace();
+  } else {
+    const grid = $('craftGrid');
+    const size = STATION_SIZE[screen];   // 2 for the inventory, 3 for tables
+    if (grid.children.length !== size * size) { buildCraftGrid(size); craft = new Array(size * size).fill(null); }
+    [...grid.children].forEach((el, i) => setSlot(el, craft[i]));
 
-  const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
-  setSlot($('craftOut'), recipe ? { id: recipe.out[0], count: recipe.out[1] } : null);
+    const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
+    setSlot($('craftOut'), recipe ? { id: recipe.out[0], count: recipe.out[1] } : null);
+  }
 
   const invGrid = $('invGrid');
   [...invGrid.children].forEach(el => setSlot(el, inv[Number(el.dataset.i)]));
@@ -455,12 +554,15 @@ function openScreen(name) {
   screen = name;
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseLeft = false;
+  mouseRight = false;
+  screenOpenedAt = performance.now();
   document.exitPointerLock();
   renderScreen();
 }
 
 function closeScreen() {
   screen = null;
+  openFurnace = null;
   for (const c of craft) if (c) for (let n = 0; n < c.count; n++) addItem(c.id);
   craft = [];
   if (cursorItem) {
@@ -489,13 +591,22 @@ const inWater = () => {
   return getBlock(x, Math.floor(p.y + 0.9), z) === B.WATER || getBlock(x, Math.floor(p.y + 0.1), z) === B.WATER;
 };
 
-function respawn() {
+function respawn(announce = true) {
   if (dimension() !== 'overworld') { setDimension('overworld'); clearMobs(scene); portalT = 0; portalLocked = true; }   // you wake up at home
   const s = findSpawn();
-  player.body.pos.set(s.x + 0.5, s.y, s.z + 0.5);
+  let at = { x: s.x + 0.5, y: s.y, z: s.z + 0.5 };
+  if (player.spawn) {                                  // wake up at your bed, if it is still there
+    const spot = bedSpot();
+    if (spot) at = spot;
+    else {
+      player.spawn = null;
+      if (announce) toast('🛏️ No bed', 'Your bed was gone or blocked, so you are back at the world spawn.');
+    }
+  }
+  player.body.pos.set(at.x, at.y, at.z);
   player.body.vel.set(0, 0, 0);
   player.flying = false;
-  player.fallPeak = s.y;
+  player.fallPeak = at.y;
 }
 
 // ---------- health ----------
@@ -529,6 +640,9 @@ function heal(n) {
 function die(reason) {
   player.dead = true;
   nightAlive = false;
+  stopFishing();
+  sleep = null; bedRest = 0;
+  $('sleepFade').style.opacity = '0';
   if (trial) { clearTrial(scene); trial = null; toast('💀 Trial failed', 'You died. Try the Trial Spawner again!'); }
   const hardcore = world && world.mode === 'hardcore';
   $('deadTitle').textContent = hardcore ? 'Game over! 💀' : 'You died! 💀';
@@ -546,6 +660,7 @@ function die(reason) {
 function revive() {
   $('dead').style.display = 'none';
   player.health = 20;
+  player.hunger = S.newHunger();
   player.dead = false;
   player.air = AIR_MAX;
   player.drownT = 0;
@@ -672,6 +787,206 @@ function activatePower(slotIdx) {
   }
 }
 
+// ---------- survival: furnaces, crops, hoes, fishing, beds ----------
+let cropT = 0;
+const cropIO = { loaded: chunkLoaded, get: getBlock, set: (x, y, z, id) => changeBlock(x, y, z, id) };
+
+// Move furnaces and crops forward by `dt` seconds (also used to skip a night). Only furnaces and crops that
+// were registered are looked at, and only in chunks that are loaded.
+function stepSurvival(dt, force) {
+  S.advanceClock(dt);
+  const dim = dimension();
+  let changed = false;
+  S.tickFurnaces(dim, dt, chunkLoaded, (x, y, z, lit) => {
+    const id = getBlock(x, y, z);
+    if (id === B.FURNACE || id === B.FURNACE_LIT) { changeBlock(x, y, z, lit ? B.FURNACE_LIT : B.FURNACE); changed = true; }
+  });
+  cropT -= dt;
+  if (cropT <= 0 || force) { cropT = 1; if (S.tickCrops(dim, S.clock(), cropIO)) changed = true; }
+  if (changed) rebuildMesh();
+}
+
+function tickSurvival(dt) {
+  stepSurvival(dt, false);
+  if (screen === 'furnace') renderScreen();
+}
+
+// Right click with a hoe, seeds, carrots, potatoes or a fishing rod in hand. Returns true if it did something.
+function useHeld(hit) {
+  const it = inv[slot];
+  if (!it) return false;
+  const tool = toolOf(it.id);
+  if (tool && tool.kind === 'hoe') {                  // till grass or dirt into farmland
+    if (!hit) return false;
+    const id = getBlock(hit.x, hit.y, hit.z);
+    if ((id === B.GRASS || id === B.DIRT) && getBlock(hit.x, hit.y + 1, hit.z) === 0) {
+      changeBlock(hit.x, hit.y, hit.z, B.FARMLAND);
+      rebuildMesh();
+      return true;
+    }
+    return false;
+  }
+  const kind = S.cropForItem(it.id);
+  if (kind && hit && getBlock(hit.x, hit.y, hit.z) === B.FARMLAND && getBlock(hit.x, hit.y + 1, hit.z) === 0) {
+    changeBlock(hit.x, hit.y + 1, hit.z, S.plantCrop(dimension(), hit.x, hit.y + 1, hit.z, kind));
+    if (gamemode !== 'creative') consumeSelected();
+    rebuildMesh();
+    return true;
+  }
+  if (it.id === I.FISHING_ROD) return useRod(hit);
+  return false;
+}
+
+// ----- fishing -----
+const FISH_RANGE = 12;
+let splashGeo = null;
+
+// The top water block along a look ray, if the ray reaches water before anything solid.
+function findWater(o, d, maxD) {
+  for (let t = 0.3; t <= maxD; t += 0.2) {
+    const x = Math.floor(o.x + d.x * t), y = Math.floor(o.y + d.y * t), z = Math.floor(o.z + d.z * t);
+    if (getBlock(x, y, z) === B.WATER) {
+      let top = y;
+      while (getBlock(x, top + 1, z) === B.WATER) top++;
+      return { x, y: top, z };
+    }
+    if (isSolid(x, y, z)) return null;
+  }
+  return null;
+}
+
+function useRod(hit) {
+  if (fishing) { reelIn(); return true; }
+  const w = findWater(eyePos(), lookDir(), Math.min(FISH_RANGE, hit ? hit.t : FISH_RANGE));
+  if (!w) { toast('🎣 Aim at water', 'Look at a lake or the sea, then right click to cast.'); return true; }
+  const bobber = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), new THREE.MeshBasicMaterial({ color: 0xd62b2b }));
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.22), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  cap.position.y = 0.15;
+  bobber.add(cap);
+  const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3)),
+    new THREE.LineBasicMaterial({ color: 0xffffff }));
+  line.frustumCulled = false;
+  scene.add(bobber);
+  scene.add(line);
+  fishing = { x: w.x + 0.5, y: w.y + 0.85, z: w.z + 0.5, t: 0, wait: S.fishWait(), bite: false, biteT: 0, bobber, line, bob: 0 };
+  bobber.position.set(fishing.x, fishing.y, fishing.z);
+  toast('🎣 Line cast', 'Wait for the bobber to dip, then right click to reel in.');
+  return true;
+}
+
+function stopFishing() {
+  if (!fishing) return;
+  for (const o of [fishing.bobber, fishing.line]) {
+    scene.remove(o);
+    o.geometry.dispose();
+    o.material.dispose();
+  }
+  fishing = null;
+}
+
+function reelIn() {
+  const caught = fishing.bite;
+  stopFishing();
+  if (!caught) { toast('🎣 Nothing yet', 'Wait for the bobber to dip, then reel in.'); return; }
+  const item = S.rollCatch();
+  addItem(item);
+  addXp(3);
+  toast(`🎣 You caught ${itemName(item)}!`, item === I.RAW_FISH ? 'Cook it in a furnace to eat it.' : 'A little treasure!');
+}
+
+// A few white drops jump up where a fish bites.
+function splash(x, y, z) {
+  if (!splashGeo) splashGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+  for (let i = 0; i < 8; i++) {
+    const mesh = new THREE.Mesh(splashGeo, new THREE.MeshBasicMaterial({ color: 0xdff2ff }));
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    const a = (i / 8) * Math.PI * 2;
+    splashes.push({ mesh, vx: Math.cos(a) * 1.2, vy: 3 + Math.random(), vz: Math.sin(a) * 1.2, life: 0.6 });
+  }
+}
+
+function updateFishing(dt) {
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    const d = splashes[i];
+    d.life -= dt;
+    d.vy -= 12 * dt;
+    d.mesh.position.x += d.vx * dt; d.mesh.position.y += d.vy * dt; d.mesh.position.z += d.vz * dt;
+    if (d.life <= 0) { scene.remove(d.mesh); d.mesh.material.dispose(); splashes.splice(i, 1); }
+  }
+  const f = fishing;
+  if (!f) return;
+  const p = player.body.pos;
+  // the line comes in if you walk away, change dimension or put the rod away
+  if (Math.hypot(p.x - f.x, p.z - f.z) > FISH_RANGE + 4 || !(inv[slot] && inv[slot].id === I.FISHING_ROD)) { stopFishing(); return; }
+  if (!f.bite) {
+    f.t += dt;
+    if (f.t >= f.wait) { f.bite = true; f.biteT = S.BITE_WINDOW; splash(f.x, f.y, f.z); }
+  } else {
+    f.biteT -= dt;
+    if (f.biteT <= 0) { f.bite = false; f.t = 0; f.wait = S.fishWait(); toast('🎣 It got away', 'Be quicker next time. Another fish may bite.'); }
+  }
+  f.bob += dt;
+  f.bobber.position.y = f.y + (f.bite ? -0.3 + Math.sin(f.bob * 20) * 0.06 : Math.sin(f.bob * 3) * 0.03);   // dips when a fish bites
+  const e = eyePos(), r = rightFlat(), fw = forwardFlat();
+  const pos = f.line.geometry.attributes.position;
+  pos.setXYZ(0, e.x + r.x * 0.35 + fw.x * 0.4, e.y - 0.35, e.z + r.z * 0.35 + fw.z * 0.4);
+  pos.setXYZ(1, f.bobber.position.x, f.bobber.position.y + 0.1, f.bobber.position.z);
+  pos.needsUpdate = true;
+  if (f.bite) lookTarget = '🐟 A fish is biting! Right click to reel in!';
+}
+
+// ----- beds and sleeping -----
+// Everyone in the multiplayer world, with whether they are in bed (this player counts while bedRest runs).
+const sleepers = () => MP.players().map(p => ({ sleeping: p.isMe ? bedRest > 0 : p.sleeping }));
+
+function useBed(x, y, z) {
+  if (dimension() !== 'overworld') { toast('🛏️ Not here', 'Beds only work in the Overworld.'); return; }
+  player.spawn = [x, y, z];
+  if (!S.isNight(dayTime)) { toast('🛏️ Respawn point set', 'You can only sleep at night. Come back when it is dark.'); return; }
+  if (hostilesWithin(player.body.pos, S.MONSTER_RANGE).length) { toast('🛏️ You can\'t sleep', 'You may not rest now, there are monsters nearby.'); return; }
+  if (MP.active() && MP.playerCount() > 1) {
+    bedRest = 10;
+    if (!S.allSleeping(sleepers())) {
+      toast('🛏️ Respawn point set', 'Not everyone is sleeping yet, so the night goes on. Everyone needs to get into bed at about the same time.');
+      return;
+    }
+  }
+  startSleep();
+}
+
+function startSleep() {
+  sleep = { t: 0, done: false };
+  bedRest = 0;
+  stopFishing();
+  eatT = 0;
+}
+
+// The screen fades to black, the night is skipped, and it fades back in.
+function updateSleep(dt) {
+  sleep.t += dt;
+  if (!sleep.done && sleep.t >= 1) {
+    sleep.done = true;
+    const skipped = S.secondsToMorning(dayTime);
+    const before = dayTime;
+    dayTime = S.MORNING;
+    if (manhunt && dayTime < before) newDay();
+    stepSurvival(skipped, true);                       // crops and furnaces get the night too
+    toast('☀️ Good morning!', 'You slept through the night. This bed is now your respawn point.');
+  }
+  const a = sleep.t < 1 ? sleep.t : sleep.t < 1.4 ? 1 : Math.max(0, 1 - (sleep.t - 1.4));
+  $('sleepFade').style.opacity = String(a);
+  if (sleep.t >= 2.4) { sleep = null; $('sleepFade').style.opacity = '0'; }
+}
+
+// Where to stand when respawning at the bed, or null if it is gone or blocked.
+function bedSpot() {
+  if (!player.spawn) return null;
+  const [x, y, z] = player.spawn;
+  if (getBlock(x, y, z) !== B.BED) return null;
+  return S.bedSpawnSpot(player.spawn, getBlock, isSolid);
+}
+
 // ---------- block placing and using ----------
 // Change a block because of something this player did, and share it with other players.
 function changeBlock(x, y, z, id) {
@@ -706,11 +1021,20 @@ function placeBlock() {
 }
 
 // Right click: open a table, flip a lever, or place a block.
+// Returns true when it did something other than place a block (so holding right click doesn't also start eating).
 function useBlock() {
+  if (sleep) return true;
   const hit = raycast(eyePos(), lookDir(), REACH);
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
+    if (id === B.FURNACE || id === B.FURNACE_LIT) {
+      openFurnace = [hit.x, hit.y, hit.z];
+      S.furnaceFor(dimension(), hit.x, hit.y, hit.z);
+      openScreen('furnace');
+      return true;
+    }
+    if (id === B.BED) { useBed(hit.x, hit.y, hit.z); return true; }
     if (id === B.ANCIENT_CHEST) { openAncientChest(hit.x, hit.y, hit.z); return; }
     if (id === B.RUINED_CHEST) { openRuinedChest(hit.x, hit.y, hit.z); return; }
     if (id === B.OBSIDIAN && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z); return; }
@@ -725,8 +1049,10 @@ function useBlock() {
       return;
     }
   }
+  if (useHeld(hit)) return true;
   if (inv[slot] && inv[slot].id === I.EYE_OF_ENDER) { useEye(); return; }
   placeBlock();
+  return false;
 }
 
 function overlapsPlayer(x, y, z) {
@@ -966,6 +1292,7 @@ function arrivalSpot(dim, tx, tz) {
 function travel(dim) {
   const from = dimension();
   if (dim === from) return;
+  stopFishing();
   const p = player.body.pos;
   const scale = dim === 'nether' ? 1 / 8 : from === 'nether' ? 8 : 1;
   const tx = p.x * scale, tz = p.z * scale;
@@ -1203,6 +1530,7 @@ function updateLight() {
 function update(dt) {
   const p = player;
   const body = p.body;
+  if (sleep) { updateSleep(dt); updateHud(); return; }
   const prevTime = dayTime;
   dayTime = (dayTime + dt / DAY_LENGTH) % 1;
   if (manhunt && dayTime < prevTime) newDay();
@@ -1227,7 +1555,9 @@ function update(dt) {
   p.rushT = Math.max(0, p.rushT - dt);
   p.invisT = Math.max(0, p.invisT - dt);
   p.sinceHurt += dt;
-  if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20) p.health = Math.min(20, p.health + dt * 0.5);
+  // you heal on your own, but not while you are starving
+  if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20 && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(20, p.health + dt * 0.5);
+  let jumped = false;
 
   // movement input
   // sprinting stops when you stop moving forward, like Minecraft
@@ -1292,7 +1622,7 @@ function update(dt) {
     } else {
       body.vel.y -= gravity * dt;
       if (hasPower('glide') && (keys.KeyE || keys.KeyQ) && body.vel.y < -3) body.vel.y = -3;
-      if (keys.Space && body.onGround) body.vel.y = JUMP;
+      if (keys.Space && body.onGround) { body.vel.y = JUMP; jumped = true; }
     }
   }
 
@@ -1300,7 +1630,7 @@ function update(dt) {
   if (checkEndVoid()) return;
   if (body.pos.y < -10) respawn();
   // Auto-Jump: hop up a block when walking into it
-  if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) body.vel.y = JUMP;
+  if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) { body.vel.y = JUMP; jumped = true; }
 
   // how far we walked this frame (for achievements and the walk animation)
   p.frameWalk = 0;
@@ -1311,6 +1641,13 @@ function update(dt) {
   if (dimension() === 'overworld') {               // the Nether's height doesn't count for the climbing challenges
     recordBest('height', Math.floor(body.pos.y), false);
     recordBest('depth', Math.floor(body.pos.y), true);
+  }
+  // hunger: it drains slowly with walking, sprinting and jumping, and a full bar heals you
+  if (gamemode !== 'creative') {
+    const hg = S.stepHunger(p.hunger, { dt, health: p.health, walked: p.frameWalk < 5 ? p.frameWalk : 0, sprinting, jumps: jumped ? 1 : 0,
+      peaceful: settings.difficulty === 'Peaceful' });
+    if (hg.heal) heal(hg.heal);
+    if (hg.hurt) { p.health -= hg.hurt; p.sinceHurt = 0; p.hurtFlash = 0.35; }
   }
   runTime += dt;
   saveT += dt;
@@ -1392,9 +1729,8 @@ function update(dt) {
     if (mineProgress >= 1) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
-      if (mi.drops) addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
-      const drop = mi.drops || gamemode === 'creative' ? dropOf(id) : 0;
-      if (drop) addItem(drop);
+      if (mi.drops) addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
+      for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop);
       rebuildMesh();
       mineProgress = 0;
       p.lastMineKey = null;
@@ -1406,18 +1742,38 @@ function update(dt) {
   }
   attackQueued = false;
 
+  // eating: hold right click with food in hand
+  const foodItem = inv[slot] && S.FOODS[inv[slot].id] ? inv[slot] : null;
+  if (mouseRight && rightEat && foodItem && gamemode !== 'creative' && p.hunger.food < S.MAX_FOOD && active()) {
+    eatT += dt;
+    lookTarget = `😋 Eating ${Math.round(100 * Math.min(1, eatT / S.EAT_TIME))}%`;
+    if (eatT >= S.EAT_TIME) {
+      eatT = 0;
+      S.eat(p.hunger, foodItem.id);
+      consumeSelected();
+    }
+  } else {
+    eatT = 0;
+  }
+  updateFishing(dt);
+  if (bedRest > 0) {                       // multiplayer: waiting for everyone else to get into bed
+    bedRest -= dt;
+    if (S.allSleeping(sleepers())) startSleep();
+  }
+
   // monsters
   updateChunks(body.pos.x, body.pos.z, 2);
   updateRedstone(dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
-    hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   updateTrial(dt);
   updateWarden(dt);
   updateFire(dt, lava);
   updatePortal(dt);
   const peaceful = settings.difficulty === 'Peaceful';
   const dim = dimension();
+  animalTick(scene, dt, body.pos, { day: light >= 0.4, dim });
   spawnTick(scene, dt, body.pos, light < 0.4,
     { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim,
       fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48) });
@@ -1436,6 +1792,7 @@ function update(dt) {
     },
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
     onCrystal: crystalBoom,
+    onAnimalDeath: animalDrops,
     onIgnite: () => { if (gamemode !== 'creative' && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
     aiBreak: (x, y, z) => {
@@ -1490,6 +1847,17 @@ function updateHud() {
   const bubbles = Math.ceil(player.air / AIR_MAX * 10);
   $('bubbles').hidden = player.air >= AIR_MAX || gamemode === 'creative';
   $('bubbles').textContent = '●'.repeat(bubbles) + '○'.repeat(10 - bubbles);
+  // hunger: 10 drumsticks (full, half or empty)
+  const hg = $('hunger');
+  hg.hidden = gamemode === 'creative';
+  if (!hg.hidden) {
+    const d = S.drumsticks(player.hunger.food);
+    const key = `${d.full},${d.half}`;
+    if (hg.dataset.k !== key) {
+      hg.dataset.k = key;
+      hg.innerHTML = '<i class="d">🍗</i>'.repeat(d.full) + '<i class="d h">🍗</i>'.repeat(d.half) + '<i class="d e">🍗</i>'.repeat(d.empty);
+    }
+  }
   const boss = bossStatus();
   $('bossbar').hidden = !boss;
   if (boss) {
@@ -1500,7 +1868,8 @@ function updateHud() {
   const bp = player.body.pos;
   if (settings.debug) {
     info.push(`Mythcraft 0.2.1  ${fps} fps`, `Dimension: ${dimension()}`, `Biome: ${placeName()}`,
-      `Mode: ${gamemode}  Difficulty: ${settings.difficulty}`, `Seed: ${builtSeed}`);
+      `Mode: ${gamemode}  Difficulty: ${settings.difficulty}`, `Seed: ${builtSeed}`,
+      `Time: ${dayTime.toFixed(2)}  Food: ${player.hunger.food.toFixed(1)}  Bed: ${player.spawn ? player.spawn.join(',') : 'none'}`);
   }
   if (settings.debug || settings.showCoords) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
   if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
@@ -1554,9 +1923,9 @@ function setupInput() {
   document.addEventListener('mousedown', e => {
     if (screen || !document.pointerLockElement) return;
     if (e.button === 0) { mouseLeft = true; attackQueued = true; }
-    if (e.button === 2) useBlock();
+    if (e.button === 2) startRightClick();
   });
-  document.addEventListener('mouseup', e => { if (e.button === 0) mouseLeft = false; });
+  document.addEventListener('mouseup', e => { if (e.button === 0) mouseLeft = false; if (e.button === 2) mouseRight = false; });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
@@ -1588,7 +1957,7 @@ function setupInput() {
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
   });
   document.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') listOpen = false; });
-  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseLeft = false; });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseLeft = false; mouseRight = false; });
   $('respawn').addEventListener('click', revive);
   $('invClose').addEventListener('click', () => closeScreen());
   $('chatInput').addEventListener('keydown', e => {
@@ -1604,6 +1973,17 @@ function setupInput() {
       closeChat();
     }
   });
+}
+
+// Right click (or the Place / Use button): use what is in front of you. If that did nothing and you hold food,
+// keep holding to eat it.
+function startRightClick() {
+  mouseRight = true;
+  rightEat = !useBlock();
+  const it = inv[slot];
+  if (rightEat && it && S.FOODS[it.id] && gamemode !== 'creative' && player.hunger.food >= S.MAX_FOOD) {
+    toast('😋 Not hungry', 'Your hunger bar is full. Eat when the drumsticks start to go.');
+  }
 }
 
 // ---------- touch controls (phones and tablets) ----------
@@ -1686,7 +2066,7 @@ function setupTouch() {
   hold('tMine', () => { mouseLeft = true; attackQueued = true; }, () => { mouseLeft = false; });
   hold('tE', () => { keys.KeyE = true; activatePower(0); }, () => { keys.KeyE = false; });
   hold('tQ', () => { keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
-  tap('tPlace', () => useBlock());
+  hold('tPlace', startRightClick, () => { mouseRight = false; });
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
   tap('tRun', () => { sprinting = !sprinting; });
@@ -1698,6 +2078,7 @@ function setupTouch() {
     for (const k of Object.keys(keys)) keys[k] = false;
     touchMove.x = 0; touchMove.y = 0;
     mouseLeft = false;
+    mouseRight = false;
     $('clickHint').querySelector('p').textContent = 'Paused. Tap to carry on.';
     $('clickHint').style.display = 'flex';
   });
@@ -1754,6 +2135,8 @@ const commandCtx = {
   setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (screen) renderScreen(); },
   give: (id, n) => { let g = 0; for (let i = 0; i < n; i++) if (addItem(id)) g++; return g; },
   setTime: t => { dayTime = t; },
+  setHunger: n => { player.hunger.food = n; },
+  skipTime: sec => { dayTime = (dayTime + sec / DAY_LENGTH) % 1; stepSurvival(sec, true); },
   playerPos: () => player.body.pos,
   tp: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
   summon: key => {
@@ -1878,6 +2261,14 @@ function startWorld(meta, save) {
 
   endDefeated = !!(save && save.endDefeated);
   endVictory = false;
+  stopFishing();
+  sleep = null; bedRest = 0; eatT = 0; mouseRight = false; openFurnace = null;
+  $('sleepFade').style.opacity = '0';
+  S.resetSurvival();
+  if (save) { S.setClock(save.clock); S.importCrops(save.crops); S.importFurnaces(save.furnaces); }
+  player.hunger = S.newHunger();
+  if (save && Number.isFinite(save.food)) player.hunger.food = Math.max(0, Math.min(S.MAX_FOOD, save.food));
+  player.spawn = save && Array.isArray(save.bed) && save.bed.length === 3 && save.bed.every(Number.isInteger) ? save.bed : null;
   generateWorld(meta.seed, { type: meta.type, structures: meta.structures });
   // old saves only have `blocks`, which are Overworld changes; other dimensions are saved separately
   if (save && save.blocks) importBlocks(save.blocks);
@@ -1915,7 +2306,7 @@ function startWorld(meta, save) {
   gamemode = (save && save.gamemode) || (meta.mode === 'creative' ? 'creative' : 'survival');
   player.flying = false;
   clearMobs(scene);
-  respawn();
+  respawn(false);
   if (save && save.pos) {
     player.body.pos.set(save.pos[0], save.pos[1], save.pos[2]);
     player.yaw = save.yaw || 0;
@@ -1962,6 +2353,8 @@ function saveWorld() {
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated,
+    clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
+    food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
 }
@@ -1975,6 +2368,10 @@ function quitToTitle() {
   world = null;
   char = null;
   trial = null;
+  stopFishing();
+  sleep = null; bedRest = 0;
+  $('sleepFade').style.opacity = '0';
+  $('hunger').hidden = true;
   touchPlaying = false;
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseLeft = false;
@@ -2053,6 +2450,7 @@ function initThree() {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    if (char && !player.dead) tickSurvival(dt);       // furnaces and crops keep going while a screen is open
     if (char && !player.dead && !screen && !chatOpen) update(dt);
     if (char) renderer.render(scene, camera);
     requestAnimationFrame(frame);
@@ -2063,17 +2461,22 @@ function initThree() {
 
 // ---------- menu ----------
 function setupSlots() {
+  $('fIn').addEventListener('click', () => clickFurnace(0));
+  $('fFuel').addEventListener('click', () => clickFurnace(1));
+  $('fIn').addEventListener('contextmenu', e => { e.preventDefault(); const f = currentFurnace(); if (f) rightClickIn(f.slots, 0, id => !!S.SMELTS[id]); });
+  $('fFuel').addEventListener('contextmenu', e => { e.preventDefault(); const f = currentFurnace(); if (f) rightClickIn(f.slots, 1, id => !!S.FUELS[id]); });
+  $('fOut').addEventListener('click', () => clickFurnace(2));
   const bar = $('hotbar');
   for (let i = 0; i < 9; i++) bar.appendChild(makeSlot(() => { slot = i; renderHotbar(); }));
   const grid = $('invGrid');
   // main inventory rows first (9-35), then the hotbar row (0-8), like Minecraft
   for (let i = 9; i < 36; i++) {
-    const el = makeSlot(() => clickIn(inv, i));
+    const el = makeSlot(() => clickIn(inv, i), () => rightClickIn(inv, i));
     el.dataset.i = String(i);
     grid.appendChild(el);
   }
   for (let i = 0; i < 9; i++) {
-    const el = makeSlot(() => clickIn(inv, i));
+    const el = makeSlot(() => clickIn(inv, i), () => rightClickIn(inv, i));
     el.dataset.i = String(i);
     grid.appendChild(el);
   }
@@ -2467,9 +2870,22 @@ function setupMenu() {
 
 // What a defeated monster drops (straight into your inventory): Ender Pearls from endermen, Blaze Rods from blazes.
 const MOB_DROPS = { enderman: I.ENDER_PEARL, blaze: I.BLAZE_ROD };
+
+// A farm animal you defeated drops food (and wool, leather or feathers) straight into your inventory.
+function animalDrops(key) {
+  addXp(1);
+  const got = [];
+  for (const [id, n] of S.rollDrops(key)) {
+    let given = 0;
+    for (let i = 0; i < n; i++) if (addItem(id)) given++;
+    if (given) got.push(`${given} ${itemName(id)}`);
+  }
+  if (got.length) toast(`🍖 ${MOBS[key].name} dropped`, got.join(', '));
+}
 setKillListener(key => {
   fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5);
   if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
+  if (key === 'spider') for (let i = Math.floor(Math.random() * 3); i > 0; i--) addItem(I.STRING);   // spiders drop 0 to 2 string
   if (key === 'ender_dragon' && dimension() === 'end') endVictory = true;
 });
 setupMenu();

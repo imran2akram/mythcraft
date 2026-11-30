@@ -79,9 +79,18 @@
   #xpFill { height: 100%; width: 0; background: #80ff20; }
   #xpLevel { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); color: #80ff20; font-size: 11px;
     text-shadow: 2px 2px #000, -1px -1px #000; }
-  #bubbles { position: fixed; z-index: 10; pointer-events: none; bottom: 72px; right: calc(50% - 206px);
+  #bubbles { position: fixed; z-index: 10; pointer-events: none; bottom: 92px; right: calc(50% - 206px);
     color: #8fd3ff; font-size: 13px; letter-spacing: 2px; text-shadow: 2px 2px #000, -1px -1px #000; }
-  @media (max-width: 640px) { #bubbles { right: calc(50% - 165px); bottom: 70px; font-size: 10px; } }
+  @media (max-width: 640px) { #bubbles { right: calc(50% - 165px); bottom: 86px; font-size: 10px; } }
+  /* hunger: 10 drumsticks above the right side of the hotbar */
+  #hunger { position: fixed; z-index: 10; pointer-events: none; bottom: 72px; right: calc(50% - 206px); font-size: 13px;
+    letter-spacing: 1px; text-shadow: 1px 1px #000; white-space: nowrap; }
+  #hunger .d { font-style: normal; }
+  #hunger .d.h { opacity: .55; }
+  #hunger .d.e { opacity: .2; filter: grayscale(1); }
+  @media (max-width: 640px) { #hunger { right: calc(50% - 165px); bottom: 70px; font-size: 10px; } }
+  /* going to bed: the screen fades to black and back */
+  #sleepFade { position: fixed; inset: 0; z-index: 44; background: #000; opacity: 0; pointer-events: none; }
   #hearts { display: none; position: fixed; z-index: 10; pointer-events: none; bottom: 72px;
     left: calc(50% - 206px); color: #ff3b3b; font-size: 14px; letter-spacing: 2px;
     text-shadow: 2px 2px #000, -1px -1px #000; }
@@ -108,6 +117,15 @@
   #craftGrid .slot, #craftOut { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
   #craftOut { width: 48px; height: 48px; }
   #craftArrow { color: #404040; font-size: 14px; }
+  /* the furnace screen: input over fuel, a progress arrow, and the output */
+  #furnaceArea { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  #furnaceArea .col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #furnaceArea .slot { width: 44px; height: 44px; cursor: pointer; border-color: #555 #fff #fff #555; }
+  #fOut { width: 52px !important; height: 52px !important; }
+  #fFlame { width: 12px; height: 22px; background: #5a5a5a; border: 1px solid #333; display: flex; align-items: flex-end; }
+  #fFlameFill { width: 100%; height: 0; background: linear-gradient(#ffd24a, #e8560c); }
+  #fArrow { width: 44px; height: 14px; background: #8b8b8b; border: 2px solid #555; }
+  #fArrowFill { height: 100%; width: 0; background: #3a3a3a; }
   #invGrid { display: grid; grid-template-columns: repeat(9, 40px); gap: 2px; width: max-content; }
   #invGrid .slot { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
   #invGrid .slot:nth-child(28) { margin-top: 0; }
@@ -144,7 +162,7 @@
   #dead .note { font-size: 9px; line-height: 1.8; max-width: 360px; }
 
   [hidden] { display: none !important; }
-  body.hud-hidden #hud, body.hud-hidden #hotbar, body.hud-hidden #hearts, body.hud-hidden #crosshair,
+  body.hud-hidden #hud, body.hud-hidden #hotbar, body.hud-hidden #hearts, body.hud-hidden #hunger, body.hud-hidden #crosshair,
   body.hud-hidden #debugInfo { visibility: hidden; }
 
   /* boss health bar, like Minecraft's purple bar at the top */
@@ -435,6 +453,8 @@
 <div id="hearts"></div>
 <div id="xpbar" hidden><div id="xpLevel"></div><div id="xpTrack"><div id="xpFill"></div></div></div>
 <div id="bubbles" hidden></div>
+<div id="hunger" hidden></div>
+<div id="sleepFade"></div>
 <div id="hotbar"></div>
 <div id="controlsBox" hidden>
   <div class="cb-title">Controls <span>(C hides this)</span></div>
@@ -464,12 +484,21 @@
       <div id="craftArrow">➜</div>
       <div class="slot" id="craftOut"><img alt=""><em></em></div>
     </div>
+    <div id="furnaceArea" hidden>
+      <div class="col">
+        <div class="slot" id="fIn"><img alt=""><em></em></div>
+        <div id="fFlame"><div id="fFlameFill"></div></div>
+        <div class="slot" id="fFuel"><img alt=""><em></em></div>
+      </div>
+      <div id="fArrow"><div id="fArrowFill"></div></div>
+      <div class="slot" id="fOut"><img alt=""><em></em></div>
+    </div>
     <div id="creativeArea" hidden>
       <div class="note">Creative: click an item to pick up a full stack.</div>
       <div id="creativeGrid"></div>
     </div>
     <div id="invGrid"></div>
-    <p id="invHint">Click a slot to pick up or put down. Esc closes.</p>
+    <p id="invHint">Click a slot to pick up or put down. Right click puts down one (or picks up half). Esc closes.</p>
     <button id="invClose" type="button">Close</button>
   </div>
 </div>
@@ -512,7 +541,8 @@
           <tr><td>Space</td><td>Jump (swim up, fly up)</td></tr>
           <tr><td>Shift</td><td>Sneak (fly down)</td></tr>
           <tr><td>Hold left click</td><td>Mine a block, hit a monster</td></tr>
-          <tr><td>Right click</td><td>Place a block, open a table, flip a lever</td></tr>
+          <tr><td>Right click</td><td>Place a block, open a table or furnace, flip a lever, sleep in a bed</td></tr>
+          <tr><td>Hold right click</td><td>Eat food (hold it in your hand)</td></tr>
           <tr><td>1 to 9</td><td>Pick a hotbar slot</td></tr>
           <tr><td>E and Q</td><td>Use your two powers</td></tr>
           <tr><td>I</td><td>Inventory and crafting</td></tr>
@@ -543,6 +573,8 @@
         </table>
         <h3 style="margin-top:14px">⛏️ Getting started</h3>
         <p>Punch a tree for wood. Press I and put wood in the grid to make planks. Four planks make a Crafting Table. Build a shelter before night, when monsters come out.</p>
+        <h3 style="margin-top:14px">🍖 Staying alive</h3>
+        <p>Cows, pigs, sheep and chickens roam the grass by day. Cook their meat in a Furnace (8 cobblestone in a ring) with coal or wood. Eat by holding right click: the drumsticks above the hotbar are your hunger. Hoe dirt to make Farmland and plant seeds, carrots or potatoes. Right click water with a Fishing Rod. At night, right click a Bed to sleep until morning.</p>
         <h3 style="margin-top:14px">🏃 Manhunt</h3>
         <p>In Multiplayer, pick Player or Hunter. Hunters chase the players; players try to survive their goal (1, 3, 10 or 100 days) and can fight back. If nobody is a Hunter, an AI Hunter chases the players. You can play against the AI Hunter on your own too: turn on AI Hunter when you create a world.</p>
       </div>

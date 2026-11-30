@@ -183,7 +183,7 @@ export function players() {
       peer: p.peer, name: nameOf(p), isMe: p.isMe && p.sameTab,
       role: pr.r === 'hunter' ? 'hunter' : 'player',
       hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(20, pr.hp)) : 20,
-      x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm),
+      x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm), sleeping: pr.sl === 1,
     };
   });
 }
@@ -253,7 +253,7 @@ function dropRemote(peer) {
 }
 
 // Every frame: send where we are (a few times a second) and move the other players.
-// `me`: { name, charId, role, hp, x, y, z, yaw, dim }
+// `me`: { name, charId, role, sleeping, hp, x, y, z, yaw, dim }
 export function update(dt, me) {
   if (!world) return;
   myDim = cleanDim(me.dim);
@@ -263,7 +263,7 @@ export function update(dt, me) {
     world.presence({
       n: me.name.slice(0, 16), c: me.charId, r: me.role || 'player', hp: Math.round(me.hp ?? 20),
       x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, z: Math.round(me.z * 100) / 100,
-      yw: Math.round(me.yaw * 100) / 100, dm: myDim,
+      yw: Math.round(me.yaw * 100) / 100, dm: myDim, sl: me.sleeping ? 1 : 0,
     }).catch(() => {});
   }
   const seen = new Set();

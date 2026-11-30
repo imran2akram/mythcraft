@@ -13,12 +13,29 @@ export const B = {
   OBSIDIAN: 42, GRAVEL: 43, NETHERRACK: 44, SOUL_SAND: 45, GLOWSTONE: 46, NETHER_QUARTZ_ORE: 47,
   NETHER_BRICKS: 48, LAVA: 49, NETHER_PORTAL: 50, RUINED_CHEST: 51,
   STONE_BRICKS: 52, END_PORTAL_FRAME: 53, END_PORTAL_FRAME_EYE: 54, END_PORTAL: 55, END_STONE: 56, DRAGON_EGG: 57,
+  // survival: furnace, gold, glass, farming. Each crop has 4 growing stages (0 young, 3 ripe).
+  FURNACE: 58, FURNACE_LIT: 59, GOLD_ORE: 60, GLASS: 61, FARMLAND: 62, WOOL: 63,
+  WHEAT_0: 64, WHEAT_1: 65, WHEAT_2: 66, WHEAT_3: 67,
+  CARROT_0: 68, CARROT_1: 69, CARROT_2: 70, CARROT_3: 71,
+  POTATO_0: 72, POTATO_1: 73, POTATO_2: 74, POTATO_3: 75,
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE]);
 // Blocks that explosions (creepers, ghast fireballs) leave alone: obsidian keeps portal frames safe.
 export const BLASTPROOF = new Set([...UNBREAKABLE, B.OBSIDIAN, B.NETHER_PORTAL, B.END_PORTAL]);
+
+// The 12 crop blocks (wheat, carrot, potato; 4 stages each). They are not solid: you walk through them.
+// `plant` blocks can still be pointed at, so you can harvest them.
+function CROP_BLOCKS() {
+  const out = [];
+  for (const [name, tile] of [['Wheat', 'wheat'], ['Carrot Plant', 'carrot'], ['Potato Plant', 'potato']]) {
+    for (let stage = 0; stage < 4; stage++) {
+      out.push({ name: `${name} (stage ${stage + 1})`, solid: false, hard: 0.05, all: `${tile}_${stage}`, mesh: 'crop', plant: true });
+    }
+  }
+  return out;
+}
 
 // hard = seconds-ish to mine (scaled in game). top/side/bottom/all name textures.
 export const BLOCKS = [
@@ -80,9 +97,18 @@ export const BLOCKS = [
   { name: 'End Portal', solid: false, hard: 0, all: 'end_portal', mesh: 'glow' },
   { name: 'End Stone', hard: 3, all: 'end_stone' },
   { name: 'Dragon Egg', hard: 3, all: 'dragon_egg' },
+  { name: 'Furnace', hard: 3.5, top: 'furnace_top', side: 'furnace_side', bottom: 'furnace_top' },
+  { name: 'Furnace (lit)', hard: 3.5, top: 'furnace_top', side: 'furnace_side_lit', bottom: 'furnace_top' },
+  { name: 'Gold Ore', hard: 3, all: 'gold' },
+  { name: 'Glass', hard: 0.3, all: 'glass', clear: true },
+  { name: 'Farmland', hard: 0.6, top: 'farmland_top', side: 'dirt', bottom: 'dirt' },
+  { name: 'Wool', hard: 0.8, all: 'wool' },
+  ...CROP_BLOCKS(),
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
+// Blocks that hide the faces of their neighbours. Glass is solid but see-through, so it does not.
+export const isOpaqueId = id => isSolidId(id) && !BLOCKS[id].clear;
 
 // ---------- texture atlas (painted in code, 16px tiles, Minecraft-style) ----------
 export const TILE_NAMES = [
@@ -97,6 +123,9 @@ export const TILE_NAMES = [
   'obsidian', 'gravel', 'netherrack', 'soul_sand', 'glowstone', 'quartz_ore', 'nether_bricks', 'lava', 'portal',
   'ruin_chest', 'ruin_chest_top',
   'stone_bricks', 'frame_top', 'frame_top_eye', 'frame_side', 'end_portal', 'end_stone', 'dragon_egg',
+  'furnace_top', 'furnace_side', 'furnace_side_lit', 'gold', 'glass', 'farmland_top', 'wool',
+  'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'carrot_0', 'carrot_1', 'carrot_2', 'carrot_3',
+  'potato_0', 'potato_1', 'potato_2', 'potato_3',
 ];
 const COLORS = {
   grass_top: '#c8c8c8', grass_side: '#7a5230', dirt: '#7a5230', stone: '#7f7f7f', sand: '#dccb8c',
@@ -117,6 +146,11 @@ const COLORS = {
   ruin_chest: '#5a2a2a', ruin_chest_top: '#4a2222',
   stone_bricks: '#7a7a7a', frame_top: '#1f5a4a', frame_top_eye: '#1f5a4a', frame_side: '#d8d6a0',
   end_portal: '#05020c', end_stone: '#dcdb9a', dragon_egg: '#150f20',
+  furnace_top: '#6e6e6e', furnace_side: '#7a7a7a', furnace_side_lit: '#7a7a7a', gold: '#7f7f7f', glass: '#cfe8f2',
+  farmland_top: '#5a3a22', wool: '#f0f0f0',
+  wheat_0: '#4caf50', wheat_1: '#4caf50', wheat_2: '#4caf50', wheat_3: '#4caf50',
+  carrot_0: '#4caf50', carrot_1: '#4caf50', carrot_2: '#4caf50', carrot_3: '#4caf50',
+  potato_0: '#4caf50', potato_1: '#4caf50', potato_2: '#4caf50', potato_3: '#4caf50',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -133,8 +167,29 @@ const NOISE = {
   obsidian: 0.12, gravel: 0.25, netherrack: 0.18, soul_sand: 0.14, glowstone: 0.1, quartz_ore: 0.15,
   nether_bricks: 0.05, lava: 0.15, portal: 0.1, ruin_chest: 0.05, ruin_chest_top: 0.05,
   stone_bricks: 0.07, frame_top: 0.08, frame_top_eye: 0.08, frame_side: 0.07, end_portal: 0.02, end_stone: 0.1, dragon_egg: 0.08,
+  furnace_top: 0.08, furnace_side: 0.1, furnace_side_lit: 0.1, gold: 0.12, glass: 0.02, farmland_top: 0.1, wool: 0.04,
 };
-const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0' };
+const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0', gold: '#f5d030' };
+
+// Crop tiles: a green stalk (or a golden one when ripe) that gets taller each stage. Returns an [r, g, b]
+// colour, or null for a see-through pixel. `kind` is wheat, carrot or potato.
+function cropPixel(kind, stage, x, y, r) {
+  const height = [4, 7, 10, 13][stage];
+  const top = 16 - height;
+  if (kind === 'wheat') {
+    if (x % 4 !== 1 && !(x % 4 === 3 && y > top + 3)) return null;      // stalks 4 pixels apart, with shorter ones between
+    if (y < top) return null;
+    if (stage === 3) return y < top + 4 ? [222, 184, 70] : [190, 160, 60];
+    return y < top + 2 && stage > 0 ? [120, 200, 80] : [70, 160, 60];
+  }
+  const leaf = kind === 'carrot' ? [64, 170, 70] : [52, 140, 60];
+  const inBush = kind === 'carrot'
+    ? (y >= top + 2 && (x % 3 !== 0 || y > top + 5))               // feathery carrot tops
+    : (y >= top + 4 && Math.abs(x - 7.5) < 3 + stage * 1.5);       // low round potato bush
+  if (!inBush || y < top) return null;
+  if (stage === 3 && y >= 14 && x % 4 < 2) return kind === 'carrot' ? [240, 140, 30] : [215, 190, 110];  // the vegetable shows
+  return r() < 0.25 ? leaf.map(v => v * 0.8) : leaf;
+}
 
 function seeded(seed) {
   let s = seed >>> 0;
@@ -151,8 +206,29 @@ function paintTile(ctx, ox, oy, name, r) {
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);
+  const cropMatch = /^(wheat|carrot|potato)_(\d)$/.exec(name);
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
     let base = rgb;
+    if (cropMatch) {
+      const c = cropPixel(cropMatch[1], Number(cropMatch[2]), x, y, r);
+      if (!c) continue;                                     // see-through
+      ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+      ctx.fillRect(ox + x, oy + y, 1, 1);
+      continue;
+    }
+    if (name === 'glass') {                                 // only a frame and a shine: the rest is see-through
+      const frame = x === 0 || y === 0 || x === 15 || y === 15;
+      const shine = (x === y && x > 2 && x < 7) || (x === y + 1 && x > 2 && x < 6);
+      if (!frame && !shine) continue;
+      base = shine ? [255, 255, 255] : [190, 225, 240];
+    }
+    if (name === 'furnace_top' && x > 3 && x < 12 && y > 3 && y < 12) base = [40, 40, 40];
+    if ((name === 'furnace_side' || name === 'furnace_side_lit') && x > 3 && x < 12 && y > 6 && y < 14) {
+      base = name === 'furnace_side' ? [32, 32, 32] : (y > 9 ? [255, 190, 60] : [230, 100, 20]);
+    }
+    if ((name === 'furnace_side' || name === 'furnace_side_lit') && x > 4 && x < 11 && y > 3 && y < 6) base = [30, 30, 34];
+    if (name === 'farmland_top' && (x % 4 === 0 || x % 4 === 3)) base = base.map(v => v * 0.75);
+    if (name === 'wool' && (x + y) % 5 === 0) base = base.map(v => v * 0.93);
     if (ore) {
       base = stoneRgb;
       if (r() < 0.14) base = ore;

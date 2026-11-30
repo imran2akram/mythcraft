@@ -136,12 +136,13 @@ Turning the phone sideways gives the most room.
 
 ## Tools ⛏️
 
-Craft pickaxes, swords, axes and shovels at a Crafting Table, in wood (planks), stone (cobblestone),
+Craft pickaxes, swords, axes, shovels and hoes at a Crafting Table, in wood (planks), stone (cobblestone),
 iron and diamond, in Minecraft's shapes (a pickaxe is 3 of the material across the top and 2 sticks
-down the middle).
+down the middle; a hoe is 2 across the top and 2 sticks down the right).
 
 - Stone, cobblestone, deepslate, coal and redstone ore need a **wooden pickaxe** or better
 - Iron ore needs a **stone pickaxe** or better
+- Gold ore needs an **iron pickaxe** or better
 - Diamond ore needs an **iron pickaxe** or better
 - Obsidian needs a **diamond pickaxe**
 - Netherrack, Nether Bricks, Nether Quartz Ore, Stone Bricks and End Stone need a **wooden pickaxe** or better
@@ -154,16 +155,102 @@ wood, shovels speed up dirt, sand and snow, and swords hit harder.
 
 Press I for the 2x2 grid. Stand at a table and right click it for the 3x3 grid.
 
+- Slots: left click picks up or puts down a whole stack. **Right click puts down just one** (or picks up half
+  a stack), so you can spread 8 cobblestone over a recipe.
 - Inventory: planks, sticks, a Crafting Table, a Lever, a Flint and Steel (Iron Ingot + Flint, in any order),
   Stone Bricks (4 Cobblestone in a square, makes 4), Blaze Powder (a Blaze Rod makes 2) and an Eye of Ender
-  (Ender Pearl + Blaze Powder, in any order)
-- Crafting Table: chest, bed, bookshelf, barrel, the other tables, Wireless Transmitter, Wireless Receiver
+  (Ender Pearl + Blaze Powder, in any order), String (1 Wool makes 4) and Nether Bricks (4 Nether Brick items)
+- Crafting Table: furnace, chest, bed (3 wool + 3 planks), bookshelf, barrel, bread (3 wheat in a row), fishing
+  rod, hoes, the other tables, Wireless Transmitter, Wireless Receiver
 - Cartography Table: map
 - Fletching Table: arrows
-- Smithing Table: iron ingot (from raw iron and coal)
+- Smithing Table: iron ingot (from raw iron and coal; a Furnace does it too, see below)
 
 Tables: Crafting, Cartography, Fletching, Smithing.
 Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels don't store anything yet.
+
+## Furnace and smelting 🔥
+
+Craft a **Furnace** at a Crafting Table from 8 cobblestone in a ring (the middle stays empty). Place it and
+right click it to open the furnace screen: an input slot on top, a fuel slot below, and the output on the right.
+Put something to smelt in the top slot and fuel in the lower one. A fire shows how much fuel is left and an
+arrow shows the progress. Take the result out of the right slot.
+
+- Smelting takes 5 seconds per item and **carries on while the screen is closed** (as long as the furnace is in
+  the part of the world around you). A lit furnace glows. Fuel is only used when there is something to smelt.
+- Fuel: Coal and Charcoal (40 seconds each, 8 items), Blaze Rod (120), Wood (10), Planks (5), Stick (2.5)
+- Smelts: Raw Iron to Iron Ingot, Raw Gold to Gold Ingot, Sand to Glass, Cobblestone to Stone, Log (Wood) to
+  Charcoal, Netherrack to Nether Brick, and cooking: Raw Beef, Porkchop, Chicken, Mutton and Fish, and Potato
+  (to Baked Potato). Ore blocks work too.
+- Iron ore already dropped Raw Iron, and the Smithing Table already turned raw iron and coal into an ingot, so
+  nothing changed there: the Furnace is a second way. The Smithing Table recipe still works.
+- **Gold Ore** is new: it generates below height 16 (deeper than most iron) and needs an iron pickaxe. It drops
+  Raw Gold. **Glass** is new too (it breaks without dropping anything). Mining a furnace gives back what was
+  inside it.
+- Furnace contents are saved with the world. In multiplayer, furnaces are your own: other players don't see inside.
+
+## Farming 🌾
+
+- Craft a **Hoe** (wood, stone, iron or diamond). Right click grass or dirt with it to make **Farmland**.
+- Breaking grass sometimes drops **Wheat Seeds** (about 1 time in 8) and, more rarely, a **Carrot** or a **Potato**
+  (about 1 in 30 each). Right click Farmland with Wheat Seeds, a Carrot or a Potato to plant it (it uses one up).
+- Crops grow in 4 stages over about 3 minutes (each plant a little different). A crop remembers when it was
+  planted, so one in a part of the world you walked away from catches up when you come back. Growth is saved with
+  the world. Sleeping through a night grows crops too.
+- Hit a crop to harvest it. Ripe wheat gives Wheat and some seeds, ripe carrots and potatoes give 1 to 3 more.
+  A young plant just gives its seed back. If the farmland under a crop is dug up, the crop pops off.
+- **Bread** is 3 Wheat in a row at a Crafting Table. There is no water needed and no bone meal yet.
+- In multiplayer a crop only grows on the screen of the player who planted it.
+
+## Animals 🐄
+
+**Cows, pigs, sheep and chickens** spawn on grass in the Overworld in the daytime, in small herds near you
+(never more than 14), and wander about. Hit one and it runs away for a few seconds. They drop food straight into
+your inventory:
+
+- Cow: Raw Beef and sometimes Leather
+- Pig: Raw Porkchop
+- Sheep (white): Raw Mutton and Wool
+- Chicken: Raw Chicken and sometimes Feathers
+
+Monster powers, your undead allies, Peaceful and `/kill @e` leave animals alone, and they don't count as
+monsters for challenges. `/summon cow` (or pig, sheep, chicken) puts one in front of you. Breeding, shearing and
+eggs are not in yet. **Wool** is a block you can build with. 1 Wool makes 4 **String**, and spiders drop 0 to 2
+String too.
+
+## Hunger and food 🍗
+
+Ten drumsticks above the right side of the hotbar show how full you are (Creative has no hunger). Hunger goes down
+slowly: a little with time, a little for each block you walk, more when sprinting, and a bit for each jump.
+
+- **Eat** by holding right click with food in your hand for about 1.5 seconds. You can only eat when you are not full.
+- Food: Cooked Beef and Porkchop 8, Cooked Chicken and Mutton 6, Bread, Baked Potato and Cooked Fish 5, Carrot 3,
+  Raw Beef and Porkchop 3, Raw Chicken, Mutton and Fish 2, Potato 1 (points; each drumstick is 2). Raw food is fine
+  to eat, it just fills you up less. Cook it in a Furnace.
+- A nearly full bar (9 drumsticks or more) heals you slowly. Under 3.5 drumsticks your health stops coming back by itself.
+  At 0 you slowly lose health, but it never takes you below one heart. On **Peaceful** hunger doesn't hurt.
+- Dying fills the bar again. Hunger is saved with the world. `/hunger <0-20>` sets it (cheats).
+
+## Fishing 🎣
+
+Craft a **Fishing Rod** at a Crafting Table from 3 sticks and 2 string (sticks along the diagonal, string down the
+right: `..S`, `.ST`, `S.T`). Hold it and right click while looking at water to cast a bobber. After 3 to 10
+seconds a fish bites: the bobber dips, drops splash and the screen says so. Right click within 2 seconds to reel in
+a Raw Fish (about 1 time in 8 something nicer: Gold Ingot, Leather, String, Flint or a Feather). Miss it and the
+fish gets away, but the line stays and another one may bite. Right click with no bite to pull the line back in.
+Walk too far away or put the rod away and the line comes in. Cook fish in a Furnace.
+
+## Beds and sleeping 🛏️
+
+Craft a **Bed** at a Crafting Table from 3 wool in a row over 3 planks. Wool comes from sheep.
+
+- Right click a bed to set your **respawn point**, day or night. When you die you wake up next to it (or on top
+  of it if there is no room). If the bed was broken or is blocked you wake up at the world spawn and are told so.
+- At **night**, right click a bed to sleep: the screen fades, the time jumps to morning and the night passes for
+  crops and furnaces too. If a monster is within 8 blocks you get "You may not rest now, there are monsters nearby".
+- Beds only work in the Overworld.
+- Multiplayer: the night only skips when everyone in the world is in bed at about the same time (within 10 seconds).
+  If not, you just get the respawn point and are told the night goes on.
 
 ## Wireless redstone 📡
 
@@ -192,10 +279,12 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | Command | What it does |
 | --- | --- |
 | `/gamemode survival` or `creative` | Creative: no damage, instant mining, blocks never run out, double-tap Space to fly |
-| `/give <item> [count]` | e.g. `/give diamond 64`, `/give end_altar` |
+| `/give <item> [count]` | e.g. `/give diamond 64`, `/give end_altar`, `/give furnace`, `/give wheat_seeds 5`, `/give cooked_beef 8` |
 | `/time set day`, `noon`, `night`, `midnight` | Change the time |
+| `/time add <seconds>` | Skip ahead: crops grow and furnaces smelt (the time of day moves on too) |
+| `/hunger <0-20>` | Set your hunger bar (20 is full) |
 | `/tp <x> <y> <z>` | Teleport (`~` means where you are) |
-| `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither`, `/summon end_crystal` |
+| `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither`, `/summon end_crystal`. Also the animals: `/summon cow`, `pig`, `sheep`, `chicken` |
 | `/kill`, `/kill @e` | Kill yourself, or remove every monster |
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
@@ -287,7 +376,7 @@ Not built: outer End islands, chorus plants and End Cities.
 - Ruined Portals: rare broken obsidian frames with a chest, in the Overworld
 - Strongholds: underground stone brick halls with an End Portal, one in most 256 x 256 areas
 - Gravel, Obsidian, Flint
-- Water, sand beaches, caves, coal, iron, diamond and redstone ore
+- Water, sand beaches, caves, coal, iron, gold, diamond and redstone ore
 - Bedrock at the very bottom (it can't be broken in Survival, but Creative can break it), and Deepslate
   below about height 8. Deepslate, Cobbled Deepslate, Deepslate Bricks and Deepslate Tiles need a wooden
   pickaxe; Reinforced Deepslate can't be broken in Survival. Also Sculk, Sculk Sensor and Soul Lantern.
@@ -298,11 +387,11 @@ Not built: outer End islands, chorus plants and End Cities.
 - Breath: underwater, 10 bubbles show how much air is left (about 15 seconds). When they run out you lose a heart every second until you come up. Creative mode doesn't drown.
 - Monsters: Zombie, Skeleton, Spider, Creeper, Slime, Enderman. Mythic: Dragon, Griffin, Phoenix,
   Hydra, Kraken (lives in the sea), Basilisk, Wendigo. Nether: Blaze, Piglin, Magma Cube, Ghast.
-  End: End Crystal. Endermen drop Ender Pearls and Blazes drop Blaze Rods.
+  End: End Crystal. Endermen drop Ender Pearls and Blazes drop Blaze Rods. Animals: Cow, Pig, Sheep, Chicken.
 
 ## Not in it yet 🚧
 
-Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, outer End islands, chests that store
+Breeding, shearing, eggs, bone meal and watering farmland, sound and music, key rebinding, shared monsters in multiplayer, outer End islands, chests that store
 things, items dropped by explosions, and redstone beyond levers, transmitters and lamps.
 
 ## Files 📁
@@ -318,6 +407,7 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `mp.js`: multiplayer (other players, shared blocks, chat, Manhunt hits)
 - `saves.js`: saved worlds in this browser
 - `mobs.js`: monster models, spawning, AI, allies and combat
+- `survival.js`: smelting, furnaces, crops, hunger, fishing, beds and animal drops (plain rules and saved state)
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
@@ -337,6 +427,9 @@ The Nether tests (generation, structures, portal frames, saves) need a local cop
 THREE_MODULE=/path/to/three.module.js node test/nether.test.mjs
 THREE_MODULE=/path/to/three.module.js node test/end.test.mjs
 ```
+
+`survival.test.mjs` (also needs `THREE_MODULE`; it skips itself without it) covers the new recipes, the smelting table and
+furnace ticking, crop growth and catching up, hunger, bed spots, fishing odds, animals and the furnace and crop saves.
 
 `end.test.mjs` covers the Stronghold (frames, a walkable route to the surface), filling 11 and 12 frames, the End island,
 pillars, platform and exit portal, and the new recipes.

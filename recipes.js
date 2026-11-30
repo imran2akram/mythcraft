@@ -36,12 +36,18 @@ const TOOL_SHAPES = {
   sword: ['M', 'M', 'S'],
   axe: ['MM', 'MS', '.S'],
   shovel: ['M', 'S', 'S'],
+  hoe: ['MM', '.S', '.S'],
 };
 const TOOL_RECIPES = [];
 ['pickaxe', 'sword', 'axe', 'shovel'].forEach((kind, k) => {
   MATERIALS.forEach((m, t) => {
     TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES[kind], key: { M: m, S: I.STICK }, out: [110 + k * 4 + t, 1] });
   });
+});
+
+// Hoes: wood, stone, iron, diamond (ids 157-160)
+MATERIALS.forEach((m, t) => {
+  TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES.hoe, key: { M: m, S: I.STICK }, out: [157 + t, 1] });
 });
 
 export const RECIPES = [
@@ -54,10 +60,15 @@ export const RECIPES = [
   { station: 'hand', shapeless: [I.BLAZE_ROD], out: [I.BLAZE_POWDER, 2] },
   { station: 'hand', shapeless: [I.ENDER_PEARL, I.BLAZE_POWDER], out: [I.EYE_OF_ENDER, 1] },
   { station: 'hand', pattern: ['CC', 'CC'], key: { C: B.COBBLE }, out: [B.STONE_BRICKS, 4] },
+  { station: 'hand', shapeless: [B.WOOL], out: [I.STRING, 4] },                      // spin wool into string (spiders drop it too)
+  { station: 'hand', pattern: ['NN', 'NN'], key: { N: I.NETHER_BRICK }, out: [B.NETHER_BRICKS, 1] },
 
   // 3x3 Crafting Table
   { station: 'crafting', pattern: ['PPP', 'P.P', 'PPP'], key: { P: B.PLANKS }, out: [B.CHEST, 1] },
-  { station: 'crafting', pattern: ['PPP', 'SSS'], key: { P: B.PLANKS, S: I.STICK }, out: [B.BED, 1] },
+  { station: 'crafting', pattern: ['WWW', 'PPP'], key: { W: B.WOOL, P: B.PLANKS }, out: [B.BED, 1] },        // 3 wool + 3 planks
+  { station: 'crafting', pattern: ['CCC', 'C.C', 'CCC'], key: { C: B.COBBLE }, out: [B.FURNACE, 1] },     // 8 cobblestone in a ring
+  { station: 'crafting', pattern: ['WWW'], key: { W: I.WHEAT }, out: [I.BREAD, 1] },
+  { station: 'crafting', pattern: ['..S', '.ST', 'S.T'], key: { S: I.STICK, T: I.STRING }, out: [I.FISHING_ROD, 1] },
   { station: 'crafting', pattern: ['PPP', 'SSS', 'PPP'], key: { P: B.PLANKS, S: I.STICK }, out: [B.BOOKSHELF, 1] },
   { station: 'crafting', pattern: ['PSP', 'P.P', 'PSP'], key: { P: B.PLANKS, S: I.STICK }, out: [B.BARREL, 1] },
   { station: 'crafting', pattern: ['PPP', 'PSP'], key: { P: B.PLANKS, S: I.STICK }, out: [B.CARTOGRAPHY, 1] },

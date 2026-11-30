@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCKS, B, isSolidId, tileUV, BLASTPROOF } from './blocks.js';
+import { BLOCKS, B, isSolidId, isOpaqueId, tileUV, BLASTPROOF } from './blocks.js';
 
 // The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
 // something looks at them and dropped again when the player is far away. Blocks the player changed are
@@ -24,6 +24,8 @@ const lidx = (lx, y, lz) => lx + lz * CHUNK + y * CHUNK * CHUNK;
 const chunkOf = v => Math.floor(v / CHUNK);
 
 export const dimension = () => DIM;
+// Is the chunk with this block in it loaded right now? (Farming and furnaces only tick in loaded chunks.)
+export const chunkLoaded = (x, z) => chunks.has(ckey(chunkOf(x), chunkOf(z)));
 
 // Only height is limited; sideways the world goes on for ever.
 export const inBounds = (x, y, z) => y >= 0 && y < H;
@@ -385,6 +387,7 @@ function fillOverworld(c, x0, z0, put) {
         if (r < 0.02 && y < 14 && hash3(x, y, z, 77) < 0.2) id = B.DIAMOND;
         else if (r < 0.03 && y < 40) id = B.IRON;
         else if (r < 0.07) id = B.COAL;
+        else if (r > 0.99 && y < 16) id = B.GOLD_ORE;          // gold: deeper than most iron
       }
       if (id === B.STONE && isDeep(x, y, z)) id = B.DEEPSLATE;
       // gravel patches underground
@@ -1084,7 +1087,8 @@ export function raycast(o, d, maxD) {
   let tz = (d.z > 0 ? z + 1 - o.z : o.z - z) * dz;
   let nx = 0, ny = 0, nz = 0, t = 0;
   while (t <= maxD) {
-    if (isSolid(x, y, z)) return { x, y, z, nx, ny, nz, t };
+    const id = getBlock(x, y, z);
+    if (isSolidId(id) || BLOCKS[id].plant) return { x, y, z, nx, ny, nz, t };   // crops can be pointed at, not walked into
     if (tx < ty && tx < tz) { t = tx; tx += dx; x += sx; nx = -sx; ny = 0; nz = 0; }
     else if (ty < tz) { t = ty; ty += dy; y += sy; ny = -sy; nx = 0; nz = 0; }
     else { t = tz; tz += dz; z += sz; nz = -sz; nx = 0; ny = 0; }
@@ -1128,6 +1132,8 @@ export function moveBody(b, dt) {
 }
 
 // ---------- meshing ----------
+// A crop is 4 upright planes in a # shape. Each is [x0, z0, x1, z1] across the block.
+const CROP_PLANES = [[0.25, 0, 0.25, 1], [0.75, 0, 0.75, 1], [0, 0.25, 1, 0.25], [0, 0.75, 1, 0.75]];
 const FACES = [
   { n: [1, 0, 0], shade: 0.8, c: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
   { n: [-1, 0, 0], shade: 0.8, c: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
@@ -1166,6 +1172,21 @@ function addFace(bk, x, y, z, f, id, biome) {
   bk.vi += 4;
 }
 
+function addCrop(bk, x, y, z, id) {
+  const [u0, v0] = tileUV(BLOCKS[id].all);
+  for (const [ax, az, bx, bz] of CROP_PLANES) {
+    const corners = [[ax, 0, az, 0, 0], [ax, 1, az, 0, 1], [bx, 1, bz, 1, 1], [bx, 0, bz, 1, 0]];
+    for (const [cx, cy, cz, du, dv] of corners) {
+      bk.pos.push(x + cx, y + cy, z + cz);
+      bk.nor.push(0, 1, 0);
+      bk.col.push(1, 1, 1);
+      bk.uv.push(u0 + du / 16, v0 + dv / 16);
+    }
+    bk.ind.push(bk.vi, bk.vi + 1, bk.vi + 2, bk.vi, bk.vi + 2, bk.vi + 3);
+    bk.vi += 4;
+  }
+}
+
 function toGeometry(bk) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(bk.pos, 3));
@@ -1198,6 +1219,7 @@ function buildChunk(c) {
     const x = x0 + lx, z = z0 + lz;
     const biome = c.biome[lx + lz * CHUNK];
     const def = BLOCKS[id];
+    if (def.mesh === 'crop') { addCrop(solid, x0 + lx, y, z0 + lz, id); continue; }
     const isPortal = def.mesh === 'portal';
     const liquid = def.liquid || isPortal;               // see-through blocks hide faces against their own kind
     const bk = isPortal ? portal : def.mesh === 'glow' ? glow : def.liquid ? water : solid;
@@ -1209,7 +1231,7 @@ function buildChunk(c) {
         : getBlock(x + f.n[0], ny, z + f.n[2]);
       if (liquid) {
         if (nb === id || isSolidId(nb)) continue;
-      } else if (isSolidId(nb)) continue;
+      } else if (def.clear ? nb === id || isOpaqueId(nb) : isOpaqueId(nb)) continue;
       addFace(bk, x, y, z, f, id, biome);
     }
   }

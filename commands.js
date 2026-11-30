@@ -8,20 +8,22 @@ import { POWERS } from './powers.js';
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
 const slug = name => name.toLowerCase().replace(/[()]/g, '').trim().replace(/\s+/g, '_');
-BLOCKS.forEach((b, id) => { if (id > 0) ID_OF[slug(b.name)] = id; });
+BLOCKS.forEach((b, id) => { if (id > 0 && !b.plant) ID_OF[slug(b.name)] = id; });    // crop stages are not items: give seeds instead
 for (const id of Object.values(I)) ID_OF[slug(itemName(id))] = id;
 ID_OF.redstone = I.REDSTONE;
 
 export const HELP = [
   '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
   '/gamemode survival|creative',
-  '/give <item> [count]   e.g. /give diamond 64',
+  '/give <item> [count]   e.g. /give diamond 64, /give furnace, /give wheat_seeds, /give cooked_beef 8',
   '/time set day|noon|night|midnight',
+  '/time add <seconds>   (skip ahead: crops grow and furnaces smelt)',
   '/tp <x> <y> <z>   (~ means where you are)',
   '/setblock <x> <y> <z> <block>   e.g. /setblock ~ ~1 ~ obsidian  (air removes a block)',
-  '/summon <monster>   e.g. /summon ender_dragon',
+  '/summon <monster or animal>   e.g. /summon ender_dragon, /summon cow, pig, sheep, chicken',
   '/kill   or   /kill @e (all monsters)',
   '/heal   /clear   /seed',
+  '/hunger <0-20>   (set your hunger bar; 20 is full)',
   '/locate [city|fortress|portal|stronghold]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal or Stronghold)',
   '/dimension overworld|nether|end   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
@@ -56,6 +58,12 @@ export function runCommand(text, ctx) {
       return [`Gave ${given} [${itemName(id)}]`];
     }
     case 'time': {
+      if ((parts[0] || '').toLowerCase() === 'add') {
+        const n = Number(parts[1]);
+        if (!(n > 0)) return ['Usage: /time add <seconds>'];
+        ctx.skipTime(Math.min(n, 3600));
+        return [`Skipped ${Math.min(n, 3600)} seconds (crops grew and furnaces worked)`];
+      }
       if ((parts[0] || '').toLowerCase() !== 'set') return ['Usage: /time set day|noon|night|midnight'];
       const t = { day: 0.1, noon: 0.25, night: 0.55, midnight: 0.75 }[(parts[1] || '').toLowerCase()];
       if (t === undefined) return ['Usage: /time set day|noon|night|midnight'];
@@ -82,7 +90,7 @@ export function runCommand(text, ctx) {
     }
     case 'summon': {
       const key = slug((parts[0] || '').replace(/^minecraft:/, ''));
-      if (!MOB_IDS.includes(key)) return [`Unknown monster. Try: ${MOB_IDS.join(', ')}`];
+      if (!MOB_IDS.includes(key)) return [`Unknown monster or animal. Try: ${MOB_IDS.join(', ')}`];
       ctx.summon(key);
       return [`Summoned new ${MOBS[key].name}`];
     }
@@ -90,6 +98,12 @@ export function runCommand(text, ctx) {
       if (parts[0] === '@e') { ctx.killAll(); return ['Removed every monster']; }
       ctx.killSelf();
       return ['Ouch. That looked like it hurt.'];
+    case 'hunger': {
+      const n = Number(parts[0]);
+      if (!(n >= 0 && n <= 20)) return ['Usage: /hunger <0-20>   (20 is full)'];
+      ctx.setHunger(n);
+      return [`Set your hunger to ${n}`];
+    }
     case 'heal':
       ctx.heal();
       return ['Healed to full health'];

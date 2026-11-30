@@ -33,6 +33,30 @@ export const MOBS = {
     [0.2, 1.3, 0.2, -0.12, 0.65, 0, 0x111111], [0.2, 1.3, 0.2, 0.12, 0.65, 0, 0x111111],
     [0.08, 0.08, 0.08, 0.1, 2.65, 0.26, 0xc35cff]] },
 
+  // Farm animals: they wander, run away for a few seconds when hit, and drop food. They spawn on grass by day.
+  // (`animal` mobs are never counted as monsters: powers, allies and Peaceful leave them alone.)
+  cow:     { name: 'Cow',     animal: true, w: 0.9, h: 1.4, hp: 10, speed: 1.5, jump: true, parts: [
+    [0.8, 0.7, 1.3, 0, 0.95, 0, 0x4a3226], [0.4, 0.3, 0.02, -0.2, 1.1, 0.66, 0xf0f0f0], [0.3, 0.4, 0.02, 0.41, 1.0, -0.1, 0xf0f0f0],
+    [0.6, 0.55, 0.5, 0, 1.2, 0.85, 0x5a3e30], [0.32, 0.2, 0.1, 0, 1.1, 1.12, 0xd8b8a0],
+    [0.08, 0.2, 0.08, -0.25, 1.55, 0.85, 0xe8e0c0], [0.08, 0.2, 0.08, 0.25, 1.55, 0.85, 0xe8e0c0],
+    [0.2, 0.6, 0.2, -0.25, 0.3, 0.45, 0x3a2820], [0.2, 0.6, 0.2, 0.25, 0.3, 0.45, 0x3a2820],
+    [0.2, 0.6, 0.2, -0.25, 0.3, -0.45, 0x3a2820], [0.2, 0.6, 0.2, 0.25, 0.3, -0.45, 0x3a2820]] },
+  pig:     { name: 'Pig',     animal: true, w: 0.8, h: 0.9, hp: 10, speed: 1.6, jump: true, parts: [
+    [0.7, 0.55, 0.95, 0, 0.62, 0, 0xf0a0a8], [0.5, 0.45, 0.45, 0, 0.72, 0.65, 0xf4aab0],
+    [0.26, 0.18, 0.1, 0, 0.66, 0.92, 0xe07a88], [0.05, 0.05, 0.02, -0.12, 0.8, 0.88, 0x222222], [0.05, 0.05, 0.02, 0.12, 0.8, 0.88, 0x222222],
+    [0.18, 0.35, 0.18, -0.22, 0.17, 0.3, 0xe090a0], [0.18, 0.35, 0.18, 0.22, 0.17, 0.3, 0xe090a0],
+    [0.18, 0.35, 0.18, -0.22, 0.17, -0.3, 0xe090a0], [0.18, 0.35, 0.18, 0.22, 0.17, -0.3, 0xe090a0]] },
+  sheep:   { name: 'Sheep',   animal: true, w: 0.9, h: 1.3, hp: 8, speed: 1.6, jump: true, parts: [
+    [0.85, 0.75, 1.15, 0, 0.95, 0, 0xf2f2f2], [0.42, 0.45, 0.45, 0, 1.1, 0.72, 0xd8cbb8], [0.46, 0.2, 0.3, 0, 1.38, 0.66, 0xf2f2f2],
+    [0.07, 0.07, 0.02, -0.1, 1.15, 0.95, 0x222222], [0.07, 0.07, 0.02, 0.1, 1.15, 0.95, 0x222222],
+    [0.18, 0.55, 0.18, -0.22, 0.27, 0.4, 0xd8cbb8], [0.18, 0.55, 0.18, 0.22, 0.27, 0.4, 0xd8cbb8],
+    [0.18, 0.55, 0.18, -0.22, 0.27, -0.4, 0xd8cbb8], [0.18, 0.55, 0.18, 0.22, 0.27, -0.4, 0xd8cbb8]] },
+  chicken: { name: 'Chicken', animal: true, w: 0.45, h: 0.75, hp: 4, speed: 1.8, jump: true, parts: [
+    [0.35, 0.4, 0.5, 0, 0.45, 0, 0xf8f8f8], [0.22, 0.3, 0.2, 0, 0.75, 0.3, 0xf8f8f8],
+    [0.1, 0.08, 0.14, 0, 0.72, 0.46, 0xf5a623], [0.06, 0.1, 0.12, 0, 0.93, 0.3, 0xd62b2b], [0.06, 0.1, 0.06, 0, 0.66, 0.42, 0xd62b2b],
+    [0.05, 0.25, 0.35, -0.2, 0.5, 0, 0xe8e8e8], [0.05, 0.25, 0.35, 0.2, 0.5, 0, 0xe8e8e8],
+    [0.04, 0.25, 0.04, -0.08, 0.125, 0, 0xf5a623], [0.04, 0.25, 0.04, 0.08, 0.125, 0, 0xf5a623]] },
+
   // Mythic monsters
   dragon:    { name: 'Dragon',    w: 3, h: 2.2, hp: 80, dmg: 6, speed: 5, fly: true, parts: [
     [2.4, 1.2, 1.2, 0, 1.1, 0, 0xb3261e], [0.8, 0.7, 0.7, 0, 1.4, 1.3, 0xc9372c],
@@ -111,7 +135,7 @@ export const MOBS = {
     [0.5, 0.5, 0.5, 0.8, 2.55, 0, 0x1e1e1e], [0.12, 0.1, 0.05, -0.15, 2.8, 0.36, 0x9fe6ff],
     [0.12, 0.1, 0.05, 0.15, 2.8, 0.36, 0x9fe6ff], [0.6, 0.15, 0.4, 0, 1.0, 0, 0x2b2b2b]] },
 };
-const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].animal && !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -295,7 +319,7 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   if (spawnTimer > 0) return;
   spawnTimer = 1.2;
   if (opts.peaceful) return;
-  const hostiles = mobs.filter(m => !m.ally).length;
+  const hostiles = mobs.filter(m => !m.ally && !m.def.animal).length;
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'nether') {
     if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress });
@@ -327,9 +351,9 @@ export function clearTrial(scene) {
   for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].trial) { scene.remove(mobs[i].group); mobs.splice(i, 1); }
 }
 
-// Remove every monster that is not an ally (/kill @e and Peaceful).
+// Remove every monster that is not an ally (/kill @e and Peaceful). Farm animals stay.
 export function clearHostiles(scene) {
-  for (let i = mobs.length - 1; i >= 0; i--) if (!mobs[i].ally) { scene.remove(mobs[i].group); mobs.splice(i, 1); }
+  for (let i = mobs.length - 1; i >= 0; i--) if (!mobs[i].ally && !mobs[i].def.animal) { scene.remove(mobs[i].group); mobs.splice(i, 1); }
   clearFireballs(scene);
 }
 
@@ -360,13 +384,13 @@ export function raiseAllies(scene, pos, count) {
 
 // Monsters within `r` of a point. Allies are left out.
 export function hostilesWithin(pos, r) {
-  return mobs.filter(m => !m.ally && Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y, m.pos.z - pos.z) <= r);
+  return mobs.filter(m => !m.ally && !m.def.animal && Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y, m.pos.z - pos.z) <= r);
 }
 
 export function nearestHostile(pos, r) {
   let best = null, bd = r;
   for (const m of mobs) {
-    if (m.ally) continue;
+    if (m.ally || m.def.animal) continue;
     const d = Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y, m.pos.z - pos.z);
     if (d < bd) { bd = d; best = m; }
   }
@@ -377,7 +401,7 @@ export function nearestHostile(pos, r) {
 export function hostilesInCone(pos, dir, range, cosLimit) {
   const out = [];
   for (const m of mobs) {
-    if (m.ally) continue;
+    if (m.ally || m.def.animal) continue;
     const dx = m.pos.x - pos.x, dy = m.pos.y + m.height / 2 - pos.y, dz = m.pos.z - pos.z;
     const d = Math.hypot(dx, dy, dz);
     if (d === 0 || d > range) continue;
@@ -405,7 +429,8 @@ export function pushMobs(pos, r, force) {
   }
 }
 
-// Moves and attacks. `callbacks`: onHurt(amount, fromPos), onBoom(x, y, z), onBreak(x, y, z), onCrystal(x, y, z).
+// Moves and attacks. `callbacks`: onHurt(amount, fromPos), onBoom(x, y, z), onBreak(x, y, z), onCrystal(x, y, z),
+// onAnimalDeath(key, pos) when the player defeats a farm animal.
 // `opts`: { invisible, dmgMul }.
 export function updateMobs(scene, dt, player, callbacks, opts = {}) {
   updateFireballs(scene, dt, player, callbacks, opts);
@@ -430,7 +455,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       if (m.life <= 0 || m.hp <= 0) { scene.remove(m.group); mobs.splice(i, 1); continue; }
       let target = null, bd = 16;
       for (const o of mobs) {
-        if (o.ally) continue;
+        if (o.ally || o.def.animal) continue;
         const d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
         if (d < bd) { bd = d; target = o; }
       }
@@ -459,9 +484,12 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const stays = m.trial || m.boss || def.hunter || def.crystal;   // trial monsters, bosses, the robot and crystals never wander off
     if ((dist > 70 && !stays) || m.hp <= 0 || (m.pos.y < -20 && !def.fly)) {      // (or fell out of the world)
       if (m.hp <= 0 && def.crystal && callbacks.onCrystal) callbacks.onCrystal(m.pos.x, m.pos.y + 0.8, m.pos.z);
-      if (m.hp <= 0 && onKill && m.playerHit > 0) onKill(m.key);   // burning up in the sun doesn't count
+      if (def.animal) { if (m.hp <= 0 && m.playerHit > 0 && callbacks.onAnimalDeath) callbacks.onAnimalDeath(m.key, m.pos); }
+      else if (m.hp <= 0 && onKill && m.playerHit > 0) onKill(m.key);   // burning up in the sun doesn't count
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
+    if (def.animal) { updateAnimal(m, dt); continue; }
+
     // invisible players are only noticed up close
     const sight = def.ranged ? def.ranged.range : 22;
     const chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3)
@@ -564,6 +592,56 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
   }
 }
 
+// Animals wander about, stopping now and then, and run away from where they were hit for a few seconds.
+function updateAnimal(m, dt) {
+  const def = m.def;
+  m.fleeT = Math.max(0, (m.fleeT || 0) - dt);
+  if (m.fleeT > 0) {
+    m.wanderDir.set(m.fleeX, m.fleeZ);
+  } else {
+    m.wanderT -= dt;
+    if (m.wanderT <= 0) {
+      m.wanderT = 2 + rnd() * 4;
+      const a = rnd() * Math.PI * 2, idle = rnd() < 0.45;
+      m.wanderDir.set(idle ? 0 : Math.cos(a), idle ? 0 : Math.sin(a));
+    }
+  }
+  const speed = def.speed * (m.fleeT > 0 ? 2.2 : 1);
+  if (m.knockT > 0) { m.vel.x = m.kx; m.vel.z = m.kz; }
+  else { m.vel.x = m.wanderDir.x * speed; m.vel.z = m.wanderDir.y * speed; }
+  m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
+  moveBody(m, dt);
+  if (m.knockT <= 0 && m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;     // hop up a block
+  if (m.onGround && m.vel.y < 0) m.vel.y = 0;
+  if (m.wanderDir.x || m.wanderDir.y) m.group.rotation.y = Math.atan2(m.wanderDir.x, m.wanderDir.y);
+  m.group.position.copy(m.pos);
+  const flash = m.hurt > 0 ? 0xff3333 : 0x000000;
+  for (const mat of m.group.userData.mats) mat.emissive.setHex(flash);
+}
+
+// Keep a few farm animals on the grass near the player in the daytime (Overworld only). They come in small
+// herds, never more than ANIMAL_CAP in all, and go away on their own when you walk far from them.
+const ANIMAL_CAP = 14;
+const ANIMAL_KEYS = Object.keys(MOBS).filter(k => MOBS[k].animal);
+let animalTimer = 0;
+export const animalCount = () => mobs.filter(m => m.def.animal).length;
+export function animalTick(scene, dt, playerPos, opts = {}) {
+  animalTimer -= dt;
+  if (animalTimer > 0) return;
+  animalTimer = 2;
+  if (!opts.day || opts.dim !== 'overworld' || animalCount() >= ANIMAL_CAP) return;
+  const key = ANIMAL_KEYS[Math.floor(rnd() * ANIMAL_KEYS.length)];
+  const angle = rnd() * Math.PI * 2, dist = 14 + rnd() * 22;
+  const cx = playerPos.x + Math.cos(angle) * dist, cz = playerPos.z + Math.sin(angle) * dist;
+  const herd = 1 + Math.floor(rnd() * 3);
+  for (let i = 0; i < herd && animalCount() < ANIMAL_CAP; i++) {
+    const x = Math.floor(cx + (rnd() - 0.5) * 4), z = Math.floor(cz + (rnd() - 0.5) * 4);
+    const sy = surfaceY(x, z);
+    if (getBlock(x, sy, z) !== B.GRASS || getBlock(x, sy + 1, z) !== 0 || getBlock(x, sy + 2, z) !== 0) continue;
+    makeMob(scene, key, new THREE.Vector3(x + 0.5, sy + 1, z + 0.5), {});
+  }
+}
+
 // Each live End Crystal heals every Ender Dragon a little, so break the crystals first.
 function healDragons(dt) {
   const crystals = mobs.filter(m => m.def.crystal && m.hp > 0).length;
@@ -651,6 +729,7 @@ export function hitMob(mob, dmg, from) {
   mob.kz = dz / l * push;
   mob.knockT = 0.3;
   if (!mob.def.fly && !mob.def.water) mob.vel.y = 5;
+  if (mob.def.animal) { mob.fleeT = 4; mob.fleeX = dx / l; mob.fleeZ = dz / l; }   // run away from whoever hit it
 }
 
 export function blastMobs(cx, cy, cz, radius, dmg) {
