@@ -20,11 +20,13 @@ python3 -m http.server 8000
 - **Multiplayer Manhunt:** choose Player or Hunter. Hunters chase players (a tracker shows the nearest
   one); players survive their goal (1, 3, 10 or 100 days) and can fight back. Players on the same
   side can't hurt each other.
-- **Robot Hunter:** if nobody is a Hunter, a robot chases the players. Turn it on in Create New World
+- **AI Hunter:** if nobody is a Hunter, an AI Hunter chases the players. Turn it on in Create New World
   to play Manhunt on your own. It comes back 30 seconds after being beaten.
 - **Super Hunter:** a human Hunter facing more than 5 players hits twice as hard, runs faster, takes
   half damage and has all their creature's powers.
 - **Player list:** hold Tab (or tap List) to see everyone, their side and their hearts.
+- **Quest tracker:** click a challenge on the Power Challenges screen to pin it. Pinned quests (up to 5)
+  stay in a list on the side of the screen with what to do and how far along you are.
 - **Levels:** the green bar above the hotbar. Experience comes from defeating monsters, mining ores,
   finishing Trials and surviving Manhunt days. There is no top level. `/xp add <n>` (cheats) adds points
   or levels.
@@ -35,7 +37,9 @@ python3 -m http.server 8000
   Game tab (World Name, Game Mode: Survival, Hardcore or Creative, Difficulty, Allow Cheats), a World
   tab (World Type: Default, Superflat, Amplified or Large Biomes, Seed, Generate Structures,
   Bonus Chest) and a Character tab. Worlds save in this browser, every minute and on Save and Quit.
-- **Multiplayer:** type a world name. Everyone who types the same name plays in the same world: you
+- **Multiplayer:** has the same world options as Singleplayer (game mode, difficulty, cheats, world type,
+  seed, structures, bonus chest, character). The first player in a world picks them; anyone who joins later
+  gets that world's settings. Type a world name. Everyone who types the same name plays in the same world: you
   see each other, share block changes and chat. Friends need the game shared with them. A
   multiplayer world lasts while people are in it; monsters are not shared.
 - **Mods:** a mod list with details; switch each one on or off.
@@ -49,6 +53,8 @@ python3 -m http.server 8000
 
 Every power is locked until you beat its challenge. There are no levels: one hard challenge
 unlocks one power for good. E uses a creature's first power, Q the second.
+When you unlock a power, the message says whether your creature can use it, and if not, which
+creatures can. To check your unlocked powers during a game, press Esc and click **Power Challenges**.
 
 | Challenge | How to beat it | Power |
 | --- | --- | --- |
@@ -98,7 +104,7 @@ Progress is saved in this browser only. "Wipe progress" in the menu starts over.
 
 ## Controls 🕹️
 
-Press **How to Play** on the title or pause screen (or **H** in the game) for the full list.
+Press **How to Play** on the title or pause screen (or **H** in the game) for the full list. A small controls box also shows on the left while you play on a computer; **C** hides or shows it.
 
 - WASD or arrow keys move (double-tap W or hold Ctrl to sprint; Run button on phones), mouse look, Space jump (or fly up), Shift sneak (or fly down)
 - Hold left click to mine. Click a monster to hit it.
@@ -107,7 +113,7 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
 - **V** switches between first and third person
 - E and Q use your powers
-- T or / opens the chat for commands
+- T or / opens the chat. You can start a command with `/` or with the word `command`, e.g. `command powers`. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
 - F1 hides the HUD, F3 shows the debug screen
 
 ### Phones and tablets 📱
@@ -120,6 +126,19 @@ The game spots a touch screen and shows touch controls:
 - Tap a hotbar slot to pick it. Tap the inventory's Close button to go back.
 
 Turning the phone sideways gives the most room.
+
+## Tools ⛏️
+
+Craft pickaxes, swords, axes and shovels at a Crafting Table, in wood (planks), stone (cobblestone),
+iron and diamond, in Minecraft's shapes (a pickaxe is 3 of the material across the top and 2 sticks
+down the middle).
+
+- Stone, cobblestone, coal and redstone ore need a **wooden pickaxe** or better
+- Iron ore needs a **stone pickaxe** or better
+- Diamond ore needs an **iron pickaxe** or better
+
+With the wrong tool a block breaks very slowly and drops nothing. Better tools are faster; axes speed up
+wood, shovels speed up dirt, sand and snow, and swords hit harder.
 
 ## Crafting 🛠️
 
@@ -169,6 +188,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
 | `/locate` | Where the nearest Trial Spawner is |
+| `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
 | `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
 | `/seed`, `/help` | Work without cheats too |
 

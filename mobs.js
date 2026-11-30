@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBlock, moveBody, surfaceY, SEA } from './world.js';
+import { getBlock, isSolid, moveBody, surfaceY, SEA } from './world.js';
 import { B } from './blocks.js';
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
@@ -58,8 +58,9 @@ export const MOBS = {
   wendigo:   { name: 'Wendigo',   w: 0.9, h: 2.8, hp: 70, dmg: 9, speed: 4.2, jump: true, parts: humanoid(0x7a6a58, 0x5b4a3a, 0x4a3a2a) },
 
   // The Robot Hunter: chases players in Manhunt when nobody is a hunter. Never spawns on its own.
-  robot_hunter: { name: 'Robot Hunter', hunter: true, w: 0.6, h: 1.95, hp: 60, dmg: 4, speed: 5.2, jump: true,
-    parts: [...humanoid(0xb8c0c8, 0x5a6470, 0x3a4048, 0x8a929a), [0.3, 0.08, 0.05, 0, 1.75, 0.26, 0xff3030]] },
+  // The AI Hunter: chases players in Manhunt when nobody is a hunter, like another player would. Never spawns on its own.
+  robot_hunter: { name: 'AI Hunter', hunter: true, tag: 'AI Hunter', w: 0.6, h: 1.95, hp: 60, dmg: 4, speed: 5.2, jump: true,
+    parts: [...humanoid(0xd9a477, 0xb3261e, 0x3a3a8a), [0.52, 0.12, 0.52, 0, 1.97, 0, 0x4a2f1d]] },
 
   // Bosses: never spawn on their own. Summon them at an End Altar or a Wither Altar.
   ender_dragon: { name: 'Ender Dragon', boss: true, w: 4, h: 3, hp: 400, dmg: 10, speed: 7, fly: true, parts: [
@@ -81,6 +82,24 @@ const BIG_GROUND = ['hydra', 'basilisk', 'wendigo'];
 const ALLY_KINDS = ['zombie', 'skeleton'];
 const ALLY_LIFE = 30;
 
+// A name above a monster's head, like a player's name tag.
+function nameTag(text) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 48;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,0.45)';
+  g.fillRect(0, 0, 256, 48);
+  g.fillStyle = '#ff6666';
+  g.font = '28px monospace';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 128, 26);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sprite.scale.set(1.6, 0.3, 1);
+  sprite.position.y = 2.35;
+  return sprite;
+}
+
 function buildModel(def, tint) {
   const group = new THREE.Group();
   const mats = [];
@@ -92,6 +111,7 @@ function buildModel(def, tint) {
     group.add(mesh);
   }
   if (tint) for (const mat of mats) mat.emissive.setHex(tint);
+  if (def.tag) group.add(nameTag(def.tag));
   group.userData.mats = mats;
   return group;
 }
@@ -362,16 +382,20 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
           m.wanderDir.set(!scared && rnd() < 0.3 ? 0 : Math.cos(a), !scared && rnd() < 0.3 ? 0 : Math.sin(a));
         }
       }
+      // the AI Hunter sprints when the player is far away, like a player would
+      const sprint = def.hunter && chase && hd > 6 ? 1.3 : 1;
       if (m.knockT > 0) {                     // being knocked back: no walking until it ends
         m.vel.x = m.kx; m.vel.z = m.kz;
       } else {
-        m.vel.x = m.wanderDir.x * def.speed * speedMul;
-        m.vel.z = m.wanderDir.y * def.speed * speedMul;
+        m.vel.x = m.wanderDir.x * def.speed * speedMul * sprint;
+        m.vel.z = m.wanderDir.y * def.speed * speedMul * sprint;
       }
       m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
+      if (def.hunter && getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.5), Math.floor(m.pos.z)) === B.WATER) m.vel.y = 3;   // swims
       moveBody(m, dt);
       if (m.knockT <= 0 && m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;
       if (m.onGround && m.vel.y < 0) m.vel.y = 0;
+      if (def.hunter && chase) huntLikeAPlayer(m, dt, hd, dy, callbacks);
     }
 
     // Creeper fuse
@@ -394,6 +418,36 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     m.group.position.copy(m.pos);
     const flash = m.hurt > 0 ? 0xff3333 : 0x000000;
     for (const mat of m.group.userData.mats) mat.emissive.setHex(m.ally ? 0x003a44 : flash);
+  }
+}
+
+// The AI Hunter gets past things the way a player would: it digs through walls it can't jump,
+// and builds a pillar under itself to reach a player standing up high.
+// callbacks.aiBreak(x, y, z) and callbacks.aiPlace(x, y, z) change the world.
+function huntLikeAPlayer(m, dt, hd, dy, callbacks) {
+  m.aiT = (m.aiT || 0) - dt;
+  if (m.pillarT > 0) {
+    m.pillarT -= dt;
+    if (m.pillarT <= 0 && callbacks.aiPlace) callbacks.aiPlace(Math.floor(m.pos.x), Math.floor(m.pos.y) - 1, Math.floor(m.pos.z));
+  }
+  if (m.aiT > 0 || !m.onGround) return;
+  // the player is high above and close: jump and place a block underneath (checked first, so it
+  // builds up beside a tower instead of digging into it)
+  if (dy > 2.5 && hd < 3 && callbacks.aiPlace) {
+    m.vel.y = 8;
+    m.pillarT = 0.35;
+    m.aiT = 0.6;
+    return;
+  }
+  // blocked by a wall too tall to jump, with the player on about the same level: dig through it
+  if ((m.bumpX || m.bumpZ) && dy < 1.5) {
+    const fx = Math.floor(m.pos.x + m.wanderDir.x * 0.8), fz = Math.floor(m.pos.z + m.wanderDir.y * 0.8), fy = Math.floor(m.pos.y);
+    if (isSolid(fx, fy + 1, fz) && callbacks.aiBreak) {
+      callbacks.aiBreak(fx, fy + 1, fz);
+      callbacks.aiBreak(fx, fy, fz);
+      m.aiT = 0.7;
+      return;
+    }
   }
 }
 

@@ -3,7 +3,21 @@ import { BLOCKS, blockIcon } from './blocks.js';
 
 export const I = {
   STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
+  WOOD_PICKAXE: 110, STONE_PICKAXE: 111, IRON_PICKAXE: 112, DIAMOND_PICKAXE: 113,
+  WOOD_SWORD: 114, STONE_SWORD: 115, IRON_SWORD: 116, DIAMOND_SWORD: 117,
+  WOOD_AXE: 118, STONE_AXE: 119, IRON_AXE: 120, DIAMOND_AXE: 121,
+  WOOD_SHOVEL: 122, STONE_SHOVEL: 123, IRON_SHOVEL: 124, DIAMOND_SHOVEL: 125,
 };
+
+// Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
+const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond'];
+const TIER_COLORS = ['', '#a0743e', '#8a8a8a', '#e6e6e6', '#5ee6e6'];
+const KIND_NAMES = { pickaxe: 'Pickaxe', sword: 'Sword', axe: 'Axe', shovel: 'Shovel' };
+export const TOOLS = {};
+['pickaxe', 'sword', 'axe', 'shovel'].forEach((kind, k) => {
+  for (let tier = 1; tier <= 4; tier++) TOOLS[110 + k * 4 + tier - 1] = { kind, tier };
+});
+export const toolOf = id => TOOLS[id] || null;
 
 const ITEMS = {
   [I.STICK]:      { name: 'Stick',       shape: 'stick' },
@@ -15,6 +29,9 @@ const ITEMS = {
   [I.MAP]:        { name: 'Map',         shape: 'map' },
   [I.REDSTONE]:   { name: 'Redstone Dust', shape: 'blob', color: '#d0201f' },
 };
+for (const [id, t] of Object.entries(TOOLS)) {
+  ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
+}
 
 export function itemName(id) {
   return id < 100 ? BLOCKS[id].name : ITEMS[id].name;
@@ -57,6 +74,23 @@ export function itemIcon(id) {
       g.fillStyle = '#cfcfcf';
       g.beginPath(); g.moveTo(26, 6); g.lineTo(18, 7); g.lineTo(25, 14); g.closePath(); g.fill();
       break;
+    case 'pickaxe':
+    case 'sword':
+    case 'axe':
+    case 'shovel': {
+      // a brown handle from bottom-left to top-right, and the tool's head in its material colour
+      g.strokeStyle = '#7a5230'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(7, 26); g.lineTo(it.shape === 'sword' ? 12 : 22, it.shape === 'sword' ? 21 : 10); g.stroke();
+      g.fillStyle = it.color; g.strokeStyle = it.color; g.lineWidth = 4;
+      if (it.shape === 'pickaxe') { g.beginPath(); g.moveTo(9, 8); g.quadraticCurveTo(20, 2, 27, 15); g.stroke(); }
+      if (it.shape === 'axe') { g.beginPath(); g.moveTo(16, 6); g.lineTo(26, 6); g.lineTo(27, 16); g.lineTo(20, 13); g.closePath(); g.fill(); }
+      if (it.shape === 'shovel') { g.beginPath(); g.ellipse(23, 8, 5, 6, 0.8, 0, Math.PI * 2); g.fill(); }
+      if (it.shape === 'sword') {
+        g.beginPath(); g.moveTo(12, 20); g.lineTo(27, 5); g.stroke();
+        g.strokeStyle = '#5a3a20'; g.lineWidth = 3; g.beginPath(); g.moveTo(9, 17); g.lineTo(15, 23); g.stroke();
+      }
+      break;
+    }
     case 'map':
       g.fillStyle = '#e8d49a';
       g.fillRect(6, 5, 20, 22);
