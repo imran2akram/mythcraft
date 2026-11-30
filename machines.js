@@ -633,7 +633,7 @@ export function use(hit) {
   if (id === B.TNT && held === I.FLINT_STEEL) { ignite(x, y, z); return true; }
   if (R.isContainer(id)) {
     const d = R.ensureData(x, y, z);
-    const title = { [B.CHEST]: 'Chest', [B.BARREL]: 'Barrel', [B.HOPPER]: 'Hopper', [B.DROPPER]: 'Dropper' }[id];
+    const title = { [B.CHEST]: 'Chest', [B.BARREL]: 'Barrel', [B.SHULKER_BOX]: 'Shulker Box', [B.HOPPER]: 'Hopper', [B.DROPPER]: 'Dropper' }[id];
     ctx.openContainer(d.slots, title);
     return true;
   }

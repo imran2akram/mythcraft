@@ -2,6 +2,7 @@
 import { BLOCKS, blockIcon, ITEM_BASE, isBlock } from './blocks.js';
 import { MI } from './machineblocks.js';
 import { PET_I, PET_ITEMS, drawPetItem } from './petitems.js';
+import { END_I, END_ITEMS } from './endblocks.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -29,7 +30,8 @@ export const I = {
   AMETHYST_SHARD: 1081, RAW_COPPER: 1082, COPPER_INGOT: 1083,
 };
 
-Object.assign(I, PET_I);          // rides and pets items (133 and up)
+Object.assign(I, PET_I);
+Object.assign(I, END_I);          // outer End items (Elytra, Chorus Fruit, ...: endblocks.js)          // rides and pets items (133 and up)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond'];
@@ -107,6 +109,7 @@ const ITEMS = {
   [I.JETPACK]:    { name: 'Jetpack',     shape: 'jetpack' },
 };
 Object.assign(ITEMS, PET_ITEMS);
+Object.assign(ITEMS, END_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
@@ -130,6 +133,7 @@ export function itemIcon(id) {
   const g = c.getContext('2d');
   g.lineCap = 'round';
   if (it.pet) { drawPetItem(g, it); cache[id] = c; return c; }
+  if (it.draw) { it.draw(g); cache[id] = c; return c; }
   switch (it.shape) {
     case 'stick':
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 4;

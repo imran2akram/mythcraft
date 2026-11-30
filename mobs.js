@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt, biomeAt, BIOME } from './world.js';
 import { fxSpawn } from './fx.js';
 import { B } from './blocks.js';
+import { shulkerStep, updateShulkerBullets, clearShulkerBullets } from './shulker.js';
 import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.js';
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
@@ -145,6 +146,10 @@ export const MOBS = {
     [0.9, 0.2, 0.9, 0, 0.1, 0, 0x2a2a3a], [0.7, 0.7, 0.7, 0, 0.9, 0, 0xff7be8], [0.35, 0.35, 0.35, 0, 0.9, 0, 0xffffff],
     [0.9, 0.12, 0.12, 0, 0.9, 0, 0xc8a0ff], [0.12, 0.12, 0.9, 0, 0.9, 0, 0xc8a0ff]] },
 
+  // The Shulker: sits in a niche in an End City wall, never moves, and shoots slow bullets that make you float (shulker.js).
+  shulker: { name: 'Shulker', cityOnly: true, shulker: true, w: 0.9, h: 0.9, hp: 30, dmg: 0, speed: 0, parts: [
+    [0.9, 0.55, 0.9, 0, 0.275, 0, 0x7e4f8a], [0.9, 0.4, 0.9, 0, 0.75, 0, 0x9b6ba6], [0.3, 0.3, 0.12, 0, 0.45, 0.42, 0xf0e0ff]] },
+
   // Bosses: never spawn on their own. Summon them at an End Altar or a Wither Altar.
   ender_dragon: { name: 'Ender Dragon', boss: true, w: 4, h: 3, hp: 400, dmg: 10, speed: 7, fly: true, parts: [
     [3.6, 1.6, 1.6, 0, 1.5, 0, 0x1a1a1f], [1.2, 1, 1, 0, 1.9, 2.2, 0x22222a],
@@ -229,6 +234,7 @@ const fireballs = [];
 export function clearFireballs(scene) {
   for (const f of fireballs) scene.remove(f.mesh);
   fireballs.length = 0;
+  clearShulkerBullets(scene);
 }
 
 // Shoot a fireball from a monster at the player's middle. `r` is the monster's `ranged` settings.
@@ -322,7 +328,7 @@ function makeMob(scene, key, pos, opts = {}) {
     hp: opts.hp || def.hp, atkCd: 0, fuse: 0, wanderT: 0, wanderDir: new THREE.Vector2(), hurt: 0,
     baseScale: scale, ally: !!opts.ally, life: opts.ally ? ALLY_LIFE : 0,
     slowT: 0, slowMul: 1, fearT: 0,
-    trial: !!opts.trial, boss: !!def.boss, maxHp: opts.hp || def.hp, breakT: 3,
+    trial: !!opts.trial, site: opts.site || null, boss: !!def.boss, maxHp: opts.hp || def.hp, breakT: 3,
     knockT: 0, kx: 0, kz: 0,              // knockback after being hit
     playerHit: 0,                         // seconds since the player (or their powers) last hit it
   };
@@ -437,6 +443,8 @@ export function bossStatus() {
 }
 
 // How many trial monsters are still alive.
+// Is a `key` monster alive within `r` blocks of the point? (Shulkers use it to not appear twice.)
+export const mobAt = (key, x, y, z, r = 0.8) => mobs.some(m => m.key === key && m.hp > 0 && Math.hypot(m.pos.x - x, m.pos.y - y, m.pos.z - z) < r);
 export const mobAlive = key => mobs.some(m => m.key === key && m.hp > 0);
 export const crystalsAlive = () => mobs.filter(m => m.def.crystal && m.hp > 0).length;
 export const trialAlive = () => mobs.filter(m => m.trial && m.hp > 0).length;
@@ -550,6 +558,7 @@ export function pushMobs(pos, r, force) {
 // `opts`: { invisible, dmgMul }.
 export function updateMobs(scene, dt, player, callbacks, opts = {}) {
   updateFireballs(scene, dt, player, callbacks, opts);
+  updateShulkerBullets(scene, dt, player, callbacks.onLevitate);
   healDragons(dt);
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i];
@@ -599,6 +608,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const dist = Math.hypot(hd, dy);
     const stays = m.trial || m.boss || def.hunter || def.crystal;   // trial monsters, bosses, the robot and crystals never wander off
     if ((dist > 70 && !stays) || m.hp <= 0 || (m.pos.y < -20 && !def.fly)) {      // (or fell out of the world)
+      if (m.hp <= 0 && m.site && callbacks.onSiteDead) callbacks.onSiteDead(m.site);        // a placed monster (End City Shulker) was beaten
       if (m.hp <= 0 && def.crystal && callbacks.onCrystal) callbacks.onCrystal(m.pos.x, m.pos.y + 0.8, m.pos.z);
       if (def.animal) { if (m.hp <= 0 && m.playerHit > 0 && callbacks.onAnimalDeath) callbacks.onAnimalDeath(m.key, m.pos); }
       else if (m.hp <= 0 && onKill && m.playerHit > 0 && !def.passive) onKill(m.key);   // burning up in the sun doesn't count
@@ -622,6 +632,8 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       for (const mat of m.group.userData.mats) mat.emissive.setHex(flash);
       continue;
     }
+
+    if (def.shulker) { shulkerStep(scene, m, dt, player, opts); continue; }      // (see shulker.js)
 
     // the Wither breaks blocks around itself every few seconds
     if (def.wither) {
@@ -959,6 +971,7 @@ export function raycastMobs(o, d, maxD) {
 
 // Damage a monster and knock it back, away from `from`. Big monsters are pushed less.
 export function hitMob(mob, dmg, from) {
+  if (mob.def.shulker && mob.sh && mob.sh.open < 0.5) dmg *= 0.3;           // a closed Shulker's shell takes most of the blow
   mob.hp -= dmg;
   if (mob.heads && hydraHit(mob.heads, dmg)) mob.headsDirty = true;      // a head may fall off
   mob.hurt = 0.25;

@@ -4,6 +4,7 @@ import { createPlaces, placeEnter, placeUnderground } from './places.js';
 import {
   resetFeatures, volcanoShape, findVolcano, placeCavePockets, placeSkyKingdoms, findSkyKingdom,
 } from './worldfeatures.js';
+import { fillOuterEnd, findCities, gatewayBlocks, landingSpot, landingGateway, GATEWAY_BACK } from './endgen.js';
 
 // The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
 // something looks at them and dropped again when the player is far away. Blocks the player changed are
@@ -1181,7 +1182,28 @@ function fillEnd(c, x0, z0, put) {
   }
   for (const p of endPillars()) placePillar(p, x0, z0, put);
   placePlatform(x0, z0, put);
+  fillOuterEnd(SEED, x0, z0, CHUNK, put);                // outer islands, chorus plants, End Cities and ships (endgen.js)
 }
+
+// ---------- the End Gateway and the outer End (endgen.js) ----------
+// After the dragon is beaten a gateway stands near the island's edge (west side). It leads to the nearest outer island,
+// which has a gateway back. Returns the [x, y, z, id] changes it made (none when it is already there).
+export function endGatewayY() { return endColumn(GATEWAY_BACK.x, GATEWAY_BACK.z).top; }
+export function buildEndGateway() {
+  const placed = [];
+  for (const [x, y, z, id] of gatewayBlocks(GATEWAY_BACK.x, endGatewayY(), GATEWAY_BACK.z)) {
+    if (getBlock(x, y, z) !== id) { setBlock(x, y, z, id); placed.push([x, y, z, id]); }
+  }
+  return placed;
+}
+// Where you stand after the gateway: beside the outer island's gateway, or beside the main island's one.
+export const endOuterSpot = () => landingSpot(SEED);
+export const endMainSpot = () => ({ x: GATEWAY_BACK.x + 3.5, y: endGatewayY() + 1, z: GATEWAY_BACK.z + 0.5 });
+// The outer gateway's position, so a world that lost it (an edit) can be built again.
+export const endOuterGateway = () => landingGateway(SEED);
+// End Cities around a spot, nearest first: [{ x, y, z, chests, shulkers, ship, d }].
+export const endCitiesNear = (x, z, cells) => findCities(SEED, x, z, cells);
+export const findEndCity = (x, z) => findCities(SEED, x, z, 8)[0] || null;
 
 // The exit portal for when the dragon is beaten: a bedrock fountain in the middle of the island with End
 // Portal blocks round a bedrock pillar, and the Dragon Egg on top. Returns the [x, y, z, id] changes it made.
@@ -1467,7 +1489,7 @@ export function findNetherSpot(x, z) {
 // Where a mob can be put: the first floor at or below fromY with room above. The overworld just uses the surface.
 export function spawnY(x, z, fromY) {
   if (DIM === 'overworld') return surfaceY(x, z) + 1;
-  for (let y = Math.min(fromY, H - 3); y >= 1; y--) if (standableAt(x, y, z)) return y;
+  for (let y = Math.floor(Math.min(fromY, H - 3)); y >= 1; y--) if (standableAt(x, y, z)) return y;      // (whole numbers: fromY is the player's height)
   return fromY;
 }
 
