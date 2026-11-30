@@ -31,6 +31,43 @@ python3 -m http.server 8000
   finishing Trials and surviving Manhunt days. There is no top level. `/xp add <n>` (cheats) adds points
   or levels.
 
+## Game modes 🎲
+
+Pick a **Mode** on Create New World (Game tab) or on the Multiplayer screen. Multiplayer-only modes
+(Hide and Seek, Snowball Fight) only show up on the Multiplayer screen. Coins, the shop, daily challenges and
+trophies work in every mode. In multiplayer, the first player in a world picks the mode and later players join it.
+In modes with rounds, press **R** (or the Start Round button on the pause screen) to start one.
+
+- **Treasure Hunt:** 5 hidden Treasure Chests within about 150 blocks of spawn: on the ground, buried, in the top of a
+  tree or in a cave. The same seed always hides them in the same places. You start with a Clue Scroll (right-click it to
+  read the clue again). Each clue gives a direction, a rough distance and what the place is like (biome, near water, high or
+  low). Open a chest (right-click) for loot, coins and the next clue. The HUD shows "Treasures 2/5". Treasure Chests can't be
+  broken in Survival. Finding all 5 gives a firework show, coins and a trophy. Friends in the same world share finds.
+- **Race:** a track by spawn: a loop of red and blue stripes with yellow edges, three arches for checkpoints and a black
+  and white finish line. Countdown 3-2-1-GO, then 3 laps with the checkpoints in order. Your best time is saved for the
+  world and shown in the Trophy room. In multiplayer, everyone races and the finishing order shows in chat.
+- **Hide and Seek (multiplayer):** a random seeker is picked. The seeker's screen goes dark and frozen for 30 seconds while
+  everyone else hides (hiders' name tags are hidden). Then the seeker hits hiders to tag them, and tagged hiders become
+  seekers. The round ends when everyone is found or after 5 minutes. Scores show in chat.
+- **Building Contest:** pick 5, 10 or 15 minutes. Everyone gets a flat 16 x 16 plot (plots stand in a row) and the Creative
+  inventory, and can only build on their own plot. When time is up, everyone flies past each plot for 15 seconds and votes
+  1 to 5 stars with the 1-5 keys. Results show in chat. Playing alone, you get a "Great build!" ending (take a screenshot).
+- **Snowball Fight (multiplayer):** a snow fort arena by spawn, red team against blue. Right-click to throw Snowballs
+  (unlimited in a round). A hit costs the other player one heart and pushes them back (never the last heart). First team to
+  20 hits wins. Snowballs also work in Normal mode: breaking Snow gives some, and they only knock monsters back a little.
+
+## Coins, shop, daily challenges and trophies 🪙
+
+- **Coins:** earned from defeating monsters (1 to 5), treasure, race wins, contests, daily challenges and wins. The coin
+  counter is on the HUD and is saved for each world.
+- **Shop:** press **B**, or use Shop on the pause screen. 15 things to buy: Apples (right-click to heal), Snowballs, planks,
+  stone bricks, tools, a Bed, Glowstone, Obsidian, an Ender Pearl, a Diamond and more.
+- **Day counter and daily challenges:** the HUD shows "Day 12". Each new day (every 4 minutes) has one challenge in the
+  quest list, like "Mine 20 stone" or "Walk 500 blocks". The same world and day always give the same challenge. Finishing it gives coins.
+- **Trophies:** the Trophies screen (pause screen, or Power Challenges on the title screen) has a trophy for each boss you
+  beat (Ender Dragon, Wither, Warden, Kraken, Hydra and more) and for each mode win. Locked ones are grey. Stored in this
+  browser (`blockRealms.trophies`).
+
 ## Title screen 🎮
 
 - **Singleplayer:** Select World lists your saved worlds (Play, Delete). Create New World has a

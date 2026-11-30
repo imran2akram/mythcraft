@@ -27,10 +27,11 @@ export const B = {
   FLOWER_PINK: 83, FLOWER_YELLOW: 84, SANDSTONE: 85, HIEROGLYPH: 86, JADE: 87, BLUE_BRICK: 88, CLAY_BRICK: 89,
   // magic (wizard towers and crystals)
   CRYSTAL_ORE: 90, PURPLE_ROOF: 91, WIZARD_CHEST: 92,
+  TREASURE_CHEST: 93, RED_BLOCK: 94, BLUE_BLOCK: 95, YELLOW_BLOCK: 96, BLACK_BLOCK: 97,   // game modes
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
-export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE]);
+export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.TREASURE_CHEST]);
 // Blocks that explosions (creepers, ghast fireballs) leave alone: obsidian keeps portal frames safe.
 export const BLASTPROOF = new Set([...UNBREAKABLE, B.OBSIDIAN, B.NETHER_PORTAL, B.END_PORTAL]);
 
@@ -130,6 +131,11 @@ export const BLOCKS = [
   { name: 'Crystal Ore', hard: 4, all: 'crystal_ore' },
   { name: 'Purple Roof', hard: 2, all: 'purple_roof' },
   { name: 'Wizard Chest', hard: 2.5, top: 'wizard_chest_top', side: 'wizard_chest', bottom: 'planks' },
+  { name: 'Treasure Chest', hard: 2.5, top: 'treasure_top', side: 'treasure_side', bottom: 'planks' },
+  { name: 'Red Block', hard: 0.8, all: 'block_red' },
+  { name: 'Blue Block', hard: 0.8, all: 'block_blue' },
+  { name: 'Yellow Block', hard: 0.8, all: 'block_yellow' },
+  { name: 'Black Block', hard: 0.8, all: 'block_black' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -155,6 +161,7 @@ export const TILE_NAMES = [
   'gold_block', 'marble', 'cloud', 'rainbow', 'mossy_bricks', 'mythic_chest', 'mythic_chest_top', 'shield',
   'flower_pink', 'flower_yellow', 'sandstone', 'hieroglyph', 'jade', 'blue_brick', 'clay_brick',
   'crystal_ore', 'purple_roof', 'wizard_chest', 'wizard_chest_top',
+  'treasure_top', 'treasure_side', 'block_red', 'block_blue', 'block_yellow', 'block_black',
 ];
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
@@ -187,6 +194,7 @@ const COLORS = {
   flower_yellow: '#7ac05a', sandstone: '#dcc48a', hieroglyph: '#d2b87a', jade: '#3fae7a', blue_brick: '#2a56b8',
   clay_brick: '#b8734a',
   crystal_ore: '#7f7f7f', purple_roof: '#6a2fa8', wizard_chest: '#5a2f8a', wizard_chest_top: '#4a2476',
+  treasure_top: '#c9962a', treasure_side: '#c9962a', block_red: '#d23a3a', block_blue: '#3a5fd2', block_yellow: '#e8c92a', block_black: '#22222a',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -208,6 +216,7 @@ const NOISE = {
   shield: 0.05, flower_pink: 0.1, flower_yellow: 0.1, sandstone: 0.06, hieroglyph: 0.05, jade: 0.05, blue_brick: 0.05,
   clay_brick: 0.06,
   crystal_ore: 0.12, purple_roof: 0.06, wizard_chest: 0.05, wizard_chest_top: 0.05,
+  treasure_top: 0.06, treasure_side: 0.06, block_red: 0.05, block_blue: 0.05, block_yellow: 0.05, block_black: 0.05,
 };
 const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0', gold: '#f5d030', crystal_ore: '#c06bff' };
 
@@ -395,6 +404,11 @@ function paintTile(ctx, ox, oy, name, r) {
     if (name === 'purple_roof' && (y % 4 === 0 || (x + (y >> 2) * 4) % 8 === 0)) base = base.map(v => v * 0.7);
     if (name === 'wizard_chest' && (y === 8 || (x === 7 || x === 8) && y > 5 && y < 11)) base = [240, 210, 90];
     if (name === 'wizard_chest' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.6);
+    if (name === 'treasure_side' && (y === 7 || y === 8 || ((x === 7 || x === 8) && y > 4 && y < 12))) base = [250, 235, 120];
+    if (name === 'treasure_side' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.65);
+    if (name === 'treasure_top' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.65);
+    if (name === 'treasure_top' && (x === 7 || x === 8)) base = [250, 235, 120];
+    if (name.startsWith('block_') && (x === 0 || y === 0)) base = base.map(v => v * 0.8);
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);
     if (name === 'water' && r() < 0.12) base = base.map(v => Math.min(255, v * 1.4));
     if (name === 'leaves' && r() < 0.3) continue; // gaps in the leaves show the sky
