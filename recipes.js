@@ -54,6 +54,7 @@ export const RECIPES = [
   { station: 'hand', shapeless: [I.BLAZE_ROD], out: [I.BLAZE_POWDER, 2] },
   { station: 'hand', shapeless: [I.ENDER_PEARL, I.BLAZE_POWDER], out: [I.EYE_OF_ENDER, 1] },
   { station: 'hand', pattern: ['CC', 'CC'], key: { C: B.COBBLE }, out: [B.STONE_BRICKS, 4] },
+  { station: 'hand', pattern: ['SS', 'SS'], key: { S: I.AMETHYST_SHARD }, out: [B.AMETHYST_BLOCK, 1] },
 
   // 3x3 Crafting Table
   { station: 'crafting', pattern: ['PPP', 'P.P', 'PPP'], key: { P: B.PLANKS }, out: [B.CHEST, 1] },
@@ -69,6 +70,11 @@ export const RECIPES = [
   { station: 'crafting', pattern: ['DID', 'IRI', 'DID'], key: { D: I.DIAMOND, I: I.IRON_INGOT, R: I.REDSTONE }, out: [B.END_ALTAR, 1] },
   { station: 'crafting', pattern: ['CCC', 'DDD', 'CCC'], key: { C: I.COAL, D: I.DIAMOND }, out: [B.WITHER_ALTAR, 1] },
 
+  // Copper block (it turns green over time), and Rainbow blocks from one block of each colour:
+  // red, orange and yellow terracotta (Badlands), cactus (Desert) and packed ice (Ice Spikes).
+  { station: 'crafting', pattern: ['CCC', 'CCC', 'CCC'], key: { C: I.COPPER_INGOT }, out: [B.COPPER_BLOCK, 1] },
+  { station: 'crafting', shapeless: [B.TERRA_RED, B.TERRA_ORANGE, B.TERRA_YELLOW, B.CACTUS, B.PACKED_ICE], out: [B.RAINBOW, 4] },
+
   // Cartography Table
   { station: 'cartography', pattern: ['PPP', 'PSP', 'PPP'], key: { P: B.PLANKS, S: I.STICK }, out: [I.MAP, 1] },
 
@@ -77,6 +83,7 @@ export const RECIPES = [
 
   // Smithing Table
   { station: 'smithing', shapeless: [I.RAW_IRON, I.COAL], out: [I.IRON_INGOT, 1] },
+  { station: 'smithing', shapeless: [I.RAW_COPPER, I.COAL], out: [I.COPPER_INGOT, 1] },
 
   // Tools, at the Crafting Table, in Minecraft's shapes. M is the material, S a stick.
   ...TOOL_RECIPES,

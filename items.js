@@ -4,6 +4,7 @@ import { BLOCKS, blockIcon } from './blocks.js';
 export const I = {
   STICK: 100, COAL: 101, DIAMOND: 102, RAW_IRON: 103, IRON_INGOT: 104, ARROW: 105, MAP: 106, REDSTONE: 107,
   FLINT: 126, FLINT_STEEL: 127, QUARTZ: 128,
+  AMETHYST_SHARD: 160, RAW_COPPER: 161, COPPER_INGOT: 162,
   ENDER_PEARL: 129, BLAZE_ROD: 130, BLAZE_POWDER: 131, EYE_OF_ENDER: 132,
   WOOD_PICKAXE: 110, STONE_PICKAXE: 111, IRON_PICKAXE: 112, DIAMOND_PICKAXE: 113,
   WOOD_SWORD: 114, STONE_SWORD: 115, IRON_SWORD: 116, DIAMOND_SWORD: 117,
@@ -33,6 +34,9 @@ const ITEMS = {
   [I.FLINT]:      { name: 'Flint',       shape: 'flint' },
   [I.FLINT_STEEL]: { name: 'Flint and Steel', shape: 'flintsteel' },
   [I.QUARTZ]:     { name: 'Nether Quartz', shape: 'gem', color: '#f2ede4' },
+  [I.AMETHYST_SHARD]: { name: 'Amethyst Shard', shape: 'gem', color: '#b48be8' },
+  [I.RAW_COPPER]: { name: 'Raw Copper',  shape: 'blob', color: '#e0894a' },
+  [I.COPPER_INGOT]: { name: 'Copper Ingot', shape: 'bar', color: '#d98a58' },
   [I.ENDER_PEARL]: { name: 'Ender Pearl', shape: 'pearl', color: '#1f8f78' },
   [I.BLAZE_ROD]:  { name: 'Blaze Rod',   shape: 'rod' },
   [I.BLAZE_POWDER]: { name: 'Blaze Powder', shape: 'blob', color: '#f5b52a' },

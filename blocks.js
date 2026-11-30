@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NEW_B, NEW_BLOCKS, WORLD_TILE_NAMES, WORLD_COLORS, paintWorldTile } from './worldblocks.js';
 
 // Block types. Index = block id stored in the world.
 export const B = {
@@ -14,6 +15,7 @@ export const B = {
   NETHER_BRICKS: 48, LAVA: 49, NETHER_PORTAL: 50, RUINED_CHEST: 51,
   STONE_BRICKS: 52, END_PORTAL_FRAME: 53, END_PORTAL_FRAME_EYE: 54, END_PORTAL: 55, END_STONE: 56, DRAGON_EGG: 57,
 };
+Object.assign(B, NEW_B);      // world-feature blocks (worldblocks.js) follow on from the ones above
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE]);
@@ -81,6 +83,7 @@ export const BLOCKS = [
   { name: 'End Stone', hard: 3, all: 'end_stone' },
   { name: 'Dragon Egg', hard: 3, all: 'dragon_egg' },
 ];
+BLOCKS.push(...NEW_BLOCKS);
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
 
@@ -98,6 +101,7 @@ export const TILE_NAMES = [
   'ruin_chest', 'ruin_chest_top',
   'stone_bricks', 'frame_top', 'frame_top_eye', 'frame_side', 'end_portal', 'end_stone', 'dragon_egg',
 ];
+TILE_NAMES.push(...WORLD_TILE_NAMES);
 const COLORS = {
   grass_top: '#c8c8c8', grass_side: '#7a5230', dirt: '#7a5230', stone: '#7f7f7f', sand: '#dccb8c',
   wood_side: '#6b4a2b', wood_top: '#b08d57', leaves: '#a0a0a0', planks: '#b58a4e', water: '#3a72d8',
@@ -118,6 +122,7 @@ const COLORS = {
   stone_bricks: '#7a7a7a', frame_top: '#1f5a4a', frame_top_eye: '#1f5a4a', frame_side: '#d8d6a0',
   end_portal: '#05020c', end_stone: '#dcdb9a', dragon_egg: '#150f20',
 };
+Object.assign(COLORS, WORLD_COLORS);
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
@@ -148,6 +153,7 @@ function seeded(seed) {
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 function paintTile(ctx, ox, oy, name, r) {
+  if (paintWorldTile(ctx, ox, oy, name, r)) return;
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);

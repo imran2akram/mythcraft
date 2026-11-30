@@ -17,11 +17,16 @@ import {
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
   buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
   findStronghold, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM,
+  BIOME, H, findBiome, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
 } from './world.js';
+import { COPPER_STAGES } from './worldblocks.js';
+import { initFx, fxSpawn, fxBurst, fxUpdate, fxClear } from './fx.js';
+import { initWeather, updateWeather, weatherLook, setWeather, getWeather, resetWeather, hideWeather } from './weather.js';
+import { newMapId, showMap, hideMap, exportMaps, importMaps } from './maps.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots,
-  spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS,
+  spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, launchFireball,
 } from './mobs.js';
 
 // ---------- config ----------
@@ -29,6 +34,7 @@ const REACH = 5;
 const DAY_LENGTH = 240;              // seconds for a full day and night
 const MINE_BASE = 0.6;               // seconds per hardness point
 const GRAVITY = 28;
+const BOUNCE = 19.8;                 // bouncy mushroom launch speed: about 7 blocks high
 const JUMP = 9;
 const WALK = 5.5;
 const HALF = 0.3, PLAYER_H = 1.8, EYE = 1.6;
@@ -58,6 +64,7 @@ const CREATIVE_ITEMS = [
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
+let dayCount = 0;                    // whole days gone by since the world began (the weather plan follows it)
 let attackCd = 0, mineProgress = 0, lookTarget = '';
 let slot = 0;                        // selected hotbar slot, 0-8
 let screen = null;                   // null, or 'hand' / 'crafting' / 'cartography' / 'fletching' / 'smithing'
@@ -273,11 +280,15 @@ const NEEDS_PICKAXE = {
   [B.NETHERRACK]: 1, [B.NETHER_BRICKS]: 1, [B.NETHER_QUARTZ_ORE]: 1,
   [B.STONE_BRICKS]: 1, [B.END_STONE]: 1,
   [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
+  [B.COPPER_ORE]: 2,
+  ...Object.fromEntries([B.TERRA_RED, B.TERRA_ORANGE, B.TERRA_YELLOW, B.TERRA_WHITE, B.BASALT, B.CALCITE, B.AMETHYST_BLOCK,
+    B.BUDDING_AMETHYST, B.AMETHYST_CLUSTER, B.CRYSTAL_BLUE, B.CRYSTAL_PINK, B.DRIPSTONE, B.STALAGMITE, B.STALACTITE,
+    B.PACKED_ICE, ...COPPER_STAGES].map(id => [id, 1])),
 };
 const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
 // What each other tool is good at.
-const AXE_BLOCKS = new Set([B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON]);
-const SHOVEL_BLOCKS = new Set([B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND]);
+const AXE_BLOCKS = new Set([B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON]);
+const SHOVEL_BLOCKS = new Set([B.MYCELIUM, B.FROSTING, B.CHOCOLATE, B.MOSS, B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND]);
 const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
 
 // How long a block takes to break with what's in your hand, and whether it drops anything.
@@ -308,18 +319,22 @@ function dropOf(id) {
     case B.DIAMOND: return I.DIAMOND;
     case B.IRON: return I.RAW_IRON;
     case B.REDSTONE_ORE: return I.REDSTONE;
+    case B.COPPER_ORE: return I.RAW_COPPER;
+    case B.AMETHYST_CLUSTER: case B.BUDDING_AMETHYST: return I.AMETHYST_SHARD;
+    case B.MYCELIUM: return B.DIRT;
     case B.END_PORTAL_FRAME_EYE: return B.END_PORTAL_FRAME;     // (Creative only: the frames can't be broken in Survival)
     case B.LEAVES: case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.END_PORTAL: return 0;
     default: return id;
   }
 }
 
-function addItem(id) {
+// `extra` is for items that must stay apart, like a Map (each has its own picture): { mid }.
+function addItem(id, extra) {
   fire('item', id);
-  for (const s of inv) if (s && s.id === id && s.count < STACK) { s.count++; return true; }
+  if (!extra) for (const s of inv) if (s && s.id === id && !s.mid && s.count < STACK) { s.count++; return true; }
   const empty = inv.findIndex(s => !s);
   if (empty < 0) return false;
-  inv[empty] = { id, count: 1 };
+  inv[empty] = { id, count: 1, ...extra };
   return true;
 }
 
@@ -337,7 +352,7 @@ function clickIn(arr, i) {
     if (a) { cursorItem = a; arr[i] = null; }
   } else if (!a) {
     arr[i] = cursorItem; cursorItem = null;
-  } else if (a.id === cursorItem.id && a.count < STACK) {
+  } else if (a.id === cursorItem.id && a.mid === cursorItem.mid && a.count < STACK) {
     const t = Math.min(STACK - a.count, cursorItem.count);
     a.count += t;
     cursorItem.count -= t;
@@ -360,7 +375,7 @@ function takeOutput() {
     }
   }
   const [id, n] = recipe.out;
-  for (let k = 0; k < n; k++) addItem(id);
+  for (let k = 0; k < n; k++) addItem(id, id === I.MAP ? { mid: newMapId() } : undefined);
   fire('craft', id);
   if (FURNITURE.includes(id)) fire('craft', 'furniture');
   renderScreen();
@@ -1180,6 +1195,25 @@ function updateEndLight() {
   return 0.6;
 }
 
+// Weather darkens and greys the sky; a lightning flash lights it up for a moment.
+const STORM_SKY = new THREE.Color(0x5b6472);
+const FLASH_SKY = new THREE.Color(0xf0f0ff);
+function weatherLight(L) {
+  const wl = weatherLook();
+  if (wl.dim > 0) {
+    scene.background.lerp(STORM_SKY.clone().multiplyScalar(0.2 + 0.8 * L), wl.dim * 0.8);
+    scene.fog.near *= 1 - 0.4 * wl.dim;
+    scene.fog.far *= 1 - 0.3 * wl.dim;
+    sun.intensity *= 1 - 0.7 * wl.dim;
+    ambient.intensity *= 1 - 0.2 * wl.dim;
+  }
+  if (wl.flash > 0) {
+    scene.background.lerp(FLASH_SKY, wl.flash * 0.6);
+    ambient.intensity += wl.flash;
+  }
+  scene.fog.color.copy(scene.background);
+}
+
 function updateLight() {
   stars.visible = dimension() === 'end';
   if (stars.visible) { stars.position.copy(camera.position); stars.scale.setScalar(camera.far * 0.9); }
@@ -1195,9 +1229,110 @@ function updateLight() {
   scene.fog.color.copy(scene.background);
   ambient.intensity = Math.max(0.05, 0.25 + 0.5 * L + (settings.brightness - 50) / 250);
   sun.intensity = 0.05 + 0.6 * L;
+  weatherLight(L);
   const a = dayTime * Math.PI * 2;
   sun.position.set(Math.cos(a) * 100, Math.sin(a) * 100, 30);
   return L;
+}
+
+// ---------- weather, volcanoes, copper and other slow things ----------
+let weatherQuiet = 2;                // seconds after loading when a weather change is not announced
+let roofed = false, roofT = 0;       // is there a roof over the player's head (then less rain is drawn)
+const WEATHER_TEXT = { rain: ['🌧️ Rain', 'It started to rain.'], thunder: ['⛈️ Thunderstorm', 'Thunder and lightning!'],
+  snow: ['❄️ Snow', 'It started to snow.'], clear: ['☀️ Clear', 'The weather cleared up.'] };
+
+function checkRoof(dt) {
+  roofT -= dt;
+  if (roofT > 0) return;
+  roofT = 0.3;
+  const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
+  roofed = false;
+  for (let y = Math.floor(p.y + 2); y < H && !roofed; y++) roofed = getBlock(x, y, z) !== 0;
+}
+
+// Lightning only starts a fire if the game has a fire block.
+function lightningStrike(x, y, z) {
+  if (B.FIRE && getBlock(x, y, z) === B.GRASS && getBlock(x, y + 1, z) === 0) { changeBlock(x, y + 1, z, B.FIRE); meshDirty = true; }
+}
+
+function tickWeather(dt) {
+  checkRoof(dt);
+  const p = player.body.pos, biome = biomeAt(Math.floor(p.x), Math.floor(p.z));
+  const changed = updateWeather(dt, {
+    seed: builtSeed || 1, day: dayCount + dayTime, active: dimension() === 'overworld', pos: p,
+    cold: biome === BIOME.SNOW || biome === BIOME.ICE_SPIKES || p.y >= 36, covered: roofed,
+    groundY: (x, z) => surfaceY(x, z), onStrike: lightningStrike,
+  });
+  weatherQuiet = Math.max(0, weatherQuiet - dt);
+  if (changed && !weatherQuiet) toast(...WEATHER_TEXT[changed]);
+}
+
+// Pink petals drift down in a Cherry Grove.
+function tickPetals(dt) {
+  if (dimension() !== 'overworld' || biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z)) !== BIOME.CHERRY) return;
+  if (Math.random() > dt * 8) return;
+  const p = player.body.pos;
+  fxSpawn(p.x + (Math.random() - 0.5) * 18, p.y + 5 + Math.random() * 4, p.z + (Math.random() - 0.5) * 18, 0.6, -0.4, 0.3, 0xffb7d5, 9, 0.1);
+}
+
+// Volcanoes erupt every few minutes while you are near one: sparks, lava bombs that fall back down, and a shake.
+let eruption = null, eruptT = 45 + Math.random() * 45, shake = 0;
+function updateVolcano(dt) {
+  shake = 0;
+  if (dimension() !== 'overworld') { eruption = null; return; }
+  const p = player.body.pos;
+  if (!eruption) {
+    eruptT -= dt;
+    if (eruptT > 0) return;
+    const v = volcanoWithin(p.x, p.z, 80);
+    eruptT = v ? 150 + Math.random() * 150 : 20;
+    if (v) { eruption = { x: v.x + 0.5, y: v.y, z: v.z + 0.5, t: 10, bomb: 0 }; toast('🌋 The volcano erupts!', 'Lava bombs! Stay away from the crater.'); }
+    return;
+  }
+  const e = eruption;
+  e.t -= dt;
+  e.bomb -= dt;
+  for (let i = 0; i < 4; i++) {
+    const a = Math.random() * Math.PI * 2;
+    fxSpawn(e.x + Math.cos(a) * 2, e.y, e.z + Math.sin(a) * 2, Math.cos(a) * 3, 10 + Math.random() * 10, Math.sin(a) * 3, Math.random() < 0.5 ? 0xff6a10 : 0xffc040, 2.2, 14);
+  }
+  if (e.bomb <= 0) {
+    e.bomb = 0.8;
+    const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 7;
+    launchFireball(scene, new THREE.Vector3(e.x, e.y + 1, e.z), new THREE.Vector3(Math.cos(a) * v, 20 + Math.random() * 8, Math.sin(a) * v), { volcano: true, dmg: 5 });
+  }
+  shake = Math.max(0, 1 - Math.hypot(p.x - e.x, p.z - e.z) / 70) * 0.14;
+  if (e.t <= 0) eruption = null;
+}
+
+// Copper turns green over time: each Copper Block you placed has a small chance, every half minute, to go one step further.
+let copperT = 30;
+function tickCopper(dt) {
+  copperT -= dt;
+  if (copperT > 0) return;
+  copperT = 30;
+  if (dimension() !== 'overworld') return;
+  const p = player.body.pos;
+  for (const [x, y, z, id] of editedBlocksOf(COPPER_STAGES.slice(0, -1))) {
+    if (Math.hypot(x - p.x, z - p.z) > 90 || Math.random() > 0.1) continue;
+    changeBlock(x, y, z, COPPER_STAGES[COPPER_STAGES.indexOf(id) + 1]);
+    meshDirty = true;
+  }
+}
+
+// The block at the top of a column, for the Map.
+function topBlockAt(x, z) {
+  for (let y = H - 1; y >= 0; y--) { const id = getBlock(x, y, z); if (id) return id; }
+  return 0;
+}
+
+// Holding a Map shows the picture in the corner of the screen.
+function tickMap() {
+  const it = inv[slot];
+  if (!(it && it.id === I.MAP) || dimension() !== 'overworld') { hideMap(); return; }
+  if (!it.mid) it.mid = newMapId();           // an old Map from before they had pictures
+  const p = player.body.pos;
+  showMap(it.mid, { x: p.x, z: p.z, yaw: player.yaw }, topBlockAt);
 }
 
 function update(dt) {
@@ -1205,9 +1340,15 @@ function update(dt) {
   const body = p.body;
   const prevTime = dayTime;
   dayTime = (dayTime + dt / DAY_LENGTH) % 1;
+  if (dayTime < prevTime) dayCount++;
   if (manhunt && dayTime < prevTime) newDay();
   if (manhunt) updateManhunt(dt);
   const light = updateLight();
+  tickWeather(dt);
+  tickPetals(dt);
+  updateVolcano(dt);
+  tickCopper(dt);
+  fxUpdate(dt);
   fpsT += dt; fpsN++;
   if (fpsT >= 0.5) { fps = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
 
@@ -1296,7 +1437,16 @@ function update(dt) {
     }
   }
 
+  const vyBefore = body.vel.y;
   moveBody(body, dt);
+  // a Bouncy Mushroom launches you about 7 blocks up and you take no fall damage landing on it
+  const under = body.onGround ? getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y - 0.1), Math.floor(body.pos.z)) : 0;
+  if (under === B.MUSH_RED && vyBefore < -4 && !p.flying) {
+    body.vel.y = BOUNCE;
+    body.onGround = false;
+    p.fallPeak = body.pos.y;
+    fxBurst(body.pos.x, body.pos.y + 0.2, body.pos.z, 8, 0xf4f0e6, 2, 0.5);
+  }
   if (checkEndVoid()) return;
   if (body.pos.y < -10) respawn();
   // Auto-Jump: hop up a block when walking into it
@@ -1323,7 +1473,8 @@ function update(dt) {
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
-    if (fall > 3.5 && !mods.noFall) damage(Math.floor(fall - 3));   // same as Minecraft: a heart for every 2 blocks past 3
+    if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2)); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
+    else if (fall > 3.5 && !mods.noFall) damage(Math.floor(fall - 3));   // same as Minecraft: a heart for every 2 blocks past 3
     p.fallPeak = body.pos.y;
   }
   if (body.onGround) p.fallPeak = body.pos.y;
@@ -1344,6 +1495,7 @@ function update(dt) {
     }
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
   }
+  if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   playerModel.group.visible = view3;
   playerModel.group.position.set(body.pos.x, body.pos.y, body.pos.z);
   playerModel.group.rotation.y = p.yaw + Math.PI;
@@ -1392,7 +1544,7 @@ function update(dt) {
     if (mineProgress >= 1) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
-      if (mi.drops) addXp({ [B.COAL]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
+      if (mi.drops) addXp({ [B.COAL]: 1, [B.COPPER_ORE]: 1, [B.IRON]: 2, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
       const drop = mi.drops || gamemode === 'creative' ? dropOf(id) : 0;
       if (drop) addItem(drop);
       rebuildMesh();
@@ -1420,7 +1572,8 @@ function update(dt) {
   const dim = dimension();
   spawnTick(scene, dt, body.pos, light < 0.4,
     { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim,
-      fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48) });
+      fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48),
+      biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1 });
   updateMobs(scene, dt, body, {
     onHurt: (n, from) => {
       lastAttacker = '';
@@ -1436,6 +1589,8 @@ function update(dt) {
     },
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
     onCrystal: crystalBoom,
+    onEat: (x, y, z) => { if (getBlock(x, y, z) === B.BAMBOO) { changeBlock(x, y, z, 0); meshDirty = true; } },     // a panda ate it
+    onLavaLand: pos => fxBurst(pos.x, pos.y, pos.z, 16, 0xff6a10, 5, 1),
     onIgnite: () => { if (gamemode !== 'creative' && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
     aiBreak: (x, y, z) => {
@@ -1451,6 +1606,7 @@ function update(dt) {
   held.visible = !view3 && !!(it && it.id < 100);
   if (it && it.id < 100) held.material.color.set(blockColor(it.id));
 
+  tickMap();
   updateHud();
 }
 
@@ -1479,7 +1635,8 @@ function placeName() {
 
 function updateHud() {
   $('hudName').textContent = char.name;
-  $('hudWorld').textContent = placeName()
+  const wx = getWeather();
+  $('hudWorld').textContent = placeName() + (wx.precip ? (wx.kind === 'thunder' ? ' ⛈️' : wx.precip === 'snow' ? ' ❄️' : ' 🌧️') : '')
     + (MP.active() ? `  ·  ${MP.playerCount()} player${MP.playerCount() === 1 ? '' : 's'} here` : '');
   const lines = [powerLine(0), powerLine(1)].filter(Boolean);
   $('hudPower').textContent = lines.length ? lines.join('\n')
@@ -1781,6 +1938,20 @@ const commandCtx = {
     return c && { x: c.x, y: c.y, z: c.z };
   },
   dimension: () => dimension(),
+  setWeather: k => setWeather(k),
+  locateSky: () => {
+    const p = player.body.pos;
+    return dimension() === 'overworld' ? locateSkyKingdom(p.x, p.z) : null;
+  },
+  locateVolcano: () => {
+    const p = player.body.pos;
+    return dimension() === 'overworld' ? locateVolcano(p.x, p.z) : null;
+  },
+  locateBiome: idx => {
+    const p = player.body.pos;
+    const f = dimension() === 'overworld' ? findBiome(Math.floor(p.x), Math.floor(p.z), idx) : null;
+    return f && { x: f.x, y: surfaceY(f.x, f.z) + 1, z: f.z };
+  },
   setDimension: d => travel(d),
   setBlock: (x, y, z, id) => {
     if (!inBounds(x, y, z) || y < 1) return false;
@@ -1913,6 +2084,12 @@ function startWorld(meta, save) {
   wasNight = null;
   nightAlive = false;
   gamemode = (save && save.gamemode) || (meta.mode === 'creative' ? 'creative' : 'survival');
+  if (!save || !save.pos) dayCount = 0;
+  importMaps(save && save.maps);
+  resetWeather();
+  weatherQuiet = 2;
+  eruption = null;
+  fxClear();
   player.flying = false;
   clearMobs(scene);
   respawn();
@@ -1925,6 +2102,7 @@ function startWorld(meta, save) {
     player.fallPeak = save.pos[1];
     if (save.dim) setDimension(save.dim);          // missing (an old save) means the Overworld
     dayTime = save.dayTime ?? dayTime;
+    dayCount = save.dayCount || 0;
     if (dimension() === 'end') startEndFight();    // mobs are not saved: the dragon and crystals come back
   } else if (meta.bonus) {
     giveBonusChest();
@@ -1958,7 +2136,8 @@ function saveWorld() {
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
     blocks: exportBlocks(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
-    inv: inv.map(it => (it ? { id: it.id, count: it.count } : null)),
+    inv: inv.map(it => (it ? { id: it.id, count: it.count, ...(it.mid ? { mid: it.mid } : {}) } : null)),
+    dayCount, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated,
@@ -1972,6 +2151,8 @@ function quitToTitle() {
   if (screen) closeScreen();
   if (chatOpen) closeChat();
   saveWorld();
+  hideMap();
+  hideWeather();
   world = null;
   char = null;
   trial = null;
@@ -2030,10 +2211,12 @@ function initThree() {
   solidMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
   waterMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false });
   // lava and glowstone glow (no shading), and the portal is see-through
-  const glowMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true });
+  const glowMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
   const portalMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
   initRender(scene, solidMat, waterMat, glowMat, portalMat);
 
+  initFx(scene);
+  initWeather(scene);
   playerModel = buildPlayer();
   playerModel.group.visible = false;
   scene.add(playerModel.group);
