@@ -1143,7 +1143,7 @@ function updateHud() {
   const info = [];
   const bp = player.body.pos;
   if (settings.debug) {
-    info.push(`Mythcraft 0.2  ${fps} fps`, `Biome: ${BIOME_NAMES[biomeAt(Math.floor(bp.x), Math.floor(bp.z))]}`,
+    info.push(`Mythcraft 0.2.1  ${fps} fps`, `Biome: ${BIOME_NAMES[biomeAt(Math.floor(bp.x), Math.floor(bp.z))]}`,
       `Mode: ${gamemode}  Difficulty: ${settings.difficulty}`, `Seed: ${builtSeed}`);
   }
   if (settings.debug || settings.showCoords) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);

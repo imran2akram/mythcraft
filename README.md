@@ -1,4 +1,4 @@
-# Mythcraft 0.2 🐉
+# Mythcraft 0.2.1 🐉
 
 **▶️ Play now: https://claude.ai/artifact/VW2Sikk2UQNHcoPoaRTsMs** (works on computers, phones and tablets; the link is private until you share it)
 
@@ -11,7 +11,6 @@ Three.js loads from unpkg, so you need internet access. Serve this folder over H
 don't load from `file://`):
 
 ```bash
-cd game
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
@@ -44,15 +43,11 @@ python3 -m http.server 8000
   see each other, share block changes and chat. Friends need the game shared with them. A
   multiplayer world lasts while people are in it; monsters are not shared.
 - **Mods:** a mod list with details; switch each one on or off.
-
-## Menu (older notes) 🎮
-
 - **Character:** the normal Minecraft Player (no powers) or one of 22 creatures. Each creature comes
   with two powers that suit it. You don't pick the powers; the creature does.
-- **Mods:** tick boxes that change the rules (see below).
-- **World seed:** type any text. The same text always makes the same world.
-- **Power challenges:** each power unlocks from one hard challenge, like defeating the Ender Dragon (see below).
-- **Settings:** options and cheats (see below).
+- **Seed:** type any text. The same text always makes the same world.
+- **Power Challenges:** each power unlocks from one hard challenge, like defeating the Ender Dragon (see below).
+- **Options:** settings (see below). Cheats are set for each world when you create it.
 
 ## Powers 🔓
 
@@ -213,7 +208,7 @@ Like Minecraft's achievements, nothing done in Creative Mode counts towards the 
 
 ## Not in it yet 🚧
 
-Hunger and food, saving the world, sound and music, key rebinding, multiplayer, the Nether and the End dimension, chests that store
+Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, the Nether and the End dimension, chests that store
 things, items dropped by explosions, and redstone beyond levers, transmitters and lamps.
 
 ## Files 📁
@@ -226,8 +221,18 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `progress.js`: power challenges, the creature list and saved progress
 - `settings.js`: the options screen
 - `commands.js`: chat commands and cheats
+- `mp.js`: multiplayer (other players, shared blocks, chat, Manhunt hits)
+- `saves.js`: saved worlds in this browser
 - `mobs.js`: monster models, spawning, AI, allies and combat
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
 - `world.js`: terrain, biomes, caves, trees, physics and block meshes
+
+## Tests
+
+A zero-dependency smoke test catches bad merges (conflict markers, syntax errors, broken imports, missing HTML ids). Run it before every push; CI runs it too:
+
+```
+node test/smoke.mjs
+```
