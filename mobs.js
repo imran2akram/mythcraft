@@ -5,6 +5,7 @@ import { B } from './blocks.js';
 import { shulkerStep, updateShulkerBullets, clearShulkerBullets } from './shulker.js';
 import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.js';
 import { LEGEND_MOBS, legendStep, splitKinds } from './legendmobs.js';
+import { STRUCT_MOB_DEFS } from './structmobdefs.js';
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
 function humanoid(skin, shirt, pants, arm = skin) {
@@ -19,6 +20,7 @@ function humanoid(skin, shirt, pants, arm = skin) {
 }
 
 export const MOBS = {
+  ...STRUCT_MOB_DEFS,                      // villagers, golems, raiders, guardians... (structmobdefs.js, behaviour in structmobs.js)
   // Ordinary monsters
   zombie:    { name: 'Zombie',    w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.3, jump: true, parts: humanoid(0x5b8f3a, 0x2f7fa8, 0x3b3f8a) },
   skeleton:  { name: 'Skeleton',  w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.5, jump: true, bow: { range: 15, keep: 6, cd: 2.4, dmg: 4, speed: 18 }, parts: humanoid(0xd9d9d9, 0xd0d0d0, 0xc8c8c8, 0xd9d9d9) },
@@ -221,7 +223,12 @@ let spawnTimer = 0;
 let onKill = null;
 const rnd = Math.random;
 
-// Called with the monster's key when the player defeats one.
+// Structure mobs (villagers, golems, guardians...) have their own behaviour in structmobs.js, plugged in here.
+let sxAI = null;
+export function setStructAI(fn) { sxAI = fn; }
+export const mobList = () => mobs;
+
+// Called with the monster's key (and the monster) when the player defeats one.
 export function setKillListener(fn) { onKill = fn; }
 
 export function clearMobs(scene) {
@@ -243,11 +250,12 @@ export function clearFireballs(scene) {
 function shoot(scene, m, player, r) {
   const from = new THREE.Vector3(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z);
   const dir = new THREE.Vector3(player.pos.x - from.x, player.pos.y + 0.9 - from.y, player.pos.z - from.z).normalize();
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(r.size, r.size, r.size), new THREE.MeshBasicMaterial({ color: r.big ? 0xffe6b0 : 0xff8a1a }));
+  const mesh = new THREE.Mesh(r.arrow ? new THREE.BoxGeometry(0.06, 0.06, 0.5) : new THREE.BoxGeometry(r.size, r.size, r.size), new THREE.MeshBasicMaterial({ color: r.arrow ? 0xd8d0c0 : r.big ? 0xffe6b0 : 0xff8a1a }));
   mesh.position.copy(from);
+  if (r.arrow) mesh.lookAt(player.pos.x, player.pos.y + 0.9, player.pos.z);
   scene.add(mesh);
   from.addScaledVector(dir, m.def.w / 2 + r.size);        // start just outside the shooter
-  fireballs.push({ mesh, pos: from, vel: dir.multiplyScalar(r.speed), life: 6, dmg: r.dmg, big: !!r.big, size: r.size });
+  fireballs.push({ mesh, pos: from, vel: dir.multiplyScalar(r.speed), life: 6, dmg: r.dmg, big: !!r.big, size: r.size, arrow: !!r.arrow });
 }
 
 // The Fire Wand's fireball: flies from `from` along `dir`, hurts the first monster it meets and never breaks blocks.
@@ -289,7 +297,7 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
     f.mesh.position.copy(f.pos);
     if (f.ball && Math.random() < 0.6) fxSpawn(f.pos.x, f.pos.y, f.pos.z, 0, 0.3, 0, 0x888890, 0.5, 0);
     if (f.volcano && Math.random() < 0.5) fxSpawn(f.pos.x, f.pos.y, f.pos.z, 0, 0.5, 0, 0xff7a1a, 0.6, 5);
-    f.mesh.rotation.x += dt * 6;
+    if (!f.arrow) f.mesh.rotation.x += dt * 6;
     f.life -= dt;
     const near = Math.hypot(f.pos.x - player.pos.x, f.pos.y - (player.pos.y + 0.9), f.pos.z - player.pos.z) < 0.8 + f.size * 0.5;
     const bx = Math.floor(f.pos.x), by = Math.floor(f.pos.y), bz = Math.floor(f.pos.z);
@@ -310,7 +318,7 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
     if (f.life <= 0 && !near) continue;
     if (f.big) { if (callbacks.onBoom) callbacks.onBoom(bx, by, bz); }
     else if (near) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos);
-    if (near && callbacks.onIgnite) callbacks.onIgnite();
+    if (near && callbacks.onIgnite && !f.arrow) callbacks.onIgnite();
   }
 }
 
@@ -619,6 +627,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       if (Math.random() < 0.4) fxSpawn(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z, 0, 0.8, 0, 0xff7a1a, 0.5, 4);
       if (getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.3), Math.floor(m.pos.z)) === B.WATER) m.burnT = 0;
     }
+    if (m.ttl !== undefined) { m.ttl -= dt; if (m.ttl <= 0) m.hp = 0; }       // vexes fade away
     // zombies and skeletons burn in daylight, like in Minecraft
     if (opts.day && (m.key === 'zombie' || m.key === 'skeleton') && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; }
     m.fearT = Math.max(0, m.fearT - dt);
@@ -656,15 +665,16 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     const dx = player.pos.x - m.pos.x, dz = player.pos.z - m.pos.z, dy = player.pos.y - m.pos.y;
     const hd = Math.hypot(dx, dz);
     const dist = Math.hypot(hd, dy);
-    const stays = m.trial || m.boss || def.hunter || def.crystal;   // trial monsters, bosses, the robot and crystals never wander off
+    const stays = m.trial || m.boss || def.hunter || def.crystal || m.keep;   // trial monsters, bosses, the robot and crystals never wander off
     if ((dist > 70 && !stays) || m.hp <= 0 || (m.pos.y < -20 && !def.fly)) {      // (or fell out of the world)
       if (m.hp <= 0 && m.site && callbacks.onSiteDead) callbacks.onSiteDead(m.site);        // a placed monster (End City Shulker) was beaten
       if (m.hp <= 0 && def.crystal && callbacks.onCrystal) callbacks.onCrystal(m.pos.x, m.pos.y + 0.8, m.pos.z);
       if (m.hp <= 0 && def.splits) splitSlime(scene, m);
-      if (def.animal) { if (m.hp <= 0 && m.playerHit > 0 && callbacks.onAnimalDeath) callbacks.onAnimalDeath(m.key, m.pos); }
-      else if (m.hp <= 0 && onKill && m.playerHit > 0 && !def.passive) onKill(m.key);   // burning up in the sun doesn't count
+      if (def.animal) { if (m.hp <= 0 && m.playerHit > 0 && callbacks.onAnimalDeath) callbacks.onAnimalDeath(m.key, m.pos, m); }
+      else if (m.hp <= 0 && onKill && m.playerHit > 0 && !def.passive) onKill(m.key, m);   // burning up in the sun doesn't count
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
+    if (def.sx && sxAI && sxAI(m, dt, player, callbacks, opts, mobs)) continue;      // structure mobs (structmobs.js)
     if (def.animal) { updateAnimal(m, dt); continue; }
 
     // invisible players are only noticed up close
@@ -742,6 +752,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
           m.wanderDir.set(!scared && rnd() < 0.3 ? 0 : Math.cos(a), !scared && rnd() < 0.3 ? 0 : Math.sin(a));
         }
       }
+      if (def.ranged && chase && dist < def.ranged.keep) m.wanderDir.set(0, 0);        // archers stop at a distance
       if (def.passive) pandaBehave(m, dt, callbacks);
       // the AI Hunter sprints when the player is far away, like a player would
       const sprint = def.hunter && chase && hd > 6 ? 1.3 : 1;
@@ -860,9 +871,9 @@ function updateAnimal(m, dt) {
 // Keep a few farm animals on the grass near the player in the daytime (Overworld only). They come in small
 // herds, never more than ANIMAL_CAP in all, and go away on their own when you walk far from them.
 const ANIMAL_CAP = 14;
-const ANIMAL_KEYS = Object.keys(MOBS).filter(k => MOBS[k].animal);
+const ANIMAL_KEYS = Object.keys(MOBS).filter(k => MOBS[k].animal && !MOBS[k].sx);
 let animalTimer = 0;
-export const animalCount = () => mobs.filter(m => m.def.animal).length;
+export const animalCount = () => mobs.filter(m => m.def.animal && !m.def.sx).length;
 export function animalTick(scene, dt, playerPos, opts = {}) {
   animalTimer -= dt;
   if (animalTimer > 0) return;

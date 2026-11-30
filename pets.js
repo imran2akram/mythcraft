@@ -53,6 +53,16 @@ function horseParts(coat, mane, unicorn) {
   }
   return parts;
 }
+const llamaParts = (coat) => {
+  const parts = [
+    [0.8, 0.9, 1.1, 0, 1.15, 0, coat], [0.4, 1.0, 0.4, 0, 1.75, 0.55, coat], [0.45, 0.45, 0.6, 0, 2.35, 0.7, coat],
+    [0.1, 0.25, 0.1, -0.13, 2.7, 0.62, coat], [0.1, 0.25, 0.1, 0.13, 2.7, 0.62, coat], [0.2, 0.15, 0.2, 0, 2.28, 1.0, 0xd8c8a8],
+    [0.84, 0.12, 0.6, 0, 1.64, 0, 0x7a4a24, 'saddle'], [0.12, 0.3, 0.12, 0, 1.2, -0.6, coat, 'tail'],
+    [0.5, 0.35, 0.05, 0, 1.4, 0.0, 0xc83a3a],
+  ];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([0.2, 0.7, 0.2, sx * 0.25, 0.35, sz * 0.4, coat, 'leg']);
+  return parts;
+};
 const camelParts = () => {
   const c = 0xc9a064, d = 0xa5804a;
   const parts = [
@@ -161,6 +171,7 @@ function partsFor(rec) {
     case 'horse': return horseParts(coat, coat === 0x222222 || coat === 0x8c8c8c ? 0x111111 : 0x3a2a22, false);
     case 'unicorn': return horseParts(0xffffff, 0xffffff, true);
     case 'camel': return camelParts();
+    case 'llama': return llamaParts([0xe8dcc0, 0xc8a878, 0x8a6a4a, 0xf4f0e8][rec.coat % 4]);
     case 'wolf': return wolfParts();
     case 'cat': return catParts(CAT_COATS[rec.coat % CAT_COATS.length]);
     case 'armadillo': return armadilloParts();
@@ -959,6 +970,9 @@ export function petCommand(sub, ctx) {
   return ['Usage: /pet grow | tame | saddle | come | hatch | list'];
 }
 
+// The pets of one kind (for the Wandering Trader's llamas): their records and positions, and a way to remove one.
+export const petsOfKind = kind => pets.filter(p => p.rec.kind === kind);
+export const removePetNow = p => removePet(p);
 export const isRiding = () => !!riding;
 export const ridingKind = () => (riding ? riding.rec.kind : null);
 export const petCount = () => pets.length;

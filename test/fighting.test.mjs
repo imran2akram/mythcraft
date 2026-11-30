@@ -24,7 +24,7 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
 // ---- ids and names ----
 check('new ids are valid and unique', Object.values(FI).every(isValidId) && new Set(Object.values(FI)).size === Object.values(FI).length);
 check('ids follow the Legends items (1101 up)', FI.NETHERITE_SCRAP === 1101 && FI.TOTEM === 1135);
-check('blocks are 187 and up', B.ANCIENT_DEBRIS === 187 && B.ENCHANTING_TABLE === 188 && B.BREWING_STAND === 189 && BLOCKS.length === 190);
+check('blocks are 187 and up', B.ANCIENT_DEBRIS === 187 && B.ENCHANTING_TABLE === 188 && B.BREWING_STAND === 189);
 check('every new item has a name', Object.values(FIGHT_ITEMS).every(it => !!it.name));
 
 // ---- netherite ----

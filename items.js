@@ -5,6 +5,7 @@ import { PET_I, PET_ITEMS, drawPetItem } from './petitems.js';
 import { END_I, END_ITEMS } from './endblocks.js';
 import { LEGEND_I, LEGEND_ITEMS } from './legenditems.js';
 import { FI, FIGHT_ITEMS, NETHERITE_TOOLS, drawFightItem } from './fightitems.js';
+import { SI, STRUCT_ITEMS, drawStructItem } from './structblocks.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -36,6 +37,7 @@ Object.assign(I, PET_I);          // rides and pets items (133 and up)
 Object.assign(I, END_I);          // outer End items (Elytra, Chorus Fruit, ...: endblocks.js)
 Object.assign(I, LEGEND_I);       // Legends items (legenditems.js)
 Object.assign(I, FI);             // netherite, armour, bows, shields, potions and the totem (fightitems.js)
+Object.assign(I, SI);             // structure items: Emerald, Treasure Map, Trial Key... (structblocks.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -117,6 +119,7 @@ Object.assign(ITEMS, PET_ITEMS);
 Object.assign(ITEMS, END_ITEMS);
 Object.assign(ITEMS, LEGEND_ITEMS);
 Object.assign(ITEMS, FIGHT_ITEMS);
+Object.assign(ITEMS, STRUCT_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
@@ -142,6 +145,7 @@ export function itemIcon(id) {
   if (it.pet) { drawPetItem(g, it); cache[id] = c; return c; }
   if (it.draw) { it.draw(g); cache[id] = c; return c; }
   if (it.fight) { drawFightItem(g, it); cache[id] = c; return c; }
+  if (it.sx) { drawStructItem(g, it); cache[id] = c; return c; }
   switch (it.shape) {
     case 'stick':
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 4;

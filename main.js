@@ -40,6 +40,8 @@ import {
   getData, setData, exportBlockData, importBlockData,
 } from './world.js';
 import * as Pets from './pets.js';
+import * as SX from './structfx.js';          // villages, raids, outposts, monuments... (structfx.js)
+import { findStructure } from './world.js';
 import { PET_KEYS } from './petlogic.js';
 import {
   initDecor, clearDecor, updateDecor, decorCount, updateBursts, burst, initData, cleanData, hasData, cycleBanner, cyclePainting, openSignEditor,
@@ -364,6 +366,7 @@ const NEEDS_PICKAXE = {
   [B.NETHERRACK]: 1, [B.NETHER_BRICKS]: 1, [B.NETHER_QUARTZ_ORE]: 1,
   [B.STONE_BRICKS]: 1, [B.END_STONE]: 1, [B.PRISMARINE]: 1, [B.MOSSY_BRICKS]: 1,
   [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
+  ...SX.NEEDS,                         // emerald ore, prismarine bricks, iron and emerald blocks...
   [B.COPPER_ORE]: 2,
   [B.ANCIENT_DEBRIS]: 4,               // a diamond pickaxe or better
   [B.BEDROCK]: 5,                      // only a Netherite Pickaxe (see fighting.js, canBreakUnbreakable)
@@ -397,7 +400,7 @@ function mineInfo(id) {
 
 // ---------- inventory ----------
 // What a broken block gives you. 0 means nothing.
-const isOre = id => id === B.GOLD_ORE || id === B.CRYSTAL_ORE || id === B.COAL || id === B.IRON || id === B.DIAMOND || id === B.REDSTONE_ORE || id === B.NETHER_QUARTZ_ORE;
+const isOre = id => id === B.GOLD_ORE || id === B.CRYSTAL_ORE || id === B.COAL || id === B.IRON || id === B.DIAMOND || id === B.REDSTONE_ORE || id === B.NETHER_QUARTZ_ORE || SX.isOre(id);
 
 // Walking speed: slippery ground (Slippery World) slides toward the wanted speed instead of jumping to it.
 function slideTo(body, tx, tz, dt) {
@@ -409,6 +412,8 @@ function slideTo(body, tx, tz, dt) {
 function dropOf(id) {
   const machine = M.dropOf(id);
   if (machine !== undefined) return machine;
+  const struct = SX.dropOf(id);
+  if (struct !== undefined) return struct;
   switch (id) {
     case B.GRASS: return B.DIRT;
     case B.STONE: return B.COBBLE;
@@ -1394,6 +1399,7 @@ function placeBlock() {
   changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
   if (id === B.SHULKER_BOX) End.boxRestore(x, y, z, inv[slot]);       // put back what the box held
+  SX.placed(x, y, z, id);                // a carved pumpkin on snow or iron makes a golem
   record('place');
   if (gamemode !== 'creative') consumeSelected();
   rebuildMesh();
@@ -1426,6 +1432,7 @@ function useBlock() {
   const hit = raycast(eyePos(), lookDir(), REACH);
   if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
   if (Legends.useMob(eyePos(), lookDir(), hit ? hit.t : Infinity)) return;      // the goblin's shop and friendly ghosts
+  if (SX.useEntity(eyePos(), lookDir(), hit ? hit.t : Infinity)) return true;      // a villager or the Wandering Trader: trade
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
@@ -1433,6 +1440,7 @@ function useBlock() {
     if (Modes.useBlock(hit)) return;               // a treasure chest
     if (Legends.useBlock(hit, id)) return;         // chests of the Ice Dragon, pirate ships, haunted houses, slime arenas, moon bases
     if (id === B.ENCHANTING_TABLE) { openEnchant(); return true; }
+    if (SX.useBlock(hit)) return true;             // loot chests of the structures, vaults, the village bell
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
     if (id === B.FURNACE || id === B.FURNACE_LIT) {
       openFurnace = [hit.x, hit.y, hit.z];
@@ -1788,6 +1796,7 @@ function updateTrial(dt) {
   trial = null;
   for (let i = 0; i < 2; i++) addItem(I.DIAMOND);
   for (let i = 0; i < 4; i++) addItem(I.IRON_INGOT);
+  SX.onTrialWon();                     // a Trial Key for a Vault
   toast('🏆 Trial complete!', 'You beat all 3 waves. Reward: 2 diamonds and 4 iron ingots.');
   record('trial');
   addXp(50);
@@ -2923,7 +2932,7 @@ function update(dt) {
     } else {
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
     const time = gamemode === 'creative' ? 0.05
-      : mi.time * (hasPower('fastMine') ? 0.25 : 1) / mods.mineMul;
+      : mi.time * (hasPower('fastMine') ? 0.25 : 1) * SX.mineMul() / mods.mineMul;
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
@@ -2932,7 +2941,7 @@ function update(dt) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
       Modes.onMined(id);
-      if (mi.drops) addXp({ [B.COAL]: 1, [B.COPPER_ORE]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3, [B.ANCIENT_DEBRIS]: 10 }[id] || 0);
+      if (mi.drops) addXp({ [B.COAL]: 1, [B.COPPER_ORE]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3, [B.ANCIENT_DEBRIS]: 10 }[id] || SX.xpFor(id));
       const fortune = mi.drops && isOre(id) ? F.fortuneCopies(F.enchLevel(inv[slot], 'fortune'), Math.random()) : 1;      // Fortune
       const copies = (isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1) * fortune;       // Double Ores
       for (let n = 0; n < copies; n++) for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : undefined);
@@ -2945,6 +2954,7 @@ function update(dt) {
     mineProgress = 0;
     p.lastMineKey = null;
   }
+  if (!lookTarget) lookTarget = SX.heldHint(inv[slot], player.body.pos);      // a Treasure Map shows where the X is
   attackQueued = false;
 
   // eating: hold right click with food in hand
@@ -2990,6 +3000,7 @@ function update(dt) {
     { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim,
       fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48),
       biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1 });
+  SX.tick(dt, { day: dayCount, dayTime, light });
   updateMobs(scene, dt, body, {
     onHurt: mobHurt,
     onShoot: (from, aim, bow) => shootArrow(scene, from, aim, { speed: bow.speed, dmg: bow.dmg, mob: true }),
@@ -3013,7 +3024,7 @@ function update(dt) {
     onNote: toast,
     onFrost: Legends.onFrost,                // the Ice Dragon's breath
     onBallLand: Legends.onBallLand,          // a cannonball landed
-    onAnimalDeath: animalDrops,
+    onAnimalDeath: (k, pos, m) => { if (!SX.onAnimalDeath(k, pos, m)) animalDrops(k); },
     onIgnite: () => { if (gamemode !== 'creative' && !mods.fireImmune && effects.fire <= 0 && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
     aiBreak: (x, y, z) => {
@@ -3406,7 +3417,19 @@ const commandCtx = {
     return lines;
   },
   setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (screen) renderScreen(); },
-  give: (id, n) => { let g = 0; for (let i = 0; i < n; i++) if (addItem(id)) g++; return g; },
+  give: (id, n) => {
+    let g = 0;
+    const pp = player.body.pos;
+    for (let i = 0; i < n; i++) if (addItem(id, id === I.TREASURE_MAP ? SX.mapExtra(pp.x, pp.z) || undefined : undefined)) g++;   // a Treasure Map leads to the nearest buried treasure
+    return g;
+  },
+  locateStructure: kind => {
+    const p = player.body.pos, k = dimension() === 'nether' ? 8 : 1;
+    const f = dimension() === 'end' ? null : findStructure(kind, p.x * k, p.z * k);
+    return f && { x: f.x, y: f.y, z: f.z };
+  },
+  startRaid: () => SX.giveOmen(),
+  summonTrader: () => SX.spawnTrader(player.body.pos.x, player.body.pos.z),
   setTime: t => { dayTime = t; },
   setHunger: n => { player.hunger.food = n; },
   skipTime: sec => { dayTime = (dayTime + sec / DAY_LENGTH) % 1; stepSurvival(sec, true); },
@@ -3686,6 +3709,7 @@ function startWorld(meta, save) {
   } else if (meta.bonus) {
     giveBonusChest();
   }
+  SX.importState(save && save.struct);                                    // villages: Bad Omen, Hero of the Village, opened vaults
   if (save && save.pets) Pets.importPets(scene, save.pets, petCtx);      // tamed animals, pets, boats and what you were riding
   // draw everything around the player before play starts; later chunks load a few per frame
   updateChunks(player.body.pos.x, player.body.pos.z, 9999);
@@ -3725,7 +3749,7 @@ function saveWorld() {
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(),
+    pets: Pets.exportPets(), struct: SX.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
   });
@@ -4478,7 +4502,8 @@ function animalDrops(key) {
   }
   if (got.length) toast(`🍖 ${MOBS[key].name} dropped`, got.join(', '));
 }
-setKillListener(key => {
+setKillListener((key, mob) => {
+  SX.onKill(key, mob);
   fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5);
   Modes.onKill(key);
   for (const id of Pets.dropsFor(key)) if (addItem(id)) toast(`✨ ${itemName(id)}`, 'The monster dropped something.');
@@ -4520,6 +4545,21 @@ Legends.init({
   countItem: id => inv.reduce((n, s) => n + (s && s.id === id ? s.count : 0), 0),
   hurt: n => damage(Math.max(1, Math.round(n * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT * mods.dmgMul))),
   changeBlock, rebuild: rebuildMesh, lootMul: () => mods.lootMul, peaceful: () => settings.difficulty === 'Peaceful', save: saveWorld,
+});
+SX.init({
+  get scene() { return scene; },
+  player: { get pos() { return player.body.pos; } },
+  toast, addItem, changeBlock, rebuildMesh,
+  count: id => inv.reduce((n, s) => n + (s && s.id === id ? s.count : 0), 0),
+  take: (id, n) => { for (let i = 0; i < inv.length && n > 0; i++) { const s = inv[i]; if (s && s.id === id) { const t = Math.min(n, s.count); s.count -= t; n -= t; if (s.count <= 0) inv[i] = null; } } },
+  hasRoom: id => inv.some(s => !s) || inv.some(s => s && s.id === id && s.count < STACK && !s.mid),
+  lootMul: () => mods.lootMul, difficulty: () => settings.difficulty, peaceful: () => settings.difficulty === 'Peaceful',
+  dead: () => player.dead, dimension: () => dimension(), addXp: n => addXp(n),
+  hurt: n => {                              // trap and arrow damage: scaled by the difficulty, never takes the last heart
+    const d = Math.min(Math.round(n * DIFFICULTY_DMG[settings.difficulty]), Math.floor(player.health) - 1);
+    if (d > 0 && gamemode !== 'creative') damage(d);
+  },
+  shake: v => { shake = Math.max(shake, v); },
 });
 setupSlots();
 setupInput();
