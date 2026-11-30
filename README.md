@@ -314,6 +314,30 @@ below height 15, needs an iron pickaxe or better).
   (Flat Cottage, Pointy House, Long Hut). Shift + right click puts it away.
 - `/give` knows every one of these (`/give fire_wand`, `/give spell_book_levitate`, `/give joke_book`,
   `/give blueprint`, `/give crystal`).
+## Decorations and gadgets 🎀
+
+These use planks, sticks, snow, iron and obsidian (banners and paintings do not need wool).
+All of them are in the Creative inventory and work with `/give` (for example `/give banner`, `/give grappling_hook`).
+
+| Thing | Recipe | How it works |
+| --- | --- | --- |
+| Banner | Crafting Table: 6 planks (2 rows of 3) over a stick in the middle | Put it on a wall or the ground. Right click: next pattern (Stripes, Cross, Border, Half, Star, Sun, Moon); after the last one the colour changes (8 colours). Hold Redstone (red), Diamond (blue), Blaze Powder (orange), Quartz (white) or Coal (black) and right click to pick that colour |
+| Sign | Crafting Table: 3 planks over a stick in the middle (makes 2) | Place it, then a box opens: 4 lines of up to 15 letters. Right click it again to change the text. Esc or Done saves |
+| Item Frame | Crafting Table: 6 sticks and 1 plank, planks in the middle (makes 2) | On a wall. Right click with an item to show it; right click with an empty hand to clear it (the item is not used up) |
+| Painting | Crafting Table: 8 sticks around 1 plank | On a wall. It picks one of 8 pictures (Sunset, Mountains, Dragon, Castle, Flower, Ocean, Rainbow, Cat); right click to change it |
+| Ladder | Crafting Table: 7 sticks in an H shape (makes 3) | On a wall. Walk into it: forward or jump climbs, Shift holds still, otherwise you slide down slowly |
+| Scaffolding | Crafting Table: 2 planks and 5 sticks (makes 4) | Stacks up and breaks at once. Jump to climb up inside it, Shift to climb down, otherwise you hold still |
+| Birthday Cake | Crafting Table: 3 Snow (top row), 2 Redstone Dust (sides, middle row), 3 planks (bottom row) | On the ground. Right click eats a slice (7 of them): +1 heart and a firework |
+| Glow Paint | Inventory: Glowstone + Redstone Dust (makes 8) | Right click a block to make it glow like Glowstone. Breaking the block removes the paint |
+| Grappling Hook | Crafting Table: 3 Iron Ingots and 2 sticks (hook shape) | Right click: a rope flies to the block you aim at (up to 24 blocks) and pulls you there in about half a second. Waits 2 seconds between uses |
+| Lava Surfboard | Crafting Table: 2 Obsidian (top corners) over 3 planks | Aim at lava or water and right click to ride: WASD glides at boat speed, lava can't hurt you. Shift gets you off at the nearest shore and you keep the board |
+| Weather Wand | Inventory: Blaze Rod + Diamond | Right click: clear, rain, snow, thunder, round and round. Rain and snow fall around you, the sky goes darker, and thunder flashes |
+
+Banners, signs, frames, paintings and cakes are drawn as small meshes only near you (30 blocks). What they remember (banner
+colours, sign text, cake slices, glow paint) is saved with the world in `blockData`. In multiplayer the details come with each block
+change, so others see your signs and banners; players who join later get the blocks but not the details.
+Weather is not saved, and `setWeather(kind)` in `weather.js` is the one call a future natural weather system needs.
+On phones and tablets there is no Shift, so ladders slide down and scaffolding holds still.
 
 ## Wireless redstone 📡
 
@@ -545,6 +569,8 @@ things, items dropped by explosions, and redstone beyond levers, transmitters an
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
 - `magic.js`: wands, spell books and the joke book
 - `blueprint.js`: the three ghost houses; `ghost.js` draws them; `magicfx.js` has the spell flashes
+- `decor.js`: banners, signs, item frames, paintings, birthday cakes, fireworks and the sign editor
+- `weather.js`: rain, snow and thunder (used by the Weather Wand)
 
 ## Tests
 
@@ -566,6 +592,10 @@ THREE_MODULE=/path/to/three.module.js node test/bosses.test.mjs
 `survival.test.mjs` (also needs `THREE_MODULE`; it skips itself without it) covers the new recipes, the smelting table and
 furnace ticking, crop growth and catching up, hunger, bed spots, fishing odds, animals and the furnace and crop saves.
 
+THREE_MODULE=/path/to/three.module.js node test/decor.test.mjs
+```
+
+`decor.test.mjs` covers the decoration recipes, block details (banner, sign, glow paint) and their save round-trip, and weather.
 `end.test.mjs` covers the Stronghold (frames, a walkable route to the surface), filling 11 and 12 frames, the End island,
 pillars, platform and exit portal, and the new recipes.
 

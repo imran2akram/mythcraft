@@ -30,6 +30,9 @@ export const B = {
   TREASURE_CHEST: 93, RED_BLOCK: 94, BLUE_BLOCK: 95, YELLOW_BLOCK: 96, BLACK_BLOCK: 97,   // game modes
   // bosses: Kraken and Hydra lairs (Mossy Bricks is the Places block)
   PRISMARINE: 98, HYDRA_ALTAR: 99, LAIR_CHEST: 100,
+  // decorations: banners, signs, frames, paintings and cakes are drawn as small separate meshes (deco);
+  // ladders and scaffolding are drawn with the chunk. All are see-through for walking and can be aimed at (pick).
+  BANNER: 101, SIGN: 102, ITEM_FRAME: 103, PAINTING: 104, LADDER: 105, SCAFFOLDING: 106, BIRTHDAY_CAKE: 107,
 };
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
@@ -141,6 +144,13 @@ export const BLOCKS = [
   { name: 'Dark Prismarine', hard: 2, all: 'prismarine' },
   { name: 'Hydra Altar', hard: 6, top: 'hydra_top', side: 'hydra_side', bottom: 'mossy_bricks' },
   { name: 'Lair Chest', hard: 2.5, top: 'lair_chest_top', side: 'lair_chest', bottom: 'planks' },
+  { name: 'Banner', hard: 0.3, solid: false, pick: true, deco: true, all: 'planks' },
+  { name: 'Sign', hard: 0.5, solid: false, pick: true, deco: true, all: 'planks' },
+  { name: 'Item Frame', hard: 0.3, solid: false, pick: true, deco: true, all: 'planks' },
+  { name: 'Painting', hard: 0.3, solid: false, pick: true, deco: true, all: 'planks' },
+  { name: 'Ladder', hard: 0.4, solid: false, pick: true, thin: true, all: 'ladder' },
+  { name: 'Scaffolding', hard: 0.01, solid: false, pick: true, all: 'scaffold' },
+  { name: 'Birthday Cake', hard: 0.5, solid: false, pick: true, deco: true, all: 'planks' },
 ];
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
@@ -168,6 +178,7 @@ export const TILE_NAMES = [
   'crystal_ore', 'purple_roof', 'wizard_chest', 'wizard_chest_top',
   'treasure_top', 'treasure_side', 'block_red', 'block_blue', 'block_yellow', 'block_black',
   'prismarine', 'hydra_top', 'hydra_side', 'lair_chest', 'lair_chest_top',
+  'ladder', 'scaffold',
 ];
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
@@ -203,6 +214,7 @@ const COLORS = {
   treasure_top: '#c9962a', treasure_side: '#c9962a', block_red: '#d23a3a', block_blue: '#3a5fd2', block_yellow: '#e8c92a', block_black: '#22222a',
   prismarine: '#2a5a5e', hydra_top: '#2e6b2e', hydra_side: '#3f5a2f',
   lair_chest: '#3a5a3a', lair_chest_top: '#2e4a2e',
+  ladder: '#a07840', scaffold: '#d8b860',
 };
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
@@ -226,6 +238,7 @@ const NOISE = {
   crystal_ore: 0.12, purple_roof: 0.06, wizard_chest: 0.05, wizard_chest_top: 0.05,
   treasure_top: 0.06, treasure_side: 0.06, block_red: 0.05, block_blue: 0.05, block_yellow: 0.05, block_black: 0.05,
   prismarine: 0.1, hydra_top: 0.1, hydra_side: 0.08, lair_chest: 0.05, lair_chest_top: 0.05,
+  ladder: 0.06, scaffold: 0.06,
 };
 const ORE = { coal: '#1a1a1a', iron: '#d8a880', diamond: '#5ee6e6', redstone_ore: '#d0201f', quartz_ore: '#f0ebe0', gold: '#f5d030', crystal_ore: '#c06bff' };
 
@@ -423,6 +436,9 @@ function paintTile(ctx, ox, oy, name, r) {
     if (name === 'treasure_top' && (x === 0 || x === 15 || y === 0 || y === 15)) base = base.map(v => v * 0.65);
     if (name === 'treasure_top' && (x === 7 || x === 8)) base = [250, 235, 120];
     if (name.startsWith('block_') && (x === 0 || y === 0)) base = base.map(v => v * 0.8);
+    // ladder: two rails and rungs, the rest see-through; scaffolding: a frame with a cross, the rest see-through
+    if (name === 'ladder' && !((x >= 2 && x <= 3) || (x >= 12 && x <= 13) || (y % 5 === 1 && x > 3 && x < 12))) continue;
+    if (name === 'scaffold' && !(x < 2 || x > 13 || y < 2 || y > 13 || Math.abs(x - y) <= 1 || Math.abs(x + y - 15) <= 1)) continue;
     if (name === 'leaves' && r() < 0.25) base = base.map(v => v * 0.6);
     if (name === 'water' && r() < 0.12) base = base.map(v => Math.min(255, v * 1.4));
     if (name === 'leaves' && r() < 0.3) continue; // gaps in the leaves show the sky
@@ -463,6 +479,17 @@ export function blockColor(id) {
   return parseInt((COLORS[def.all || def.top || def.side]).slice(1), 16);
 }
 
+// Small drawings for the decorations, which are not cubes.
+const DECOR_ICONS = {
+  [B.BANNER]: g => { g.fillStyle = '#6b4a2b'; g.fillRect(5, 3, 22, 3); g.fillStyle = '#c83a3a'; g.fillRect(8, 6, 16, 20); g.fillRect(12, 26, 8, 3); g.fillStyle = '#f4f4f4'; g.fillRect(14, 11, 4, 8); },
+  [B.SIGN]: g => { g.fillStyle = '#6b4a2b'; g.fillRect(14, 18, 4, 11); g.fillStyle = '#b58a4e'; g.fillRect(4, 5, 24, 14); g.fillStyle = '#3a2a18'; g.fillRect(8, 9, 16, 2); g.fillRect(8, 13, 11, 2); },
+  [B.ITEM_FRAME]: g => { g.fillStyle = '#7a5230'; g.fillRect(4, 4, 24, 24); g.fillStyle = '#dcc89a'; g.fillRect(8, 8, 16, 16); g.fillStyle = '#5ee6e6'; g.fillRect(13, 12, 6, 8); },
+  [B.PAINTING]: g => { g.fillStyle = '#7a5230'; g.fillRect(3, 5, 26, 22); g.fillStyle = '#6fb6ff'; g.fillRect(6, 8, 20, 16); g.fillStyle = '#4a9a3a'; g.fillRect(6, 18, 20, 6); g.fillStyle = '#ffd24a'; g.fillRect(19, 10, 4, 4); },
+  [B.LADDER]: g => { g.fillStyle = '#a07840'; g.fillRect(8, 3, 3, 26); g.fillRect(21, 3, 3, 26); for (let y = 6; y < 28; y += 6) g.fillRect(8, y, 16, 3); },
+  [B.SCAFFOLDING]: g => { g.strokeStyle = '#d8b860'; g.lineWidth = 3; g.strokeRect(5, 5, 22, 22); g.beginPath(); g.moveTo(5, 5); g.lineTo(27, 27); g.moveTo(27, 5); g.lineTo(5, 27); g.stroke(); },
+  [B.BIRTHDAY_CAKE]: g => { g.fillStyle = '#e8b0c8'; g.fillRect(4, 15, 24, 12); g.fillStyle = '#fff4f8'; g.fillRect(4, 12, 24, 5); g.fillStyle = '#ff5a5a'; g.fillRect(14, 6, 4, 6); g.fillStyle = '#ffd24a'; g.fillRect(15, 3, 2, 3); },
+};
+
 // Isometric cube icon for hotbar and inventory slots, drawn from the atlas.
 const iconCache = {};
 export function blockIcon(id) {
@@ -471,6 +498,7 @@ export function blockIcon(id) {
   const c = document.createElement('canvas');
   c.width = 32; c.height = 32;
   const g = c.getContext('2d');
+  if (DECOR_ICONS[id]) { DECOR_ICONS[id](g); iconCache[id] = c; return c; }
   g.imageSmoothingEnabled = false;
   const at = name => { const i = TILE_NAMES.indexOf(name); return [(i % ATLAS_GRID) * 16, Math.floor(i / ATLAS_GRID) * 16]; };
   const top = at(def.top || def.all), side = at(def.side || def.all);

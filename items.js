@@ -22,6 +22,7 @@ export const I = {
   SNOWBALL: 1070, CLUE_SCROLL: 1071, APPLE: 1072,            // game modes
   // bosses: lair treasures
   KRAKEN_TOOTH: 1073, HYDRA_SCALE: 1074,
+  GLOW_PAINT: 1075, GRAPPLING_HOOK: 1076, LAVA_SURFBOARD: 1077, WEATHER_WAND: 1078,
 };
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
@@ -89,6 +90,10 @@ const ITEMS = {
   [I.SNOWBALL]:   { name: 'Snowball',    shape: 'snowball' },
   [I.CLUE_SCROLL]: { name: 'Clue Scroll', shape: 'scroll' },
   [I.APPLE]:      { name: 'Apple',       shape: 'apple' },
+  [I.GLOW_PAINT]: { name: 'Glow Paint',  shape: 'paint' },
+  [I.GRAPPLING_HOOK]: { name: 'Grappling Hook', shape: 'hook' },
+  [I.LAVA_SURFBOARD]: { name: 'Lava Surfboard', shape: 'board' },
+  [I.WEATHER_WAND]: { name: 'Weather Wand', shape: 'weatherwand' },
 };
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
@@ -295,6 +300,26 @@ export function itemIcon(id) {
       g.beginPath(); g.moveTo(16, 11); g.lineTo(17, 5); g.stroke();
       g.fillStyle = '#4caf3a';
       g.beginPath(); g.ellipse(21, 7, 4, 2, 0.5, 0, Math.PI * 2); g.fill();
+    case 'paint':
+      g.fillStyle = '#6b4a2b'; g.fillRect(9, 12, 14, 14);
+      g.fillStyle = '#ffe85a'; g.fillRect(11, 8, 10, 6);
+      g.fillStyle = '#fff8b0'; g.fillRect(13, 10, 4, 2);
+      break;
+    case 'hook':
+      g.strokeStyle = '#8a5a2b'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(5, 27); g.lineTo(16, 16); g.stroke();
+      g.strokeStyle = '#e0e0e0'; g.lineWidth = 3;
+      g.beginPath(); g.arc(21, 11, 7, Math.PI * 0.9, Math.PI * 2.1); g.stroke();
+      break;
+    case 'board':
+      g.fillStyle = '#2a1840'; g.beginPath(); g.ellipse(16, 17, 13, 6, -0.3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ff7a1a'; g.beginPath(); g.ellipse(16, 17, 8, 2.5, -0.3, 0, Math.PI * 2); g.fill();
+      break;
+    case 'weatherwand':
+      g.strokeStyle = '#5a3a20'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(6, 27); g.lineTo(21, 12); g.stroke();
+      g.fillStyle = '#9ad8ff'; g.beginPath(); g.arc(23, 10, 5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.fillRect(21, 8, 2, 2);
       break;
     case 'map':
       g.fillStyle = '#e8d49a';

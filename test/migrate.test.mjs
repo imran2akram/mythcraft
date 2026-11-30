@@ -17,11 +17,13 @@ const check = (name, ok, extra = '') => { if (!ok) bad++; console.log(`${ok ? 'o
 
 const old = { blocks: [], inv: [{ id: 104, count: 3 }, { id: 5, count: 9 }, null, { id: 160, count: 1 }, { id: 5000, count: 1 }],
   furnaces: [['overworld', 1, 2, 3, { slots: [{ id: 103, count: 4 }, { id: 101, count: 2 }, null], burn: 0, burnMax: 0, cook: 0 }]] };
+old.blockData = { overworld: [[1, 2, 3, { f: 4, r: 0, i: 102 }], [4, 5, 6, { f: 4, r: 0, i: 5 }]] };
 migrateSave(old);
 check('item 104 (iron ingot) becomes 1004', old.inv[0].id === 1004 && old.inv[0].id === I.IRON_INGOT);
 check('block ids stay', old.inv[1].id === 5);
 check('hoe 160 becomes 1060', old.inv[3].id === I.DIAMOND_HOE);
 check('furnace stacks move too', old.furnaces[0][4].slots[0].id === I.RAW_IRON && old.furnaces[0][4].slots[1].id === I.COAL);
+check('item frame contents move too (blocks do not)', old.blockData.overworld[0][3].i === I.DIAMOND && old.blockData.overworld[1][3].i === 5);
 check('save gets the version', old.v === SAVE_VERSION && SAVE_VERSION === 2);
 check('unknown future ids are kept but not valid', old.inv[4].id === 5000 && !isValidId(5000) && itemName(5000) === 'Unknown');
 const again = JSON.parse(JSON.stringify(old)); migrateSave(again);
