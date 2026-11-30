@@ -533,6 +533,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/locate <place>` | The nearest mythical place (see Mythical places) |
 | `/locate fortress`, `/locate portal`, `/locate stronghold` | The nearest Nether Fortress (in the Nether), Ruined Portal or Stronghold (in the Overworld) |
 | `/locate wizard_tower` | The nearest Wizard Tower (Overworld) |
+| `/locate end_city` | The nearest End City on the outer End islands (then `/dimension end` and `/tp`) |
 | `/dimension overworld`, `nether` or `end` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
 | `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
@@ -611,7 +612,58 @@ different dimensions can't see each other and blocks are shared per dimension), 
 player and is not saved. Monsters, the dragon and the crystals are not saved: they come back when you enter the End
 if the dragon is still alive.
 
-Not built: outer End islands, chorus plants and End Cities.
+### The outer End 🏰🪽
+
+Beating the dragon opens the rest of the End.
+
+**The End Gateway:** when the dragon dies, a small **gateway** also appears on the west side of the island (a 3 x 3
+bedrock plinth with corner posts and a glowing End Gateway block in the middle; it can't be broken in Survival). Worlds
+where the dragon was beaten before this existed get one the next time you enter the End. Step into it and you arrive
+about 200 blocks away on an outer island, next to a gateway that takes you back.
+
+**Outer islands:** End Stone islands float in the void from about 200 blocks out (radius 11 to 22, one at most in each
+64 x 64 square, about 3 in 4 squares have one). They always come out the same for a seed. **Chorus plants** grow on them:
+branching purple towers with a pale **Chorus Flower** on every tip. Breaking any chorus block drops **Chorus Fruit**.
+Right click Chorus Fruit to eat it: you teleport to a random safe spot up to 8 blocks away (also a bit of hunger; in
+Creative it is not used up). If there is no safe spot nearby, nothing happens.
+
+**End Cities:** on islands with a radius of 16 or more (about 3 in 5) stands a 9 x 9 **purpur** tower, 15 high plus roof,
+battlements and a spire. A 1-block-high stair of purpur blocks winds up inside on each floor (4 steps, you walk up them),
+there are windows, a door on the south side and lamps. The first floor is a hall, the second is split by a wall with a
+doorway (a chest room behind it), the third is a hall. Each of the three floors has an **End City Chest** that gives its
+loot when you right click it (diamonds, iron, a plain tool, sometimes gold, Firework Rockets and **Shulker Shells**).
+Some cities (about half) have an **End Ship** floating beside the tower: a purpur ship with a cabin, a **Dragon Head** on
+the prow and an **End Ship Chest** that always holds an **Elytra**, rockets, a diamond and iron. `/locate end_city`
+finds the nearest city, then `/dimension end` and `/tp`.
+
+**Shulkers:** purple boxes sit in niches in the walls of the second and third floor (so each city has 2). They never
+move. A closed Shulker takes only 30% of the damage. Within 20 blocks one opens and shoots a slow bullet that follows
+you; a hit makes you **float up for 3 seconds** (then you drift down slowly, so it never hurts). They are 30 health and
+drop 1 or 2 **Shulker Shells**. A beaten Shulker does not come back in this play session; when you reload the game they
+come back (they are not saved). Not shot in Peaceful. `/summon shulker` puts one next to you.
+
+**Shulker Boxes:** craft 2 Shulker Shells + a Chest (any order, in the inventory grid). It is a 27 slot chest. Break it
+and it drops as one item **with everything inside it** (stored on the inventory stack as `box`, saved with the world);
+place it and the contents are back. Boxes and Elytras never stack. (You can still put a box inside another box, which
+Minecraft does not allow.)
+
+**Elytra:** wings. There is no armour screen, so the Elytra counts as **worn when it is anywhere in your hotbar** (the
+9 slots). **Jump while you are falling** to start gliding (not on the ground, not in water, not flying in Creative);
+the game says "Gliding!" and the HUD shows your speed. Look **down** to speed up and sink, look **up** to slow down and sink
+less, look level for a long slow glide (about 16 blocks a second, sinking 3 a second). **Shift** folds the wings; touching
+down gently never hurts and does not count as a fall. Landing or hitting a wall faster than 12 blocks a second hurts (1
+heart per 2 blocks a second over). The physics is Minecraft's glider in 1/20 second steps (`endextras.js`). The only
+ways to get an Elytra are an End Ship chest and `/give elytra`.
+
+**Firework Rocket:** stick + feather + blaze powder (any order, inventory grid) make 3. Right click one **while gliding**
+for a 1 second push of about 22 blocks a second in the direction you look. Used on the ground it just tells you how.
+
+**Commands:** `/give elytra`, `/give shulker_box`, `/give chorus_fruit`, `/give firework_rocket`, `/give shulker_shell`,
+`/summon shulker`, `/locate end_city`. **Saves:** nothing new beyond the box contents on inventory stacks and the
+gateway blocks (they are ordinary block edits).
+
+Not built: more than one gateway pair, enchantments, End Rods, shulker colours, a
+visible wing model on the player.
 
 ## Bosses 🐙🐍
 
@@ -774,7 +826,7 @@ Not done: riders are not shown to other players in multiplayer, and the second c
 
 ## Not in it yet 🚧
 
-Breeding, shearing, eggs, bone meal and watering farmland, sound and music, key rebinding, shared monsters in multiplayer and outer End islands.
+Breeding, shearing, eggs, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
 
 ## Ids (for developers) 🔢
 
@@ -795,6 +847,7 @@ its ids (`BLOCKS[id]`):
 | Redstone machines (`machineblocks.js`) | 108-133 | 1079-1080 |
 | World features (`worldblocks.js`, `FIRST_ID`) | 134-166 (Cloud and Rainbow are the Places blocks) | 1081-1083 |
 | Rides and pets (`petitems.js`) | | 1084-1093 (Apple is the Game modes one) |
+| Outer End (`endblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 167-176 (Purpur Block, Purpur Pillar, End Stone Bricks, Chorus Plant, Chorus Flower, End Gateway, Shulker Box, Dragon Head, End City Chest, End Ship Chest) | 1094-1097 (Elytra, Chorus Fruit, Firework Rocket, Shulker Shell) |
 
 A new feature takes the next free ids. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (186 tiles are used).
@@ -832,6 +885,7 @@ stays under 4 KiB.
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
 - `places.js`: the 14 mythical places (where they are and what they are built of)
+- `endblocks.js`, `endgen.js`, `endextras.js`, `endmain.js`, `shulker.js`: the outer End. Its blocks, items and icons (no imports); the islands, cities, ships, chorus plants and gateways (the same every time, one 64 x 64 cell at a time, no Three.js); glide physics, Chorus Fruit, Shulker Box contents and loot (no Three.js); the game side (gateway, chests, spawning Shulkers, gliding); the Shulker and its bullets
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
 - `magic.js`: wands, spell books and the joke book
@@ -858,6 +912,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 
 - `nether.test.mjs`: dimensions, structures, portal frames and saves. `end.test.mjs`: the Stronghold (frames, a walkable
   route to the surface), filling 11 and 12 frames, the End island, pillars, platform, exit portal and the new recipes.
+- `endextras.test.mjs`: outer islands and End Cities (same every time, 200+ blocks out, a walkable route up the tower), ships, chorus plants, both gateways, Shulker Box contents through break and place, glide physics, Chorus Fruit, loot and the new recipes.
 - `survival.test.mjs`: recipes, smelting, crop growth and catching up, hunger, bed spots, fishing odds, animals and the furnace and crop saves.
 - `places.test.mjs`: the 14 mythical places. `magic.test.mjs`: magic recipes, the Wizard Tower (same every time, a walkable
   route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,

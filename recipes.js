@@ -62,6 +62,8 @@ export const RECIPES = [
   { station: 'hand', shapeless: [I.IRON_INGOT, I.FLINT], out: [I.FLINT_STEEL, 1] },
   { station: 'hand', shapeless: [I.BLAZE_ROD], out: [I.BLAZE_POWDER, 2] },
   { station: 'hand', shapeless: [I.ENDER_PEARL, I.BLAZE_POWDER], out: [I.EYE_OF_ENDER, 1] },
+  { station: 'hand', shapeless: [I.STICK, I.FEATHER, I.BLAZE_POWDER], out: [I.FIREWORK_ROCKET, 3] },      // 3 rockets to glide faster
+  { station: 'hand', shapeless: [I.SHULKER_SHELL, I.SHULKER_SHELL, B.CHEST], out: [B.SHULKER_BOX, 1] },
   { station: 'hand', pattern: ['CC', 'CC'], key: { C: B.COBBLE }, out: [B.STONE_BRICKS, 4] },
   { station: 'hand', shapeless: [B.WOOL], out: [I.STRING, 4] },                      // spin wool into string (spiders drop it too)
   { station: 'hand', pattern: ['NN', 'NN'], key: { N: I.NETHER_BRICK }, out: [B.NETHER_BRICKS, 1] },

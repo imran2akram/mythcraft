@@ -13,6 +13,7 @@ import { runCommand } from './commands.js';
 import { placeTitle } from './places.js';
 import * as MP from './mp.js';
 import * as M from './machines.js';
+import { createEndExtras } from './endmain.js';
 import * as Modes from './modes.js';
 import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_CUSTOM, loadMods, saveMods, combineMods,
   loadCustomMods, saveCustomMods, cleanCustomMod, newCustomId } from './mods.js';
@@ -31,7 +32,7 @@ import {
   updateChunks, setViewRadius, CHUNK, findAncientCity, ancientCityWithin, SEA,
   dimension, setDimension, setBlockIn, exportOtherBlocks, findPortalFrame, portalBlocksNear, findPortalNear,
   buildPortalAt, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
-  findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
+  findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, buildEndGateway, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
   BIOME, findKrakenLair, findHydraLair, krakenLairWithin,
   H, findBiome, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
   getData, setData, exportBlockData, importBlockData,
@@ -49,7 +50,7 @@ import { newMapId, showMap, hideMap, exportMaps, importMaps } from './maps.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots,
-  spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
+  spawnMob, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
 } from './mobs.js';
 
 // ---------- config ----------
@@ -89,7 +90,7 @@ let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
 const CREATIVE_ITEMS = [
   ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON && id !== B.NETHER_PORTAL
-    && id !== B.END_PORTAL && id !== B.END_PORTAL_FRAME_EYE && !M.HIDDEN_BLOCKS.has(id) && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
+    && id !== B.END_PORTAL && id !== B.END_GATEWAY && id !== B.END_PORTAL_FRAME_EYE && !M.HIDDEN_BLOCKS.has(id) && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
@@ -412,7 +413,9 @@ function dropOf(id) {
     case B.MYCELIUM: return B.DIRT;
     case B.END_PORTAL_FRAME_EYE: return B.END_PORTAL_FRAME;     // (Creative only: the frames can't be broken in Survival)
     case B.LEAVES: return Math.random() < 0.05 ? I.APPLE : 0;            // now and then an apple (horses like them)
-    case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.END_PORTAL: return 0;
+    case B.CHORUS_PLANT: case B.CHORUS_FLOWER: return I.CHORUS_FRUIT;                 // chorus plants drop Chorus Fruit
+    case B.END_CITY_CHEST: case B.END_SHIP_CHEST: return B.CHEST;
+    case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.END_PORTAL: case B.END_GATEWAY: return 0;
     default: return id;
   }
 }
@@ -514,13 +517,13 @@ function rightClickIn(arr, i, accepts) {
   if (!cursorItem) {
     if (a) {
       const take = Math.ceil(a.count / 2);
-      cursorItem = { id: a.id, count: take };
+      cursorItem = { id: a.id, count: take, ...(a.box ? { box: a.box } : {}) };
       a.count -= take;
       if (a.count <= 0) arr[i] = null;
     }
   } else if (!accepts || accepts(cursorItem.id)) {
-    if (!a) { arr[i] = { id: cursorItem.id, count: 1 }; cursorItem.count--; }
-    else if (a.id === cursorItem.id && a.count < STACK) { a.count++; cursorItem.count--; }
+    if (!a) { arr[i] = { id: cursorItem.id, count: 1, ...(cursorItem.box ? { box: cursorItem.box } : {}) }; cursorItem.count--; }
+    else if (a.id === cursorItem.id && a.count < STACK && !UNSTACKABLE.has(a.id)) { a.count++; cursorItem.count--; }
     if (cursorItem.count <= 0) cursorItem = null;
   }
   renderScreen();
@@ -735,6 +738,7 @@ const inWater = () => {
 
 function respawn(announce = true) {
   Pets.dropRider();
+  End.stop();
   endHook(); endBoard(false);
   if (dimension() !== 'overworld') { setDimension('overworld'); clearMobs(scene); portalT = 0; portalLocked = true; }   // you wake up at home
   const s = findSpawn();
@@ -1193,6 +1197,7 @@ function placeBlock() {
   if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id)) return;
   changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
+  if (id === B.SHULKER_BOX) End.boxRestore(x, y, z, inv[slot]);       // put back what the box held
   record('place');
   if (gamemode !== 'creative') consumeSelected();
   rebuildMesh();
@@ -1221,6 +1226,7 @@ function useBlock() {
   if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
+  if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = raycast(eyePos(), lookDir(), REACH);
   if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
@@ -1241,6 +1247,7 @@ function useBlock() {
     if (id === B.MYTHIC_CHEST) { openMythicChest(hit.x, hit.y, hit.z); return; }
     if (id === B.WIZARD_CHEST) { openWizardChest(hit.x, hit.y, hit.z); return; }
     if (id === B.LAIR_CHEST) { openLairChest(hit.x, hit.y, hit.z); return; }
+    if (End.useBlock(hit, id)) return;               // End City and End Ship chests
     if (id === B.HYDRA_ALTAR) { useHydraAltar(hit.x, hit.y, hit.z); return; }
     if (id === B.OBSIDIAN && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z); return; }
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
@@ -1754,6 +1761,8 @@ function magicLines() {
     const st = ghost.status();
     out.push(`Blueprint: ${st.filled} of ${st.total} blocks`);
   }
+  const gl = End.hudLine();
+  if (gl) out.push(gl);
   return out.join('\n');
 }
 
@@ -1887,6 +1896,7 @@ function travel(dim) {
   const from = dimension();
   if (dim === from) return;
   stopFishing();
+  End.stop();
   const p = player.body.pos;
   const scale = dim === 'nether' ? 1 / 8 : from === 'nether' ? 8 : 1;
   const tx = p.x * scale, tz = p.z * scale;
@@ -1911,6 +1921,28 @@ function travel(dim) {
   saveWorld();
 }
 
+// The outer End (endmain.js): gateway, End Cities with Shulkers, Elytra, Chorus Fruit, Shulker Boxes.
+const End = createEndExtras({
+  player, keys, inv,
+  gamemode: () => gamemode,
+  toast: (a, b) => toast(a, b),
+  addItem: (id, extra) => addItem(id, extra),
+  consumeSelected: () => consumeSelected(),
+  lookDir: () => lookDir(),
+  damage: n => damage(n),
+  chestRoll: (x, y, z, n) => chestRoll(x, y, z, n),
+  takeLoot: (x, y, z, loot, title) => takeLoot(x, y, z, loot, title),
+  fxBurst: (...a) => fxBurst(...a),
+  tpFar: (x, y, z) => {                                // a long jump inside the End: bring the new chunks in at once
+    player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y;
+    updateChunks(x, z, 9999); meshDirty = false; rebuildMesh();
+  },
+  spawnMob: (key, pos, opts) => spawnMob(scene, key, pos, opts),
+  mobAt,
+  inWater: () => inWater(),
+  busy: () => !!(hook || board || M.ridingCart()),
+});
+
 // ---------- the End ----------
 let endDefeated = false;       // has this world's Ender Dragon been beaten? (Saved with the world; per player in multiplayer.)
 let krakenDefeated = false, hydraDefeated = false;   // boss lairs beaten in this world (saved with it)
@@ -1928,7 +1960,12 @@ function homeSpot() {
 
 // Entering the End wakes the dragon (unless it was beaten) and puts a crystal on every pillar.
 function startEndFight() {
-  if (endDefeated) { toast('🌌 The End', 'The dragon is gone. Step into the exit portal to go home.'); return; }
+  if (endDefeated) {
+    for (const [x, y, z, id] of buildEndGateway()) MP.sendBlock(x, y, z, id, 'end');       // worlds from before the gateway get one now
+    rebuildMesh();
+    toast('🌌 The End', 'The dragon is gone. Step into the exit portal to go home, or the gateway on the west side to reach the outer islands.');
+    return;
+  }
   spawnMob(scene, 'ender_dragon', { x: 0.5, y: END_TOP + 14, z: 0.5 });
   for (const p of endPillars()) spawnMob(scene, 'end_crystal', { x: p.x + 0.5, y: p.top + 1, z: p.z + 0.5 });
   toast('🐲 The Ender Dragon!', 'Break the pink End Crystals on the pillars first: they heal the dragon. Climb the stairs on the pillars.');
@@ -1939,10 +1976,11 @@ function finishDragon() {
   endDefeated = true;
   clearHostiles(scene);                                // leftover crystals
   for (const [x, y, z, id] of buildEndExit()) MP.sendBlock(x, y, z, id, 'end');
+  for (const [x, y, z, id] of buildEndGateway()) MP.sendBlock(x, y, z, id, 'end');     // the way to the outer islands
   const p = player.body.pos;
   if (collidesBox(p.x, p.y, p.z, HALF, PLAYER_H)) p.set(5.5, END_TOP + 1, 0.5);   // don't leave the player inside the fountain
   rebuildMesh();
-  toast('🏆 The Ender Dragon is defeated!', 'An exit portal opened in the middle of the island. The Dragon Egg is yours if you can reach it.');
+  toast('🏆 The Ender Dragon is defeated!', 'An exit portal opened in the middle of the island, and a gateway to the outer islands on the west side. The Dragon Egg is yours if you can reach it.');
   saveWorld();
 }
 
@@ -2412,6 +2450,7 @@ function update(dt) {
   const climb = p.flying || p.dashT > 0 || hook || board ? 0 : climbing();
   const prevX = body.pos.x, prevZ = body.pos.z;
 
+  End.update(dt);                              // gateway, End City Shulkers, starting and stopping a glide (endmain.js)
   // riding: the mount moves (and carries the player); see pets.js
   const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx);
   if (riding) {
@@ -2421,6 +2460,8 @@ function update(dt) {
   } else if (board) {
     if (sneak) endBoard(true);
     else { body.vel.x = wx * BOARD_SPEED; body.vel.z = wz * BOARD_SPEED; body.vel.y = 0; }
+  } else if (End.gliding()) {
+    End.glideMove(dt);                        // Elytra: gliding steers the velocity (endextras.js)
   } else if (p.dashT > 0) {
     p.dashT -= dt;
     body.vel.x = p.dashDir.x * 22;
@@ -2466,6 +2507,7 @@ function update(dt) {
   const leap = fx.lungeVel();
   if (leap) { body.vel.x = leap.x; body.vel.z = leap.z; }   // a leap keeps its speed
   moveBody(body, dt);
+  End.afterMove();                           // too fast into the ground or a wall hurts; a slow landing ends the glide
   // a Bouncy Mushroom launches you about 7 blocks up and you take no fall damage landing on it
   const under = body.onGround ? getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y - 0.1), Math.floor(body.pos.z)) : 0;
   if (under === B.MUSH_RED && vyBefore < -4 && !p.flying) {
@@ -2505,7 +2547,7 @@ function update(dt) {
   if (statsDirty && statsSaveT > 3) { saveStats(stats); statsDirty = false; statsSaveT = 0; }
 
   // fall damage (not when flying, not into water, not with Feather Feet)
-  if (p.flying || water || climb || hook || board || riding || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
+  if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
@@ -2587,12 +2629,13 @@ function update(dt) {
     p.lastMineKey = key;
     mineProgress += dt / time;
     if (mineProgress >= 1) {
+      const box = id === B.SHULKER_BOX ? End.boxContents(blockHit.x, blockHit.y, blockHit.z) : null;   // a Shulker Box keeps its contents
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
       Modes.onMined(id);
       if (mi.drops) addXp({ [B.COAL]: 1, [B.COPPER_ORE]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
       const copies = isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1;       // Double Ores
-      for (let n = 0; n < copies; n++) for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop);
+      for (let n = 0; n < copies; n++) for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : undefined);
       rebuildMesh();
       mineProgress = 0;
       p.lastMineKey = null;
@@ -2662,6 +2705,8 @@ function update(dt) {
     },
     onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
     onCrystal: crystalBoom,
+    onSiteDead: End.siteDead,                // a Shulker was beaten: it stays beaten
+    onLevitate: sec => { spells.levitate = Math.max(spells.levitate, sec); toast('🟣 Floating!', 'A Shulker bullet lifts you up for 3 seconds.'); },
     onEat: (x, y, z) => { if (getBlock(x, y, z) === B.BAMBOO) { changeBlock(x, y, z, 0); meshDirty = true; } },     // a panda ate it
     onLavaLand: pos => fxBurst(pos.x, pos.y, pos.z, 16, 0xff6a10, 5, 1),
     onPull: (x, z, speed, dt) => {           // the Kraken drags you towards it a little
@@ -2678,7 +2723,7 @@ function update(dt) {
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { invisible: p.invisT > 0, friendly: mods.friendlyMobs, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
+  }, { invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
   if (endVictory) { endVictory = false; finishDragon(); }
 
   // the block in hand (first person only)
@@ -3072,6 +3117,7 @@ const commandCtx = {
     }
     return best;
   },
+  locateEndCity: () => End.locateCity(),
   locateKraken: () => { const p = player.body.pos; return findKrakenLair(p.x, p.z); },
   locateHydra: () => { const p = player.body.pos; return findHydraLair(p.x, p.z); },
   locateCity: () => {
@@ -3254,6 +3300,7 @@ function startWorld(meta, save) {
   player.xp = 0;
   inv.fill(null);
   if (save && Array.isArray(save.inv)) save.inv.forEach((it, i) => { inv[i] = it && isValidId(it.id) && it.count > 0 ? it : null; });
+  for (const it of inv) if (it && it.box && !Array.isArray(it.box)) delete it.box;      // a Shulker Box's contents must be a list
   craft = [];
   screen = null;
   cursorItem = null;
@@ -3335,7 +3382,7 @@ function saveWorld() {
     v: SAVE_VERSION,
     blocks: exportBlocks(), blockData: exportBlockData(), carts: M.exportCarts(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
-    inv: inv.map(it => (it ? { id: it.id, count: it.count, left: it.left, ...(it.mid ? { mid: it.mid } : {}) } : null)),
+    inv: inv.map(it => (it ? { id: it.id, count: it.count, left: it.left, ...(it.mid ? { mid: it.mid } : {}), ...(it.box ? { box: it.box } : {}) } : null)),
     dayCount, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
@@ -4083,6 +4130,7 @@ setKillListener(key => {
   for (const id of Pets.dropsFor(key)) if (addItem(id)) toast(`✨ ${itemName(id)}`, 'The monster dropped something.');
   if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
   if (BOSS_LOOT[key]) bossDefeated(key);
+  if (key === 'shulker') { addItem(I.SHULKER_SHELL); if (Math.random() < 0.5) addItem(I.SHULKER_SHELL); toast('🟣 Shulker Shell', '2 Shulker Shells and a chest make a Shulker Box.'); }
   if (key === 'spider') for (let i = Math.floor(Math.random() * 3); i > 0; i--) addItem(I.STRING);   // spiders drop 0 to 2 string
   if (key === 'ender_dragon' && dimension() === 'end') endVictory = true;
 });

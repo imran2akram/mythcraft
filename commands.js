@@ -26,13 +26,13 @@ export const HELP = [
   '/time add <seconds>   (skip ahead: crops grow and furnaces smelt)',
   '/tp <x> <y> <z>   (~ means where you are)',
   '/setblock <x> <y> <z> <block>   e.g. /setblock ~ ~1 ~ obsidian  (air removes a block)',
-  '/summon <monster or animal>   e.g. /summon ender_dragon, /summon cow, pig, sheep, chicken',
+  '/summon <monster or animal>   e.g. /summon ender_dragon, /summon shulker, /summon cow, pig, sheep, chicken',
   '/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner',
   '/pet grow|tame|saddle|come|hatch|list   (the newest pet or ride within 15 blocks: grow the dragon, tame it, saddle it, call it over; hatch makes eggs hatch now)',
   '/kill   or   /kill @e (all monsters)',
   '/heal   /clear   /seed',
   '/hunger <0-20>   (set your hunger bar; 20 is full)',
-  '/locate [city|fortress|portal|stronghold|wizard_tower|kraken|hydra]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal, Stronghold, Wizard Tower, Kraken\'s Lair or Hydra Lair)',
+  '/locate [city|fortress|portal|stronghold|wizard_tower|kraken|hydra|end_city]   (nearest Trial Spawner, Ancient City, Nether Fortress, Ruined Portal, Stronghold, Wizard Tower, Kraken\'s Lair, Hydra Lair or End City)',
   '/locate <place>   (a super-rare mythical place: ' + PLACE_IDS.join(', ') + ')',
   '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
   '/weather clear|rain|thunder|snow',
@@ -133,6 +133,11 @@ export function runCommand(text, ctx) {
       return ['Cleared your inventory'];
     case 'locate': {
       const what = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '');
+      if (what.match(/^(end_?city|city_?end)$/)) {
+        const e = ctx.locateEndCity();
+        return e ? [`The nearest End City is at ${e.x}, ${e.y}, ${e.z} in the End (far out on the outer islands).${ctx.dimension() === 'end' ? ' Use /tp to go there.' : ' Use /dimension end first.'}${e.ship ? ' An End Ship floats beside it!' : ''}`]
+          : ['No End City found nearby.'];
+      }
       if (what.match(/^(ancient_?city|city)$/)) {
         const a = ctx.locateCity();
         return a ? [`The nearest Ancient City is at ${a.x}, ${a.y}, ${a.z}. Use /tp to go there.`] : ['No Ancient City found nearby.'];
