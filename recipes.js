@@ -8,11 +8,13 @@
 import { B } from './blocks.js';
 import { I } from './items.js';
 import { PET_RECIPES } from './petrecipes.js';
+import { FIGHT_RECIPES } from './fightrecipes.js';
 
-export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3 };
+export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3, brewing: 3 };
 export const STATION_NAME = {
   hand: 'Inventory', crafting: 'Crafting Table', cartography: 'Cartography Table',
   fletching: 'Fletching Table', smithing: 'Smithing Table',
+  brewing: 'Brewing Stand', enchant: 'Enchanting Table',
   chest: 'Chest',                    // chests, hoppers and droppers open this screen (it renames itself)
 };
 // Which recipe stations each open screen can use.
@@ -22,6 +24,8 @@ export const SCREEN_STATIONS = {
   cartography: ['cartography'],
   fletching: ['fletching'],
   smithing: ['smithing'],
+  brewing: ['brewing'],
+  enchant: [],                       // the Enchanting Table has its own screen (no recipes)
   chest: [],
 };
 // Which table block opens which screen.
@@ -30,6 +34,7 @@ export const TABLE_SCREEN = {
   [B.CARTOGRAPHY]: 'cartography',
   [B.FLETCHING]: 'fletching',
   [B.SMITHING]: 'smithing',
+  [B.BREWING_STAND]: 'brewing',
 };
 export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL];
 
@@ -138,6 +143,9 @@ export const RECIPES = [
 
   // Rides and pets
   ...PET_RECIPES,
+
+  // Netherite, armour, bows, shields, enchanting and brewing
+  ...FIGHT_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

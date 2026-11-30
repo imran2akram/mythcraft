@@ -19,7 +19,7 @@ function humanoid(skin, shirt, pants, arm = skin) {
 export const MOBS = {
   // Ordinary monsters
   zombie:    { name: 'Zombie',    w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.3, jump: true, parts: humanoid(0x5b8f3a, 0x2f7fa8, 0x3b3f8a) },
-  skeleton:  { name: 'Skeleton',  w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.5, jump: true, parts: humanoid(0xd9d9d9, 0xd0d0d0, 0xc8c8c8, 0xd9d9d9) },
+  skeleton:  { name: 'Skeleton',  w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.5, jump: true, bow: { range: 15, keep: 6, cd: 2.4, dmg: 4, speed: 18 }, parts: humanoid(0xd9d9d9, 0xd0d0d0, 0xc8c8c8, 0xd9d9d9) },
   spider:    { name: 'Spider',    w: 1.2, h: 0.9,  hp: 16, dmg: 2, speed: 3.2, jump: true, parts: [
     [0.6, 0.5, 0.6, 0, 0.5, 0.6, 0x2b2b2b], [0.9, 0.6, 0.8, 0, 0.45, -0.3, 0x2b2b2b],
     [1.6, 0.08, 0.08, 0, 0.3, 0, 0x1a1a1a], [0.08, 0.08, 1.4, -0.4, 0.3, 0, 0x1a1a1a]] },
@@ -482,6 +482,17 @@ export function hostilesWithin(pos, r) {
   return mobs.filter(m => !m.ally && !m.def.animal && Math.hypot(m.pos.x - pos.x, m.pos.y - pos.y, m.pos.z - pos.z) <= r);
 }
 
+// Every monster and animal (not allies) within `r` blocks of a point: what arrows can hit.
+export function mobsWithin(pos, r) {
+  return mobs.filter(m => !m.ally && m.hp > 0 && Math.hypot(m.pos.x - pos.x, m.pos.y + m.height / 2 - pos.y, m.pos.z - pos.z) <= r + m.height);
+}
+
+// Set a monster on fire (Fire Aspect): it takes 2 damage a second until it burns out. Water puts it out.
+export function igniteMob(mob, seconds) {
+  if (!mob || mob.def.boss) return;
+  mob.burnT = Math.max(mob.burnT || 0, seconds);
+}
+
 export function nearestHostile(pos, r) {
   let best = null, bd = r;
   for (const m of mobs) {
@@ -560,6 +571,12 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     m.knockT = Math.max(0, m.knockT - dt);
     m.playerHit = Math.max(0, m.playerHit - dt);
     m.angry = Math.max(0, (m.angry || 0) - dt);
+    if (m.burnT > 0) {                                   // on fire (Fire Aspect)
+      m.burnT -= dt;
+      m.hp -= 2 * dt; m.hurt = Math.max(m.hurt, 0.1); m.playerHit = Math.max(m.playerHit, 1);
+      if (Math.random() < 0.4) fxSpawn(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z, 0, 0.8, 0, 0xff7a1a, 0.5, 4);
+      if (getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.3), Math.floor(m.pos.z)) === B.WATER) m.burnT = 0;
+    }
     // zombies and skeletons burn in daylight, like in Minecraft
     if (opts.day && (m.key === 'zombie' || m.key === 'skeleton') && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; }
     m.fearT = Math.max(0, m.fearT - dt);
@@ -656,6 +673,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
         const l = hd || 1;
         m.wanderDir.set(dx / l, dz / l);
         if (def.creeper && hd < 2.5) m.wanderDir.set(0, 0);
+        if (def.bow && hd < def.bow.keep && hd > 2) m.wanderDir.set(0, 0);        // an archer stops to shoot
       } else {
         m.wanderT -= dt;
         if (m.wanderT <= 0) {
@@ -687,6 +705,13 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     if (def.ranged && chase && m.atkCd <= 0 && dist <= def.ranged.range && dist >= 2) {
       m.atkCd = def.ranged.cd;
       shoot(scene, m, player, def.ranged);
+    }
+    // skeletons shoot arrows from a distance (and back off a little when you get close)
+    if (def.bow && chase && m.atkCd <= 0 && dist <= def.bow.range && dist >= 3.5 && callbacks.onShoot) {
+      m.atkCd = def.bow.cd;
+      const from = { x: m.pos.x, y: m.pos.y + m.height * 0.75, z: m.pos.z };
+      const aim = { x: player.pos.x - from.x, y: player.pos.y + 1.1 - from.y + Math.hypot(player.pos.x - from.x, player.pos.z - from.z) * 0.04, z: player.pos.z - from.z };
+      callbacks.onShoot(from, aim, def.bow);
     }
 
     if (def.kraken || def.hydraBoss) bossActs(m, dt, hd, dy, dist, chase, callbacks, opts);

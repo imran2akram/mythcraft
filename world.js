@@ -1215,13 +1215,18 @@ function isNetherBedrock(x, y, z) {
   return (y === 1 || y === H - 2) && hash3(x, y, z, SEED + 85) < 0.3;
 }
 
+// Ancient Debris: very rare, only low down (y 4 to 20), buried in the rock.
+function debrisAt(x, y, z) {
+  return y >= 4 && y <= 20 && hash3(x, y, z, SEED + 86) < 0.0007;
+}
+
 function fillNether(c, x0, z0, put) {
   for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
     const x = x0 + lx, z = z0 + lz;
     for (let y = 0; y < H; y++) {
       let id = B.AIR;
       if (isNetherBedrock(x, y, z)) id = B.BEDROCK;
-      else if (netherSolid(x, y, z)) id = hash3(x, y, z, SEED + 84) < 0.009 ? B.NETHER_QUARTZ_ORE : B.NETHERRACK;
+      else if (netherSolid(x, y, z)) id = hash3(x, y, z, SEED + 84) < 0.009 ? B.NETHER_QUARTZ_ORE : debrisAt(x, y, z) ? B.ANCIENT_DEBRIS : B.NETHERRACK;
       else if (y <= NETHER_LAVA) id = B.LAVA;
       put(x, y, z, id);
     }

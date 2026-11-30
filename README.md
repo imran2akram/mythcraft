@@ -772,6 +772,44 @@ Wolf Armor, Phoenix Feather.
 
 Not done: riders are not shown to other players in multiplayer, and the second camel seat is only a look.
 
+## Netherite and fighting gear ⚔️
+
+- **Ancient Debris:** a very rare block deep in the Nether (y 4 to 20, buried in the rock). It needs a **diamond pickaxe**
+  (or better), is blast-proof (creepers and ghast fireballs can't break it) and gives 10 XP. Smelt it in a Furnace to get
+  **Netherite Scrap**. **Netherite Ingot** = 4 Netherite Scrap + 4 Gold Ingots (any order, at the Crafting Table).
+- **Smithing Table upgrade:** open the Smithing Table, put a **diamond tool or armour piece** and a **Netherite Ingot** in the
+  grid, and take the netherite version. It keeps the enchantments and the share of wear that was left. Netherite tools are
+  tier 5, faster than diamond. **Only the Netherite Pickaxe breaks Bedrock** (Reinforced Deepslate, End Portal Frames and
+  Treasure Chests still can't be broken, and Bedrock gives nothing).
+- **Armour:** helmet, chestplate, leggings and boots in leather, iron, diamond (crafted in Minecraft's shapes from leather,
+  iron ingots or diamonds) and netherite (smithing). The inventory screen has four **armour slots and an off-hand slot** beside
+  the grid. Right click armour in your hand to wear it. Points (like Minecraft): leather 7, iron 15, diamond 20, netherite 20.
+  Each point blocks 4% of a hit, at most 80%. Falling and drowning ignore armour. Netherite also resists knockback (10% a piece).
+  The **armour bar** (shields) shows above the hearts. Armour wears out (a bar under the icon) and breaks at 0. It shows on
+  the player model in third person (V). Armour and the off-hand are saved with the world (`armor`, `off`).
+- **Bow and arrows:** a Bow is 3 sticks and 3 string. Hold right click to draw (full power after 1 second, a quick tap does
+  nothing), let go to shoot. It uses an Arrow from your inventory (a Fletching Table makes 4 from a stick and coal). Arrows hurt
+  monsters, and Manhunt players on the other side (same hit message as a normal hit, at most 8). Arrows that landed in a
+  block can be picked up again by walking over them. **Skeletons now shoot arrows** from a distance.
+- **Shield:** a Battle Shield is 6 planks and an iron ingot. Hold it in the hand or the **off-hand** and hold right click: hits
+  from the front are blocked (the shield wears down), you walk slower and get pushed back much less. Hits from behind still hurt.
+- **Enchanting Table** (a Book, 2 diamonds and 4 obsidian; a Book is leather and 3 planks): right click it, put a tool, sword,
+  armour piece, bow or shield in the slot and pick one of three offers that cost **1, 2 or 3 levels**. The offers change
+  after every enchanting. Enchantments: Sharpness (+1 damage a level), Fire Aspect (sets monsters on fire), Efficiency, Fortune
+  (more ore drops), Protection, Feather Falling, Unbreaking and Power (bows). They are stored on the item (`ench`), shown with a
+  purple shimmer, and listed when the mouse rests on the slot.
+- **Brewing and potions:** a Brewing Stand is a Blaze Rod and 3 cobblestone. Craft Glass Bottles (3 glass), right click water
+  with one for a **Water Bottle**, then open the Brewing Stand: its 3 x 3 grid takes 1, 2 or 3 Water Bottles with one
+  ingredient and makes that many potions. Healing: Glowstone. Swiftness: Feather. Strength: Blaze Powder. Night Vision: Magic
+  Crystal. Fire Resistance: Nether Quartz. Water Breathing: Raw Fish. Hold right click for a moment to drink (you get the Glass
+  Bottle back). Timers show on the HUD (Swiftness and Night Vision use the same timers as the spell books).
+- **Totem of Undying:** found in Ancient chests (15%). Hold it, or keep it in the off-hand: when you would die you live on with
+  1 heart and regeneration, with a burst of gold, and the totem is used up. It shares the code path of the Phoenix Feather.
+- **Super Hunters** also start with full netherite armour, a shield, a bow, arrows and a totem.
+- **Commands:** `/give` works for everything (`/give netherite_ingot`, `/give potion_of_healing`, `/give ancient_debris`...).
+  `/enchant <name> [level]` enchants what you hold (sharpness, fire_aspect, efficiency, fortune, protection, feather_falling,
+  unbreaking, power).
+
 ## Not in it yet 🚧
 
 Breeding, shearing, eggs, bone meal and watering farmland, sound and music, key rebinding, shared monsters in multiplayer and outer End islands.
@@ -795,6 +833,7 @@ its ids (`BLOCKS[id]`):
 | Redstone machines (`machineblocks.js`) | 108-133 | 1079-1080 |
 | World features (`worldblocks.js`, `FIRST_ID`) | 134-166 (Cloud and Rainbow are the Places blocks) | 1081-1083 |
 | Rides and pets (`petitems.js`) | | 1084-1093 (Apple is the Game modes one) |
+| Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 167-169 | 1094-1128 |
 
 A new feature takes the next free ids. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (186 tiles are used).
@@ -833,6 +872,7 @@ stays under 4 KiB.
 - `recipes.js`: crafting recipes and the matcher
 - `places.js`: the 14 mythical places (where they are and what they are built of)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
+- `fighting.js`: armour maths, durability, enchantments, bows, shields, potions, the totem and the bedrock rule (no Three.js beyond the item tables); `fightitems.js`, `fightblocks.js`, `fightrecipes.js`: their items, blocks and recipes; `arrows.js`: arrows in flight
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
 - `magic.js`: wands, spell books and the joke book
 - `blueprint.js`: the three ghost houses; `ghost.js` draws them; `magicfx.js` has the spell flashes
@@ -869,5 +909,6 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
   cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
   civilisations, and hunters and players stay separate.
+- `fighting.test.mjs`: netherite and armour recipes, armour maths, durability, enchant offers and saves, bows, shields, brewing, the totem, the bedrock rule and where Ancient Debris generates.
 - `migrate.test.mjs`: a version 1 save (item 104) loads as 1004, including furnaces, containers, item frames and
   challenge stats, and unknown ids do not crash.

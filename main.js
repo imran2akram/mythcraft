@@ -18,6 +18,8 @@ import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_
   loadCustomMods, saveCustomMods, cleanCustomMod, newCustomId } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
 import { buildPlayer } from './playermodel.js';
+import * as F from './fighting.js';
+import { shootArrow, updateArrows, clearArrows } from './arrows.js';
 import {
   WANDS, WAND_USES, FIRE_DAMAGE, FIRE_SPEED, ICE_RADIUS, ICE_SECONDS, ICE_RANGE, HEAL_AMOUNT, UNSTACKABLE,
   SPELLS, SPELL_SECONDS, SPELL_MUL, LEVITATE_UP, LEVITATE_SINK, LEVITATE_TAIL, LEVITATE_FALL, towerLoot, makeJokeBag,
@@ -48,7 +50,7 @@ import { initWeather, updateWeather, weatherLook, setWeather, getWeather, resetW
 import { newMapId, showMap, hideMap, exportMaps, importMaps } from './maps.js';
 import {
   spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
-  hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots,
+  hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots, igniteMob,
   spawnMob, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
 } from './mobs.js';
 
@@ -103,6 +105,13 @@ let view3 = false;                   // third-person view (V key)
 let redTimer = 0;
 let redstoneDirty = true;            // look for redstone blocks again only after a block changes                    // redstone checks twice a second
 const inv = new Array(36).fill(null);  // slots 0-8 are the hotbar, 9-35 the rest
+// Fighting gear: the four armour slots (helmet, chestplate, leggings, boots), the off-hand (a shield or a totem),
+// potion effect timers, and the state of drawing a bow, drinking a potion and blocking with a shield.
+const loadout = { armor: [null, null, null, null], off: null };
+let effects = F.newEffects();
+let enchSeed = 1;                    // changes after every enchanting, so the three offers change
+let bowT = 0, drinkT = 0, blocking = false;
+let armorKey = '';                   // which armour the player model is showing
 let unlocked = loadUnlocked();       // powers unlocked by challenges
 let stats = loadStats();             // lifetime counters for the challenges
 const recent = {};                   // stat -> [[time, amount]] for timed trials
@@ -160,6 +169,8 @@ function refreshMods(bump = false) {
   if (playerModel) playerModel.group.scale.setScalar(s);
   if (bump && collidesBox(player.body.pos.x, player.body.pos.y, player.body.pos.z, HALF, PLAYER_H)) player.body.pos.y += 1;   // grew into a ceiling
 }
+
+const strengthMul = () => (effects.strength > 0 ? F.STRENGTH_MUL : 1);      // Potion of Strength
 
 // Monster hits: Glass Cannon and friends make them stronger, One-Hit Monsters kills non-bosses at once.
 function hitMob(m, dmg, from) {
@@ -348,11 +359,13 @@ const NEEDS_PICKAXE = {
   [B.STONE_BRICKS]: 1, [B.END_STONE]: 1, [B.PRISMARINE]: 1, [B.MOSSY_BRICKS]: 1,
   [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
   [B.COPPER_ORE]: 2,
+  [B.ANCIENT_DEBRIS]: 4,               // a diamond pickaxe or better
+  [B.BEDROCK]: 5,                      // only a Netherite Pickaxe (see fighting.js, canBreakUnbreakable)
   ...Object.fromEntries([B.TERRA_RED, B.TERRA_ORANGE, B.TERRA_YELLOW, B.TERRA_WHITE, B.BASALT, B.CALCITE, B.AMETHYST_BLOCK,
     B.BUDDING_AMETHYST, B.AMETHYST_CLUSTER, B.CRYSTAL_BLUE, B.CRYSTAL_PINK, B.DRIPSTONE, B.STALAGMITE, B.STALACTITE,
     B.PACKED_ICE, ...COPPER_STAGES].map(id => [id, 1])),
 };
-const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe'];
+const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe', 'Netherite Pickaxe'];
 // What each other tool is good at.
 const AXE_BLOCKS = new Set([B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON]);
 const SHOVEL_BLOCKS = new Set([B.MYCELIUM, B.FROSTING, B.CHOCOLATE, B.MOSS, B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND, B.FARMLAND]);
@@ -372,7 +385,7 @@ function mineInfo(id) {
   const right = tool && ((tool.kind === 'pickaxe' && (need || id === B.SMITHING)) ||
     (tool.kind === 'axe' && AXE_BLOCKS.has(id)) || (tool.kind === 'shovel' && SHOVEL_BLOCKS.has(id)));
   if (need && !(tool && tool.kind === 'pickaxe' && tier >= need)) { time *= 5; drops = false; }
-  else if (right) time /= 1 + tier * 0.5;          // better tools are faster
+  else if (right) time /= (1 + tier * 0.5) * F.efficiencyMul(inv[slot]);          // better tools are faster (and Efficiency)
   return { time, drops, need };
 }
 
@@ -413,6 +426,7 @@ function dropOf(id) {
     case B.END_PORTAL_FRAME_EYE: return B.END_PORTAL_FRAME;     // (Creative only: the frames can't be broken in Survival)
     case B.LEAVES: return Math.random() < 0.05 ? I.APPLE : 0;            // now and then an apple (horses like them)
     case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.END_PORTAL: return 0;
+    case B.BEDROCK: return gamemode === 'creative' ? id : 0;     // a Netherite Pickaxe breaks it, but it gives nothing
     default: return id;
   }
 }
@@ -514,12 +528,12 @@ function rightClickIn(arr, i, accepts) {
   if (!cursorItem) {
     if (a) {
       const take = Math.ceil(a.count / 2);
-      cursorItem = { id: a.id, count: take };
+      cursorItem = { ...a, count: take };
       a.count -= take;
       if (a.count <= 0) arr[i] = null;
     }
   } else if (!accepts || accepts(cursorItem.id)) {
-    if (!a) { arr[i] = { id: cursorItem.id, count: 1 }; cursorItem.count--; }
+    if (!a) { arr[i] = { ...cursorItem, count: 1 }; cursorItem.count--; }
     else if (a.id === cursorItem.id && a.count < STACK) { a.count++; cursorItem.count--; }
     if (cursorItem.count <= 0) cursorItem = null;
   }
@@ -531,6 +545,7 @@ function takeOutput() {
   const size = STATION_SIZE[screen];
   const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
   if (!recipe) return;
+  const kept = recipe.upgrade ? F.upgradeExtras(craft.find(c => c && c.id === recipe.upgrade[0]), recipe.upgrade[1]) : null;
   for (let i = 0; i < craft.length; i++) {
     if (craft[i]) {
       craft[i].count--;
@@ -538,7 +553,7 @@ function takeOutput() {
     }
   }
   const [id, n] = recipe.out;
-  for (let k = 0; k < n; k++) addItem(id, id === I.MAP ? { mid: newMapId() } : undefined);
+  for (let k = 0; k < n; k++) addItem(id, id === I.MAP ? { mid: newMapId() } : kept && Object.keys(kept).length ? kept : undefined);
   fire('craft', id);
   if (FURNITURE.includes(id)) fire('craft', 'furniture');
   renderScreen();
@@ -557,13 +572,29 @@ function setSlot(el, item) {
     if (img.dataset.src !== url) { img.src = url; img.dataset.src = url; }
     img.hidden = false;
     em.textContent = item.count > 1 ? item.count : WANDS[item.id] ? (item.left ?? WAND_USES) : '';
-    el.title = itemName(item.id);                    // the name shows when the mouse rests on the slot
+    el.title = [itemName(item.id), ...F.enchantLines(item), F.hasDurability(item.id) ? `Durability ${F.durOf(item)}/${F.maxDurability(item.id)}` : ''].filter(Boolean).join('\n');   // the name shows when the mouse rests on the slot
+    el.classList.toggle('ench', !!item.ench);         // enchanted: a purple shimmer
+    setDurBar(el, item);
   } else {
+    el.classList.remove('ench');
+    setDurBar(el, null);
     el.title = '';
     img.hidden = true;
     img.dataset.src = '';
     em.textContent = '';
   }
+}
+
+// A thin bar under a worn tool, armour piece, bow or shield: green, then yellow, then red.
+function setDurBar(el, item) {
+  let bar = el.querySelector('.dur');
+  const max = item ? F.maxDurability(item.id) : 0;
+  if (!max || item.dur === undefined || item.dur >= max) { if (bar) bar.hidden = true; return; }
+  if (!bar) { bar = document.createElement('u'); bar.className = 'dur'; bar.appendChild(document.createElement('b')); el.appendChild(bar); }
+  const f = Math.max(0, item.dur / max);
+  bar.hidden = false;
+  bar.firstChild.style.width = `${Math.round(f * 100)}%`;
+  bar.firstChild.style.background = f > 0.5 ? '#4cd137' : f > 0.2 ? '#f5c518' : '#e84118';
 }
 
 function makeSlot(onClick, onRightClick) {
@@ -630,13 +661,16 @@ function renderScreen() {
   const overlay = $('inv');
   if (!screen) { overlay.style.display = 'none'; return; }
   overlay.style.display = 'flex';
-  const furnaceScreen = screen === 'furnace';
+  const furnaceScreen = screen === 'furnace', enchantScreen = screen === 'enchant';
   $('screenTitle').textContent = furnaceScreen ? 'Furnace' : STATION_NAME[screen];
-  $('craftArea').hidden = furnaceScreen;
+  $('craftArea').hidden = furnaceScreen || enchantScreen;
   $('furnaceArea').hidden = !furnaceScreen;
+  $('enchantArea').hidden = !enchantScreen;
 
   if (furnaceScreen) {
     renderFurnace();
+  } else if (enchantScreen) {
+    renderEnchant();
   } else {
     const grid = $('craftGrid');
     const box = screen === 'chest';      // chests, hoppers and droppers show their slots in place of the crafting grid
@@ -654,6 +688,12 @@ function renderScreen() {
 
   const invGrid = $('invGrid');
   [...invGrid.children].forEach(el => setSlot(el, inv[Number(el.dataset.i)]));
+  [...$('gearCol').children].forEach((el, i) => {            // armour slots and the off-hand
+    const item = i < 4 ? loadout.armor[i] : loadout.off;
+    setSlot(el, item);
+    el.classList.toggle('empty', !item);
+    if (!item) el.title = el.dataset.label;
+  });
 
   // Creative: a palette of everything, like Minecraft's creative inventory
   const creative = gamemode === 'creative' && screen === 'hand';
@@ -700,15 +740,84 @@ function openContainer(slots, title) {
   renderScreen();
 }
 
+// Put a stack back in the inventory, keeping its enchantments, wear and map picture.
+function giveBack(s) {
+  const extra = F.stackExtras(s);
+  for (let n = 0; n < s.count; n++) addItem(s.id, Object.keys(extra).length ? { ...extra } : undefined);
+}
+
+// ---------- armour slots, the off-hand and the Enchanting Table ----------
+// Click an armour slot (0-3) or the off-hand (4). Armour only goes in its own slot.
+function clickGear(i) {
+  if (cursorItem && i < 4) {
+    const a = F.armorOf(cursorItem.id);
+    if (!a || a.slot !== i) { toast('🛡️ Wrong slot', `This slot is for ${F.ARMOR_SLOT_NAMES[i].toLowerCase()}.`); return; }
+  }
+  if (i < 4) clickIn(loadout.armor, i);
+  else { const box = [loadout.off]; clickIn(box, 0); loadout.off = box[0]; }
+  renderScreen();
+}
+
+// Points of experience at the start of a level, and spending whole levels (the bar keeps its fraction).
+const xpAt = L => { let t = 0; for (let i = 0; i < L; i++) t += xpToNext(i); return t; };
+function spendLevels(n) {
+  const lv = levelInfo(player.xp);
+  const to = Math.max(0, lv.level - n);
+  player.xp = xpAt(to) + lv.frac * xpToNext(to);
+}
+
+function clickEnchantSlot() {
+  if (cursorItem && !F.canEnchant(cursorItem.id)) { toast('✨ Cannot enchant', 'Try a tool, a sword, armour, a bow or a shield.'); return; }
+  clickIn(craft, 0);
+}
+
+function renderEnchant() {
+  const st = craft[0] || null;
+  setSlot($('eSlot'), st);
+  const level = levelInfo(player.xp).level;
+  const free = gamemode === 'creative';
+  const offers = st && st.count === 1 ? F.enchantOffers(st.id, enchSeed) : [];
+  [...$('eOpts').children].forEach((b, i) => {
+    const o = offers[i];
+    b.textContent = o ? `${F.enchantName(o.key, o.level)}  (${o.cost} level${o.cost > 1 ? 's' : ''})` : '-';
+    b.disabled = !o || (!free && level < o.cost);
+  });
+  $('eNote').textContent = !st ? 'Put a tool, sword, armour, bow or shield in the slot.'
+    : st.count > 1 ? 'Put just one item in the slot.'
+    : !offers.length ? 'This cannot be enchanted.'
+    : free ? 'Creative: enchanting is free.' : `You have level ${level}. Fight monsters and mine ores for more.`;
+}
+
+function doEnchant(i) {
+  const st = craft[0];
+  if (!st || st.count !== 1) return;
+  const o = F.enchantOffers(st.id, enchSeed)[i];
+  if (!o) return;
+  if (gamemode !== 'creative') {
+    if (levelInfo(player.xp).level < o.cost) { toast('✨ Not enough levels', `You need ${o.cost} level${o.cost > 1 ? 's' : ''}.`); return; }
+    spendLevels(o.cost);
+  }
+  F.applyEnchant(st, o.key, o.level);
+  enchSeed++;
+  toast('✨ Enchanted!', `${itemName(st.id)}: ${F.enchantName(o.key, o.level)}`);
+  renderScreen();
+}
+
+function openEnchant() {
+  openScreen('enchant');
+  craft = [null];
+  renderScreen();
+}
+
 function closeScreen() {
   const wasBox = screen === 'chest';
   screen = null;
   openFurnace = null;
   if (wasBox) $('craftGrid').innerHTML = '';       // what is inside stays in the machine; rebuild the grid next time
-  else for (const c of craft) if (c) for (let n = 0; n < c.count; n++) addItem(c.id);
+  else for (const c of craft) if (c) giveBack(c);
   craft = [];
   if (cursorItem) {
-    for (let n = 0; n < cursorItem.count; n++) addItem(cursorItem.id);
+    giveBack(cursorItem);
     cursorItem = null;
   }
   renderScreen();
@@ -754,21 +863,69 @@ function respawn(announce = true) {
 }
 
 // ---------- health ----------
-function damage(n) {
-  if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative') return;
+// `src` is what hurt you ('fall' and 'drown' ignore armour) and `from` is where a hit came from ({ x, z }), which lets a
+// shield block it. Returns true if a shield blocked the whole hit.
+function damage(n, src = '', from = null) {
+  if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative') return false;
   if (superHunter()) n /= 2;              // Super Hunters take half damage
+  if (blocking && from && src !== 'fall' && src !== 'drown') {      // a shield held up blocks hits from the front
+    const f = forwardFlat(), p = player.body.pos;
+    if (F.shieldBlocks({ x: f.x, z: f.z }, from.x - p.x, from.z - p.z)) {
+      player.invuln = 0.4;
+      wearShield(1 + Math.floor(n));
+      fxBurst(p.x + f.x * 0.6, p.y + 1.1, p.z + f.z * 0.6, 6, 0xdddddd, 2, 0.4);
+      return true;
+    }
+  }
+  if (src === 'fall') n = F.featherFall(n, F.enchLevel(loadout.armor[3], 'feather_falling'));
+  n = F.reduceDamage(n, { points: F.armorPoints(loadout.armor), protection: F.protectionLevels(loadout.armor), src });   // armour
   n = Math.max(1, Math.round(n * mods.takeMul));   // Iron Skin, Glass Cannon
   n *= fx.shieldMul();                    // Divine Shield and friends
   player.health = Math.max(0, player.health - n);
   player.invuln = 0.5;
   player.sinceHurt = 0;
   player.hurtFlash = 0.35;
+  if (src !== 'fall' && src !== 'drown') wearArmor(n);
   if (player.health <= 0) die();
+  return false;
 }
+
+// Armour wears down a little every time you are hit (a hit of 8 or more wears it 2).
+function wearArmor(n) {
+  const uses = Math.max(1, Math.floor(n / 4));
+  loadout.armor.forEach((st, i) => {
+    if (st && F.wear(st, uses)) {
+      loadout.armor[i] = null;
+      toast('💥 Armour broke!', `${itemName(st.id)} is worn out.`);
+    }
+  });
+}
+
+// The shield that is up: the one in your hand, else the one in your off-hand.
+const shieldStack = () => (inv[slot] && inv[slot].id === I.BATTLE_SHIELD ? inv[slot] : loadout.off && loadout.off.id === I.BATTLE_SHIELD ? loadout.off : null);
+function wearShield(uses) {
+  const st = shieldStack();
+  if (st && F.wear(st, uses)) {
+    if (inv[slot] === st) inv[slot] = null; else loadout.off = null;
+    blocking = false;
+    toast('💥 Shield broke!', 'Craft a new one from planks and iron.');
+  }
+}
+
+// A monster (or its arrow) hit you from `from`.
+function mobHurt(n, from) {
+  lastAttacker = '';
+  const before = player.health;
+  Pets.playerHurt(player.body.pos);      // tamed wolves defend you
+  const blocked = damage(n, 'mob', from);
+  if ((player.health < before || blocked) && from) knockPlayer(from, 8);
+}
+const mobDmgMul = () => mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT;
 
 // Push the player away from a point, like being hit in Minecraft.
 function knockPlayer(from, force) {
   if (player.flying || player.dead) return;
+  force *= (blocking ? F.SHIELD_KNOCK : 1) * (1 - F.knockResist(loadout.armor));       // a shield and netherite resist the push
   const p = player.body.pos;
   const dx = p.x - from.x, dz = p.z - from.z;
   const l = Math.hypot(dx, dz) || 1;
@@ -783,8 +940,21 @@ function heal(n) {
   player.health = Math.min(20, player.health + n);
 }
 
+// A Totem of Undying in your hand or off-hand: you live on with one heart and regeneration.
+function totemSave() {
+  if (!F.useTotem(inv, slot, loadout)) return false;
+  const pl = player;
+  pl.health = F.TOTEM_HEALTH;
+  pl.invuln = 3;
+  pl.burnT = 0;
+  effects.regen = F.TOTEM_REGEN_SECONDS;
+  for (const c of [0xffd24a, 0xfff2a0, 0xe8a020]) fxBurst(pl.body.pos.x, pl.body.pos.y + 1, pl.body.pos.z, 14, c, 3.5, 1.6);
+  toast('✨ The Totem of Undying shatters!', 'You came back to life with 1 heart, and you are healing.');
+  return true;
+}
+
 function die(reason, force) {
-  if (!force && Pets.phoenixSave(petCtx)) return;       // a Phoenix Feather brings you back
+  if (!force && (totemSave() || Pets.phoenixSave(petCtx))) return;       // a Totem of Undying or a Phoenix Feather brings you back
   Pets.dropRider();
   player.dead = true;
   nightAlive = false;
@@ -986,6 +1156,7 @@ function tickSurvival(dt) {
 function useHeld(hit) {
   const it = inv[slot];
   if (!it) return false;
+  if (useFightItem(it)) return true;
   const tool = toolOf(it.id);
   if (tool && tool.kind === 'hoe') {                  // till grass or dirt into farmland
     if (!hit) return false;
@@ -1005,6 +1176,24 @@ function useHeld(hit) {
     return true;
   }
   if (it.id === I.FISHING_ROD) return useRod(hit);
+  return false;
+}
+
+// Right click with armour (wear it), a Glass Bottle (fill it at water). Returns true if it did something.
+function useFightItem(it) {
+  const a = F.armorOf(it.id);
+  if (a) {
+    const old = loadout.armor[a.slot];
+    loadout.armor[a.slot] = it;
+    inv[slot] = old;                                  // whatever you wore comes into the hand
+    toast('🛡️ Armour on', `${itemName(it.id)}: ${F.armorPoints(loadout.armor)} armour points.`);
+    return true;
+  }
+  if (it.id === I.GLASS_BOTTLE && findWater(eyePos(), lookDir(), REACH)) {
+    if (gamemode !== 'creative') consumeSelected();
+    addItem(I.WATER_BOTTLE);
+    return true;
+  }
   return false;
 }
 
@@ -1228,6 +1417,7 @@ function useBlock() {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (useDecor(hit, id, held)) return;
     if (Modes.useBlock(hit)) return;               // a treasure chest
+    if (id === B.ENCHANTING_TABLE) { openEnchant(); return true; }
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
     if (id === B.FURNACE || id === B.FURNACE_LIT) {
       openFurnace = [hit.x, hit.y, hit.z];
@@ -1468,11 +1658,15 @@ function newDay() {
 function superHunterKit() {
   if (!superHunter() || manhunt.kit) return;
   manhunt.kit = true;
-  const gear = ['DIAMOND_SWORD', 'DIAMOND_PICKAXE', 'DIAMOND_AXE', 'DIAMOND_SHOVEL', 'PHOENIX_FEATHER'];
-  const lots = [['COOKED_BEEF', 32], ['GOLDEN_APPLE', 8], ['ENDER_PEARL', 16]];
+  // netherite if this build has it, else diamond: tools and a full set of armour, a shield, a bow and arrows
+  const tier = I.NETHERITE_HELMET !== undefined ? 'NETHERITE' : 'DIAMOND';
+  const gear = [`${tier}_SWORD`, `${tier}_PICKAXE`, `${tier}_AXE`, `${tier}_SHOVEL`, 'PHOENIX_FEATHER', 'BOW', 'TOTEM'];
+  const lots = [['COOKED_BEEF', 32], ['GOLDEN_APPLE', 8], ['ENDER_PEARL', 16], ['ARROW', 64]];
+  ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS'].forEach((piece, i) => { if (I[`${tier}_${piece}`] !== undefined) loadout.armor[i] = { id: I[`${tier}_${piece}`], count: 1 }; });
+  if (I.BATTLE_SHIELD !== undefined) loadout.off = { id: I.BATTLE_SHIELD, count: 1 };
   for (const k of gear) if (I[k] !== undefined) addItem(I[k]);
   for (const [k, n] of lots) if (I[k] !== undefined) for (let i = 0; i < n; i++) addItem(I[k]);
-  toast('⚡ Super Hunter gear', 'You face more than 5 players: best tools, food and supplies are in your inventory.');
+  toast('⚡ Super Hunter gear', 'You face more than 5 players: the best armour, tools, a shield, a bow, food and supplies are ready.');
 }
 
 function updateManhunt(dt) {
@@ -1604,6 +1798,7 @@ function openAncientChest(x, y, z) {
   const loot = [[I.DIAMOND, 2 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 3 + Math.floor(r(2) * 6)], [pickaxeOrSword(r(3)), 1]];
   if (r(4) < 0.5) loot.push([B.DEEPSLATE_BRICKS, 8]);
   if (r(5) < 0.3) loot.push([I.PHOENIX_FEATHER, 1]);
+  if (r(6) < F.TOTEM_LOOT_CHANCE) loot.push([I.TOTEM, 1]);          // a Totem of Undying now and then
   takeLoot(x, y, z, loot, '🧰 Ancient chest!');
 }
 
@@ -1726,6 +1921,64 @@ function readSpellBook(id) {
   toast(`📜 ${sp.name}!`, `${sp.text} It lasts ${SPELL_SECONDS} seconds.`);
 }
 
+// ---------- bows, potions and the armour on the player model ----------
+function fireBow(t) {
+  const bow = inv[slot];
+  const power = F.drawPower(t);
+  if (gamemode !== 'creative') {
+    const ai = inv.findIndex(st => st && st.id === I.ARROW);
+    if (ai < 0) { toast('🏹 No arrows', 'A Fletching Table makes 4 arrows from a stick and coal.'); return; }
+    if (--inv[ai].count <= 0) inv[ai] = null;
+  }
+  const dir = lookDir();
+  shootArrow(scene, eyePos().addScaledVector(dir, 0.6), dir, { speed: F.arrowSpeed(power), dmg: F.arrowDamage(power, bow) * strengthMul() });
+  record('shoot');
+  if (gamemode !== 'creative' && F.wear(bow)) { inv[slot] = null; toast('💥 Bow broke!', 'Craft a new one from sticks and string.'); }
+}
+
+function drinkPotion(id) {
+  const pot = F.POTIONS[id];
+  if (!pot) return;
+  if (pot.heal) heal(pot.heal);
+  else if (pot.timer) spells[pot.timer] = Math.max(spells[pot.timer], pot.secs);       // Swiftness and Night Vision use the spell timers
+  else effects[pot.key] = Math.max(effects[pot.key], pot.secs);
+  if (gamemode !== 'creative') { consumeSelected(); addItem(I.GLASS_BOTTLE); }
+  toast(`🧪 Potion of ${pot.name}`, pot.heal ? `You healed ${pot.heal / 2} hearts.` : `For ${pot.secs} seconds.`);
+}
+
+function updateFighting(dt, eye) {
+  const st = inv[slot];
+  // Bow: hold right click to draw, let go to shoot. Power comes from how long you held.
+  const bowHeld = !!st && st.id === I.BOW && active() && !screen && !player.dead;
+  if (bowHeld && mouseRight) bowT += dt;
+  else {
+    if (bowT > 0 && bowHeld && bowT >= F.MIN_DRAW) fireBow(bowT);
+    bowT = 0;
+  }
+  // Potions: hold right click for a moment to drink
+  const potion = st && F.POTIONS[st.id];
+  if (potion && mouseRight && rightEat && active() && !screen) {
+    drinkT += dt;
+    if (drinkT >= F.DRINK_TIME) { drinkT = 0; drinkPotion(st.id); }
+  } else drinkT = 0;
+  // the armour you wear shows on the player model (third person)
+  const key = loadout.armor.map(a => (a ? a.id : 0)).join(',');
+  if (key !== armorKey && playerModel) {
+    armorKey = key;
+    playerModel.setArmor(loadout.armor.map(a => (a && F.armorOf(a.id) ? F.armorOf(a.id).color : null)));
+  }
+}
+
+// Lines for the HUD: potion timers, drawing a bow, blocking.
+function fightLines() {
+  const out = [];
+  for (const [k, name] of Object.entries(F.EFFECT_NAMES)) if (effects[k] > 0) out.push(`${name}: ${Math.ceil(effects[k])}s`);
+  if (bowT > 0) out.push(`🏹 Draw ${Math.round(F.drawPower(bowT) * 100)}%`);
+  if (drinkT > 0) out.push('🧪 Drinking...');
+  if (blocking) out.push('🛡️ Blocking');
+  return out;
+}
+
 function updateSpells(dt) {
   for (const k of Object.keys(spells)) spells[k] = Math.max(0, spells[k] - dt);
   if (spells.levitate > 0) levitateTail = LEVITATE_TAIL;
@@ -1750,6 +2003,7 @@ function nightVision() {
 // The HUD lines for spells in effect and the blueprint counter.
 function magicLines() {
   const out = SPELL_HUD.filter(([k]) => spells[k] > 0).map(([k, name]) => `${name}: ${Math.ceil(spells[k])}s`);
+  out.push(...fightLines());
   if (blueprint) {
     const st = ghost.status();
     out.push(`Blueprint: ${st.filled} of ${st.total} blocks`);
@@ -2013,7 +2267,7 @@ const inLava = () => {
 };
 function updateFire(dt, lava) {
   const p = player;
-  if (gamemode === 'creative' || mods.fireImmune) { p.burnT = 0; p.lavaT = 0; return; }
+  if (gamemode === 'creative' || mods.fireImmune || effects.fire > 0) { p.burnT = 0; p.lavaT = 0; return; }
   if (lava) {
     p.burnT = 6;
     p.lavaT += dt;
@@ -2366,6 +2620,10 @@ function update(dt) {
   p.rushT = Math.max(0, p.rushT - dt);
   p.invisT = Math.max(0, p.invisT - dt);
   fx.update(dt);
+  for (const k of Object.keys(effects)) effects[k] = Math.max(0, effects[k] - dt);
+  if (effects.regen > 0 && p.health > 0) p.health = Math.min(20, p.health + dt);       // Totem: heal 1 a second
+  // a shield held up (right click) blocks hits from the front, and slows you down; a bow in hand draws instead
+  blocking = mouseRight && !screen && !!shieldStack() && !(inv[slot] && inv[slot].id === I.BOW) && !p.dead;
   p.sinceHurt += dt;
   // you heal on your own, but not while you are starving
   if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20 && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(20, p.health + dt * 0.5);
@@ -2375,18 +2633,18 @@ function update(dt) {
   // sprinting stops when you stop moving forward, like Minecraft
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
-  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul;
+  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * (blocking ? F.SHIELD_WALK : 1);
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
 
   // Breath: runs out while your head is underwater, then you lose a heart every second.
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
-  if (headUnder && gamemode !== 'creative' && !fx.waterOn()) {
+  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0) {
     p.air = Math.max(0, p.air - dt);
     if (p.air === 0) {
       p.drownT += dt;
-      if (p.drownT >= 1) { p.drownT = 0; damage(2); }
+      if (p.drownT >= 1) { p.drownT = 0; damage(2, 'drown'); }
     }
   } else {
     p.air = Math.min(AIR_MAX, p.air + dt * 5);
@@ -2510,8 +2768,8 @@ function update(dt) {
   if (body.onGround && !p.wasOnGround) {
     const fall = p.fallPeak - body.pos.y;
     if (mods.bouncy && fall > 1.5 && !keys.ShiftLeft && !keys.ShiftRight) body.vel.y = Math.min(16, Math.sqrt(2 * gravity * fall) * 0.8);   // bounce
-    else if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2)); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
-    else if (fall > 3.5 && !mods.noFall && !fx.noFall()) damage(Math.floor(fall - 3));   // same as Minecraft: a heart for every 2 blocks past 3
+    else if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2), 'fall'); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
+    else if (fall > 3.5 && !mods.noFall && !fx.noFall()) damage(Math.floor(fall - 3), 'fall');   // same as Minecraft: a heart for every 2 blocks past 3
     p.fallPeak = body.pos.y;
   }
   if (body.onGround) p.fallPeak = body.pos.y;
@@ -2552,7 +2810,7 @@ function update(dt) {
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
       if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
-      else if (manhunt && playerHit.role !== manhunt.role) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(8, 4 * fx.strMul()));
+      else if (manhunt && playerHit.role !== manhunt.role) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(8, 4 * fx.strMul() * strengthMul()));
       attackCd = 0.4;
     }
     mineProgress = 0;
@@ -2562,7 +2820,9 @@ function update(dt) {
     if (attackQueued && attackCd <= 0) {
       Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
       const sword = heldTool();
-      hitMob(mobHit.mob, (sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5) * fx.strMul(), eye);   // swords hit harder
+      const sharp = sword && (sword.kind === 'sword' || sword.kind === 'axe') ? F.sharpnessBonus(inv[slot]) : 0;
+      hitMob(mobHit.mob, ((sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5) + sharp) * fx.strMul() * strengthMul(), eye);   // swords hit harder
+      if (sword && sword.kind === 'sword' && F.fireAspectSeconds(inv[slot]) > 0) igniteMob(mobHit.mob, F.fireAspectSeconds(inv[slot]));   // Fire Aspect
       attackCd = 0.4;
     }
     mineProgress = 0;
@@ -2575,8 +2835,8 @@ function update(dt) {
       lookTarget = 'You can only build on your own plot';
       mineProgress = 0;
       p.lastMineKey = null;
-    } else if (UNBREAKABLE.has(id) && gamemode !== 'creative') {
-      lookTarget = `${BLOCKS[id].name} can't be broken`;
+    } else if (UNBREAKABLE.has(id) && gamemode !== 'creative' && !F.canBreakUnbreakable(id, heldTool())) {
+      lookTarget = `${BLOCKS[id].name} can't be broken${id === B.BEDROCK ? ' (only a Netherite Pickaxe can)' : ''}`;
       mineProgress = 0;
       p.lastMineKey = null;
     } else {
@@ -2590,8 +2850,9 @@ function update(dt) {
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       fire('mine', id);
       Modes.onMined(id);
-      if (mi.drops) addXp({ [B.COAL]: 1, [B.COPPER_ORE]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3 }[id] || 0);
-      const copies = isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1;       // Double Ores
+      if (mi.drops) addXp({ [B.COAL]: 1, [B.COPPER_ORE]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3, [B.ANCIENT_DEBRIS]: 10 }[id] || 0);
+      const fortune = mi.drops && isOre(id) ? F.fortuneCopies(F.enchLevel(inv[slot], 'fortune'), Math.random()) : 1;      // Fortune
+      const copies = (isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1) * fortune;       // Double Ores
       for (let n = 0; n < copies; n++) for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop);
       rebuildMesh();
       mineProgress = 0;
@@ -2618,6 +2879,7 @@ function update(dt) {
     eatT = 0;
   }
   updateFishing(dt);
+  updateFighting(dt, eye);
   if (bedRest > 0) {                       // multiplayer: waiting for everyone else to get into bed
     bedRest -= dt;
     if (S.allSleeping(sleepers())) startSleep();
@@ -2647,13 +2909,8 @@ function update(dt) {
       fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48),
       biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1 });
   updateMobs(scene, dt, body, {
-    onHurt: (n, from) => {
-      lastAttacker = '';
-      const before = player.health;
-      Pets.playerHurt(player.body.pos);      // tamed wolves defend you
-      damage(n);
-      if (player.health < before && from) knockPlayer(from, 8);
-    },
+    onHurt: mobHurt,
+    onShoot: (from, aim, bow) => shootArrow(scene, from, aim, { speed: bow.speed, dmg: bow.dmg, mob: true }),
     onBoom: (x, y, z) => {
       explode(x, y, z, 2);
       rebuildMesh();
@@ -2671,7 +2928,7 @@ function update(dt) {
     onInk: () => { inkT = 3; toast('🦑 Ink!', 'The Kraken squirts ink. You cannot see for 3 seconds!'); },
     onNote: toast,
     onAnimalDeath: animalDrops,
-    onIgnite: () => { if (gamemode !== 'creative' && !mods.fireImmune && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
+    onIgnite: () => { if (gamemode !== 'creative' && !mods.fireImmune && effects.fire <= 0 && player.burnT <= 0) { player.burnT = 4; toast('🔥 You are on fire!', 'Jump in water to put it out.'); } },
     // the AI Hunter digs and builds like a player (shared with other players in multiplayer)
     aiBreak: (x, y, z) => {
       const id = getBlock(x, y, z);
@@ -2680,6 +2937,14 @@ function update(dt) {
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
   }, { invisible: p.invisT > 0, friendly: mods.friendlyMobs, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
   if (endVictory) { endVictory = false; finishDragon(); }
+  updateArrows(scene, dt, {
+    player: { x: body.pos.x, y: body.pos.y, z: body.pos.z },
+    hurtPlayer: (d, from) => mobHurt(d * mobDmgMul(), from),
+    enemies: () => enemyPlayers().map(o => ({ peer: o.peer, x: o.x, y: o.y, z: o.z })),
+    hitPeer: (peer, d) => hitPlayer(peer, Math.min(F.ARROW_PVP_CAP, d)),
+    canPickUp: () => gamemode !== 'creative' && inv.some(st => !st || (st.id === I.ARROW && st.count < STACK)),
+    pickUp: () => addItem(I.ARROW),
+  });
 
   // the block in hand (first person only)
   const it = inv[slot];
@@ -2758,6 +3023,14 @@ function updateHud() {
       hg.dataset.k = key;
       hg.innerHTML = '<i class="d">🍗</i>'.repeat(d.full) + '<i class="d h">🍗</i>'.repeat(d.half) + '<i class="d e">🍗</i>'.repeat(d.empty);
     }
+  }
+  // armour points: up to 10 shields above the hearts (a full half is 1 point)
+  const ar = $('armor'), pts = Math.min(20, F.armorPoints(loadout.armor));
+  ar.hidden = gamemode === 'creative' || pts <= 0;
+  if (!ar.hidden && ar.dataset.k !== String(pts)) {
+    ar.dataset.k = String(pts);
+    const full = Math.floor(pts / 2), half = pts % 2;
+    ar.innerHTML = '<i class="a">🛡️</i>'.repeat(full) + '<i class="a h">🛡️</i>'.repeat(half) + '<i class="a e">🛡️</i>'.repeat(10 - full - half);
   }
   const boss = bossStatus();
   $('bossbar').hidden = !boss;
@@ -3062,7 +3335,15 @@ const commandCtx = {
   killSelf: () => { player.health = 0; die(undefined, true); },
   killAll: () => clearHostiles(scene),
   heal: () => { player.health = 20; },
-  clear: () => { inv.fill(null); },
+  clear: () => { inv.fill(null); loadout.armor.fill(null); loadout.off = null; },
+  // /enchant <name> [level]: put an enchantment on what you hold. Returns a message.
+  enchant: (key, level) => {
+    const st = inv[slot];
+    if (!st) return 'Hold a tool, armour, a bow or a shield first.';
+    if (!F.enchantsFor(st.id).includes(key)) return `${itemName(st.id)} cannot have ${F.ENCHANTS[key].name}. It fits: ${F.enchantsFor(st.id).map(k => F.ENCHANTS[k].name).join(', ') || 'nothing'}.`;
+    F.applyEnchant(st, key, level);
+    return `Enchanted ${itemName(st.id)} with ${F.enchantName(key, st.ench[key])}`;
+  },
   locateTrial: () => {
     const p = player.body.pos;
     let best = null, bd = Infinity;
@@ -3194,6 +3475,7 @@ function applyCharacter(c, playerName) {
   char = { name: playerName || c.name, powers: c.powers };
   scene.remove(playerModel.group);
   playerModel = buildPlayer(lookFor(c.id));
+  armorKey = '';                                        // show the armour on the new model
   playerModel.group.visible = false;
   scene.add(playerModel.group);
   fx.reset();
@@ -3253,7 +3535,16 @@ function startWorld(meta, save) {
 
   player.xp = 0;
   inv.fill(null);
-  if (save && Array.isArray(save.inv)) save.inv.forEach((it, i) => { inv[i] = it && isValidId(it.id) && it.count > 0 ? it : null; });
+  if (save && Array.isArray(save.inv)) save.inv.forEach((it, i) => { inv[i] = F.unpackStack(it, isValidId); });
+  loadout.armor = [0, 1, 2, 3].map(i => {                        // armour, off-hand and potion effects
+    const a = F.unpackStack(save && Array.isArray(save.armor) ? save.armor[i] : null, isValidId);
+    return a && F.armorOf(a.id) && F.armorOf(a.id).slot === i ? a : null;
+  });
+  loadout.off = F.unpackStack(save && save.off, isValidId);
+  effects = F.cleanEffects(save && save.fxe);
+  enchSeed = save && Number.isInteger(save.eseed) ? save.eseed : 1;
+  bowT = 0; drinkT = 0; blocking = false; armorKey = '';
+  clearArrows(scene);
   craft = [];
   screen = null;
   cursorItem = null;
@@ -3335,7 +3626,8 @@ function saveWorld() {
     v: SAVE_VERSION,
     blocks: exportBlocks(), blockData: exportBlockData(), carts: M.exportCarts(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
-    inv: inv.map(it => (it ? { id: it.id, count: it.count, left: it.left, ...(it.mid ? { mid: it.mid } : {}) } : null)),
+    inv: inv.map(F.packStack),
+    armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, eseed: enchSeed,        // fighting gear
     dayCount, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
@@ -3369,6 +3661,7 @@ function quitToTitle() {
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseLeft = false;
   clearMobs(scene);
+  clearArrows(scene);
   Pets.clearPets(scene);
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
@@ -3486,6 +3779,20 @@ function setupSlots() {
   $('fOut').addEventListener('click', () => clickFurnace(2));
   const bar = $('hotbar');
   for (let i = 0; i < 9; i++) bar.appendChild(makeSlot(() => { slot = i; renderHotbar(); }));
+  const labels = [['🪖', 'Helmet'], ['👕', 'Chestplate'], ['👖', 'Leggings'], ['🥾', 'Boots'], ['🛡️', 'Off-hand (shield or totem)']];
+  labels.forEach(([icon, label], i) => {
+    const el = makeSlot(() => clickGear(i), () => {});
+    el.classList.add('gear');
+    el.dataset.icon = icon; el.dataset.label = label;
+    $('gearCol').appendChild(el);
+  });
+  $('eSlot').addEventListener('click', clickEnchantSlot);
+  for (let i = 0; i < 3; i++) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'eopt';
+    b.addEventListener('click', () => doEnchant(i));
+    $('eOpts').appendChild(b);
+  }
   const grid = $('invGrid');
   // main inventory rows first (9-35), then the hotbar row (0-8), like Minecraft
   for (let i = 9; i < 36; i++) {
@@ -3869,8 +4176,8 @@ function setupMenu() {
         if (Modes.onPvpHit(dmg, from, name, peer)) return;     // Hide and Seek, Snowball Fight
         lastAttacker = name;
         const before = player.health;
-        damage(dmg);
-        if (player.health < before) knockPlayer(from, 8);
+        const blocked = damage(dmg, 'pvp', from);
+        if (player.health < before || blocked) knockPlayer(from, 8);
       },
       maxBlockId: BLOCKS.length - 1,
     };
