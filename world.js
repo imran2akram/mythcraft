@@ -3,7 +3,9 @@ import { BLOCKS, B, isSolidId, isOpaqueId, tileUV, ATLAS_GRID, BLASTPROOF } from
 import { shapeBoxes, boxesHit } from './buildblocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
 import { createLegends } from './legends.js';
-import { moonChunk, findMoonBase } from './moon.js';
+import { createMythPlaces } from './mythplaces.js';
+import { MYTH_DIMS, upsideChunk, dreamChunk, crystalChunk } from './mythdims.js';
+import { moonChunk, findMoonBase, moonHeight } from './moon.js';
 import { createStructures } from './structures.js';
 import { KINGDOM, kingdomBlock } from './creaturelogic.js';
 import {
@@ -41,7 +43,7 @@ const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0
   0x6fc055, 0x4a7a30, 0x2f5a25, 0x6fb04a, 0x2e6a4a, 0x9aa83a, 0x6fb04a, 0x6fb04a, 0x5f8f4a, 0xa4b09c, 0x6fb04a, 0x6fb04a, 0x6fb04a, 0x6fb04a, 0x6fb04a, 0x6fb04a];
 
 // Three dimensions share one set of chunks: only the current one is loaded, and each keeps its own edits.
-export const DIMENSIONS = ['overworld', 'nether', 'end', 'moon'];
+export const DIMENSIONS = ['overworld', 'nether', 'end', 'moon', ...MYTH_DIMS];
 let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld';
 const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water, glow, portal }
 const editsByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
@@ -60,6 +62,7 @@ const lidx = (lx, y, lz) => lx + lz * CHUNK + y * CHUNK * CHUNK;
 const chunkOf = v => Math.floor(v / CHUNK);
 
 export const dimension = () => DIM;
+export const worldSeed = () => SEED;
 // Is the chunk with this block in it loaded right now? (Farming and furnaces only tick in loaded chunks.)
 export const chunkLoaded = (x, z) => chunks.has(ckey(chunkOf(x), chunkOf(z)));
 
@@ -601,10 +604,18 @@ function placeCities(x0, z0, put) {
 }
 
 // One generator per dimension. Each fills the chunk `c` through `put`.
-const GENERATORS = { overworld: fillOverworld, nether: fillNether, end: fillEnd, moon: fillMoon };
+const GENERATORS = {
+  overworld: fillOverworld, nether: fillNether, end: fillEnd, moon: fillMoon,
+  upside: (c, x0, z0, put) => upsideChunk(SEED, x0, z0, CHUNK, put),        // the Upside-down, Dream and Crystal worlds (mythdims.js)
+  dream: (c, x0, z0, put) => dreamChunk(SEED, x0, z0, CHUNK, put),
+  crystal: (c, x0, z0, put) => crystalChunk(SEED, x0, z0, CHUNK, put),
+};
 
 // The Moon (see moon.js): grey craters, no water, Moon Bases.
-function fillMoon(c, x0, z0, put) { moonChunk(SEED, x0, z0, CHUNK, put); }
+function fillMoon(c, x0, z0, put) {
+  moonChunk(SEED, x0, z0, CHUNK, put);
+  myth.writeChunk('moon', x0, z0, CHUNK, put);                // the space station
+}
 
 function genChunk(cx, cz) {
   const c = { cx, cz, data: new Uint16Array(CHUNK * CHUNK * H), biome: new Uint8Array(CHUNK * CHUNK),
@@ -704,6 +715,7 @@ function fillOverworld(c, x0, z0, put) {
   structs.writeChunk(x0, z0, CHUNK, put);     // villages, outposts, monuments, temples, mansions, mineshafts (structures.js)
   places.writeChunk(x0, z0, CHUNK, put);       // mythical places (they check for themselves whether they are on)
   legends.writeChunk(x0, z0, CHUNK, put);      // ice dragon lairs, pirate ships, goblin shops, haunted houses, slime arenas
+  myth.writeChunk('overworld', x0, z0, CHUNK, put);   // Mythcraft places: underwater train, candy castle, beanstalk... (mythplaces.js)
 }
 
 // ---------- Minecraft-style structures (overworld) ----------
@@ -736,6 +748,16 @@ export const findLegend = (kind, x, z) => legends.find(kind, x, z);
 export const legendsWithin = (kind, x, z, r) => legends.within(kind, x, z, r);
 export const legendChestAt = (x, y, z) => legends.chestAt(x, y, z);
 export const legendSiteIn = (kind, rx, rz) => legends.siteIn(kind, rx, rz);
+
+// ---------- Mythcraft places (mythplaces.js) ----------
+// Seventeen rare places. The space station is on the Moon; the others are in the Overworld.
+const myth = createMythPlaces({
+  seed: () => SEED, col: columnInfo, moonH: (x, z) => moonHeight(SEED, x, z), hash: hash2, biome: BIOME,
+  enabled: dim => STRUCTURES && (dim === 'moon' || TYPE !== 'flat'),
+});
+export const findMyth = (kind, x, z) => myth.find(kind, x, z);
+export const mythChestAt = (x, y, z) => myth.chestAt(DIM, x, y, z);
+export const mythSiteIn = (kind, rx, rz) => myth.siteIn(kind, rx, rz);
 // The nearest Moon Base (only on the Moon).
 export const findMoonBaseNear = (x, z) => (DIM === 'moon' ? findMoonBase(SEED, x, z) : null);
 
@@ -1684,6 +1706,15 @@ export function findPortalNear(x, z, r, portalId = B.NETHER_PORTAL) {
 // kit: which blocks make the frame, the platform and the portal (the Moon has its own).
 export const NETHER_KIT = { frame: B.OBSIDIAN, platform: B.OBSIDIAN, portal: B.NETHER_PORTAL };
 export const MOON_KIT = { frame: B.MOON_PORTAL_FRAME, platform: B.MOON_PANEL, portal: B.MOON_PORTAL };
+// The Upside-down, Dream and Crystal worlds each have their own frame block, lit with Flint and Steel like the others.
+export const UPSIDE_KIT = { frame: B.UPSIDE_FRAME, platform: B.DIRT, portal: B.UPSIDE_PORTAL };
+export const DREAM_KIT = { frame: B.DREAM_FRAME, platform: B.DREAM_PINK, portal: B.DREAM_PORTAL };
+export const CRYSTAL_KIT = { frame: B.CRYSTAL_FRAME, platform: B.CALCITE, portal: B.CRYSTAL_PORTAL };
+// The kit of each portal dimension (the Nether is the default).
+export const DIM_KITS = { moon: MOON_KIT, upside: UPSIDE_KIT, dream: DREAM_KIT, crystal: CRYSTAL_KIT };
+// Every frame block and the dimension its portal leads to, and every portal block (for main.js).
+export const FRAME_DIMS = new Map(Object.entries(DIM_KITS).map(([dim, k]) => [k.frame, dim]));
+export const PORTAL_DIMS = new Map(Object.entries(DIM_KITS).map(([dim, k]) => [k.portal, dim]));
 export function buildPortalAt(x, y, z, axis = 'x', kit = NETHER_KIT) {
   const placed = [];
   const set = (px, py, pz, id) => { if (py > 0 && py < H - 1 && getBlock(px, py, pz) !== id) { setBlock(px, py, pz, id); placed.push([px, py, pz, id]); } };
@@ -1745,6 +1776,7 @@ export function generateWorld(seed = 1, opts = {}) {
   strongCache.clear();
   places.clear();
   legends.clear();
+  myth.clear();
   structs.clear();
   lairCache.clear();
   pillarCache = null;

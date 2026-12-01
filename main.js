@@ -37,8 +37,9 @@ import {
   findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, buildEndGateway, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
   BIOME, findKrakenLair, findHydraLair, krakenLairWithin, findMermaidKingdom, mermaidKingdomWithin,
   H, findBiome, findNetherBiome, netherBastionWithin, findNetherBastion, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
-  getData, setData, exportBlockData, importBlockData,
+  getData, setData, exportBlockData, importBlockData, DIM_KITS, FRAME_DIMS, PORTAL_DIMS, findMyth, worldSeed,
 } from './world.js';
+import { MYTH_DIMS, MYTH_DIM_NAMES, MYTH_DIM_TITLES, MYTH_DIM_ICONS, MYTH_DIM_TEXT, MYTH_LOOK, gravityMulOf, DREAM_FALL_SPEED, nearestDreamSpot, UPSIDE_FLOOR } from './mythdims.js';
 import * as Pets from './pets.js';
 import { createTools } from './toolgame.js';      // compass, crossbow, brush, anvil, jukebox... (toolgame.js, tools.js)
 import * as TL from './tools.js';
@@ -109,7 +110,7 @@ let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
 const CREATIVE_ITEMS = [
   ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON && id !== B.NETHER_PORTAL
-    && id !== B.MOON_PORTAL && id !== B.END_PORTAL && id !== B.END_GATEWAY && id !== B.END_PORTAL_FRAME_EYE && !M.HIDDEN_BLOCKS.has(id) && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
+    && id !== B.MOON_PORTAL && !PORTAL_DIMS.has(id) && id !== B.END_PORTAL && id !== B.END_GATEWAY && id !== B.END_PORTAL_FRAME_EYE && !M.HIDDEN_BLOCKS.has(id) && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
@@ -458,6 +459,7 @@ function dropOf(id) {
     case B.CHORUS_PLANT: case B.CHORUS_FLOWER: return I.CHORUS_FRUIT;                 // chorus plants drop Chorus Fruit
     case B.END_CITY_CHEST: case B.END_SHIP_CHEST: return B.CHEST;
     case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.MOON_PORTAL: case B.END_PORTAL: case B.END_GATEWAY: return 0;
+    case B.UPSIDE_PORTAL: case B.DREAM_PORTAL: case B.CRYSTAL_PORTAL: return 0;
     case B.BEDROCK: return gamemode === 'creative' ? id : 0;     // a Netherite Pickaxe breaks it, but it gives nothing
     default: return id;
   }
@@ -1425,7 +1427,7 @@ function changeBlock(x, y, z, id, data) {
   M.blockChanged(x, y, z, old, id);          // redstone machines: wires, pistons, rails and so on
   MP.sendBlock(x, y, z, id, dimension(), data);
   if (old === B.OBSIDIAN && id !== B.OBSIDIAN) unlightPortal(x, y, z);   // breaking the frame puts the portal out
-  if (old === B.MOON_PORTAL_FRAME && id !== old) unlightPortal(x, y, z, B.MOON_PORTAL);
+  if (FRAME_DIMS.has(old) && id !== old) unlightPortal(x, y, z, DIM_KITS[FRAME_DIMS.get(old)].portal);   // Moon, Upside-down, Dream and Crystal frames
 }
 
 // Blast power: clear a ball of blocks, shared with other players.
@@ -1527,7 +1529,7 @@ function useBlock() {
     if (End.useBlock(hit, id)) return;               // End City and End Ship chests
     if (id === B.HYDRA_ALTAR) { useHydraAltar(hit.x, hit.y, hit.z); return; }
     if (id === B.OBSIDIAN && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z); return; }
-    if (id === B.MOON_PORTAL_FRAME && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z, MOON_KIT); return; }
+    if (FRAME_DIMS.has(id) && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z, DIM_KITS[FRAME_DIMS.get(id)]); return; }
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
     if (id === B.WITHER_ALTAR) { summonBoss('wither'); return; }
@@ -1717,12 +1719,12 @@ function useWand() {
   toast('🪄 Weather Wand', { clear: 'The sky clears up.', rain: 'It starts to rain.', snow: 'It starts to snow.', thunder: 'A thunderstorm rolls in!' }[k]);
 }
 
-// Climbing: the block the player stands in is a ladder or scaffolding (0 if neither).
+// Climbing: the block the player stands in is a ladder, scaffolding or a beanstalk vine (0 if none).
 function climbing() {
   const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
   for (const dy of [0.1, 0.9]) {
     const id = getBlock(x, Math.floor(p.y + dy), z);
-    if (id === B.LADDER || id === B.SCAFFOLDING) return id;
+    if (id === B.LADDER || id === B.SCAFFOLDING || id === B.BEAN_VINE) return id;
   }
   return 0;
 }
@@ -2208,19 +2210,20 @@ function openLairChest(x, y, z) {
 
 // ---------- the Nether ----------
 let portalT = 0, portalLocked = false;       // seconds standing in a portal; locked after arriving until you step out
-const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End', moon: 'the Moon' };
+const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End', moon: 'the Moon', ...MYTH_DIM_NAMES };
 
 // Right click obsidian with Flint and Steel: if it is part of a valid frame, fill the inside with portal.
 // kit says which blocks make the frame and the portal: obsidian for the Nether, Moon Portal Frames for the Moon.
 function lightPortal(x, y, z, kit = NETHER_KIT) {
   const frame = findPortalFrame(x, y, z, kit.frame);
   if (!frame) {
-    toast('🔥 Nothing happens', `A portal needs a rectangle of ${kit === MOON_KIT ? 'Moon Portal Frames' : 'obsidian'} with an empty inside, at least 2 wide and 3 high. Corners are not needed.`);
+    toast('🔥 Nothing happens', `A portal needs a rectangle of ${kit === NETHER_KIT ? 'obsidian' : BLOCKS[kit.frame].name + 's'} with an empty inside, at least 2 wide and 3 high. Corners are not needed.`);
     return;
   }
   for (const [px, py, pz] of frame.cells) changeBlock(px, py, pz, kit.portal);
   rebuildMesh();
-  toast(kit === MOON_KIT ? '🌙 Moon portal lit!' : '🌀 Portal lit!', `Stand inside it for ${PORTAL_TIME} seconds to travel.`);
+  const kd = Object.keys(DIM_KITS).find(d => DIM_KITS[d] === kit);
+  toast(kit === MOON_KIT ? '🌙 Moon portal lit!' : kd ? `${MYTH_DIM_ICONS[kd]} ${MYTH_DIM_TITLES[kd]} portal lit!` : '🌀 Portal lit!', `Stand inside it for ${PORTAL_TIME} seconds to travel.`);
 }
 
 // A frame block was broken: every portal block joined to it goes out.
@@ -2236,9 +2239,10 @@ const inPortal = () => {
   return getBlock(x, Math.floor(p.y + 0.1), z) === B.NETHER_PORTAL || getBlock(x, Math.floor(p.y + 1), z) === B.NETHER_PORTAL;
 };
 
-const inMoonPortal = () => {
+// The dimension of the Moon, Upside-down, Dream or Crystal portal the player stands in, or null.
+const portalDimHere = () => {
   const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
-  return getBlock(x, Math.floor(p.y + 0.1), z) === B.MOON_PORTAL || getBlock(x, Math.floor(p.y + 1), z) === B.MOON_PORTAL;
+  return PORTAL_DIMS.get(getBlock(x, Math.floor(p.y + 0.1), z)) || PORTAL_DIMS.get(getBlock(x, Math.floor(p.y + 1), z)) || null;
 };
 
 const inEndPortal = () => {
@@ -2252,13 +2256,13 @@ function updatePortal(dt) {
     if (!portalLocked) travel(dimension() === 'end' ? 'overworld' : 'end');
     return;
   }
-  const moonPortal = inMoonPortal();
-  if (!inPortal() && !moonPortal) {
+  const other = portalDimHere();
+  if (!inPortal() && !other) {
     portalLocked = false;
     portalT = Math.max(0, portalT - dt * 2);
   } else if (!portalLocked) {
     portalT += dt;
-    if (gamemode === 'creative' || portalT >= PORTAL_TIME) travel(moonPortal ? (dimension() === 'moon' ? 'overworld' : 'moon') : dimension() === 'nether' ? 'overworld' : 'nether');
+    if (gamemode === 'creative' || portalT >= PORTAL_TIME) travel(other ? (dimension() === 'overworld' ? other : 'overworld') : dimension() === 'nether' ? 'overworld' : 'nether');
   }
   $('portalFx').style.opacity = String(Math.min(0.85, portalT / PORTAL_TIME));
 }
@@ -2267,13 +2271,18 @@ function updatePortal(dt) {
 // (an obsidian frame on an obsidian platform), so there is always a way back.
 function arrivalSpot(dim, tx, tz, from = 'overworld') {
   tx = Math.round(tx); tz = Math.round(tz);
-  const kit = dim === 'moon' || from === 'moon' ? MOON_KIT : NETHER_KIT;       // the Moon has its own portal frames
+  const kit = DIM_KITS[dim] || DIM_KITS[from] || NETHER_KIT;       // the Moon, Upside-down, Dream and Crystal worlds have their own portal frames
   const found = findPortalNear(tx, tz, 16, kit.portal);
   if (found) return { x: found.x + 0.5, y: found.y, z: found.z + 0.5 };
   let x = tx, z = tz, floor;
-  if (dim === 'nether') {
+  if (dim === 'nether' || dim === 'crystal') {
     const s = findNetherSpot(tx, tz);
     if (s) { x = s.x; z = s.z; floor = s.y - 1; } else floor = 27;           // no cave here: carve out room
+  } else if (dim === 'upside') {
+    floor = UPSIDE_FLOOR;                                                      // the cloud sea below the hanging land
+  } else if (dim === 'dream') {
+    const i = nearestDreamSpot(worldSeed(), tx, tz);                           // an island to arrive on
+    x = i.x; z = i.z; floor = i.floor;
   } else if (dim === 'moon') {
     floor = Math.min(Math.max(surfaceY(tx, tz), 6), 38);
   } else {
@@ -2310,6 +2319,7 @@ function travel(dim) {
   Legends.resetSession();
   if (dim === 'end') startEndFight();
   else if (dim === 'moon') toast('🌙 The Moon', 'Low gravity: jump high! Look up to see the Earth. Step back into the portal to go home.');
+  else if (MYTH_DIMS.includes(dim)) toast(`${MYTH_DIM_ICONS[dim]} ${MYTH_DIM_TITLES[dim]}`, MYTH_DIM_TEXT[dim]);
   else toast(dim === 'nether' ? '🔥 The Nether' : '🌍 The Overworld', dim === 'nether'
     ? 'Dark, hot and full of lava. Step back into the portal to go home.' : 'Welcome back.');
   saveWorld();
@@ -2420,6 +2430,18 @@ function useEye() {
     consumeSelected();
     toast('💨 The eye crumbles', 'It broke after pointing the way.');
   }
+}
+
+// Falling out of the Dream World: you float back onto the nearest island, no harm done.
+function checkDreamVoid() {
+  const body = player.body;
+  if (dimension() !== 'dream' || body.pos.y >= 2 || player.dead) return false;
+  const i = nearestDreamSpot(worldSeed(), body.pos.x, body.pos.z);
+  body.pos.set(i.x + 0.5, i.y, i.z + 0.5);
+  body.vel.set(0, 0, 0);
+  player.fallPeak = i.y;
+  toast('☁️ Wheee!', 'The clouds carried you back to an island.');
+  return false;
 }
 
 // Falling out of the End kills you (Creative just puts you back on the platform).
@@ -2623,12 +2645,28 @@ function updateMoonLight() {
   return L;
 }
 
+// The Upside-down, Dream and Crystal worlds: one fixed sky colour and soft light all day (see MYTH_LOOK in mythdims.js).
+const mythSky = new THREE.Color();
+function updateMythLight(look) {
+  mythSky.setHex(look.sky);
+  scene.background = mythSky;
+  scene.fog.color.copy(mythSky);
+  scene.fog.near = fogFar * 0.5;
+  scene.fog.far = fogFar * 1.1;
+  ambient.color.setHex(look.ambient);
+  ambient.intensity = look.light + (settings.brightness - 50) / 250;
+  sun.intensity = 0.35;
+  sun.position.set(30, 100, 30);
+  return 1;
+}
+
 function updateLight() {
-  stars.visible = dimension() === 'end' || dimension() === 'moon';
+  stars.visible = dimension() === 'end' || dimension() === 'moon' || (MYTH_LOOK[dimension()] || {}).stars === true;
   if (stars.visible) { stars.position.copy(camera.position); stars.scale.setScalar(camera.far * 0.9); }
   if (dimension() === 'end') return updateEndLight();
   if (dimension() === 'moon') return updateMoonLight();
   if (dimension() === 'nether') return updateNetherLight();
+  if (MYTH_LOOK[dimension()]) return updateMythLight(MYTH_LOOK[dimension()]);
   ambient.color.setHex(0xffffff);
   scene.fog.near = fogFar * 0.45;
   scene.fog.far = fogFar;
@@ -2872,7 +2910,7 @@ function update(dt) {
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
-  const gravity = GRAVITY * mods.gravityMul * (dimension() === 'moon' ? Legends.MOON_GRAVITY : 1);        // the Moon pulls 0.3 times as hard
+  const gravity = GRAVITY * mods.gravityMul * (dimension() === 'moon' ? Legends.MOON_GRAVITY : 1) * gravityMulOf(dimension());        // the Moon pulls 0.3 times as hard
   const sneak = !!(keys.ShiftLeft || keys.ShiftRight);
   const climb = p.flying || p.dashT > 0 || hook || board ? 0 : climbing();
   const prevX = body.pos.x, prevZ = body.pos.z;
@@ -2917,7 +2955,7 @@ function update(dt) {
     if (climb) {
       // ladder: forward or jump climbs, sneak holds, otherwise you slide down slowly; scaffolding: jump up, sneak down, else hold
       const fwd = keys.KeyW || keys.ArrowUp || touchMove.y < -0.3;
-      if (climb === B.LADDER) body.vel.y = sneak ? 0 : fwd || keys.Space ? 4 : -2.5;
+      if (climb === B.LADDER || climb === B.BEAN_VINE) body.vel.y = sneak ? 0 : fwd || keys.Space ? 4 : -2.5;
       else body.vel.y = keys.Space ? 5 : sneak ? -4 : 0;
     } else if (water) {
       body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
@@ -2926,6 +2964,7 @@ function update(dt) {
       if (bub > 0) body.vel.y = Math.max(body.vel.y, 6); else if (bub < 0) body.vel.y = Math.min(body.vel.y, -4);
     } else {
       body.vel.y -= gravity * dt;
+      if (dimension() === 'dream') body.vel.y = Math.max(body.vel.y, -DREAM_FALL_SPEED);       // slow falling in the Dream World
       const glideKey = SLOT_KEYS[char.powers.indexOf('glide')];
       if ((hasPower('glide') && keys[glideKey] || fx.floating()) && body.vel.y < -3) body.vel.y = -3;
       if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul; jumped = true; }
@@ -2949,6 +2988,7 @@ function update(dt) {
   }
   M.update(dt);                              // redstone machines, TNT, minecarts, pads (the rider's position too)
   if (board) keepOnLiquid(prevX, prevZ);
+  checkDreamVoid();
   if (checkEndVoid()) return;
   if (body.pos.y < -10) respawn();
   // Auto-Jump: hop up a block when walking into it
@@ -2981,7 +3021,7 @@ function update(dt) {
   if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
-    const fall = (p.fallPeak - body.pos.y) * (dimension() === 'moon' ? Legends.MOON_GRAVITY : 1);
+    const fall = (p.fallPeak - body.pos.y) * (dimension() === 'moon' ? Legends.MOON_GRAVITY : dimension() === 'dream' ? 0 : 1);
     if (mods.bouncy && fall > 1.5 && !keys.ShiftLeft && !keys.ShiftRight) body.vel.y = Math.min(16, Math.sqrt(2 * gravity * fall) * 0.8);   // bounce
     else if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2), 'fall'); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
     else if (fall > 3.5 && !mods.noFall && !fx.noFall()) damage(Math.floor(fall - 3), 'fall');   // same as Minecraft: a heart for every 2 blocks past 3
@@ -3216,6 +3256,7 @@ function placeName() {
   if (d === 'nether') return 'The Nether';
   if (d === 'end') return 'The End';
   if (d === 'moon') return 'The Moon';
+  if (MYTH_DIM_TITLES[d]) return MYTH_DIM_TITLES[d];
   return BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
 }
 
@@ -3622,6 +3663,7 @@ const commandCtx = {
   },
   locateEndCity: () => End.locateCity(),
   locateLegend: kind => { const p = player.body.pos; return Legends.locate(kind, p.x, p.z); },
+  locateMyth: kind => { const p = player.body.pos, s = findMyth(kind, p.x, p.z); return s && { x: s.loc.x, y: s.loc.y, z: s.loc.z }; },
   locateKraken: () => { const p = player.body.pos; return findKrakenLair(p.x, p.z); },
   locateHydra: () => { const p = player.body.pos; return findHydraLair(p.x, p.z); },
   locateCity: () => {

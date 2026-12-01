@@ -37,7 +37,7 @@ export function roomName(worldName) {
 }
 
 const isInt = v => Number.isInteger(v);
-const DIMS = ['overworld', 'nether', 'end', 'moon'];
+const DIMS = ['overworld', 'nether', 'end', 'moon', 'upside', 'dream', 'crystal'];
 // A dimension name from another player. Pages from before the Nether don't send one: that means the Overworld.
 const cleanDim = d => (DIMS.includes(d) ? d : 'overworld');
 

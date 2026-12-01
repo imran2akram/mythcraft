@@ -9,6 +9,7 @@ import { B } from './blocks.js';
 import { I } from './items.js';
 import { PET_RECIPES } from './petrecipes.js';
 import { LEGEND_RECIPES } from './legendrecipes.js';
+import { MYTH_RECIPES } from './mythrecipes.js';
 import { FIGHT_RECIPES } from './fightrecipes.js';
 import { STRUCT_RECIPES } from './structrecipes.js';
 import { CREATURE_RECIPES } from './creaturerecipes.js';
@@ -174,6 +175,7 @@ export const RECIPES = [
 
   // Legends: Moon Portal Frame, Moon Base Panel, Slime Block
   ...LEGEND_RECIPES,
+  ...MYTH_RECIPES,
   // Netherite, armour, bows, shields, enchanting and brewing
   ...FIGHT_RECIPES,
   ...STRUCT_RECIPES,
