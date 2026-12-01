@@ -5,7 +5,7 @@ import { I, itemIcon, itemName, toolOf, isValidId } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
 import * as S from './survival.js';
 import { CHALLENGES, CHARACTERS, characterById, canPick, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
-import { lookFor } from './characters.js';
+import { lookFor, parseLook } from './characters.js';
 import { makePicker, civName, kindName } from './charpicker.js';
 import { presenceFields, registerCustom, registerAllCustom, defOf } from './customchars.js';
 import { createFx } from './powerfx.js';
@@ -13,6 +13,7 @@ import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import * as Ctl from './controls.js';
 import { createAimBox } from './aimfx.js';
 import { runCommand } from './commands.js';
+import { cleanSetup, cleanName } from './trustsim.js';          // Who Can You Trust? (trustgame.js)
 import { placeTitle } from './places.js';
 import * as MP from './mp.js';
 import * as M from './machines.js';
@@ -3278,6 +3279,7 @@ function update(dt) {
   { const mh = Modes.maxHealth(); if (player.health > mh) player.health = mh; if (Modes.regen() > 0 && !player.dead && player.health < mh) player.health = Math.min(mh, player.health + dt * Modes.regen()); }   // Team Battle hearts and Regeneration
   { const g = playerModel.group; if (g.userData.base === undefined) g.userData.base = g.scale.x; g.scale.setScalar(g.userData.base * Modes.bodySize()); }     // Babies are small
   if (Modes.spectating()) { player.flying = true; player.invuln = 1; attackQueued = false; mouseLeft = false; mouseRight = false; }   // out of a Team Battle: watch only
+  { const tf = Modes.trustFlies(); if (tf) { player.flying = true; player.invuln = 1; trustFlew = true; } else if (trustFlew) { trustFlew = false; player.flying = false; } }     // Who Can You Trust?: ghosts and half-dead robots fly
   const frz = Modes.frozen();                  // race countdown, the seeker's 30 seconds, viewing builds
   if (frz) { wx = 0; wz = 0; attackQueued = false; }
   const wl = Math.hypot(wx, wz);
@@ -3357,7 +3359,7 @@ function update(dt) {
   const vyBefore = body.vel.y;
   const leap = fx.lungeVel();
   if (leap) { body.vel.x = leap.x; body.vel.z = leap.z; }   // a leap keeps its speed
-  moveBody(body, dt);
+  if (Modes.noclip()) { body.pos.x += body.vel.x * dt; body.pos.y += body.vel.y * dt; body.pos.z += body.vel.z * dt; } else moveBody(body, dt);       // ghosts go through walls
   End.afterMove();                           // too fast into the ground or a wall hurts; a slow landing ends the glide
   // a Bouncy Mushroom launches you about 7 blocks up and you take no fall damage landing on it
   const under = body.onGround ? getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y - 0.1), Math.floor(body.pos.z)) : 0;
@@ -3825,6 +3827,7 @@ function setupInput() {
     if (screen && e.code === 'Escape') { closeScreen(); return; }
     if (e.code === 'Escape' && freeMode() && freePlaying && !player.dead) { document.exitPointerLock(); return; }   // Esc pauses in Free Mouse mode
     if (screen || !active()) return;
+    if (!e.repeat && Modes.trustKey(e.code)) return;                  // Who Can You Trust?: Q kill, R report, E use, T Z V H Death Stalker (the mode owns these keys)
     if (!e.repeat && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {                                       // [ and ] change sensitivity
       changeSetting('sensitivity', Ctl.stepSensitivity(settings.sensitivity, e.code === 'BracketLeft' ? -1 : 1));
       toast('🖱️ Mouse Sensitivity', `${settings.sensitivity}%  ([ slower, ] faster)`);
@@ -3859,7 +3862,7 @@ function setupInput() {
     keys[e.code] = true;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
   });
-  document.addEventListener('keyup', e => { keys[e.code] = false; arrowKeys[e.code] = false; if (e.code === 'Tab') listOpen = false; });
+  document.addEventListener('keyup', e => { Modes.trustKeyUp(e.code); keys[e.code] = false; arrowKeys[e.code] = false; if (e.code === 'Tab') listOpen = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in arrowKeys) arrowKeys[k] = false; rightDown = null; mouseLeft = false; mouseRight = false; });
   $('respawn').addEventListener('click', revive);
   $('invClose').addEventListener('click', () => closeScreen());
@@ -3868,6 +3871,7 @@ function setupInput() {
     if (e.key === 'Enter') {
       // "command powers" works the same as "/powers"
       const text = e.target.value.trim().replace(/^command\s+/i, '/');
+      if (text && !text.startsWith('/') && Modes.chatMuted()) { chatLines(['💡 Chat is off in Who Can You Trust? Use the buttons in meetings.']); e.target.value = ''; return; }
       if (text && !text.startsWith('/')) { MP.sendChat(text); M.hear(text, player.body.pos); }   // (team chat is /t <message>)
       if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
       chatLines(text.startsWith('/') ? (Modes.chatCommand(text) || runCommand(text, commandCtx)) : [`<${char.name}> ${text}`]);
@@ -3889,6 +3893,7 @@ function decideRight() {
 }
 
 function startRightClick() {
+  if (Modes.trustRight()) { mouseRight = true; rightEat = false; return; }        // Who Can You Trust?: use a job station or the meeting table
   if (Modes.spectating()) return;
   mouseRight = true;
   rightEat = !useBlock();
@@ -4254,10 +4259,12 @@ function seedFrom(text) {
 }
 
 let lookId = 'player';
+let forcedLook = null;               // Who Can You Trust?: everybody is a lightbulb robot (a parsed look from trustsim.js)
+let trustFlew = false;
 // Make the player model again (a new character, or a new skin from the skin editor).
 function rebuildPlayerModel() {
   scene.remove(playerModel.group);
-  playerModel = buildPlayer(XF.lookWithSkin(lookId, lookFor(lookId)));
+  playerModel = buildPlayer(forcedLook || XF.lookWithSkin(lookId, lookFor(lookId)));
   armorKey = '';                                        // show the armour on the new model
   playerModel.group.visible = false;
   scene.add(playerModel.group);
@@ -4943,6 +4950,7 @@ function setupMenu() {
     $('mpPeace').textContent = mpOpts.peace ? `${mpOpts.peace} day${mpOpts.peace === 1 ? '' : 's'}` : 'None';
     $('mpHf').textContent = mpOpts.hf === 'r' ? 'Red' : 'Blue';
     $('mpTeamRows').hidden = mpW.play !== 'team';
+    paintTrust();
     const bt = mpW.play === 'team' ? mpOpts.bt : 'survive';              // what the Team Battle rows show
     $('mpBt').textContent = BT.find(b => b.id === mpOpts.bt).name;
     $('mpBtDesc').textContent = BT.find(b => b.id === mpOpts.bt).desc;
@@ -4961,6 +4969,20 @@ function setupMenu() {
   $('mpBt').addEventListener('click', () => { mpOpts.bt = BT[(BT.findIndex(b => b.id === mpOpts.bt) + 1) % BT.length].id; paintMp(); });
   $('mpHf').addEventListener('click', () => { mpOpts.hf = mpOpts.hf === 'r' ? 'b' : 'r'; paintMp(); });
   $('mpPeace').addEventListener('click', () => { mpOpts.peace = [0, 1, 2, 3][(mpOpts.peace + 1) % 4]; paintMp(); });
+  // Who Can You Trust? choices: players 4-15, Foes, and which special roles are in
+  const mpT = { n: 8, foes: 1, d: true, e: true };
+  const trustSetup = () => cleanSetup({ n: mpT.n, foes: mpT.foes, roles: (mpT.d ? 'd' : '') + (mpT.e ? 'e' : '') });
+  const paintTrust = () => {
+    $('mpTrustRows').hidden = mpW.play !== 'trust';
+    const s = trustSetup();
+    mpT.n = s.n; mpT.foes = s.foes;
+    $('mpTn').textContent = String(s.n); $('mpTf').textContent = String(s.foes);
+    $('mpTrD').textContent = mpT.d ? 'ON' : 'OFF'; $('mpTrE').textContent = mpT.e ? (s.foes >= 2 ? 'ON' : 'ON (needs 2 Foes)') : 'OFF';
+  };
+  $('mpTn').addEventListener('click', () => { mpT.n = mpT.n >= 15 ? 4 : mpT.n + 1; paintMpWorld(); });
+  $('mpTf').addEventListener('click', () => { const max = cleanSetup({ n: mpT.n, foes: 99 }).foes; mpT.foes = mpT.foes >= max ? 1 : mpT.foes + 1; paintMpWorld(); });
+  $('mpTrD').addEventListener('click', () => { mpT.d = !mpT.d; paintMpWorld(); });
+  $('mpTrE').addEventListener('click', () => { mpT.e = !mpT.e; paintMpWorld(); });
   // the same world settings as Create New World
   const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10 };
   const paintMpWorld = () => {
@@ -4989,6 +5011,7 @@ function setupMenu() {
   $('mpBonus').addEventListener('click', () => { mpW.bonus = !mpW.bonus; paintMpWorld(); });
   $('mpPlay').addEventListener('click', () => {
     mpW.play = cyc(Modes.PLAY_IDS, mpW.play);
+    if (mpW.play === 'trust') mpW.difficulty = 'Peaceful';           // no monsters on the spaceship
     if (mpW.play === 'team' && mpOpts.goal === 100) mpOpts.goal = 7;      // Team Battle: 7 days a round (about 28 minutes) is a good length
     paintMpWorld();
   });
@@ -5006,6 +5029,7 @@ function setupMenu() {
     const mine = {
       mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
       type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt,
+      tn: trustSetup().n, tf: trustSetup().foes, tr: trustSetup().roles,
       seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
     };
     const hooks = {
@@ -5022,6 +5046,7 @@ function setupMenu() {
         if (dim === dimension()) { meshDirty = true; redstoneDirty = true; }
       },
       chat: text => {
+        if (Modes.chatMuted() && /^<.+?> /.test(text)) return;           // Who Can You Trust?: no free-text chat during the round
         chatLines([text]);
         const m = /^<(.+?)> (.*)$/.exec(text);           // a password door close to the speaker may open
         const who = m && MP.players().find(o => o.name === m[1]);
@@ -5049,9 +5074,9 @@ function setupMenu() {
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
       mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
-      bonus: mpW.bonus, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt,
-      charId: c.id, playerName: ($('mpName').value.trim() || c.name).slice(0, 16),
-      role: mpOpts.role, robot: mpOpts.robot, goalDays: mpOpts.goal,
+      bonus: mpW.bonus, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr,
+      charId: c.id, playerName: o.play === 'trust' ? cleanName($('mpName').value.trim() || c.name) : ($('mpName').value.trim() || c.name).slice(0, 16),     // Who Can You Trust?: 10 letters and numbers
+      role: o.play === 'trust' ? 'player' : mpOpts.role, robot: o.play === 'trust' ? false : mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
     };
     $('mpStatus').textContent = '';
@@ -5322,6 +5347,7 @@ Modes.init({
   tp: (x, y, z) => commandCtx.tp(x, y, z),
   setView: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   setFlying: v => { player.flying = !!v && gamemode === 'creative'; },
+  rightHeld: () => mouseRight, setSelfLook: look => { forcedLook = look ? parseLook(look) : null; if (char) rebuildPlayerModel(); },
   gamemode: () => gamemode, setMode: m => commandCtx.setMode(m), cheats: () => !!(world && world.cheats),
   softHit: from => {                              // a snowball: one heart and a push, but never the last heart
     if (player.dead || gamemode === 'creative') return;
