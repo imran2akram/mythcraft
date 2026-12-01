@@ -11,6 +11,7 @@ import { CI, CREATURE_ITEMS, drawCreatureItem } from './creatureitems.js';
 import { BI, BUILD_ITEMS } from './buildblocks.js';
 import { TI, TOOL_ITEMS } from './toolitems.js';
 import { MYTH_I, MYTH_ITEMS } from './mythitems.js';
+import { GI, GADGET_ITEMS, drawGadgetItem } from './gadgetitems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -44,6 +45,7 @@ Object.assign(I, LEGEND_I);       // Legends items (legenditems.js)
 Object.assign(I, FI);             // netherite, armour, bows, shields, potions and the totem (fightitems.js)
 Object.assign(I, SI);             // structure items: Emerald, Treasure Map, Trial Key... (structblocks.js)
 Object.assign(I, RI);             // Redstone 2 items: hopper and TNT minecarts (redstoneblocks.js)
+Object.assign(I, GI);             // magic gadgets: paintbrush, rays, boots, portal gun, camera... (gadgetitems.js)
 Object.assign(I, CI);             // creatures items: buckets, honey, pearls, trident (creatureitems.js)
 Object.assign(I, BI);             // the 16 dyes (buildblocks.js)
 Object.assign(I, TI);             // tools: compass, clock, crossbow, mace, brush, music discs... (toolitems.js)
@@ -135,6 +137,7 @@ Object.assign(ITEMS, BUILD_ITEMS);
 Object.assign(ITEMS, TOOL_ITEMS);
 Object.assign(ITEMS, RS_ITEMS);
 Object.assign(ITEMS, MYTH_ITEMS);
+Object.assign(ITEMS, GADGET_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
@@ -166,6 +169,7 @@ export function itemIcon(id) {
   if (it.sx) { drawStructItem(g, it); cache[id] = c; return c; }
   if (it.rs) { drawRsItem(g, it); cache[id] = c; return c; }
   if (it.cr) { drawCreatureItem(g, it); cache[id] = c; return c; }
+  if (it.gd) { drawGadgetItem(g, it); cache[id] = c; return c; }
   switch (it.shape) {
     case 'stick':
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 4;

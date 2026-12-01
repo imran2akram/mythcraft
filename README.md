@@ -1140,6 +1140,35 @@ Rules and numbers are in `tools.js`, the clicking in `toolgame.js`; blocks and i
 - **Stonecutter** (stone and cobble to stone bricks and more) and **Loom** (wool to banners) are crafting stations. **Lectern:** put a book on it and right-click to read (tips, jokes); Shift + right-click takes it back.
 - **Ender Chest:** every Ender Chest opens the same 27 slots. **Bundle:** right-click holds the item in the next slot (up to 64 in all) or gives the last kind back.
 - Save fields: `tools: { death: [x, y, z, dimension], ender: [stacks] }`; stacks may have `name`, `bundle` and `loaded`.
+## Magic gadgets 🪄
+
+Craft these at a Crafting Table (the Photo Album in your inventory grid: Book + Glass). Code: `gadgetitems.js` (ids, icons),
+`gadgets.js` (rules, no Three.js), `gadgetrecipes.js`, `gadgetfx.js` (what they do in the game). Right click uses a gadget.
+Boots, the cloak, skates and the magnet work while they are anywhere in your hotbar; the umbrella works in your hand.
+
+- **Magic Paintbrush:** right-click a block to tint it; click the same colour again to wipe it off; sneak + click picks the next
+  of 9 colours. Banners cycle their own colours. Paint is saved with the world (up to 400 blocks) but not shared in multiplayer.
+- **Shrink Ray / Grow Ray:** aim at a monster or animal to make it half size with half the health, or double size with double
+  health (bosses are too big). Aim at nothing and the ray hits you: Tiny or Giant for 90 seconds (like the Tiny Me and Giant Me mods).
+- **Gravity Boots:** low gravity, higher jumps, no fall damage. **Rocket Boots:** hold Space in the air to fly up for 2.5 seconds of
+  fuel; it refills on the ground. **Ice Skates:** run faster, much faster on Ice and Snow. **Umbrella:** hold it to fall slowly.
+- **Invisibility Cloak:** monsters ignore you (the Invisibility power) while it is in the hotbar.
+- **Time-Stop Clock:** every creature within 40 blocks freezes for 5 seconds (the Ice Wand's freeze). 30 second recharge.
+- **Pet Whistle:** all your tamed pets run to you. **Magic Mirror:** takes you home to your bed, or the world spawn.
+- **Portal Gun:** right-click a block face for the blue portal, again for the orange one, again to move the blue one. Step into one and
+  you come out of the other. Sneak + click removes them. Portals are not saved or shared.
+- **Bubble Wand:** bubbles that slow down monsters they touch. **Candy-Rain Wand:** sweets rain for 6 seconds; catch them to heal.
+- **Builder Wand:** copies the block you aim at into a row of 5 beside it (takes the blocks from your bag in Survival).
+- **X-Ray Goggles:** for 5 seconds every ore within 12 blocks glows through the stone. 20 second recharge.
+- **Item Magnet:** pulls dropped items (from hoppers and droppers) to you.
+- **Cooking Pot:** right-click with food in your bag. Meat Stew (any meat + potato + carrot), Fish Chowder (fish + potato), Veggie Soup
+  (carrot + potato), Apple Pie (apple + 2 wheat). If you have no recipe it lists them.
+- **Megaphone:** opens the chat; what you send shows as big text on every screen in the world (it is chat that starts with 📢, so
+  it uses the normal multiplayer chat topic).
+- **Camera + Photo Album:** the camera takes a picture of the game screen and keeps the last 12 in this browser
+  (`blockRealms.photos`, size-capped); the album shows them, tap one to enlarge or delete it.
+
+Saved with the world: `gadgets` (`paint`, `brush`). Photos live in localStorage.
 
 ## Ids (for developers) 🔢
 
@@ -1171,8 +1200,9 @@ its ids (`BLOCKS[id]`):
 | Redstone 2 (`redstoneblocks.js`, `redstone2.js`) | 400-422 (Observer, Repeater, Comparator, Daylight Sensor, Target Block each with an (on) state; Honey Block, Magma Block, Crafter, Dispenser, Trapped Chest (+open), Armour Stand, Redstone Clock (+on), Tripwire Hook (+on), Stone Pressure Plate (+on)) | 1196-1197 (Hopper Minecart, TNT Minecart) |
 | Mythcraft creatures (`mythitems.js`) | | 1198 (Robot Dog) |
 | Mythcraft places (`mythblocks.js`, `FIRST_ID`) | 423-435: Upside-down, Dream and Crystal portal frames and portals (6), Dream Pink, Blue and Mint Rock, Glowing Ground, Beanstalk, Beanstalk Vine, Upside-down Grass | |
+| Gadgets (`gadgetitems.js`, `FIRST_ITEM_ID`) | none | 1199-1223 (Magic Paintbrush, Shrink Ray, Grow Ray, Gravity Boots, Invisibility Cloak, Time-Stop Clock, Pet Whistle, Magic Mirror, Portal Gun, Rocket Boots, Bubble Wand, Candy-Rain Wand, Builder Wand, X-Ray Goggles, Item Magnet, Cooking Pot, Ice Skates, Umbrella, Megaphone, Camera, Photo Album, Veggie Soup, Fish Chowder, Meat Stew, Apple Pie) |
 
-A new feature takes the next free ids (blocks 436 and up, items 1199 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 436 and up, items 1224 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every

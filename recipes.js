@@ -15,6 +15,7 @@ import { STRUCT_RECIPES } from './structrecipes.js';
 import { CREATURE_RECIPES } from './creaturerecipes.js';
 import { BUILD_RECIPES } from './buildrecipes.js';
 import { TOOL_RECIPES2 } from './toolrecipes.js';
+import { GADGET_RECIPES } from './gadgetrecipes.js';
 
 export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3, brewing: 3, stonecutter: 3, loom: 3 };
 export const STATION_NAME = {
@@ -185,6 +186,7 @@ export const RECIPES = [
   ...BUILD_RECIPES,
   // Compass, clock, crossbow, mace, brush, discs, anvil, stonecutter, loom...
   ...TOOL_RECIPES2,
+  ...GADGET_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

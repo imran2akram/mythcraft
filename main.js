@@ -54,6 +54,7 @@ import * as Creatures from './creatures.js';
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
 import { cleanShape } from './buildblocks.js';
 import * as Myth from './mythcreatures.js';
+import * as Gadgets from './gadgetfx.js';          // magic gadgets: paintbrush, rays, portal gun, camera... (gadgetfx.js)
 import { PET_KEYS } from './petlogic.js';
 import {
   initDecor, clearDecor, updateDecor, decorCount, updateBursts, burst, initData, cleanData, hasData, cycleBanner, cyclePainting, openSignEditor,
@@ -182,7 +183,7 @@ let mods = combineMods(activeMods, customMods);
 // Combine the active mods again, and resize the player (Tiny Me, Giant Me, Long Arms).
 function refreshMods(bump = false) {
   mods = combineMods(activeMods, customMods);
-  const s = mods.playerScale;
+  const s = mods.playerScale * Gadgets.playerScale();      // (the Shrink and Grow Rays change it for a while)
   HALF = 0.3 * s; PLAYER_H = 1.8 * s; EYE = 1.6 * s;
   REACH = 5 * mods.reachMul * Math.max(1, s);
   player.body.half = HALF; player.body.height = PLAYER_H;
@@ -533,6 +534,46 @@ const petCtx = {
     const drop = dropOf(id);
     if (drop && addItem(drop)) return itemName(drop);
     return null;
+  },
+};
+
+// What the gadgets (paintbrush, rays, portal gun, camera, megaphone...) can use from the game.
+const gadgetCtx = {
+  held: () => inv[slot],
+  inv: () => inv,
+  gamemode: () => gamemode,
+  toast: (t, x) => toast(t, x),
+  raycast: (o, d, r) => raycast(o, d, r),
+  eyePos: () => eyePos(),
+  lookDir: () => lookDir(),
+  rightFlat: () => rightFlat(),
+  reach: () => REACH,
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  body: () => player.body,
+  player: () => player,
+  dimension: () => dimension(),
+  getBlock: (x, y, z) => getBlock(x, y, z),
+  getData: (x, y, z) => getData(x, y, z),
+  setDecor: (x, y, z, d) => setDecor(x, y, z, d),
+  isOre: id => isOre(id),
+  changeBlock: (x, y, z, id) => changeBlock(x, y, z, id),
+  rebuild: () => rebuildMesh(),
+  collides: (px, py, pz, x, y, z) => px + HALF > x && px - HALF < x + 1 && pz + HALF > z && pz - HALF < z + 1 && py + PLAYER_H > y && py < y + 1,
+  heal: n => heal(n),
+  addItem: id => addItem(id),
+  takeItem: id => crCtx.takeItem(id),
+  countItem: id => crCtx.countItem(id),
+  refreshSize: () => refreshMods(true),
+  goHome: () => respawn(true),                       // the Magic Mirror: your bed, or the world spawn
+  openChat: prefix => openChat(prefix),
+  // pause the game while a screen of ours is open; the function it returns carries on
+  pauseFor: () => {
+    chatOpen = true;
+    for (const k of Object.keys(keys)) keys[k] = false;
+    mouseLeft = false;
+    document.exitPointerLock();
+    $('clickHint').style.display = 'none';
+    return () => { chatOpen = false; resume(); };
   },
 };
 
@@ -1496,6 +1537,7 @@ function useBlock() {
   if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
+  if (Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = raycast(eyePos(), lookDir(), REACH);
   if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
@@ -2838,6 +2880,7 @@ function update(dt) {
   tickCopper(dt);
   fxUpdate(dt);
   updateSpells(dt);
+  Gadgets.update(dt);
   if (spells.night > 0) nightVision();
   updateFx(scene, dt);
   updateBlueprint();
@@ -2877,7 +2920,7 @@ function update(dt) {
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
-  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul();
+  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul();
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -2967,12 +3010,13 @@ function update(dt) {
       if (dimension() === 'dream') body.vel.y = Math.max(body.vel.y, -DREAM_FALL_SPEED);       // slow falling in the Dream World
       const glideKey = SLOT_KEYS[char.powers.indexOf('glide')];
       if ((hasPower('glide') && keys[glideKey] || fx.floating()) && body.vel.y < -3) body.vel.y = -3;
-      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul; jumped = true; }
+      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul(); jumped = true; }
       levitate(body);
     }
   }
 
   M.jetpackThrust(dt);
+  Gadgets.move(dt, gravity, !!keys.Space && !frz);       // Gravity and Rocket Boots, the Umbrella
   const vyBefore = body.vel.y;
   const leap = fx.lungeVel();
   if (leap) { body.vel.x = leap.x; body.vel.z = leap.z; }   // a leap keeps its speed
@@ -3018,7 +3062,7 @@ function update(dt) {
   if (statsDirty && statsSaveT > 3) { saveStats(stats); statsDirty = false; statsSaveT = 0; }
 
   // fall damage (not when flying, not into water, not with Feather Feet)
-  if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
+  if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0 || Gadgets.noFall()) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = (p.fallPeak - body.pos.y) * (dimension() === 'moon' ? Legends.MOON_GRAVITY : dimension() === 'dream' ? 0 : 1);
@@ -3577,6 +3621,7 @@ function chatLines(lines) {
   for (const text of lines) {
     const line = document.createElement('div');
     line.textContent = text;
+    Gadgets.bigLine(text);               // megaphone words show big
     log.appendChild(line);
     setTimeout(() => line.classList.add('old'), 10000);   // old lines show only while the chat is open
   }
@@ -3921,6 +3966,7 @@ function startWorld(meta, save) {
   }
   SX.importState(save && save.struct);                                    // villages: Bad Omen, Hero of the Village, opened vaults
   if (save && save.myth) Myth.importState(scene, save.myth);                     // summoned Mythcraft creatures
+  Gadgets.importState(save && save.gadgets);                                         // painted blocks
   if (save && save.creatures) Creatures.importState(scene, save.creatures);        // kept fish, frogs, allays, sniffers, hives and the Queen
   if (save && save.pets) Pets.importPets(scene, save.pets, petCtx);      // tamed animals, pets, boats and what you were riding
   // draw everything around the player before play starts; later chunks load a few per frame
@@ -3961,7 +4007,7 @@ function saveWorld() {
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(),
+    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), gadgets: Gadgets.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     tools: Tg.exportState(),                                                      // ender chest and last death
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
@@ -3996,6 +4042,7 @@ function quitToTitle() {
   Creatures.clear(scene);
   Tg.stopAll();
   Myth.clear(scene);
+  Gadgets.clear();
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
@@ -4054,6 +4101,7 @@ function initThree() {
   const portalMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
   initRender(scene, solidMat, waterMat, glowMat, portalMat);
   initDecor(scene);
+  Gadgets.init(scene, gadgetCtx);
   initFx(scene);
   initWeather(scene);
 
@@ -4098,7 +4146,7 @@ function initThree() {
     last = now;
     if (char && !player.dead) tickSurvival(dt);       // furnaces and crops keep going while a screen is open
     if (char && !player.dead && !screen && !chatOpen) update(dt);
-    if (char) renderer.render(scene, camera);
+    if (char) { renderer.render(scene, camera); Gadgets.afterRender(canvas); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
