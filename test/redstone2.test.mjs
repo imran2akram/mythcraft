@@ -170,4 +170,25 @@ const put = R2.standInteract(0, Y, 0, I.IRON_HELMET);
 const take = R2.standInteract(0, Y, 0, 0);
 check('armour stand holds armour and gives it back', put && put.put === 0 && take && take.take === I.IRON_HELMET);
 
+// ---- player-made plates and tripwires catch everybody in Team Battle (no team immunity) ----
+{
+  const mates = [{ isMe: false, tm: 'r', dim: 'overworld', x: 5.5, y: Y, z: 5.5 }, { isMe: false, tm: 'b', dim: 'overworld', x: 9.5, y: Y, z: 9.5 },
+    { isMe: true, tm: 'r', dim: 'overworld', x: 1, y: Y, z: 1 }, { isMe: false, tm: 'b', dim: 'overworld', x: 3, y: Y, z: 3, ot: true }, { isMe: false, tm: 'b', dim: 'nether', x: 4, y: Y, z: 4 }];
+  const ents = R2.playerPresence(mates, 'overworld');
+  check('every other player counts, red or blue (not me, spectators or other dimensions)', ents.length === 2 && ents[0].x === 5.5 && ents[1].x === 9.5);
+  freshWorld();
+  R2.setHooks2({ entities: () => ents, daylight: () => 0 });
+  for (const [x, z] of [[5, 5], [9, 9], [20, 20]]) { place(x, Y, z, B.STONE_PLATE); R.blockChanged(x, Y, z, 0, B.STONE_PLATE); }
+  const runP = s => { for (let k = 0; k < s * 20; k++) { R2.update(0.05); R.tick(0.05); R.flush(); } };
+  runP(1);
+  check('a teammate and an enemy both press a player-made plate; an empty one stays off', get(5, Y, 5) === B.STONE_PLATE_ON && get(9, Y, 9) === B.STONE_PLATE_ON && get(20, Y, 20) === B.STONE_PLATE);
+  place(14, Y, 12, B.TRIPWIRE_HOOK); place(18, Y, 12, B.TRIPWIRE_HOOK);
+  R.ensureData(14, Y, 12).f = 0; R.ensureData(18, Y, 12).f = 1;
+  for (const x of [15, 16, 17]) set(x, Y, 12, B.TRIPWIRE);
+  R.blockChanged(14, Y, 12, 0, B.TRIPWIRE_HOOK); R.ensureData(14, Y, 12).f = 0;
+  R2.setHooks2({ entities: () => [{ x: 16.5, y: Y, z: 12.5 }], daylight: () => 0 });
+  runP(1);
+  check('a player in the tripwire line trips the hook', get(14, Y, 12) === B.TRIPWIRE_HOOK_ON);
+}
+
 process.exit(failed ? 1 : 0);

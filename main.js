@@ -28,6 +28,7 @@ import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
 import { buildPlayer } from './playermodel.js';
 import * as XF from './extrasfx.js';
+import * as R2 from './redstone2.js';           // plates and tripwires: other players set them off too (redstone2.js)
 import { awardTrophy } from './shop.js';
 import { dayLengthSeconds, planetGravity, nextPlanet } from './extras.js';
 import * as F from './fighting.js';
@@ -1586,6 +1587,7 @@ function placeBlock() {
   if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id) || !Build.canPlace(buildCtx, x, y, z, id)) return;
   changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
+  Tg.placed(x, y, z, id);                // an Ender Chest asks for its code (toolgame.js)
   const look = lookDir(), aimY = eyePos().y + look.y * hit.t;
   Build.placed(buildCtx, x, y, z, id, { look, top: hit.ny === -1 || (hit.ny === 0 && aimY - Math.floor(aimY) >= 0.5) });   // stairs, slabs and doors face the right way
   if (id === B.SHULKER_BOX) End.boxRestore(x, y, z, inv[slot]);       // put back what the box held
@@ -2147,7 +2149,7 @@ const toolCtx = {
   getData: (x, y, z) => getData(x, y, z), setData: (x, y, z, d) => { setData(x, y, z, d); MP.sendBlock(x, y, z, getBlock(x, y, z), dimension(), d); },
   raycast: () => raycast(eyePos(), lookDir(), REACH), raycastMob: () => raycastMobs(eyePos(), lookDir(), REACH - 1),
   rebuild: () => rebuildMesh(), puff: (x, y, z) => burst(x, y, z), setLook: t => { lookTarget = t; },
-  openContainer: (slots, title) => openContainer(slots, title),
+  openContainer: (slots, title) => openContainer(slots, title), prompt: (title, hint, initial, done) => M.prompt(title, hint, initial, done),
   shoot: (speed, dmg) => { const d = lookDir(); shootArrow(scene, eyePos().addScaledVector(d, 0.6), d, { speed, dmg: dmg * strengthMul() }); record('shoot'); },
   petTool: (kind, text) => Pets.useTool({ eye: eyePos(), dir: lookDir(), blockT: Infinity }, kind, text, petCtx),
   tagMob: (m, text) => { const sp = Pets.nameSprite(text); if (sp) { sp.position.y = m.height + 0.6; m.group.add(sp); } },
@@ -4323,6 +4325,7 @@ function initThree() {
     heldId: () => (inv[slot] ? inv[slot].id : 0),
     hurt: (n, x, z) => { damage(Math.round(n * DIFFICULTY_DMG[settings.difficulty])); if (n > 0) knockPlayer({ x, z }, 12); },
     look: lookDir, eye: eyePos, gamemode: () => gamemode,
+    remotePlayers: () => R2.playerPresence(MP.players(), dimension()),
     daylight: () => (dimension() === 'overworld' ? Math.max(0, Math.sin(dayTime * Math.PI * 2)) : 0),
     openContainer,
     pause: on => {
@@ -4774,7 +4777,8 @@ function setupMenu() {
         if (!inBounds(x, y, z)) return;
         setBlockIn(dim, x, y, z, id);
         const det = data && typeof data === 'object' ? cleanData(id, data) : null;
-        if (data && typeof data === 'object' && BLOCKS[id].shape && BLOCKS[id].shape !== 'box') setData(x, y, z, cleanShape(data), dim);
+        if (id === B.ENDER_CHEST && data && typeof data.code === 'string') setData(x, y, z, { code: TL.cleanCode(data.code) }, dim);
+        else if (data && typeof data === 'object' && BLOCKS[id].shape && BLOCKS[id].shape !== 'box') setData(x, y, z, cleanShape(data), dim);
         else if (det && (hasData(id) || det.g)) setData(x, y, z, det, dim);
         else if (hasData(id)) setData(x, y, z, initData(id, [0, 0, 1]), dim);
         if (dim === dimension()) { meshDirty = true; redstoneDirty = true; }
@@ -5119,6 +5123,7 @@ SX.init({
   count: id => inv.reduce((n, s) => n + (s && s.id === id ? s.count : 0), 0),
   take: (id, n) => { for (let i = 0; i < inv.length && n > 0; i++) { const s = inv[i]; if (s && s.id === id) { const t = Math.min(n, s.count); s.count -= t; n -= t; if (s.count <= 0) inv[i] = null; } } },
   hasRoom: id => inv.some(s => !s) || inv.some(s => s && s.id === id && s.count < STACK && !s.mid),
+  treasureFound: () => Modes.onTreasure(),               // Team Battle: treasure is an upgrade point source
   lootMul: () => mods.lootMul, difficulty: () => settings.difficulty, peaceful: () => settings.difficulty === 'Peaceful',
   dead: () => player.dead, dimension: () => dimension(), addXp: n => addXp(n),
   hurt: n => {                              // trap and arrow damage: scaled by the difficulty, never takes the last heart

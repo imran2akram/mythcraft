@@ -109,14 +109,15 @@ The Create New World screen has the same goal choices.
 - **Scoreboard (Tab):** each team with its role, players alive, defeats, Captain and Deputy, the round, rounds won and days left.
 
 ### Ultra Hunters and Baby Players
+- **Pressure plates and tripwires** that players built (Redstone 2) are set off by every other player in the room, whatever their team: there is no team immunity (`R2.playerPresence`).
 - **Hunters are always Ultra (Super) Hunters** in Team Battle, whatever the numbers: no powers, half damage, faster, hits
   hard. During peace time each hunter opens the **Hunter Loadout** (key **L**, or the pause button) and picks one option for
   each slot; the gear arrives when peace time ends (and again in round 2 for the new hunters). Netherite tools are always
   included, and so are 16 steaks.
   - Armour: **Netherite** (Protection IV), **Void Armour** (new top tier, black and purple: 22 points, a bit more knockback
     resistance, blocks at most 85% even with Protection) or **Dragon Scale** (diamond with Protection III, and you can't burn).
-  - Main weapon: Netherite Sword, Netherite Axe or Trident. (There is no Mace or Crossbow in Mythcraft, so they are not offered.)
-  - Ranged: Bow + 64 arrows, or the **Light-Speed Bow**: right-click and the arrow hits at once along your aim (up to 64
+  - Main weapon: Netherite Sword, Netherite Axe, Trident or the **Mace** (from the tools feature).
+  - Ranged: Bow + 64 arrows, **Crossbow** + 64 arrows (from the tools feature), or the **Light-Speed Bow**: right-click and the arrow hits at once along your aim (up to 64
     blocks) with a bright streak; 1.5 seconds between shots.
   - Gadget (one): 16 Ender Pearls, 8 Golden Apples, a Totem of Undying or a Grappling Hook.
   - No single hit in Team Battle does more than 9 damage (4.5 hearts), except a Legend's fist (below).
@@ -127,7 +128,7 @@ The Create New World screen has the same goal choices.
   **Combat** (+10% damage a level), **Durability** (less damage and an armour slot per level), **Speed**, **Jump**,
   **Regeneration**, **Scholar** (+20% points) and **Stealth** (level 1 hides your name tag; higher levels hide you from the
   Hunters' tracker unless they are close). Points come from each day survived (3), defeating monsters (0.5, bosses 5), mining ores
-  (coal 0.5 up to diamond 3) and finishing Trials (4). A skilled team can reach Adult (26 points of Evolution) by the end of a
+  (coal 0.5 up to diamond 3) finishing Trials (4) and **treasure found** (2: opening a structure's loot chest, buried treasure or a Vault). A skilled team can reach Adult (26 points of Evolution) by the end of a
   7-day round with points to spare. **Legend** costs 30 more (56 points of Evolution in all, most of what a round gives): **50 hearts** (the HUD
   shows ten hearts for the share left and a number like `43/50`) and a fist that does about 20 damage and cuts through
   armour: it defeats an unarmoured player in one hit and an Ultra Hunter in Void armour in about 3. Everything resets at the start of each round. Hunters can't use upgrades.
@@ -743,7 +744,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/locate end_city` | The nearest End City on the outer End islands (then `/dimension end` and `/tp`) |
 | `/locate ice_dragon`, `pirate_ship`, `goblin_shop`, `haunted_house`, `slime_arena`, `moon_base` | The nearest Legends place (see Legends; `moon_base` works on the Moon) |
 | `/locate mermaid_kingdom` | The nearest sunken Mermaid Kingdom (deep ocean) |
-| `/dimension overworld`, `nether`, `end`, `moon` or `mars` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
+| `/dimension overworld`, `nether`, `end`, `moon`, `mars`, `upside`, `dream` or `crystal` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
 | `/extras party`, `winter`, `season <name>`, `eggs`, `photo` | Try the Fun extras (see Fun extras) |
 | `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
@@ -1365,7 +1366,7 @@ Rules and numbers are in `tools.js`, the clicking in `toolgame.js`; blocks and i
 - **Anvil:** hold a damaged item and right-click: it uses a repair material from your inventory or joins a second copy (enchantments merge). 1 level. **Grindstone:** takes enchantments off the held item for experience.
 - **Smoker and Blast Furnace:** furnaces at twice the speed; the smoker only cooks food, the blast furnace only ores and metal. A furnace save entry has a `kind`.
 - **Stonecutter** (stone and cobble to stone bricks and more) and **Loom** (wool to banners) are crafting stations. **Lectern:** put a book on it and right-click to read (tips, jokes); Shift + right-click takes it back.
-- **Ender Chest:** every Ender Chest opens the same 27 slots. **Bundle:** right-click holds the item in the next slot (up to 64 in all) or gives the last kind back.
+- **Ender Chest:** placing one asks for a **code** (a number or a word, up to 12 characters; "0" if you type nothing). Ender Chests with the same code open the same 27 slots; a different code is a different storage. The title shows `Ender Chest #10`. The save has `tools.ender = { code: [stacks] }`; an older save's single storage becomes code `0`. **Bundle:** right-click holds the item in the next slot (up to 64 in all) or gives the last kind back.
 - Save fields: `tools: { death: [x, y, z, dimension], ender: [stacks] }`; stacks may have `name`, `bundle` and `loaded`.
 ## Magic gadgets 🪄
 
@@ -1430,7 +1431,6 @@ its ids (`BLOCKS[id]`):
 | Gadgets (`gadgetitems.js`, `FIRST_ITEM_ID`) | none | 1199-1223 (Magic Paintbrush, Shrink Ray, Grow Ray, Gravity Boots, Invisibility Cloak, Time-Stop Clock, Pet Whistle, Magic Mirror, Portal Gun, Rocket Boots, Bubble Wand, Candy-Rain Wand, Builder Wand, X-Ray Goggles, Item Magnet, Cooking Pot, Ice Skates, Umbrella, Megaphone, Camera, Photo Album, Veggie Soup, Fish Chowder, Meat Stew, Apple Pie) |
 | Team Battle hunters (`hunteritems.js`, `FIRST_ITEM`) | none | 1224-1228 (Void Helmet, Void Chestplate, Void Leggings, Void Boots, Light-Speed Bow) |
 | Fun extras (`extrasblocks.js`, `extrasitems.js`, `FIRST_ID`, `FIRST_ITEM`) | 436-443 (Arcade Machine, Trampoline, Water Slide, Coaster Track, Zip Line Post, Firework Launcher, Mars Dust, Mars Rock) | 1229-1235 (Coaster Cart, Go-kart, Hot-air Balloon, Submarine, Zip Line Handle, Rocket Ship, Treehouse Kit) |
-
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
 
 A new feature takes the next free ids (blocks 464 and up, items 1269 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16

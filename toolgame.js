@@ -242,13 +242,24 @@ export function createTools(c) {
       case B.ANVIL: return useAnvil();
       case B.GRINDSTONE: return useGrindstone();
       case B.LECTERN: return useLectern(hit.x, hit.y, hit.z);
-      case B.ENDER_CHEST: c.openContainer(T.enderSlots(), 'Ender Chest'); return true;
+      case B.ENDER_CHEST: { const code = enderCode(hit.x, hit.y, hit.z); c.openContainer(T.enderSlots(code), T.enderTitle(code)); return true; }
       default: return false;
     }
   }
 
+  // An Ender Chest remembers its code in its block data. Placing one asks for the code.
+  const enderCode = (x, y, z) => { const d = c.getData(x, y, z); return d && typeof d.code === 'string' ? T.cleanCode(d.code) : T.DEFAULT_ENDER_CODE; };
+  function placed(x, y, z, id) {
+    if (id !== B.ENDER_CHEST) return;
+    c.setData(x, y, z, { code: T.DEFAULT_ENDER_CODE });
+    if (c.prompt) c.prompt('🟣 Ender Chest', 'Pick a code (a number or a word). Ender Chests with the same code share their storage.', '', text => {
+      if (c.getBlock(x, y, z) === B.ENDER_CHEST) c.setData(x, y, z, { code: T.cleanCode(text) });
+    });
+  }
+
   // What a broken block gives back (the disc in a jukebox, the book on a lectern). Also stops the music.
   function brokenDrops(id, x, y, z) {
+    if (id === B.ENDER_CHEST) { c.setData(x, y, z, null); return []; }
     if (id !== B.JUKEBOX && id !== B.LECTERN) return [];
     const d = c.getData(x, y, z);
     if (id === B.JUKEBOX) stopJuke(keyOf(x, y, z));
@@ -308,5 +319,5 @@ export function createTools(c) {
     T.importEnder(s && s.ender, valid);
     brush = { key: '', t: 0 }; crossT = 0;
   }
-  return { use, update, hud, zooming, brokenDrops, brushTarget, died, exportState, importState, stopAll: () => { for (const k of [...jukes.keys()]) stopJuke(k); } };
+  return { use, update, hud, zooming, brokenDrops, placed, brushTarget, died, exportState, importState, stopAll: () => { for (const k of [...jukes.keys()]) stopJuke(k); } };
 }

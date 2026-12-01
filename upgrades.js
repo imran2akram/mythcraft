@@ -76,7 +76,7 @@ export function effects(u) {
 // ---------- where points come from ----------
 // A Legend's fist: about 20 damage (one hit defeats an unarmoured player). It cuts through armour, see main.js (src 'legend').
 export const LEGEND_HIT = 20;
-export const POINTS = { day: 3, mob: 0.5, boss: 5, trial: 4 };
+export const POINTS = { day: 3, mob: 0.5, boss: 5, trial: 4, treasure: 2 };      // treasure: a structure's loot chest or a vault opened
 const ORE_POINTS = { coal: 0.5, copper: 0.5, redstone: 1, iron: 1, gold: 1.5, quartz: 1, diamond: 3, debris: 4, crystal: 2 };
 // Points for mining a block, given its name (lower case), or 0.
 export function orePoints(blockName) {

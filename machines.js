@@ -548,6 +548,9 @@ function promptBox(title, hint, initial, done) {
   setTimeout(() => input.focus(), 0);
 }
 
+// Ask for a line of text in the same box as the keypad (also used by the Ender Chest code).
+export const prompt = (title, hint, initial, done) => promptBox(title, hint, initial, done);
+
 function openDoorWithKeypad(x, y, z) {
   promptBox('🔑 Keypad', 'Type the password to open the door.', '', text => {
     if (R.checkPassword(x, y, z, text)) { R.openDoor(x, y, z); ctx.toast('🔓 Door open', 'It closes again in 5 seconds.'); }
@@ -579,6 +582,7 @@ function installHooks() {
     entities: () => {
       const p = feet();
       const list = [{ x: p.x, y: p.y, z: p.z }];
+      if (ctx.remotePlayers) list.push(...ctx.remotePlayers());        // other players (any team) set off plates and tripwires too
       for (const it of items) list.push(it.body.pos);
       for (const c of carts) list.push({ x: c.cx + 0.5, y: c.cy, z: c.cz + 0.5 });
       return list;

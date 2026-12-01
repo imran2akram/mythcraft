@@ -1027,6 +1027,11 @@ export function onKill(key) {
   }
 }
 
+// Treasure found (a structure's loot chest, buried treasure or a vault was opened): upgrade points in Team Battle.
+export function onTreasure() {
+  if (st && TM) addPoints(UP.POINTS.treasure);
+}
+
 export function onStat(stat, amount) {
   if (!st) return;
   if (TM && stat === 'trial') addPoints(UP.POINTS.trial * amount);

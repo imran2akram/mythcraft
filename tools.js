@@ -190,16 +190,36 @@ export function grind(stack) {
   return xp;
 }
 
-// ---------- ender chest: one private storage shared by every Ender Chest, saved with the world ----------
+// ---------- ender chests: storage by code ----------
+// Every Ender Chest has a code (typed when it is placed; "0" when none). Chests with the same code share one
+// 27 slot storage, a different code is a different storage. Saved with the world as { code: [stacks] }.
 export const ENDER_SIZE = 27;
-let ender = Array(ENDER_SIZE).fill(null);
-export const enderSlots = () => ender;
-export const resetEnder = () => { ender = Array(ENDER_SIZE).fill(null); };
-export const exportEnder = () => (ender.some(Boolean) ? ender.map(F.packStack) : null);
-export function importEnder(list, valid) {
+export const DEFAULT_ENDER_CODE = '0';
+let enders = new Map();                                   // code -> 27 slots
+// A code is a number or a few letters: trimmed, up to 12 characters, "0" when empty.
+export const cleanCode = text => String(text == null ? '' : text).replace(/[^\w .-]/g, '').trim().slice(0, 12) || DEFAULT_ENDER_CODE;
+export const enderSlots = (code = DEFAULT_ENDER_CODE) => {
+  const k = cleanCode(code);
+  if (!enders.has(k)) enders.set(k, Array(ENDER_SIZE).fill(null));
+  return enders.get(k);
+};
+export const enderTitle = code => `Ender Chest #${cleanCode(code)}`;
+export const resetEnder = () => { enders = new Map(); };
+export function exportEnder() {
+  const out = {};
+  for (const [k, slots] of enders) if (slots.some(Boolean)) out[k] = slots.map(F.packStack);
+  return Object.keys(out).length ? out : null;
+}
+// `data` is { code: [stacks] }; an old save had one list for all chests, which becomes code "0".
+export function importEnder(data, valid) {
   resetEnder();
-  if (!Array.isArray(list)) return;
-  list.slice(0, ENDER_SIZE).forEach((s, i) => { ender[i] = F.unpackStack(s, valid); });
+  const lists = Array.isArray(data) ? { [DEFAULT_ENDER_CODE]: data } : data && typeof data === 'object' ? data : null;
+  if (!lists) return;
+  for (const [code, list] of Object.entries(lists).slice(0, 200)) {
+    if (!Array.isArray(list)) continue;
+    const slots = enderSlots(code);
+    list.slice(0, ENDER_SIZE).forEach((s, i) => { slots[i] = F.unpackStack(s, valid); });
+  }
 }
 
 // ---------- bundle: mixed items in one slot, up to 64 in all ----------
@@ -231,7 +251,7 @@ const TIPS = [
   'Right-click a Jukebox with a Music Disc to play it.',
   'A Compass points to where you started. A Recovery Compass points to where you last fell.',
   'Brush Suspicious Sand and Gravel for 2 seconds to find treasure.',
-  'An Ender Chest is the same everywhere: put things in one, take them out of another.',
+  'Ender Chests with the same code share their storage: put things in one, take them out of another. Pick the code when you place one.',
   'A Smoker cooks food and a Blast Furnace melts ore twice as fast as a Furnace.',
   'Hold right click with a Spyglass to see far away.',
   'Fall on a monster with the Mace for a big smash.',

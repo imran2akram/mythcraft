@@ -1,9 +1,10 @@
 // The Hunter Loadout for Team Battle: during peace time every hunter picks one option for each slot; the gear is
 // handed out when peace time ends (and again at the start of round 2 for the new hunters).
-// Pure data and rules, no Three.js (tests load it as it is). Mace and Crossbow do not exist in Mythcraft, so they are not offered.
+// Pure data and rules, no Three.js (tests load it as it is). The Mace and Crossbow come from the tools feature.
 import { FI } from './fightitems.js';
 import { CI } from './creatureitems.js';
 import { HI } from './hunteritems.js';
+import { TI } from './toolitems.js';
 
 export const SLOTS = [
   { id: 'armor', name: 'Armour set', options: [
@@ -15,9 +16,11 @@ export const SLOTS = [
     { id: 'sword', name: 'Netherite Sword', desc: 'Fast and sharp.' },
     { id: 'axe', name: 'Netherite Axe', desc: 'Chops through shields.' },
     { id: 'trident', name: 'Trident', desc: 'The sea creature\'s spear.' },
+    { id: 'mace', name: 'Mace', desc: 'Hits like a diamond sword, and smashes harder after a fall.' },
   ] },
   { id: 'ranged', name: 'Ranged', options: [
     { id: 'bow', name: 'Bow + 64 arrows', desc: 'Draw and shoot.' },
+    { id: 'crossbow', name: 'Crossbow + 64 arrows', desc: 'Hold right-click to load, then shoot. Hits hard.' },
     { id: 'light', name: 'Light-Speed Bow', desc: 'Right-click: the arrow hits at once, up to 64 blocks. 1.5 seconds between shots.' },
   ] },
   { id: 'toy', name: 'Gadget', options: [
@@ -46,9 +49,9 @@ export function kitFor(choice, ids) {
   const prot = c.armor === 'dragon' ? 3 : 4;
   const armor = set.map(id => ({ id, count: 1, ench: { protection: prot } }));
   const items = [];
-  items.push([c.weapon === 'axe' ? FI.NETHERITE_AXE : c.weapon === 'trident' ? CI.TRIDENT : FI.NETHERITE_SWORD, 1]);
+  items.push([c.weapon === 'axe' ? FI.NETHERITE_AXE : c.weapon === 'trident' ? CI.TRIDENT : c.weapon === 'mace' ? TI.MACE : FI.NETHERITE_SWORD, 1]);
   if (c.ranged === 'light') items.push([HI.LIGHT_BOW, 1]);
-  else { items.push([FI.BOW, 1]); items.push([ids.ARROW, 64]); }
+  else { items.push([c.ranged === 'crossbow' ? TI.CROSSBOW : FI.BOW, 1]); items.push([ids.ARROW, 64]); }
   items.push([FI.NETHERITE_PICKAXE, 1], [FI.NETHERITE_AXE, 1], [FI.NETHERITE_SHOVEL, 1]);       // the tools are always included
   items.push([c.toy === 'pearls' ? ids.ENDER_PEARL : c.toy === 'apples' ? ids.GOLDEN_APPLE : c.toy === 'totem' ? FI.TOTEM : ids.GRAPPLING_HOOK, c.toy === 'pearls' ? 16 : c.toy === 'apples' ? 8 : 1]);
   items.push([ids.COOKED_BEEF, 16]);

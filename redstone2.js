@@ -181,6 +181,10 @@ export function hookTripped(x, y, z, ents) {
   }
   return false;
 }
+// Other players standing on a plate or in a tripwire line count too, whatever their team: there is no team
+// immunity (Team Battle traps catch friends and enemies alike). Spectators and other dimensions do not count.
+export const playerPresence = (players, dim) => players.filter(o => !o.isMe && o.dim === dim && !o.ot && Number.isFinite(o.x) && Number.isFinite(o.y) && Number.isFinite(o.z))
+  .map(o => ({ x: o.x, y: o.y, z: o.z }));
 let pollT = 0;
 export function update(dt) {
   pollT += dt;

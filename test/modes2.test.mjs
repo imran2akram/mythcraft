@@ -42,6 +42,7 @@ const UP = await import('../upgrades.js');
   const w = UP.newUpgrades(); UP.earn(w, 10);
   check('points are earned and Scholar makes them worth more', w.pts === 10 && (() => { const x = UP.newUpgrades(); x.lv.scholar = 1; UP.earn(x, 10); return x.pts === 12; })());
   check('ore points: diamond > coal, non-ores 0', UP.orePoints('Diamond Ore') > UP.orePoints('Coal Ore') && UP.orePoints('Stone') === 0);
+  check('treasure found is a points source (worth less than a boss)', UP.POINTS.treasure > 0 && UP.POINTS.treasure < UP.POINTS.boss && (() => { const x = UP.newUpgrades(); UP.earn(x, UP.POINTS.treasure); return x.pts === UP.POINTS.treasure; })());
   // a skilled team: 7 days + 30 monsters + 15 ore points + 2 trials: Adult (26 points) is reachable, Legend (50) not easily
   const income = 7 * UP.POINTS.day + 30 * UP.POINTS.mob + 15 + 2 * UP.POINTS.trial;
   const evoTotal = n => UP.TRACKS[0].costs.slice(0, n).reduce((a, b) => a + b, 0);
@@ -84,6 +85,10 @@ const F = await import('../fighting.js');
   check('Void Armour has 4 new pieces and the Light-Speed Bow replaces the bow (no arrows)',
     kv.armor.every(a => F.ARMOR[a.id].tier === 'void') && kv.items.some(([id]) => id === I.LIGHT_BOW) && !kv.items.some(([id]) => id === I.BOW || id === I.ARROW) && kv.items.some(([id]) => id === I.GRAPPLING_HOOK));
   check('Dragon Scale is a bit weaker armour with fire immunity', kit({ armor: 'dragon' }).fireImmune && F.armorPoints(kit({ armor: 'dragon' }).armor) === 20 && kit({ armor: 'dragon' }).armor[0].ench.protection === 3);
+  const { TI } = await import('../toolitems.js');
+  check('Hunter Loadout offers the Mace and the Crossbow (from the tools feature)',
+    kit({ weapon: 'mace' }).items[0][0] === TI.MACE && kit({ ranged: 'crossbow' }).items.some(([id]) => id === TI.CROSSBOW) && kit({ ranged: 'crossbow' }).items.some(([id, n]) => id === I.ARROW && n === 64) && !kit({ ranged: 'crossbow' }).items.some(([id]) => id === I.BOW)
+    && HK.cleanChoice({ weapon: 'mace', ranged: 'crossbow' }).weapon === 'mace' && HK.cleanChoice({ weapon: 'mace', ranged: 'crossbow' }).ranged === 'crossbow');
   check('bad choices fall back to the default', HK.cleanChoice({ armor: 'nope', toy: 'totem' }).armor === 'netherite' && HK.cleanChoice({ toy: 'totem' }).toy === 'totem' && HK.cleanChoice(null).ranged === 'bow');
   check('new ids are 1224-1228 and are items', Object.values(HIT.HI).join() === '1224,1225,1226,1227,1228' && Object.values(HIT.HI).every(id => id >= 1000));
   const voidSet = kv.armor;

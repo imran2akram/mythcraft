@@ -73,13 +73,24 @@ check('bundle is full', TL.bundleAdd(bun, { id: B.STONE, count: 1 }) === 0);
 check('bundle refuses tools and bundles', TL.bundleAdd({ id: TI.BUNDLE, count: 1 }, { id: I.DIAMOND_PICKAXE, count: 1 }) === 0 && TL.bundleAdd({ id: TI.BUNDLE, count: 1 }, bun) === 0);
 check('bundle gives back the last kind', TL.bundleTake(bun).id === I.COAL && TL.bundleCount(bun) === 40);
 
-// ---- ender chest ----
+// ---- ender chest (storage by code) ----
 TL.enderSlots()[0] = { id: I.DIAMOND, count: 3 };
+check('same code, same storage', TL.enderSlots('0') === TL.enderSlots() && TL.enderSlots('10') === TL.enderSlots(' 10 '));
+check('different code, different storage', TL.enderSlots('10') !== TL.enderSlots('11') && TL.enderSlots('11')[0] === null);
+TL.enderSlots('10')[2] = { id: I.GOLD_INGOT, count: 7 };
+check('codes are cleaned (empty is 0, long is cut, odd characters go)', TL.cleanCode('') === '0' && TL.cleanCode(null) === '0' && TL.cleanCode('x'.repeat(40)).length === 12 && TL.cleanCode('<b>7</b>') === 'b7b');
+check('the title shows the code', TL.enderTitle('10') === 'Ender Chest #10' && TL.enderTitle('') === 'Ender Chest #0');
 const saved = JSON.parse(JSON.stringify(TL.exportEnder()));
+check('saved as { code: [stacks] }, empty codes left out', saved && !Array.isArray(saved) && Object.keys(saved).sort().join() === '0,10' && saved['10'].length === TL.ENDER_SIZE);
 TL.resetEnder();
 check('ender chest starts empty', TL.exportEnder() === null);
-TL.importEnder(saved.concat([{ id: 99999, count: 1 }]), isValidId);
-check('ender chest round trip', TL.enderSlots()[0].id === I.DIAMOND && TL.enderSlots()[0].count === 3 && TL.enderSlots().length === TL.ENDER_SIZE);
+saved['10'].push({ id: 99999, count: 1 });
+TL.importEnder(saved, isValidId);
+check('ender chest round trip', TL.enderSlots()[0].id === I.DIAMOND && TL.enderSlots()[0].count === 3 && TL.enderSlots().length === TL.ENDER_SIZE
+  && TL.enderSlots('10')[2].id === I.GOLD_INGOT && TL.enderSlots('10')[2].count === 7 && TL.enderSlots('10').length === TL.ENDER_SIZE);
+const old = JSON.parse(JSON.stringify([{ id: I.EMERALD, count: 5 }]));
+TL.importEnder(old, isValidId);
+check('an old save (one storage) becomes code 0', TL.enderSlots('0')[0].id === I.EMERALD && TL.enderSlots('0')[0].count === 5 && !TL.exportEnder()['10']);
 TL.importEnder('junk', isValidId);
 check('bad ender data is ignored', !TL.exportEnder());
 

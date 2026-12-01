@@ -120,6 +120,7 @@ function openLoot(x, y, z, id) {
   giveLoot(loot, x, z);
   ctx.changeBlock(x, y, z, B.CHEST);
   ctx.rebuildMesh();
+  if (ctx.treasureFound) ctx.treasureFound(kind);
   ctx.toast(CHEST_TITLE[kind], 'Found ' + describe(loot) + '.');
   fxBurst(x + 0.5, y + 1, z + 0.5, 10, 0xffe060, 3, 0.8);
 }
@@ -130,6 +131,7 @@ function openVault(x, y, z) {
   if (!r.ok) { ctx.toast('🔒 Vault', r.reason); return; }
   ctx.take(I.TRIAL_KEY, 1);
   st.vaults.push(r.key);
+  if (ctx.treasureFound) ctx.treasureFound('vault');
   const loot = L.lootFor('vault', n => chestRoll(x, y, z, n));
   giveLoot(loot, x, z);
   ctx.toast('🗝️ Vault opened!', 'Found ' + describe(loot) + '.');
