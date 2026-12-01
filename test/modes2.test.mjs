@@ -97,8 +97,8 @@ const F = await import('../fighting.js');
   check('a Legend hit is 20: one hit defeats an unarmoured player and takes 3 hits on a Void-armoured Ultra Hunter', F.reduceDamage(20, { points: 0, protection: 0, src: 'pvp' }) >= 20 && Math.ceil(20 / legendVsVoid) === 3, `(${legendVsVoid.toFixed(1)} a hit)`);
   const takes = F.reduceDamage(10, { points: 22, protection: 16, src: 'pvp' });
   check('Void Armour blocks at most 85%, even with Protection', Math.abs(takes - 1.5) < 1e-9 && F.reduceDamage(10, { points: 22, protection: 0, src: 'pvp' }) >= 1.5);
-  check('Light-Speed Bow: 64 block range, 1.5 s cooldown, damage under the 9 cap; hit cap is 9',
-    HIT.LIGHT_BOW.range === 64 && HIT.LIGHT_BOW.cooldown === 1.5 && HIT.LIGHT_BOW.damage <= HIT.HIT_CAP && HIT.HIT_CAP === 9);
+  check('Light-Speed Bow: 64 block range, 1.5 s cooldown, damage under the hit cap; hit cap is 18',
+    HIT.LIGHT_BOW.range === 64 && HIT.LIGHT_BOW.cooldown === 1.5 && HIT.LIGHT_BOW.damage <= HIT.HIT_CAP && HIT.HIT_CAP === 18);
 }
 
 // ---- the new game modes (pure parts) ----

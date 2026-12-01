@@ -5,7 +5,7 @@ import { B } from './blocks.js';
 // Wands: right click to cast. `cd` is the cooldown in seconds, `uses` how many casts before it crumbles.
 export const WAND_USES = 50;
 export const WANDS = {
-  [I.FIRE_WAND]: { kind: 'fire', cd: 2.5, name: 'Fire Wand' },
+  [I.FIRE_WAND]: { kind: 'fire', cd: 3, name: 'Fire Wand' },
   [I.ICE_WAND]:  { kind: 'ice',  cd: 6,   name: 'Ice Wand' },
   [I.HEAL_WAND]: { kind: 'heal', cd: 8,   name: 'Healing Wand' },
 };

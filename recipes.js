@@ -18,6 +18,7 @@ import { TOOL_RECIPES2 } from './toolrecipes.js';
 import { GADGET_RECIPES } from './gadgetrecipes.js';
 import { EXTRA_RECIPES } from './extrasrecipes.js';
 import { STORE_RECIPES } from './storerecipes.js';
+import { BALANCE_RECIPES } from './balancerecipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
 
@@ -195,6 +196,8 @@ export const RECIPES = [
   ...EXTRA_RECIPES,
   // Furniture, vehicles and the store mods' recipes (a recipe with `mod` needs that mod on)
   ...STORE_RECIPES,
+  // Gold Sword and Axe, the Battle Axes
+  ...BALANCE_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

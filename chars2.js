@@ -15,9 +15,9 @@ export const NEW_POWERS2 = {
     ch('count', `mine:${B.DIRT}`, 500, 'Digging Deep', 'Mine 500 dirt', 'The worms say hello. 🪱')),
   boomerang: P('Boomerang', 'Throw a boomerang that flies through every monster in its way.', 3, [{ kind: 'proj', color: 0xd8a85a, size: 0.35, speed: 22, dmg: 8, pierce: true, life: 1.8 }],
     ch('count', `item:${I.FEATHER}`, 40, 'Feather Collector', 'Collect 40 feathers', 'It always comes back. Usually. 🪃')),
-  starShower: P('Star Shower', 'Stars fall on up to six monsters nearby.', 12, [{ kind: 'area', r: 10, max: 6, dmg: 8 }],
+  starShower: P('Star Shower', 'Stars fall on up to six monsters nearby.', 12, [{ kind: 'area', r: 6, max: 6, dmg: 8 }],
     ch('count', 'kill:creeper', 40, 'Creeper Sweeper', 'Defeat 40 creepers', 'Make a wish. Then run. 🌠')),
-  bubbleShield: P('Bubble Shield', 'A bubble protects you for 6 seconds and lets you breathe underwater.', 22, [{ kind: 'buff', shield: 0.4, secs: 6 }, { kind: 'status', what: 'water', secs: 20 }],
+  bubbleShield: P('Bubble Shield', 'A bubble protects you for 6 seconds and lets you breathe underwater.', 22, [{ kind: 'buff', shield: 0.5, secs: 6 }, { kind: 'status', what: 'water', secs: 20 }],
     ch('count', `item:${I.GOLD_INGOT}`, 40, 'Gold Rush', 'Collect 40 gold ingots', 'Shiny and splashy. 🫧')),
   springBoots: P('Spring Boots', 'Boing! Bounce very high and land softly.', 6, [{ kind: 'lunge', speed: 3, up: 16, secs: 0.3, float: 6 }],
     ch('count', `mine:${B.GRAVEL}`, 200, 'Gravel Grinder', 'Mine 200 gravel', 'Boing boing boing! 🦘')),
@@ -28,7 +28,7 @@ export const NEW_POWERS2 = {
     ch('count', 'hunt:hit', 100, 'Hard Head', 'Hit players 100 times as a hunter', 'Knock knock. Who is there? Me, the door is gone. 🐗'), true),
   sonar: P('Sonar Ping', 'A ping shows the three nearest players for 25 seconds.', 30, [{ kind: 'radar', range: 80, max: 3, secs: 25, label: 'Sonar' }],
     ch('count', 'hunt:catch', 12, 'Ping Pong', 'Catch 12 players as a hunter', 'Ping! Found you. 🔊'), true),
-  shockwave: P('Shockwave', 'Push everything near you away with a booming wave.', 9, [{ kind: 'area', r: 8, push: 10, dmg: 3, pdmg: 3, always: true }],
+  shockwave: P('Shockwave', 'Push everything near you away with a booming wave.', 9, [{ kind: 'area', r: 6, push: 10, dmg: 3, pdmg: 3, always: true }],
     ch('count', 'hunt:catch', 18, 'Big Boom', 'Catch 18 players as a hunter', 'Boom! Sorry about your hat. 💥'), true),
 };
 

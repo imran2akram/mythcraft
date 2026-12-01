@@ -16,4 +16,4 @@ export const HUNTER_ITEMS = {
 export const VOID_POINTS = [5, 9, 5, 3];            // 22 in all
 export const VOID_MAX_REDUCTION = 0.85;
 export const LIGHT_BOW = { range: 64, cooldown: 1.5, damage: 7 };
-export const HIT_CAP = 9;                           // no single hit in Team Battle does more than 4.5 hearts
+export const HIT_CAP = 18;                          // no normal hit does more than 9 hearts (a Battle Axe crit); only a Legend's fist (20) is above it

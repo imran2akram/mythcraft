@@ -170,7 +170,7 @@ export function createTools(c) {
     const h = held();
     if (!T.isLoaded(h)) return true;                // (it loads while you hold right click: see update)
     delete h.loaded;
-    c.shoot(T.CROSS_SPEED, T.crossDamage(h));
+    c.shoot(T.CROSS_SPEED, T.crossDamage(h, Math.random()));
     wearHeld(1);
     return true;
   }

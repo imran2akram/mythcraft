@@ -220,7 +220,7 @@ export const MERMAID_TALK = [
 ];
 
 // ---------- the Trident ----------
-export const TRIDENT_RANGE = 14, TRIDENT_SPEED = 26, TRIDENT_DMG = 9, TRIDENT_COOLDOWN = 1.5;
+export const TRIDENT_RANGE = 14, TRIDENT_SPEED = 26, TRIDENT_DMG = 8, TRIDENT_COOLDOWN = 1.5;
 // How far along its path the thrown trident is at age t: it flies out, stops, and comes back. Returns { d, back }.
 export function tridentAt(t, range = TRIDENT_RANGE, speed = TRIDENT_SPEED) {
   const out = range / speed, ret = range / (speed * 0.8);

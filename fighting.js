@@ -6,6 +6,7 @@ import { UNSTACKABLE } from './magic.js';
 import { BREWS } from './fightrecipes.js';
 import { TOOL_DURABILITY, TOOL_UNSTACKABLE } from './toolitems.js';
 import { VOID_POINTS, VOID_MAX_REDUCTION } from './hunteritems.js';
+import { armourFactor, TOUGHNESS, PROTECTION_PER_LEVEL, TOTAL_CAP, bowDamage, BOW_MAX } from './balance.js';
 
 // ---------- armour ----------
 // Slots: 0 helmet, 1 chestplate, 2 leggings, 3 boots. Points are Minecraft's; maxDur is how many hits it takes.
@@ -18,7 +19,7 @@ const TIERS = {
 };
 export const ARMOR = {};
 for (const [tier, t] of Object.entries(TIERS)) {
-  for (let slot = 0; slot < 4; slot++) ARMOR[t.first + slot] = { tier, slot, points: t.points[slot], maxDur: t.dur[slot], color: t.color, knock: t.knock };
+  for (let slot = 0; slot < 4; slot++) ARMOR[t.first + slot] = { tier, slot, points: t.points[slot], maxDur: t.dur[slot], color: t.color, knock: t.knock, tough: TOUGHNESS[tier] };
 }
 export const armorOf = id => ARMOR[id] || null;
 export const ARMOR_SLOT_NAMES = ['Helmet', 'Chestplate', 'Leggings', 'Boots'];
@@ -32,7 +33,13 @@ export function armorPoints(worn) {
   for (const s of worn) if (s && ARMOR[s.id]) n += ARMOR[s.id].points;
   return n;
 }
-export const armorReduction = points => Math.min(MAX_REDUCTION, Math.max(0, points) * REDUCTION_PER_POINT);
+export const armorReduction = points => Math.min(MAX_REDUCTION, Math.max(0, points) * REDUCTION_PER_POINT);   // the old flat rule (kept for the Legend's armour-piercing maths)
+// Toughness of the four worn pieces added up (diamond 2 a piece, netherite and void 3).
+export function armorToughness(worn) {
+  let n = 0;
+  for (const s of worn) if (s && ARMOR[s.id]) n += ARMOR[s.id].tough;
+  return n;
+}
 
 // How much knockback you resist from netherite (10% a piece).
 export function knockResist(worn) {
@@ -121,7 +128,7 @@ export const enchLevel = (stack, key) => (stack && stack.ench && stack.ench[key]
 export const enchantLines = stack => (stack && stack.ench ? Object.entries(stack.ench).map(([k, l]) => enchantName(k, l)) : []);
 
 // ---- what each enchantment does ----
-export const sharpnessBonus = stack => enchLevel(stack, 'sharpness') * 1;                 // +1 damage a level
+export const sharpnessBonus = stack => { const l = enchLevel(stack, 'sharpness'); return l > 0 ? 0.5 * l + 0.5 : 0; };      // Minecraft: +1, +1.5, +2 ... damage
 export const efficiencyMul = stack => 1 + enchLevel(stack, 'efficiency') * 0.35;          // mining speed
 export const fireAspectSeconds = stack => enchLevel(stack, 'fire_aspect') * 4;
 export const powerMul = stack => 1 + enchLevel(stack, 'power') * 0.25;                    // arrow damage
@@ -134,12 +141,13 @@ export function fortuneCopies(level, r) {
 export const featherFall = (dmg, level) => Math.max(0, Math.round(dmg * (1 - 0.12 * Math.max(0, level))));
 
 // Damage after armour and Protection. `src` 'fall' and 'drown' ignore armour (Feather Falling handles falls).
-export function reduceDamage(n, { points = 0, protection = 0, src = '' }) {
+// Like Minecraft: armour points and toughness (see balance.js), then Protection (4% a level); together at most 80% off.
+export function reduceDamage(n, { points = 0, protection = 0, toughness = 0, src = '' }) {
   if (src === 'fall' || src === 'drown') return n;
-  const armor = 1 - (points > 21 ? Math.min(VOID_MAX_REDUCTION, points * REDUCTION_PER_POINT) : armorReduction(points));       // 22+ points is Void Armour
-  const prot = 1 - Math.min(MAX_REDUCTION, Math.max(0, protection) * 0.04);
-  if (points > 21) return Math.max(n * armor * prot, n * (1 - VOID_MAX_REDUCTION));      // Void Armour: 85% at most, even with Protection
-  return n * armor * prot;
+  const armor = armourFactor(n, points, toughness);
+  const prot = 1 - Math.max(0, protection) * PROTECTION_PER_LEVEL;
+  const cap = points > 21 ? VOID_MAX_REDUCTION : TOTAL_CAP;                // 22+ points is Void Armour: 85% at most
+  return Math.max(n * armor * prot, n * (1 - cap));
 }
 export function protectionLevels(worn) {
   let n = 0;
@@ -184,8 +192,8 @@ export const DRAW_TIME = 1;                           // seconds to draw fully
 export const MIN_DRAW = 0.15;                         // a quick tap does not shoot
 export const drawPower = t => Math.max(0, Math.min(1, t / DRAW_TIME));
 export const arrowSpeed = power => 8 + 22 * power;                       // blocks a second
-export const arrowDamage = (power, bowStack) => (2 + 7 * power * power) * powerMul(bowStack);
-export const ARROW_PVP_CAP = 8;                       // like the 8 a hunter's hit does
+export const arrowDamage = (power, bowStack) => bowDamage(power) * powerMul(bowStack);       // 1 to 9, more with Power
+export const ARROW_PVP_CAP = BOW_MAX;                 // between players an arrow does 9 at most
 
 // ---------- shields ----------
 // Does a shield facing `facing` ({x, z}, flat) block a hit that comes from the direction of `from` (relative to the player)?

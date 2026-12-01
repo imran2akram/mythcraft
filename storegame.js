@@ -180,7 +180,7 @@ function lightningWand() {
   const m = c.mobRay(eye, dir, 30);
   const at = m ? eye.clone().addScaledVector(dir, m.t) : eye.clone().addScaledVector(dir, 12);
   for (const mob of mobList()) {
-    if (mob.hp > 0 && !mob.ally && Math.hypot(mob.pos.x - at.x, mob.pos.y - at.y, mob.pos.z - at.z) < 4) c.hitMob(mob, 14, eye);
+    if (mob.hp > 0 && !mob.ally && Math.hypot(mob.pos.x - at.x, mob.pos.y - at.y, mob.pos.z - at.z) < 4) c.hitMob(mob, 10, eye);
   }
   for (let i = 0; i < 40; i++) fxSpawn(at.x, at.y + (i % 12) * 0.6, at.z, (Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2, i % 2 ? 0xffe14a : 0xffffff, 0.6, 2);
   c.toast('⚡ Lightning Wand', m ? 'Zap!' : 'Aim at a monster for a bigger zap.');

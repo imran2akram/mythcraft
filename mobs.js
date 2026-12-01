@@ -24,7 +24,7 @@ export const MOBS = {
   ...STRUCT_MOB_DEFS,                      // villagers, golems, raiders, guardians... (structmobdefs.js, behaviour in structmobs.js)
   // Ordinary monsters
   zombie:    { name: 'Zombie',    w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.3, jump: true, parts: humanoid(0x5b8f3a, 0x2f7fa8, 0x3b3f8a) },
-  skeleton:  { name: 'Skeleton',  w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.5, jump: true, bow: { range: 15, keep: 6, cd: 2.4, dmg: 4, speed: 18 }, parts: humanoid(0xd9d9d9, 0xd0d0d0, 0xc8c8c8, 0xd9d9d9) },
+  skeleton:  { name: 'Skeleton',  w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.5, jump: true, bow: { range: 15, keep: 6, cd: 2.4, dmg: 3, speed: 18 }, parts: humanoid(0xd9d9d9, 0xd0d0d0, 0xc8c8c8, 0xd9d9d9) },
   spider:    { name: 'Spider',    w: 1.2, h: 0.9,  hp: 16, dmg: 2, speed: 3.2, jump: true, parts: [
     [0.6, 0.5, 0.6, 0, 0.5, 0.6, 0x2b2b2b], [0.9, 0.6, 0.8, 0, 0.45, -0.3, 0x2b2b2b],
     [1.6, 0.08, 0.08, 0, 0.3, 0, 0x1a1a1a], [0.08, 0.08, 1.4, -0.4, 0.3, 0, 0x1a1a1a]] },

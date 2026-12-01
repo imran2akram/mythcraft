@@ -116,11 +116,11 @@ The Create New World screen has the same goal choices.
   included, and so are 16 steaks.
   - Armour: **Netherite** (Protection IV), **Void Armour** (new top tier, black and purple: 22 points, a bit more knockback
     resistance, blocks at most 85% even with Protection) or **Dragon Scale** (diamond with Protection III, and you can't burn).
-  - Main weapon: Netherite Sword, Netherite Axe, Trident or the **Mace** (from the tools feature).
+  - Main weapon: Netherite Sword, **Netherite Battle Axe** (option id `axe`), Trident or the **Mace** (from the tools feature).
   - Ranged: Bow + 64 arrows, **Crossbow** + 64 arrows (from the tools feature), or the **Light-Speed Bow**: right-click and the arrow hits at once along your aim (up to 64
     blocks) with a bright streak; 1.5 seconds between shots.
   - Gadget (one): 16 Ender Pearls, 8 Golden Apples, a Totem of Undying or a Grappling Hook.
-  - No single hit in Team Battle does more than 9 damage (4.5 hearts), except a Legend's fist (below).
+  - No normal hit in Team Battle does more than 18 damage (`HIT_CAP`; weapon numbers are in "Damage and balance"), except a Legend's fist (below).
 - **Players start every round as a Baby:** 5 hearts at most, slow, small, can't sprint, no armour, hits only half as hard,
   pushed further and taking more damage (a 🍼 on the name tag and a Baby line on the HUD). They grow with **Upgrades**:
   press **U** (or Upgrades on the pause screen) and spend **Upgrade Points** on 8 tracks of 4 or 5 levels each (every level costs more):
@@ -1151,6 +1151,32 @@ iron, diamonds and crystal ore. **Moon Bases** (about one in every 160 x 160 blo
 **Mobs:** friendly **Moon Bunnies** hop about and can't be hurt; tiny green **Aliens** (8 health, light hits) come out at night (the sun still sets).
 Dying on the Moon wakes you at home. Block changes on the Moon are saved (`dimBlocks.moon`) and shared in multiplayer like the Nether's (`dm: 'moon'`).
 
+## Damage and balance ⚖️
+
+All damage uses Minecraft (Java) numbers. The numbers live in `balance.js` (no Three.js); test: `test/balance.test.mjs`.
+
+| Weapon | Wood | Gold | Stone | Iron | Diamond | Netherite |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sword | 4 | 4 | 5 | 6 | 7 | 8 |
+| Axe | 3 | 3 | 4 | 5 | 6 | 7 |
+| **Battle Axe** (slow swing, 1 s) | 5 | 5 | 6 | 7 | 8 | 9 |
+
+- **Fist 1.** Trident 9 melee, 8 thrown. Mace 6, plus a bonus for the fall. Bow 1 to 9 by how far you draw (Power adds 25% a level),
+  Crossbow 6 to 9. A hit **while falling is critical (x1.5)**. Sharpness adds 1, 1.5, 2, 2.5, 3. Strength potions and powers multiply.
+  Swing times: swords and fist 0.4 s, axes 0.5 s, Mace 0.8 s, Battle Axes 1 s (`swingCooldown`). Between players the same weapon numbers apply
+  (arrows at most 9, any normal hit at most 18).
+- **Gold Sword and Gold Axe** (ids 1269, 1270) are new. **Battle Axes** (ids 1271-1276: wood, stone, iron, gold, diamond, netherite) are crafted like an
+  axe with more material: `MMM / MSM / .S.` (planks, cobblestone, iron, gold or diamond, and sticks). The Netherite one comes from the Smithing Table
+  (Diamond Battle Axe + Netherite Ingot). The Hunter Loadout's "Netherite Axe" is now the Netherite Battle Axe.
+- **Armour** works like Minecraft: damage x (1 - min(20, max(points / 5, points - damage / (2 + toughness / 4))) / 25). Toughness is added up per piece:
+  diamond 2, netherite 3, Void 3. **Protection** takes 4% a level more, and armour plus Protection never block more than 80%
+  (Void Armour, a Team Battle hunter item, 85%). Falls and drowning ignore armour. Example, 10 damage: full diamond 3, full netherite 2.8.
+- **Mobs** hit like Minecraft on Normal (zombie 3, spider 2, skeleton arrow 3, and so on); the bosses keep their numbers.
+- **Powers** (characters, hunters, wands) are capped: no single hit over 10 damage (players over 8), damaging powers wait at least 3 seconds,
+  areas are 6 blocks across at most, freezes and fear last 4 seconds at most, speed and strength buffs are at most x1.5 and a shield takes at least half
+  the damage. The data follows the caps and `powerfx.js` applies `capFx` as well, so a new power can't go over. Dash now has a 3 second wait.
+- **Legend** (Team Battle upgrades) is the only exception: 50 hearts and about 20 damage melee (it cuts through armour).
+
 ## Netherite and fighting gear ⚔️
 
 - **Ancient Debris:** a very rare block deep in the Nether (y 4 to 20, buried in the rock). It needs a **diamond pickaxe**
@@ -1223,7 +1249,7 @@ can breathe (air bubbles). **Mermaids** are friendly: give one a fish (or a Krak
 The **Mermaid Queen** on her throne gives you her **Trident** once for each world when you bring her 10 pearls. The chest in the
 palace has pearls, diamonds, sea lanterns and sometimes a Sniffer Egg.
 
-**Trident.** Hits like a diamond sword, and right click throws it: it flies out, hits monsters on the way (9 damage), and comes back.
+**Trident.** Hits for 9, and right click throws it: it flies out, hits monsters on the way (8 damage), and comes back.
 It never leaves your inventory.
 
 **Saves.** The world save has a `creatures` field: kept animals (the ones you let out of a bucket, hatched sniffers, allays), eggs,
@@ -1431,6 +1457,7 @@ its ids (`BLOCKS[id]`):
 | Gadgets (`gadgetitems.js`, `FIRST_ITEM_ID`) | none | 1199-1223 (Magic Paintbrush, Shrink Ray, Grow Ray, Gravity Boots, Invisibility Cloak, Time-Stop Clock, Pet Whistle, Magic Mirror, Portal Gun, Rocket Boots, Bubble Wand, Candy-Rain Wand, Builder Wand, X-Ray Goggles, Item Magnet, Cooking Pot, Ice Skates, Umbrella, Megaphone, Camera, Photo Album, Veggie Soup, Fish Chowder, Meat Stew, Apple Pie) |
 | Team Battle hunters (`hunteritems.js`, `FIRST_ITEM`) | none | 1224-1228 (Void Helmet, Void Chestplate, Void Leggings, Void Boots, Light-Speed Bow) |
 | Fun extras (`extrasblocks.js`, `extrasitems.js`, `FIRST_ID`, `FIRST_ITEM`) | 436-443 (Arcade Machine, Trampoline, Water Slide, Coaster Track, Zip Line Post, Firework Launcher, Mars Dust, Mars Rock) | 1229-1235 (Coaster Cart, Go-kart, Hot-air Balloon, Submarine, Zip Line Handle, Rocket Ship, Treehouse Kit) |
+| Balance (`balance.js`, `balancerecipes.js`, `FIRST_ITEM`) | none | 1269-1276 (Gold Sword, Gold Axe, 6 Battle Axes) |
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
 
 A new feature takes the next free ids (blocks 464 and up, items 1269 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
@@ -1523,6 +1550,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `places.test.mjs`: the 14 mythical places. `magic.test.mjs`: magic recipes, the Wizard Tower (same every time, a walkable
   route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,
   cap of 7) and where the lairs go.
+- `balance.test.mjs`: the weapon table (axe < sword < Battle Axe), crits, bow and crossbow, the armour formula, Protection and Void caps, power caps over every character, the Legend exception (needs `THREE_MODULE`).
 - `modes2.test.mjs`: Team Battle (a fake room with five windows: teams, no friendly fire, peace time, the Captain rule, the role swap after round 1), upgrades, the Hunter Loadout and the new game modes. `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
 - `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
 - `store.test.mjs`: exactly 100 mods and their prices, unlocks saved in `blockRealms.unlockedMods`, buying, Gold, the daily item, chests, pack rules, recipes (furniture and vehicles need no mod, packs do), furniture and vehicle stats. Needs `THREE_MODULE` like the other block tests.

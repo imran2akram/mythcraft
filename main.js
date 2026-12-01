@@ -55,6 +55,7 @@ import { MYTH_DIMS, MYTH_DIM_NAMES, MYTH_DIM_TITLES, MYTH_DIM_ICONS, MYTH_DIM_TE
 import * as Pets from './pets.js';
 import { createTools } from './toolgame.js';      // compass, crossbow, brush, anvil, jukebox... (toolgame.js, tools.js)
 import * as TL from './tools.js';
+import * as BAL from './balance.js';      // weapon numbers, armour formula, power caps (balance.js)
 import { TOOL_NEEDS } from './toolblocks.js';
 import { TI } from './toolitems.js';
 import * as M2 from './mobs2.js';
@@ -419,6 +420,14 @@ const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'D
 const AXE_BLOCKS = new Set([B.WARDROBE, B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON, B.DARK_PLANKS]);
 const SHOVEL_BLOCKS = new Set([B.MOON_DUST, B.MYCELIUM, B.FROSTING, B.CHOCOLATE, B.MOSS, B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND, B.FARMLAND]);
 const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
+// Melee damage of what is in your hand (Minecraft numbers: fist 1, swords 4-8, axes 3-7, Battle Axes 5-9) with Sharpness.
+// `crit` (falling) makes it x1.5. Strength and powers are multiplied in by the caller.
+const meleeBase = (crit = true) => {
+  const s = inv[slot], t = heldTool(), k = t && (t.kind === 'sword' || t.kind === 'axe');
+  const hit = BAL.weaponDamage(s ? s.id : 0, t) + (k ? F.sharpnessBonus(s) : 0);
+  return hit * (crit ? BAL.critMul(player.body.onGround, player.body.vel.y, !player.flying) : 1);
+};
+const swingTime = () => BAL.swingCooldown(inv[slot] ? inv[slot].id : 0, heldTool());
 
 // How long a block takes to break with what's in your hand, and whether it drops anything.
 const ORE_BLOCKS = new Set(['COAL', 'IRON', 'DIAMOND', 'REDSTONE_ORE', 'GOLD_ORE', 'COPPER_ORE', 'CRYSTAL_ORE', 'NETHER_QUARTZ_ORE', 'ANCIENT_DEBRIS']
@@ -629,7 +638,7 @@ const crCtx = {
   night: () => dayTime > 0.5,
   peaceful: () => settings.difficulty === 'Peaceful',
   setBlock: (x, y, z, id) => { changeBlock(x, y, z, id); rebuildMesh(); },
-  attackDamage: () => { const t = heldTool(); return (t && t.kind === 'sword' ? 5 + t.tier * 1.5 : 5) * fx.strMul(); },
+  attackDamage: () => meleeBase() * fx.strMul(),
 };
 
 // Click a slot in any grid (inventory or crafting). Picks up, puts down, merges or swaps.
@@ -1014,7 +1023,7 @@ function damage(n, src = '', from = null) {
   n *= Modes.takeMul();                    // Team Battle: Babies take more damage, Durability upgrades less
   const worn = loadout.armor.map((a, i) => (i < Modes.armorSlots() ? a : null));        // Babies can't use armour yet
   n = src === 'legend' ? F.reduceDamage(n, { points: F.armorPoints(worn) * 0.15, protection: 0, src: 'pvp' })       // Legend hits barely feel armour
-    : F.reduceDamage(n, { points: F.armorPoints(worn), protection: F.protectionLevels(worn), src });   // armour
+    : F.reduceDamage(n, { points: F.armorPoints(worn), toughness: F.armorToughness(worn), protection: F.protectionLevels(worn), src });   // armour like Minecraft
   n = Math.max(1, Math.round(n * mods.takeMul));   // Iron Skin, Glass Cannon
   n *= fx.shieldMul();                    // Divine Shield and friends
   player.health = Math.max(0, player.health - n);
@@ -1217,7 +1226,7 @@ function activatePower(slotIdx) {
       player.dashT = 0.2;
       player.dashDir.copy(forwardFlat());
       player.dashHit = new Set();
-      cd[k] = 1.2;
+      cd[k] = 3;
       break;
     case 'superJump':
       if (!body.onGround) return;
@@ -1271,11 +1280,11 @@ function activatePower(slotIdx) {
       cd[k] = 6;
       break;
     case 'gust':
-      pushMobs(at, 7, 14);
+      pushMobs(at, 6, 14);
       cd[k] = 4;
       break;
     case 'howl':
-      fearMobs(at, 12, 5);
+      fearMobs(at, 6, 4);
       cd[k] = 12;
       break;
     case 'frostNova':
@@ -1284,12 +1293,12 @@ function activatePower(slotIdx) {
       cd[k] = 8;
       break;
     case 'fireBreath':
-      for (const m of hostilesInCone(eye, dir, 7, Math.cos(Math.PI / 6))) hitMob(m, 8, eye);
+      for (const m of hostilesInCone(eye, dir, 6, Math.cos(Math.PI / 6))) hitMob(m, 8, eye);
       cd[k] = 4;
       break;
     case 'lightning': {
-      const t = nearestHostile(at, 14);
-      if (t) hitMob(t, 25, at);
+      const t = nearestHostile(at, 12);
+      if (t) hitMob(t, 10, at);
       cd[k] = 5;
       break;
     }
@@ -3285,8 +3294,8 @@ function update(dt) {
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
       if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
-      else if (manhunt && playerHit.role !== manhunt.role) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(8, 4 * fx.strMul() * strengthMul()));
-      attackCd = 0.4;
+      else if (manhunt && playerHit.role !== manhunt.role) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(HIT_CAP, meleeBase() * fx.strMul() * strengthMul()));
+      attackCd = swingTime();
     }
     mineProgress = 0;
     p.lastMineKey = null;
@@ -3295,13 +3304,12 @@ function update(dt) {
     if (attackQueued && attackCd <= 0) {
       Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
       const sword = heldTool();
-      const sharp = sword && (sword.kind === 'sword' || sword.kind === 'axe') ? F.sharpnessBonus(inv[slot]) : 0;
       const smash = inv[slot] && inv[slot].id === TI.MACE && !p.body.onGround ? TL.maceBonus(p.fallPeak - p.body.pos.y) : 0;      // Mace: smash after a fall
-      hitMob(mobHit.mob, ((sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5) + sharp + smash) * fx.strMul() * strengthMul(), eye);   // swords hit harder
+      hitMob(mobHit.mob, (meleeBase(!smash) + smash) * fx.strMul() * strengthMul(), eye);   // Minecraft numbers; falling = critical x1.5
       if (smash) { p.fallPeak = p.body.pos.y; toast('💥 Smash!', `+${smash} damage from the fall.`); }
       if (inv[slot] && inv[slot].id === TI.MACE && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Mace broke!', 'Craft a new one.'); }
       if (sword && sword.kind === 'sword' && F.fireAspectSeconds(inv[slot]) > 0) igniteMob(mobHit.mob, F.fireAspectSeconds(inv[slot]));   // Fire Aspect
-      attackCd = 0.4;
+      attackCd = swingTime();
     }
     mineProgress = 0;
     p.lastMineKey = null;
@@ -5093,7 +5101,7 @@ Modes.init({
   heal, changeBlock, rebuild: rebuildMesh, active,
   mobRay: (o, d, len) => raycastMobs(o, d, len), hitMob: (m, dmg, from) => hitMob(m, dmg, from),
   sendHit: MP.sendHit, send: MP.sendGame, players: MP.players, myPeer: MP.myPeer,
-  pvpDamage: () => { const w = heldTool(); return superHunter() ? 8 : Math.min(8, (w && w.kind === 'sword' ? 4 + w.tier : 4) * fx.strMul() * strengthMul()); },
+  pvpDamage: () => (superHunter() ? 8 : Math.min(HIT_CAP, meleeBase() * fx.strMul() * strengthMul())),
   roleSetup: () => { if (manhunt) manhunt.kit = true; },      // Team Battle hunters pick their gear in the Hunter Loadout instead
   ids: () => I,
   giveKit: k => {

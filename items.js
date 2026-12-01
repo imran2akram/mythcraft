@@ -15,6 +15,7 @@ import { TI, TOOL_ITEMS } from './toolitems.js';
 import { MYTH_I, MYTH_ITEMS } from './mythitems.js';
 import { GI, GADGET_ITEMS, drawGadgetItem } from './gadgetitems.js';
 import { STORE_I, STORE_ITEMS, STORE_TOOLS } from './storeblocks.js';
+import { BAL_I } from './balance.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -56,6 +57,7 @@ Object.assign(I, TI);             // tools: compass, clock, crossbow, mace, brus
 Object.assign(I, MYTH_I);         // Mythcraft creatures: the Robot Dog (mythitems.js)
 Object.assign(I, HI);             // Team Battle hunter items: Void Armour, Light-Speed Bow (hunteritems.js)
 Object.assign(I, STORE_I);        // vehicles and store-mod items (storeblocks.js)
+Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (balance.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -154,6 +156,17 @@ for (const [id, t] of Object.entries(TOOLS)) {
 TOOLS[TI.MACE] = { kind: 'sword', tier: 4 };         // the Mace hits like a diamond sword (and smashes after a fall: tools.js)
 TOOLS[CI.TRIDENT] = { kind: 'sword', tier: 4 };      // the Trident hits like a diamond sword
 for (const [id, [kind, tier]] of Object.entries(STORE_TOOLS)) TOOLS[id] = { kind, tier };      // gem tools, Mega Hammer, Excavator
+// Gold tools mine like wood and hit like wood swords; Battle Axes chop like axes but swing slowly and hit harder (balance.js).
+const BATTLE = [['WOOD', 1, 'wood', '#a0743e'], ['STONE', 2, 'stone', '#8a8a8a'], ['IRON', 3, 'iron', '#e6e6e6'], ['GOLD', 1, 'gold', '#f2c230'], ['DIAMOND', 4, 'diamond', '#5ee6e6'], ['NETHERITE', 5, 'netherite', '#5a4a5a']];
+TOOLS[BAL_I.GOLD_SWORD] = { kind: 'sword', tier: 1, mat: 'gold' };
+TOOLS[BAL_I.GOLD_AXE] = { kind: 'axe', tier: 1, mat: 'gold' };
+ITEMS[BAL_I.GOLD_SWORD] = { name: 'Golden Sword', shape: 'sword', color: '#f2c230' };
+ITEMS[BAL_I.GOLD_AXE] = { name: 'Golden Axe', shape: 'axe', color: '#f2c230' };
+for (const [key, tier, mat, color] of BATTLE) {
+  const id = BAL_I[`BATTLE_AXE_${key}`];
+  TOOLS[id] = { kind: 'axe', tier, mat, battle: true };
+  ITEMS[id] = { name: `${key[0] + key.slice(1).toLowerCase()} Battle Axe`, shape: 'battleaxe', color };
+}
 
 // False for ids this version does not know (e.g. from a newer save): they are dropped instead of crashing.
 export const isValidId = id => Number.isInteger(id) && id > 0 && (id < ITEM_BASE ? !!BLOCKS[id] : !!ITEMS[id]);
@@ -283,12 +296,14 @@ export function itemIcon(id) {
     case 'hoe':
     case 'sword':
     case 'axe':
+    case 'battleaxe':
     case 'shovel': {
       // a brown handle from bottom-left to top-right, and the tool's head in its material colour
       g.strokeStyle = '#7a5230'; g.lineWidth = 3;
       g.beginPath(); g.moveTo(7, 26); g.lineTo(it.shape === 'sword' ? 12 : 22, it.shape === 'sword' ? 21 : 10); g.stroke();
       g.fillStyle = it.color; g.strokeStyle = it.color; g.lineWidth = 4;
       if (it.shape === 'pickaxe') { g.beginPath(); g.moveTo(9, 8); g.quadraticCurveTo(20, 2, 27, 15); g.stroke(); }
+      if (it.shape === 'battleaxe') { g.beginPath(); g.moveTo(16, 4); g.lineTo(27, 5); g.lineTo(28, 15); g.lineTo(20, 12); g.closePath(); g.fill(); g.beginPath(); g.moveTo(14, 14); g.lineTo(6, 14); g.lineTo(9, 21); g.lineTo(16, 18); g.closePath(); g.fill(); }
       if (it.shape === 'axe') { g.beginPath(); g.moveTo(16, 6); g.lineTo(26, 6); g.lineTo(27, 16); g.lineTo(20, 13); g.closePath(); g.fill(); }
       if (it.shape === 'hoe') { g.beginPath(); g.moveTo(12, 8); g.lineTo(26, 8); g.stroke(); g.beginPath(); g.moveTo(24, 8); g.lineTo(24, 14); g.stroke(); }
       if (it.shape === 'shovel') { g.beginPath(); g.ellipse(23, 8, 5, 6, 0.8, 0, Math.PI * 2); g.fill(); }

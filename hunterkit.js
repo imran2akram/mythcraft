@@ -5,6 +5,7 @@ import { FI } from './fightitems.js';
 import { CI } from './creatureitems.js';
 import { HI } from './hunteritems.js';
 import { TI } from './toolitems.js';
+import { BAL_I } from './balance.js';
 
 export const SLOTS = [
   { id: 'armor', name: 'Armour set', options: [
@@ -14,9 +15,9 @@ export const SLOTS = [
   ] },
   { id: 'weapon', name: 'Main weapon', options: [
     { id: 'sword', name: 'Netherite Sword', desc: 'Fast and sharp.' },
-    { id: 'axe', name: 'Netherite Axe', desc: 'Chops through shields.' },
+    { id: 'axe', name: 'Netherite Battle Axe', desc: 'Hits harder than a sword (9) but swings slowly.' },
     { id: 'trident', name: 'Trident', desc: 'The sea creature\'s spear.' },
-    { id: 'mace', name: 'Mace', desc: 'Hits like a diamond sword, and smashes harder after a fall.' },
+    { id: 'mace', name: 'Mace', desc: 'Hits for 6, and smashes much harder after a fall.' },
   ] },
   { id: 'ranged', name: 'Ranged', options: [
     { id: 'bow', name: 'Bow + 64 arrows', desc: 'Draw and shoot.' },
@@ -49,7 +50,7 @@ export function kitFor(choice, ids) {
   const prot = c.armor === 'dragon' ? 3 : 4;
   const armor = set.map(id => ({ id, count: 1, ench: { protection: prot } }));
   const items = [];
-  items.push([c.weapon === 'axe' ? FI.NETHERITE_AXE : c.weapon === 'trident' ? CI.TRIDENT : c.weapon === 'mace' ? TI.MACE : FI.NETHERITE_SWORD, 1]);
+  items.push([c.weapon === 'axe' ? BAL_I.BATTLE_AXE_NETHERITE : c.weapon === 'trident' ? CI.TRIDENT : c.weapon === 'mace' ? TI.MACE : FI.NETHERITE_SWORD, 1]);
   if (c.ranged === 'light') items.push([HI.LIGHT_BOW, 1]);
   else { items.push([c.ranged === 'crossbow' ? TI.CROSSBOW : FI.BOW, 1]); items.push([ids.ARROW, 64]); }
   items.push([FI.NETHERITE_PICKAXE, 1], [FI.NETHERITE_AXE, 1], [FI.NETHERITE_SHOVEL, 1]);       // the tools are always included

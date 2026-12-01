@@ -5,6 +5,7 @@ import { B } from './blocks.js';
 import { I } from './items.js';
 import { TI, DISCS, SHERDS } from './toolitems.js';
 import * as F from './fighting.js';
+import * as B2 from './balance.js';
 
 // ---------- compass and clock ----------
 const CARDS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -38,8 +39,9 @@ export function clockText(dayTime, day) {
 // ---------- crossbow ----------
 export const CROSS_LOAD = 1.1;            // seconds of holding right click to load
 export const CROSS_SPEED = 32;
+// 6 to 9 damage (`r` is a random number 0 to 1), more with Power.
 export const CROSS_DAMAGE = 9;
-export const crossDamage = stack => CROSS_DAMAGE * F.powerMul(stack);
+export const crossDamage = (stack, r = 1) => B2.crossbowDamage(r) * F.powerMul(stack);
 export const isLoaded = s => !!(s && s.loaded);
 
 // ---------- mace ----------
