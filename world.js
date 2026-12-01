@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOCKS, B, isSolidId, isOpaqueId, tileUV, ATLAS_GRID, BLASTPROOF } from './blocks.js';
+import { shapeBoxes, boxesHit } from './buildblocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
 import { createLegends } from './legends.js';
 import { moonChunk, findMoonBase } from './moon.js';
@@ -41,7 +42,7 @@ const dataByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
 // A changed block loses its details only when they are decoration details, so redstone state survives its own block swaps.
 function clearDecorData(dim, x, y, z) {
   const k = `${x},${y},${z}`, d = dataByDim[dim].get(k);
-  if (d && ('r' in d || d.g === 1)) dataByDim[dim].delete(k);
+  if (d && ('r' in d || d.g === 1 || d.s === 1)) dataByDim[dim].delete(k);     // (s: 1 = shaped blocks: stairs, doors...)
 }
 const ckey = (cx, cz) => `${cx},${cz}`;
 const lidx = (lx, y, lz) => lx + lz * CHUNK + y * CHUNK * CHUNK;
@@ -1664,12 +1665,37 @@ export function raycast(o, d, maxD) {
 
 // ---------- physics (shared by player and mobs) ----------
 // body: { pos: Vector3, vel: Vector3, half, height, onGround, bumpX, bumpZ }
+// ---------- shaped blocks (stairs, slabs, fences, panes, doors...) ----------
+// Do two blocks join up (a fence to a fence or a wall, a pane to a pane or glass)?
+function joinsTo(shape, id) {
+  const def = BLOCKS[id];
+  if (!def || id === 0) return false;
+  if (def.shape === shape || (shape === 'fence' && def.shape === 'gate')) return true;
+  if (shape === 'pane' && (id === B.GLASS || (def.clear && !def.shape))) return true;
+  return !def.shape && isOpaqueId(id);
+}
+// The four neighbours (north, east, south, west) a fence or pane joins.
+function joinsAround(x, y, z, shape) {
+  return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dz]) => joinsTo(shape, getBlock(x + dx, y, z + dz)));
+}
+// The boxes of a shaped block at x, y, z (`collide`: the walking boxes).
+export function shapeBoxesAt(x, y, z, id, collide = false) {
+  const def = BLOCKS[id];
+  const conn = def.shape === 'fence' || def.shape === 'pane' ? joinsAround(x, y, z, def.shape) : undefined;
+  return shapeBoxes(def, getData(x, y, z), conn, collide);
+}
+
 export function collidesBox(px, py, pz, half, height) {
   const x0 = Math.floor(px - half), x1 = Math.floor(px + half - 1e-4);
   const y0 = Math.floor(py), y1 = Math.floor(py + height - 1e-4);
   const z0 = Math.floor(pz - half), z1 = Math.floor(pz + half - 1e-4);
-  for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-    if (isSolid(x, y, z)) return true;
+  // (one block lower too: a fence is 1.5 high, so its boxes reach up into the block above)
+  for (let y = y0 - 1; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    const id = getBlock(x, y, z);
+    if (!isSolidId(id)) continue;
+    if (!BLOCKS[id].shape) { if (y >= y0) return true; continue; }
+    // stairs, slabs, fences, doors...: only the boxes of the shape block the body
+    if (boxesHit(shapeBoxesAt(x, y, z, id, true), x, y, z, px - half, py, pz - half, px + half - 1e-4, py + height - 1e-4, pz + half - 1e-4)) return true;
   }
   return false;
 }
@@ -1753,6 +1779,39 @@ function addCrop(bk, x, y, z, id) {
   }
 }
 
+// Draw the boxes of a shaped block. A face lying on the edge of the block is left out when the block next to it is
+// a solid cube. Each face takes its picture from the block's textures, cut to fit the box.
+const FACE_UV = [(x, y, z) => [z, y], (x, y, z) => [1 - z, y], (x, y, z) => [x, z], (x, y, z) => [x, 1 - z], (x, y, z) => [1 - x, y], (x, y, z) => [x, y]];
+function addShape(bk, x, y, z, id, data) {
+  const def = BLOCKS[id];
+  const boxes = shapeBoxesAt(x, y, z, id);
+  for (const b of boxes) {
+    for (let fi = 0; fi < 6; fi++) {
+      const f = FACES[fi];
+      const axis = fi >> 1, sign = f.n[axis];
+      const lo = [b[0], b[1], b[2]], hi = [b[3], b[4], b[5]];
+      if ((sign > 0 && hi[axis] >= 1) || (sign < 0 && lo[axis] <= 0)) {
+        if (isOpaqueId(getBlock(x + f.n[0], y + f.n[1], z + f.n[2]))) continue;
+      }
+      let tileName = b[6] || def.all;
+      if (!tileName) tileName = f.n[1] === 1 ? def.top : f.n[1] === -1 ? def.bottom : def.side;
+      else if (def.alt && data && data.u) tileName = def.alt;
+      const [u0, v0] = tileUV(tileName);
+      for (let i = 0; i < 4; i++) {
+        const o = f.c[i];
+        const px = o[0] ? hi[0] : lo[0], py = o[1] ? hi[1] : lo[1], pz = o[2] ? hi[2] : lo[2];
+        const [u, v] = FACE_UV[fi](px, py, pz);
+        bk.pos.push(x + px, y + py, z + pz);
+        bk.nor.push(f.n[0], f.n[1], f.n[2]);
+        bk.col.push(f.shade, f.shade, f.shade);
+        bk.uv.push(u0 + u / ATLAS_GRID, v0 + v / ATLAS_GRID);
+      }
+      bk.ind.push(bk.vi, bk.vi + 1, bk.vi + 2, bk.vi, bk.vi + 2, bk.vi + 3);
+      bk.vi += 4;
+    }
+  }
+}
+
 function toGeometry(bk) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(bk.pos, 3));
@@ -1802,6 +1861,7 @@ function buildChunk(c) {
     const biome = c.biome[lx + lz * CHUNK];
     const def = BLOCKS[id];
     if (def.mesh === 'crop') { addCrop(solid, x0 + lx, y, z0 + lz, id); continue; }
+    if (def.shape) { addShape(def.mesh === 'glow' ? glow : solid, x, y, z, id, details.get(lidx(lx, y, lz))); continue; }   // stairs, doors, torches...
     if (def.deco) continue;                               // banners, signs, frames, paintings and cakes are separate meshes
     if (def.thin) {                                       // ladder: one flat face on the wall it hangs on
       const d = details.get(lidx(lx, y, lz));
@@ -1932,7 +1992,7 @@ export function setData(x, y, z, obj, dim = DIM) {
   const k = `${x},${y},${z}`;
   const old = m.get(k);
   if (obj) m.set(k, obj); else m.delete(k);
-  const drawn = (old && old.g) || (obj && obj.g) || (dim === DIM && getBlock(x, y, z) === B.LADDER);
+  const drawn = (old && old.g) || (obj && obj.g) || (dim === DIM && (getBlock(x, y, z) === B.LADDER || !!BLOCKS[getBlock(x, y, z)].shape));
   if (dim === DIM && drawn) markDirty(chunkOf(x), chunkOf(z));
 }
 

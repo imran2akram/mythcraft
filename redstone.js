@@ -249,6 +249,7 @@ export const HIDDEN_BLOCKS = new Set([
 
 // ---------- machines reacting to power ----------
 const cooldowns = new Map();
+const bulbPowered = new Set();           // copper bulbs that have power right now (so only a new pulse flips them)
 function evalMachine(x, y, z) {
   const id = getBlock(x, y, z);
   if (id === 0) return;
@@ -286,6 +287,14 @@ function evalMachine(x, y, z) {
       const p = directPower(x, y, z);
       if (p && !d.p) dropFrom(x, y, z);
       d.p = p;
+      break;
+    }
+    case B.REDSTONE_LAMP: if (directPower(x, y, z)) hooks.set(x, y, z, B.REDSTONE_LAMP_ON); break;      // lamps follow the power
+    case B.REDSTONE_LAMP_ON: if (!directPower(x, y, z)) hooks.set(x, y, z, B.REDSTONE_LAMP); break;
+    case B.COPPER_BULB: case B.COPPER_BULB_ON: {                        // a bulb flips on each new pulse
+      const k = keyOf(x, y, z), p = directPower(x, y, z), was = bulbPowered.has(k);
+      if (p) bulbPowered.add(k); else bulbPowered.delete(k);
+      if (p && !was) hooks.set(x, y, z, id === B.COPPER_BULB ? B.COPPER_BULB_ON : B.COPPER_BULB);
       break;
     }
     default:
