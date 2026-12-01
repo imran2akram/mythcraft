@@ -1024,6 +1024,32 @@ It never leaves your inventory.
 honey in each hive and whether the Queen gave the Trident. Wild animals and the mermaids are not saved (they come back).
 Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 223 (the Sea Lantern is the Structures one).
 
+## Building blocks 🧱
+
+Stairs, slabs, fences, doors and friends are not cubes. A block with a **`shape`** (`slab`, `stairs`, `fence`, `gate`, `pane`, `door`,
+`trapdoor` or `box`, a fixed list of small boxes: torches, lanterns, chains, candles, carpets, pots, campfires) gets its boxes from
+`shapeBoxes()` in `buildblocks.js`. The **same boxes** are drawn by the chunk mesher (`addShape` in `world.js`) and used for walking into
+the block (`collidesBox`), so a slab really is half a block high and a fence 1.5 high to jump. Shaped blocks are `clear` (not opaque), so the
+blocks next to them still draw their faces. Their details live in `blockData` with `s: 1`: `f` facing (0-3 north, east, south, west),
+`t` upper half, `o` open, `u` upper half of a door. Fences and panes join their neighbours by looking around when the chunk is built. The
+old `blockData` rules still apply (a changed block loses decoration details; shape details go too).
+
+- **Placing:** stairs and slabs face the way you look (the high step is at the back); aim at the upper half of a block's side, or the
+  underside of a block, to put them upside down / in the top half. A door is two blocks (it needs 2 free blocks); breaking either half removes both.
+- **Right click:** doors, trapdoors and fence gates open and close. A Candle lights with Flint and Steel (right click a lit one to blow it out).
+  Right click a Campfire with raw food (or a potato) to cook it: it pops out after 6 seconds. Campfires puff smoke.
+- **Colours:** 16 dyes (`I.DYE_*`, ids 1160-1175). From the world: coal = black, redstone = red, yellow and pink flowers, cactus = green,
+  crystal = blue, snow = white, Torchflower = orange, Pitcher Plant = cyan. Mixes (2 dyes make 2): red + blue = purple, red + green = brown,
+  purple + pink = magenta, blue + white = light blue, green + white = lime, black + white = gray, gray + white = light gray.
+  Wool + dye = coloured wool (hand craft); 2 wool in a row = 3 carpets; 8 glass round a dye = stained glass; 8 sandstone round a dye = glazed
+  terracotta (4 patterns); glowstone + dye = a coloured light; 4 sand + 4 gravel + dye = 8 concrete powder, which **turns into concrete when
+  it touches water** (checked every second for placed powder).
+- **Stairs and slabs** for Planks, Cobblestone, Stone Bricks, Sandstone, Quartz and Mud Bricks (one generator in `buildblocks.js`, `MATERIALS`).
+  There are no double slabs yet. Quartz Block (4 Nether quartz), Quartz Pillar, Mud Bricks (4 dirt), Tuff (stone + gravel), Tuff Bricks.
+- **Redstone:** a Redstone Lamp lights while powered; a Copper Bulb flips on and off at each new pulse (`evalMachine` in `redstone.js`).
+- Torches, lanterns and lit candles use the glowing mesh but do not light their surroundings (the game has no block light).
+- Test: `test/blocks.test.mjs`.
+
 ## Not in it yet 🚧
 
 Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
@@ -1052,8 +1078,9 @@ its ids (`BLOCKS[id]`):
 | Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
+| Building blocks (`buildblocks.js`, `buildlogic.js`, `buildrecipes.js`, `FIRST_ID`, `FIRST_ITEM`) | 224-367 (15 coloured Wools (White Wool is the Survival block), 16 Carpets, 16 Concretes, 16 Concrete Powders, 16 Stained Glasses, 16 Glazed Terracottas, 16 Coloured Lights, Quartz Block and Pillar, Mud Bricks, Tuff, Tuff Bricks, Stairs and Slabs of Planks, Cobblestone, Stone Bricks, Sandstone, Quartz and Mud Bricks, Fence, Fence Gate, Wooden Door, Trapdoor, Glass Pane, Torch, Lantern, Campfire, Chain, Candle, Lit Candle, Flower Pot, Redstone Lamp (and on), Copper Bulb (and on)) | 1160-1175 (the 16 Dyes) |
 
-A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 368 and up, items 1176 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1105,6 +1132,7 @@ stays under 4 KiB.
 - `worldfeatures.js`: volcanoes, cave pockets and the Sky Kingdom
 - `legends.js`: the five Legends places (where they are and what they are built of); `moon.js`: the Moon's ground, craters and Moon Bases; `legendmobs.js`: the new mobs, slime splitting, ghost jokes, gem prices and the Ice Dragon's moves (no Three.js); `legendgame.js`: waking things up, cannons, the frost breath, the goblin shop and the Moon's sky; `legendblocks.js`, `legenditems.js`, `legendrecipes.js`: their blocks, items and recipes
 - `creatures.js`, `creaturelogic.js`, `creatureitems.js`, `creatureblocks.js`, `creaturerecipes.js`: fish, axolotls, frogs, allays, sniffers, bees, mermaids, buckets and the Trident (models, AI, clicks and saves; rules, spawn tables and the kingdom's layout with no Three.js; the items; the blocks; the recipes)
+- `buildblocks.js`, `buildlogic.js`, `buildrecipes.js`: building blocks (the block list and shapes with no Three.js, placing and using them, the recipes)
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
 
 ## Tests
@@ -1122,6 +1150,7 @@ local copy of `three.module.js` (version 0.160.0); without it they skip themselv
 for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 ```
 
+- `blocks.test.mjs`: building blocks: ids, shape boxes and walking into them, recipes and all 16 dyes reachable, concrete powder, doors, candles, campfire, lamps and bulbs.
 - `nether.test.mjs`: dimensions, structures, portal frames and saves. `end.test.mjs`: the Stronghold (frames, a walkable
   route to the surface), filling 11 and 12 frames, the End island, pillars, platform, exit portal and the new recipes.
 - `endextras.test.mjs`: outer islands and End Cities (same every time, 200+ blocks out, a walkable route up the tower), ships, chorus plants, both gateways, Shulker Box contents through break and place, glide physics, Chorus Fruit, loot and the new recipes.

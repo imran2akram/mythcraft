@@ -99,6 +99,8 @@ function spark(x, y, z, vx, vy, vz, color, life = 0.4, size = 0.14) {
   ctx.scene.add(m);
   particles.push({ mesh: m, vel: [vx, vy, vz], life, max: life, size });
 }
+// A puff of grey smoke (campfires).
+export function smoke(x, y, z) { spark(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3, 0, 0.9, 0, 0x8a8a8a, 1.6, 0.18); }
 function updateParticles(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];

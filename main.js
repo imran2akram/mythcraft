@@ -43,6 +43,8 @@ import * as Pets from './pets.js';
 import * as SX from './structfx.js';          // villages, raids, outposts, monuments... (structfx.js)
 import { findStructure } from './world.js';
 import * as Creatures from './creatures.js';
+import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
+import { cleanShape } from './buildblocks.js';
 import { PET_KEYS } from './petlogic.js';
 import {
   initDecor, clearDecor, updateDecor, decorCount, updateBursts, burst, initData, cleanData, hasData, cycleBanner, cyclePainting, openSignEditor,
@@ -415,6 +417,8 @@ function dropOf(id) {
   if (machine !== undefined) return machine;
   const struct = SX.dropOf(id);
   if (struct !== undefined) return struct;
+  const built = Build.dropOf(id);
+  if (built !== undefined) return built;
   switch (id) {
     case B.GRASS: return B.DIRT;
     case B.STONE: return B.COBBLE;
@@ -1415,6 +1419,19 @@ function blastBlocks(cx, cy, cz, R) {
     if (y > 0 && inBounds(x, y, z) && getBlock(x, y, z) !== 0 && !UNBREAKABLE.has(getBlock(x, y, z))) changeBlock(x, y, z, 0);
   }
 }
+// What buildlogic.js needs from the game (shared with other players through setDecor and changeBlock).
+const buildCtx = {
+  getBlock: (x, y, z) => getBlock(x, y, z),
+  setBlock: (x, y, z, id) => { changeBlock(x, y, z, id); rebuildMesh(); },
+  getData: (x, y, z) => getData(x, y, z),
+  setData: (x, y, z, d) => setDecor(x, y, z, d),
+  spawnItem: (id, x, y, z) => M.spawnItem(id, 1, x, y, z),
+  consume: () => { if (gamemode !== 'creative') consumeSelected(); },
+  toast: (t, x) => toast(t, x),
+  smoke: (x, y, z) => M.smoke(x, y, z),
+  editedBlocksOf: ids => editedBlocksOf(ids),
+  playerPos: () => player.body.pos,
+};
 function placeBlock() {
   const id = inv[slot] && inv[slot].id;
   if (!id || id >= ITEM_BASE) return;          // only blocks can be placed
@@ -1425,9 +1442,11 @@ function placeBlock() {
   const cur = getBlock(x, y, z);
   if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
   if ((overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false)) || !Modes.canEdit(x, y, z)) return;
-  if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id)) return;
+  if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id) || !Build.canPlace(buildCtx, x, y, z, id)) return;
   changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
+  const look = lookDir(), aimY = eyePos().y + look.y * hit.t;
+  Build.placed(buildCtx, x, y, z, id, { look, top: hit.ny === -1 || (hit.ny === 0 && aimY - Math.floor(aimY) >= 0.5) });   // stairs, slabs and doors face the right way
   if (id === B.SHULKER_BOX) End.boxRestore(x, y, z, inv[slot]);       // put back what the box held
   SX.placed(x, y, z, id);                // a carved pumpkin on snow or iron makes a golem
   record('place');
@@ -1467,6 +1486,7 @@ function useBlock() {
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
+    if (Build.use(buildCtx, hit.x, hit.y, hit.z, id, held)) return true;     // doors, trapdoors, gates, candles, campfires
     if (useDecor(hit, id, held)) return;
     if (Modes.useBlock(hit)) return;               // a treasure chest
     if (Legends.useBlock(hit, id)) return;         // chests of the Ice Dragon, pirate ships, haunted houses, slime arenas, moon bases
@@ -2982,6 +3002,7 @@ function update(dt) {
     if (mineProgress >= 1) {
       const box = id === B.SHULKER_BOX ? End.boxContents(blockHit.x, blockHit.y, blockHit.z) : null;   // a Shulker Box keeps its contents
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
+      Build.broken(buildCtx, id, blockHit.x, blockHit.y, blockHit.z);          // the other half of a door
       Creatures.blockBroken(blockHit.x, blockHit.y, blockHit.z, id, crCtx);      // a hive full of bees
       fire('mine', id);
       Modes.onMined(id);
@@ -3024,6 +3045,7 @@ function update(dt) {
   // monsters
   updateChunks(body.pos.x, body.pos.z, 2);
   updateRedstone(dt);
+  Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
     sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: Modes.presenceExtra() });
@@ -4331,7 +4353,8 @@ function setupMenu() {
         if (!inBounds(x, y, z)) return;
         setBlockIn(dim, x, y, z, id);
         const det = data && typeof data === 'object' ? cleanData(id, data) : null;
-        if (det && (hasData(id) || det.g)) setData(x, y, z, det, dim);
+        if (data && typeof data === 'object' && BLOCKS[id].shape && BLOCKS[id].shape !== 'box') setData(x, y, z, cleanShape(data), dim);
+        else if (det && (hasData(id) || det.g)) setData(x, y, z, det, dim);
         else if (hasData(id)) setData(x, y, z, initData(id, [0, 0, 1]), dim);
         if (dim === dimension()) { meshDirty = true; redstoneDirty = true; }
       },
