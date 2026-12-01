@@ -7,11 +7,18 @@
 // A recipe is either shaped (a pattern, '.' = empty cell) or shapeless (any order).
 import { B } from './blocks.js';
 import { I } from './items.js';
+import { PET_RECIPES } from './petrecipes.js';
+import { LEGEND_RECIPES } from './legendrecipes.js';
+import { FIGHT_RECIPES } from './fightrecipes.js';
+import { STRUCT_RECIPES } from './structrecipes.js';
+import { CREATURE_RECIPES } from './creaturerecipes.js';
 
-export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3 };
+export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3, brewing: 3 };
 export const STATION_NAME = {
   hand: 'Inventory', crafting: 'Crafting Table', cartography: 'Cartography Table',
   fletching: 'Fletching Table', smithing: 'Smithing Table',
+  brewing: 'Brewing Stand', enchant: 'Enchanting Table',
+  chest: 'Chest',                    // chests, hoppers and droppers open this screen (it renames itself)
 };
 // Which recipe stations each open screen can use.
 export const SCREEN_STATIONS = {
@@ -20,6 +27,9 @@ export const SCREEN_STATIONS = {
   cartography: ['cartography'],
   fletching: ['fletching'],
   smithing: ['smithing'],
+  brewing: ['brewing'],
+  enchant: [],                       // the Enchanting Table has its own screen (no recipes)
+  chest: [],
 };
 // Which table block opens which screen.
 export const TABLE_SCREEN = {
@@ -27,6 +37,7 @@ export const TABLE_SCREEN = {
   [B.CARTOGRAPHY]: 'cartography',
   [B.FLETCHING]: 'fletching',
   [B.SMITHING]: 'smithing',
+  [B.BREWING_STAND]: 'brewing',
 };
 export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL];
 
@@ -36,12 +47,18 @@ const TOOL_SHAPES = {
   sword: ['M', 'M', 'S'],
   axe: ['MM', 'MS', '.S'],
   shovel: ['M', 'S', 'S'],
+  hoe: ['MM', '.S', '.S'],
 };
 const TOOL_RECIPES = [];
 ['pickaxe', 'sword', 'axe', 'shovel'].forEach((kind, k) => {
   MATERIALS.forEach((m, t) => {
-    TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES[kind], key: { M: m, S: I.STICK }, out: [110 + k * 4 + t, 1] });
+    TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES[kind], key: { M: m, S: I.STICK }, out: [I.WOOD_PICKAXE + k * 4 + t, 1] });
   });
+});
+
+// Hoes: wood, stone, iron, diamond (ids 1057-1060)
+MATERIALS.forEach((m, t) => {
+  TOOL_RECIPES.push({ station: 'crafting', pattern: TOOL_SHAPES.hoe, key: { M: m, S: I.STICK }, out: [I.WOOD_HOE + t, 1] });
 });
 
 export const RECIPES = [
@@ -50,10 +67,23 @@ export const RECIPES = [
   { station: 'hand', pattern: ['P', 'P'], key: { P: B.PLANKS }, out: [I.STICK, 4] },
   { station: 'hand', pattern: ['PP', 'PP'], key: { P: B.PLANKS }, out: [B.CRAFTING, 1] },
   { station: 'hand', pattern: ['S', 'R'], key: { S: I.STICK, R: I.REDSTONE }, out: [B.LEVER_OFF, 1] },
+  { station: 'hand', shapeless: [I.IRON_INGOT, I.FLINT], out: [I.FLINT_STEEL, 1] },
+  { station: 'hand', shapeless: [I.BLAZE_ROD], out: [I.BLAZE_POWDER, 2] },
+  { station: 'hand', shapeless: [I.ENDER_PEARL, I.BLAZE_POWDER], out: [I.EYE_OF_ENDER, 1] },
+  { station: 'hand', shapeless: [I.STICK, I.FEATHER, I.BLAZE_POWDER], out: [I.FIREWORK_ROCKET, 3] },      // 3 rockets to glide faster
+  { station: 'hand', shapeless: [I.SHULKER_SHELL, I.SHULKER_SHELL, B.CHEST], out: [B.SHULKER_BOX, 1] },
+  { station: 'hand', pattern: ['CC', 'CC'], key: { C: B.COBBLE }, out: [B.STONE_BRICKS, 4] },
+  { station: 'hand', shapeless: [B.WOOL], out: [I.STRING, 4] },                      // spin wool into string (spiders drop it too)
+  { station: 'hand', pattern: ['NN', 'NN'], key: { N: I.NETHER_BRICK }, out: [B.NETHER_BRICKS, 1] },
+  { station: 'hand', shapeless: [B.PLANKS, B.BOOKSHELF], out: [I.JOKE_BOOK, 1] },          // a plank cover and a shelf of pages
+  { station: 'hand', pattern: ['SS', 'SS'], key: { S: I.AMETHYST_SHARD }, out: [B.AMETHYST_BLOCK, 1] },
 
   // 3x3 Crafting Table
   { station: 'crafting', pattern: ['PPP', 'P.P', 'PPP'], key: { P: B.PLANKS }, out: [B.CHEST, 1] },
-  { station: 'crafting', pattern: ['PPP', 'SSS'], key: { P: B.PLANKS, S: I.STICK }, out: [B.BED, 1] },
+  { station: 'crafting', pattern: ['WWW', 'PPP'], key: { W: B.WOOL, P: B.PLANKS }, out: [B.BED, 1] },        // 3 wool + 3 planks
+  { station: 'crafting', pattern: ['CCC', 'C.C', 'CCC'], key: { C: B.COBBLE }, out: [B.FURNACE, 1] },     // 8 cobblestone in a ring
+  { station: 'crafting', pattern: ['WWW'], key: { W: I.WHEAT }, out: [I.BREAD, 1] },
+  { station: 'crafting', pattern: ['..S', '.ST', 'S.T'], key: { S: I.STICK, T: I.STRING }, out: [I.FISHING_ROD, 1] },
   { station: 'crafting', pattern: ['PPP', 'SSS', 'PPP'], key: { P: B.PLANKS, S: I.STICK }, out: [B.BOOKSHELF, 1] },
   { station: 'crafting', pattern: ['PSP', 'P.P', 'PSP'], key: { P: B.PLANKS, S: I.STICK }, out: [B.BARREL, 1] },
   { station: 'crafting', pattern: ['PPP', 'PSP'], key: { P: B.PLANKS, S: I.STICK }, out: [B.CARTOGRAPHY, 1] },
@@ -65,7 +95,45 @@ export const RECIPES = [
   { station: 'crafting', pattern: ['DID', 'IRI', 'DID'], key: { D: I.DIAMOND, I: I.IRON_INGOT, R: I.REDSTONE }, out: [B.END_ALTAR, 1] },
   { station: 'crafting', pattern: ['CCC', 'DDD', 'CCC'], key: { C: I.COAL, D: I.DIAMOND }, out: [B.WITHER_ALTAR, 1] },
 
+  // Wands: a Magic Crystal with its element beside it, on two sticks. Fire: Blaze Powder, Ice: Snow, Healing: Glowstone.
+  { station: 'crafting', pattern: ['EC', '.S', '.S'], key: { E: I.BLAZE_POWDER, C: I.CRYSTAL, S: I.STICK }, out: [I.FIRE_WAND, 1] },
+  { station: 'crafting', pattern: ['EC', '.S', '.S'], key: { E: B.SNOW, C: I.CRYSTAL, S: I.STICK }, out: [I.ICE_WAND, 1] },
+  { station: 'crafting', pattern: ['EC', '.S', '.S'], key: { E: B.GLOWSTONE, C: I.CRYSTAL, S: I.STICK }, out: [I.HEAL_WAND, 1] },
+  // Decorations and gadgets (they use planks, sticks, snow, iron and obsidian)
+  { station: 'crafting', pattern: ['PPP', 'PPP', '.S.'], key: { P: B.PLANKS, S: I.STICK }, out: [B.BANNER, 1] },
+  { station: 'crafting', pattern: ['PPP', '.S.'], key: { P: B.PLANKS, S: I.STICK }, out: [B.SIGN, 2] },
+  { station: 'crafting', pattern: ['SSS', 'SPS', '.S.'], key: { P: B.PLANKS, S: I.STICK }, out: [B.ITEM_FRAME, 2] },
+  { station: 'crafting', pattern: ['SSS', 'SPS', 'SSS'], key: { P: B.PLANKS, S: I.STICK }, out: [B.PAINTING, 1] },
+  { station: 'crafting', pattern: ['S.S', 'SSS', 'S.S'], key: { S: I.STICK }, out: [B.LADDER, 3] },
+  { station: 'crafting', pattern: ['PSP', 'S.S', 'S.S'], key: { P: B.PLANKS, S: I.STICK }, out: [B.SCAFFOLDING, 4] },
+  { station: 'crafting', pattern: ['NNN', 'R.R', 'PPP'], key: { N: B.SNOW, R: I.REDSTONE, P: B.PLANKS }, out: [B.BIRTHDAY_CAKE, 1] },
+  { station: 'crafting', pattern: ['.II', '.SI', 'S..'], key: { I: I.IRON_INGOT, S: I.STICK }, out: [I.GRAPPLING_HOOK, 1] },
+  { station: 'crafting', pattern: ['O.O', 'PPP'], key: { O: B.OBSIDIAN, P: B.PLANKS }, out: [I.LAVA_SURFBOARD, 1] },
+  { station: 'hand', shapeless: [B.GLOWSTONE, I.REDSTONE], out: [I.GLOW_PAINT, 8] },
+  { station: 'hand', shapeless: [I.BLAZE_ROD, I.DIAMOND], out: [I.WEATHER_WAND, 1] },
+  // Redstone machines (see README). C cobble, I iron ingot, R redstone, P planks, S stick.
+  { station: 'hand', shapeless: [B.COBBLE, I.REDSTONE], out: [B.BUTTON, 2] },
+  { station: 'hand', shapeless: [B.PISTON, I.FLINT], out: [B.STICKY_PISTON, 1] },
+  { station: 'crafting', pattern: ['RRR', 'RRR', 'RRR'], key: { R: I.REDSTONE }, out: [B.REDSTONE_BLOCK, 1] },
+  { station: 'crafting', pattern: ['PPP', 'PRP', 'PPP'], key: { P: B.PLANKS, R: I.REDSTONE }, out: [B.NOTE_BLOCK, 1] },
+  { station: 'crafting', pattern: ['PPP', 'CIC', 'CRC'], key: { P: B.PLANKS, C: B.COBBLE, I: I.IRON_INGOT, R: I.REDSTONE }, out: [B.PISTON, 1] },
+  { station: 'crafting', pattern: ['CSC', 'SCS', 'CSC'], key: { C: I.COAL, S: B.SAND }, out: [B.TNT, 1] },
+  { station: 'crafting', pattern: ['I.I', 'ITI', 'III'], key: { I: I.IRON_INGOT, T: B.TNT }, out: [B.CANNON, 1] },
+  { station: 'crafting', pattern: ['I.I', 'ICI', '.I.'], key: { I: I.IRON_INGOT, C: B.CHEST }, out: [B.HOPPER, 1] },
+  { station: 'crafting', pattern: ['CCC', 'C.C', 'CRC'], key: { C: B.COBBLE, R: I.REDSTONE }, out: [B.DROPPER, 1] },
+  { station: 'crafting', pattern: ['I.I', 'ISI', 'I.I'], key: { I: I.IRON_INGOT, S: I.STICK }, out: [B.RAIL_NS, 8] },
+  { station: 'crafting', pattern: ['I.I', 'ISI', 'IRI'], key: { I: I.IRON_INGOT, S: I.STICK, R: I.REDSTONE }, out: [B.POWERED_RAIL_NS, 4] },
+  { station: 'crafting', pattern: ['I.I', 'III'], key: { I: I.IRON_INGOT }, out: [I.MINECART, 1] },
+  { station: 'crafting', pattern: ['IRI', 'IBI', 'R.R'], key: { I: I.IRON_INGOT, R: I.REDSTONE, B: I.BLAZE_POWDER }, out: [I.JETPACK, 1] },
+  { station: 'crafting', pattern: ['I.I', 'RER', 'III'], key: { I: I.IRON_INGOT, R: I.REDSTONE, E: I.ENDER_PEARL }, out: [B.TELEPAD, 2] },
+  { station: 'crafting', pattern: ['PP', 'RI', 'PP'], key: { P: B.PLANKS, R: I.REDSTONE, I: I.IRON_INGOT }, out: [B.PASSWORD_DOOR, 1] },
+  // Copper block (it turns green over time), and Rainbow blocks from one block of each colour:
+  // red, orange and yellow terracotta (Badlands), cactus (Desert) and packed ice (Ice Spikes).
+  { station: 'crafting', pattern: ['CCC', 'CCC', 'CCC'], key: { C: I.COPPER_INGOT }, out: [B.COPPER_BLOCK, 1] },
+  { station: 'crafting', shapeless: [B.TERRA_RED, B.TERRA_ORANGE, B.TERRA_YELLOW, B.CACTUS, B.PACKED_ICE], out: [B.RAINBOW, 4] },
+
   // Cartography Table
+  { station: 'cartography', shapeless: [B.PLANKS, B.PLANKS, I.COAL], out: [I.BLUEPRINT, 1] },     // paper (planks) and ink (coal)
   { station: 'cartography', pattern: ['PPP', 'PSP', 'PPP'], key: { P: B.PLANKS, S: I.STICK }, out: [I.MAP, 1] },
 
   // Fletching Table
@@ -73,9 +141,21 @@ export const RECIPES = [
 
   // Smithing Table
   { station: 'smithing', shapeless: [I.RAW_IRON, I.COAL], out: [I.IRON_INGOT, 1] },
+  { station: 'smithing', shapeless: [I.RAW_COPPER, I.COAL], out: [I.COPPER_INGOT, 1] },
 
   // Tools, at the Crafting Table, in Minecraft's shapes. M is the material, S a stick.
   ...TOOL_RECIPES,
+
+  // Rides and pets
+  ...PET_RECIPES,
+
+  // Legends: Moon Portal Frame, Moon Base Panel, Slime Block
+  ...LEGEND_RECIPES,
+  // Netherite, armour, bows, shields, enchanting and brewing
+  ...FIGHT_RECIPES,
+  ...STRUCT_RECIPES,
+  // Buckets, glass bottles and beehives
+  ...CREATURE_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

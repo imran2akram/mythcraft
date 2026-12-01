@@ -1,0 +1,1059 @@
+// Game modes: Treasure Hunt, Race, Hide and Seek, Building Contest and Snowball Fight, plus the coin
+// counter, the shop screen, daily challenges and the trophy room (the numbers are in shop.js).
+// main.js gives this file a `ctx` of game hooks (see init) and calls the functions marked "called by main".
+// Everything that has to match between players (track, arena, treasure spots, plots) is built from the
+// world seed and spawn point only, so every player's game makes the same thing without sending blocks.
+import * as THREE from 'three';
+import { B } from './blocks.js';
+import { I, itemName, itemIcon } from './items.js';
+import { getBlock, setBlock, surfaceY, biomeAt, BIOME_NAMES, SEA, H, isSolid } from './world.js';
+import * as S from './shop.js';
+
+// ---------- the modes ----------
+export const PLAYS = [
+  { id: 'normal', name: 'Normal', mp: false, desc: 'Just play. Coins, daily challenges and trophies are on in every mode.' },
+  { id: 'treasure', name: 'Treasure Hunt', mp: false, desc: '5 hidden treasure chests near spawn. Follow the clues to find them all!' },
+  { id: 'race', name: 'Race', mp: false, desc: 'A race track by spawn: 3 laps, checkpoints in order, best time saved.' },
+  { id: 'seek', name: 'Hide and Seek', mp: true, desc: 'Multiplayer: one seeker counts to 30, then tags the hiders. Tagged hiders become seekers.' },
+  { id: 'contest', name: 'Building Contest', mp: false, desc: 'Build on your own 16 x 16 plot, then everyone votes with the 1-5 keys.' },
+  { id: 'snow', name: 'Snowball Fight', mp: true, desc: 'Multiplayer: red against blue in a snow fort arena. First team to 20 hits wins.' },
+];
+// Modes you can pick: the multiplayer-only ones are left out of Singleplayer.
+export const playsFor = multiplayer => PLAYS.filter(p => multiplayer || !p.mp);
+export const CONTEST_MINUTES = [5, 10, 15];
+export const PLAY_IDS = PLAYS.map(p => p.id);
+
+// ---------- small helpers (also used by the tests) ----------
+const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+// North is -z and east is +x, like the player's view at yaw 0.
+export function compass(dx, dz) {
+  const a = Math.atan2(dx, -dz);
+  return DIRS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+}
+const rnd = (...n) => S.hash01(...n);
+
+// ---------- treasure spots and clues ----------
+export const TREASURES = 5;
+const KINDS = ['ground', 'tree', 'buried', 'cave', 'buried'];
+
+// Can a chest of this kind go in this column? Returns where, or null.
+function columnSpot(kind, x, z) {
+  const sy = surfaceY(x, z), top = getBlock(x, sy, z);
+  if (sy <= SEA) return null;
+  if (kind === 'tree') return top === B.LEAVES ? { x, y: sy + 1, z, sy } : null;
+  if (top === B.LEAVES || top === B.CACTUS || top === B.WOOD) return null;
+  if (kind === 'ground') return getBlock(x, sy + 1, z) === 0 ? { x, y: sy + 1, z, sy } : null;
+  if (kind === 'buried') return sy >= 9 ? { x, y: sy - 3, z, sy } : null;
+  for (let y = sy - 4; y > 5; y--) {                       // cave: an air pocket with a floor
+    if (getBlock(x, y, z) === 0 && getBlock(x, y + 1, z) === 0 && isSolid(x, y - 1, z)) return { x, y, z, sy };
+  }
+  return null;
+}
+
+// Look around (x, z) for a column that suits this kind. Trees: the tallest one close by.
+function findSpot(kind, tx, tz) {
+  if (kind === 'tree') {
+    let best = null;
+    for (let dx = -36; dx <= 36; dx += 2) for (let dz = -36; dz <= 36; dz += 2) {
+      const s = columnSpot('tree', Math.round(tx + dx), Math.round(tz + dz));
+      if (s && (!best || s.y > best.y)) best = s;
+    }
+    return best;
+  }
+  for (let r = 0; r <= 36; r += 3) {
+    for (let a = 0; a < 8; a++) {
+      const s = columnSpot(kind, Math.round(tx + Math.cos(a * Math.PI / 4) * r), Math.round(tz + Math.sin(a * Math.PI / 4) * r));
+      if (s) return s;
+    }
+  }
+  return null;
+}
+
+// What the clue says about a spot: its biome, whether water is close, whether it is high or low.
+function describeSpot(s) {
+  let water = false;
+  for (let dx = -8; dx <= 8 && !water; dx += 2) for (let dz = -8; dz <= 8 && !water; dz += 2) {
+    for (let y = SEA - 1; y <= SEA; y++) if (getBlock(s.x + dx, y, s.z + dz) === B.WATER) water = true;
+  }
+  return { biome: BIOME_NAMES[biomeAt(s.x, s.z)], water, high: s.sy >= 30, low: s.sy <= SEA + 3 };
+}
+
+// The 5 treasure spots for a world, the same every time for the same seed and spawn point, all within 150 blocks.
+export function treasureSpots(seed, spawn) {
+  const out = [];
+  const base = rnd(seed, 1) * Math.PI * 2, shift = Math.floor(rnd(seed, 2) * KINDS.length);
+  for (let i = 0; i < TREASURES; i++) {
+    const kind = KINDS[(i + shift) % KINDS.length];
+    const a = base + i * Math.PI * 2 / TREASURES + (rnd(seed, 10 + i) - 0.5) * 0.5;
+    const d = 45 + rnd(seed, 20 + i) * 85;                     // 45 to 130 blocks, so a spot can wander ~20 and stay within 150
+    const tx = spawn.x + Math.cos(a) * d, tz = spawn.z + Math.sin(a) * d;
+    let spot = findSpot(kind, tx, tz), type = kind;
+    if (!spot) { type = 'ground'; spot = findSpot('ground', tx, tz); }
+    if (!spot) { type = 'buried'; spot = findSpot('buried', tx, tz); }
+    if (!spot) {                                               // nothing but sea: a chest on the sea floor
+      const x = Math.round(tx), z = Math.round(tz), sy = surfaceY(x, z);
+      type = 'ground';
+      spot = { x, y: sy + 1, z, sy };
+    }
+    out.push({ ...spot, type, land: describeSpot(spot) });
+  }
+  return out;
+}
+
+// One clue, given from `from` (the spawn point for the first clue, else the last chest).
+export function clueText(spot, from, first) {
+  const dx = spot.x - from.x, dz = spot.z - from.z;
+  const d = Math.hypot(dx, dz), dist = Math.max(10, Math.round(d / 10) * 10);
+  const band = d < 40 ? 'a short walk' : d < 80 ? 'a fair walk' : d < 120 ? 'a long walk' : 'a very long walk';
+  const lead = {
+    ground: 'Look out in the open',
+    tree: first ? 'Look for the tallest tree' : 'Look in the top of a tall tree',
+    buried: 'Dig for treasure',
+    cave: 'Explore underground',
+  }[spot.type] || 'Look around';
+  const how = { ground: '', tree: ' Look up!', buried: ' It is buried: dig down!', cave: ' Dig down into a cave!' }[spot.type] || '';
+  const l = spot.land;
+  const bits = [`in the ${l.biome}`];
+  if (l.water) bits.push('near water');
+  if (l.high) bits.push('on high ground'); else if (l.low) bits.push('close to sea level');
+  return `${lead} ${compass(dx, dz)} of ${first ? 'spawn' : 'the last chest'}: ${band}, about ${dist} blocks. It is ${bits.join(', ')}.${how}`;
+}
+
+// ---------- race track ----------
+export const LAPS = 3;
+// Where the track goes: a rectangle loop east of spawn. The finish line is in the middle of the south side
+// and runners go east (counter-clockwise from above). Checkpoints are at the middle of the other 3 sides.
+export function raceLayout(spawn) {
+  const hx = 18, hz = 12;
+  const cx = spawn.x + 30, cz = spawn.z;
+  // axis = the way the arch's bar runs: on the east and west sides the track runs north-south, so the bar runs along x
+  const cps = [
+    { x: cx + hx, z: cz, axis: 'x', name: 'Checkpoint 1' },     // east side
+    { x: cx, z: cz - hz, axis: 'z', name: 'Checkpoint 2' },     // north side
+    { x: cx - hx, z: cz, axis: 'x', name: 'Checkpoint 3' },     // west side
+  ];
+  return { cx, cz, hx, hz, y0: spawn.y - 1, cps, finish: { x: cx, z: cz + hz, axis: 'z', name: 'Finish' } };
+}
+
+// The middle line of the track, in running order, starting at the finish line. It is a closed loop.
+export function racePath(L) {
+  const out = [];
+  for (let x = L.cx; x < L.cx + L.hx; x++) out.push([x, L.cz + L.hz]);           // east along the south side
+  for (let z = L.cz + L.hz; z > L.cz - L.hz; z--) out.push([L.cx + L.hx, z]);    // north along the east side
+  for (let x = L.cx + L.hx; x > L.cx - L.hx; x--) out.push([x, L.cz - L.hz]);    // west along the north side
+  for (let z = L.cz - L.hz; z < L.cz + L.hz; z++) out.push([L.cx - L.hx, z]);    // south along the west side
+  for (let x = L.cx - L.hx; x < L.cx; x++) out.push([x, L.cz + L.hz]);           // east back to the line
+  return out;
+}
+
+// The block the track has at x, z (0 = not on the track): 3 wide, red and blue stripes in the middle, yellow edges.
+export function trackBlock(L, x, z) {
+  const ex = Math.abs(x - L.cx), ez = Math.abs(z - L.cz);
+  const d = Math.max(ex - L.hx, ez - L.hz);
+  if (Math.abs(d) > 1 || ex > L.hx + 1 || ez > L.hz + 1) return 0;
+  // the finish line: a black and white check across the track, 2 deep
+  if ((x === L.cx || x === L.cx + 1) && z >= L.cz + L.hz - 1 && z <= L.cz + L.hz + 1) return (x + z) % 2 === 0 ? B.BLACK_BLOCK : B.SNOW;
+  if (Math.abs(d) === 1) return B.YELLOW_BLOCK;
+  return Math.floor((x + z) / 3) % 2 === 0 ? B.RED_BLOCK : B.BLUE_BLOCK;
+}
+
+// An arch over the track: [x, y, z, block] for 2 pillars and a bar, centred on the point.
+export function archBlocks(L, a) {
+  const out = [];
+  const finish = a.name === 'Finish';
+  const side = [-2, 2];
+  for (const s of side) for (let h = 1; h <= 4; h++) {
+    out.push(a.axis === 'x' ? [a.x + s, L.y0 + h, a.z, finish ? B.BLACK_BLOCK : B.YELLOW_BLOCK] : [a.x, L.y0 + h, a.z + s, finish ? B.BLACK_BLOCK : B.YELLOW_BLOCK]);
+  }
+  for (let s = -2; s <= 2; s++) {
+    const id = finish ? (s % 2 === 0 ? B.SNOW : B.BLACK_BLOCK) : B.YELLOW_BLOCK;
+    out.push(a.axis === 'x' ? [a.x + s, L.y0 + 5, a.z, id] : [a.x, L.y0 + 5, a.z + s, id]);
+  }
+  return out;
+}
+
+// ---------- building plots and the snow arena ----------
+export const PLOT = 16, PLOT_GAP = 4;
+// Plot number `i` (0, 1, 2, ...): a 16 x 16 square, in a row going east, south of spawn.
+export const plotRect = (spawn, i) => ({ x0: spawn.x + 6 + i * (PLOT + PLOT_GAP), z0: spawn.z + 26, y0: spawn.y - 1, i });
+export const SNOW_GOAL = 20;
+// The snow arena: 48 x 24, a fort at each end (red west, blue east), west of spawn.
+export function arenaLayout(spawn) {
+  const cx = spawn.x - 40, cz = spawn.z;
+  return { cx, cz, hx: 24, hz: 12, y0: spawn.y - 1, red: { x: cx - 20, z: cz }, blue: { x: cx + 20, z: cz } };
+}
+
+// ---------- world editing helpers ----------
+const put = (x, y, z, id) => { if (y >= 0 && y < H && getBlock(x, y, z) !== id) setBlock(x, y, z, id); };
+
+// Level a rectangle: ground at y0 (top block `top`), air above, solid underneath.
+function flatten(x0, z0, x1, z1, y0, top = B.GRASS) {
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+    for (let y = Math.min(H - 1, y0 + 24); y > y0; y--) put(x, y, z, 0);
+    put(x, y0, z, top);
+    for (let y = y0 - 1; y > Math.max(0, y0 - 14); y--) {
+      const id = getBlock(x, y, z);
+      if (isSolid(x, y, z) && id !== B.LEAVES) break;
+      put(x, y, z, B.DIRT);
+    }
+  }
+}
+
+function buildTrack(L) {
+  flatten(L.cx - L.hx - 4, L.cz - L.hz - 4, L.cx + L.hx + 4, L.cz + L.hz + 4, L.y0);
+  for (let x = L.cx - L.hx - 1; x <= L.cx + L.hx + 1; x++) for (let z = L.cz - L.hz - 1; z <= L.cz + L.hz + 1; z++) {
+    const id = trackBlock(L, x, z);
+    if (id) put(x, L.y0, z, id);
+  }
+  for (const a of [...L.cps, L.finish]) for (const [x, y, z, id] of archBlocks(L, a)) put(x, y, z, id);
+}
+
+function buildPlot(r) {
+  flatten(r.x0, r.z0, r.x0 + PLOT - 1, r.z0 + PLOT - 1, r.y0);
+  for (let k = 0; k < PLOT; k++) for (const [x, z] of [[r.x0 + k, r.z0], [r.x0 + k, r.z0 + PLOT - 1], [r.x0, r.z0 + k], [r.x0 + PLOT - 1, r.z0 + k]]) put(x, r.y0, z, B.STONE_BRICKS);
+}
+
+function buildArena(A) {
+  flatten(A.cx - A.hx - 2, A.cz - A.hz - 2, A.cx + A.hx + 2, A.cz + A.hz + 2, A.y0, B.SNOW);
+  const wall = (x, z, h) => { for (let y = 1; y <= h; y++) put(x, A.y0 + y, z, B.SNOW); };
+  for (let x = A.cx - A.hx; x <= A.cx + A.hx; x++) { wall(x, A.cz - A.hz, 2); wall(x, A.cz + A.hz, 2); }
+  for (let z = A.cz - A.hz; z <= A.cz + A.hz; z++) { wall(A.cx - A.hx, z, 2); wall(A.cx + A.hx, z, 2); }
+  for (const [fort, dir, id] of [[A.red, 1, B.RED_BLOCK], [A.blue, -1, B.BLUE_BLOCK]]) {
+    for (let dz = -5; dz <= 5; dz++) wall(fort.x - dir * 3, fort.z + dz, 3);        // back wall
+    for (let k = -2; k <= 2; k++) { wall(fort.x + k * dir, fort.z - 5, 3); wall(fort.x + k * dir, fort.z + 5, 3); }   // side walls
+    for (let k = -1; k <= 1; k++) wall(fort.x + 4 * dir, fort.z + k * 4, 1 + (k === 0 ? 1 : 0));   // low front cover
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) put(fort.x + dx, A.y0, fort.z + dz, id);
+  }
+  for (const [mx, mz] of [[-6, -6], [6, 6], [-6, 6], [6, -6], [0, 0], [0, 7], [0, -7]]) {   // snow mounds in the middle
+    for (let dx = 0; dx < 2; dx++) for (let dz = 0; dz < 2; dz++) wall(A.cx + mx + dx, A.cz + mz + dz, 2);
+  }
+}
+
+// ---------- state ----------
+let ctx = null;              // game hooks from main.js
+let play = 'normal';         // the mode being played
+let st = null;               // this world's saved numbers (shop.js)
+let seed = 0, mp = false, worldId = '', spawn = null, meta = null;
+let dirty = false, saveT = 0;
+let popText = '', popT = 0;  // "+5" next to the coin counter
+let T = null, R = null, HS = null, BC = null, SB = null;   // one per mode: only the one in use is set
+const projectiles = [], particles = [];
+let throwCd = 0;
+
+const el = id => (typeof document === 'undefined' ? null : document.getElementById(id));
+const setText = (id, t) => { const e = el(id); if (e && e.textContent !== t) e.textContent = t; };
+const now = () => Date.now();
+const me = () => (mp ? (ctx.myPeer() || 'me') : 'me');
+const nameOfPeer = peer => {
+  if (peer === me()) return ctx.name();
+  const p = ctx.players().find(x => x.peer === peer);
+  return p ? p.name : 'Someone';
+};
+const markDirty = () => { dirty = true; };
+function send(msg) { if (mp) ctx.send(msg); }
+
+// ---------- called by main: set up and tear down ----------
+// `c`: { scene, toast, chat, addItem, countItem, consumeHeld, pos, eye, look, yaw, tp, setView, setFlying, gamemode,
+//        setMode, softHit, heal, changeBlock, rebuild, active, mobRay, hitMob, sendHit, name, myPeer, players, send, spawn }
+export function init(c) { ctx = c; }
+
+export function start(m, multiplayer) {
+  meta = m;
+  play = PLAY_IDS.includes(m.play) ? m.play : 'normal';
+  if (!multiplayer && PLAYS.find(p => p.id === play).mp) play = 'normal';
+  mp = !!multiplayer;
+  worldId = m.id;
+  seed = m.seed;
+  st = S.loadState(worldId);
+  spawn = (!mp && st.spawn) || ctx.spawn();
+  if (!mp) st.spawn = { x: spawn.x, y: spawn.y, z: spawn.z };
+  T = R = HS = BC = SB = null;
+  projectiles.length = 0; particles.length = 0;
+  throwCd = 0;
+  st.built = st.built || {};
+  ({ treasure: startTreasure, race: startRace, seek: startSeek, contest: startContest, snow: startSnow }[play] || (() => {}))();
+  markDirty();
+  save();
+}
+
+export function stop() {
+  save();
+  for (const p of projectiles) ctx.scene.remove(p.mesh);
+  for (const p of particles) ctx.scene.remove(p.mesh);
+  projectiles.length = 0; particles.length = 0;
+  if (BC && BC.prevMode) ctx.setMode(BC.prevMode);
+  T = R = HS = BC = SB = null;
+  play = 'normal';
+  for (const id of ['modeBig', 'modeDark']) { const e = el(id); if (e) e.hidden = true; }
+  setText('hudMode', '');
+  const sp = el('shopPanel'); if (sp) sp.hidden = true;
+  st = null;
+}
+
+function save() {
+  if (st && worldId) S.saveState(worldId, st);
+  dirty = false;
+}
+
+// ---------- coins ----------
+export function giveCoins(n, why) {
+  if (!st || n <= 0) return;
+  st.coins += n;
+  popText = `+${n}`; popT = 2.5;
+  markDirty();
+  if (why) ctx.chat(`🪙 +${n} coins: ${why}`);
+}
+export const coins = () => (st ? st.coins : 0);
+export const hasCoins = () => !!st;
+// Pay `n` coins. Returns false (and takes nothing) when you do not have that many.
+export function spendCoins(n) {
+  if (!st || !(n > 0) || !(st.coins >= n)) return false;
+  st.coins -= n;
+  markDirty();
+  save();
+  return true;
+}
+
+// ---------- Treasure Hunt ----------
+function startTreasure() {
+  if (!st.treasure || !Array.isArray(st.treasure.spots) || st.treasure.spots.length !== TREASURES) {
+    st.treasure = { spots: treasureSpots(seed, spawn), found: [], started: false };
+  }
+  T = st.treasure;
+  T.spots.forEach((s, i) => { if (!T.found.includes(i)) put(s.x, s.y, s.z, B.TREASURE_CHEST); });
+  ctx.rebuild();
+  if (!T.started) {
+    T.started = true;
+    ctx.addItem(I.CLUE_SCROLL);
+    ctx.toast('🗺️ Treasure Hunt!', `Clue 1: ${currentClue()} (Right-click the Clue Scroll to read it again.)`);
+  }
+}
+const nextTreasure = () => T.spots.findIndex((s, i) => !T.found.includes(i));
+function currentClue() {
+  const i = nextTreasure();
+  if (i < 0) return 'You found them all!';
+  return clueText(T.spots[i], i === 0 ? spawn : T.spots[i - 1], i === 0);
+}
+
+// Loot for chest `i`: some coins and a few things, the same for the same chest.
+function treasureLoot(i) {
+  const r = n => rnd(seed, 300 + i, n);
+  const loot = [[I.IRON_INGOT, 2 + Math.floor(r(1) * 4)], [I.APPLE, 2], [B.GLOWSTONE, 4]];
+  if (r(2) < 0.7) loot.push([I.DIAMOND, 1 + Math.floor(r(3) * 2)]);
+  if (r(4) < 0.4) loot.push([I.ENDER_PEARL, 1]);
+  return loot;
+}
+
+function openTreasure(x, y, z) {
+  const i = T ? T.spots.findIndex(s => s.x === x && s.y === y && s.z === z) : -1;
+  ctx.changeBlock(x, y, z, B.CHEST);
+  ctx.rebuild();
+  const loot = i >= 0 ? treasureLoot(i) : [[I.APPLE, 1]];
+  for (const [id, n] of loot) for (let k = 0; k < n; k++) ctx.addItem(id);
+  giveCoins(i >= 0 ? 10 + i * 2 : 5);
+  const what = loot.map(([id, n]) => `${n} ${itemName(id)}`).join(', ');
+  if (i < 0) { ctx.toast('🧰 Treasure!', `Found ${what}.`); return; }
+  markFound(i, true);
+  ctx.toast(`🧰 Treasure ${T.found.length} of ${TREASURES}!`, `Found ${what}. ${T.found.length < TREASURES ? `Next clue: ${currentClue()}` : ''}`);
+  if (T.found.length < TREASURES && ctx.countItem(I.CLUE_SCROLL) === 0) ctx.addItem(I.CLUE_SCROLL);
+}
+
+// A chest was opened (by us, or by a friend: finding treasure is a team effort).
+function markFound(i, mine) {
+  if (!T || T.found.includes(i)) return;
+  T.found.push(i);
+  markDirty();
+  if (mine) send({ k: 'tr', i });
+  if (T.found.length === TREASURES) {
+    const t = ctx.pos();
+    celebrate(t.x, t.y + 1, t.z);
+    giveCoins(50, 'found all 5 treasures!');
+    S.awardTrophy('wins', 'treasure');
+    ctx.toast('🎉 You found all 5 treasures!', 'Treasure Hunt complete! You earned a trophy and 50 coins.');
+    ctx.chat('🏆 All 5 treasures found!');
+  }
+}
+
+// Fireworks-ish: coloured specks that fly up and fall.
+const SPARK_COLORS = [0xff4040, 0xffd23a, 0x40c8ff, 0x6cff6c, 0xff7cf0];
+function burst(x, y, z, n = 60) {
+  for (let i = 0; i < n; i++) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: SPARK_COLORS[i % SPARK_COLORS.length] }));
+    mesh.position.set(x, y, z);
+    ctx.scene.add(mesh);
+    const a = Math.random() * Math.PI * 2, up = 4 + Math.random() * 6, out = 1 + Math.random() * 4;
+    particles.push({ mesh, vel: new THREE.Vector3(Math.cos(a) * out, up, Math.sin(a) * out), life: 1.6 + Math.random() * 0.6 });
+  }
+}
+function celebrate(x, y, z) {
+  burst(x, y + 3, z);
+  setTimeout(() => { if (ctx && st) burst(x + 3, y + 5, z); }, 500);
+  setTimeout(() => { if (ctx && st) burst(x - 3, y + 4, z + 2); }, 1000);
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.vel.y -= 12 * dt;
+    p.mesh.position.addScaledVector(p.vel, dt);
+    p.life -= dt;
+    if (p.life <= 0) { ctx.scene.remove(p.mesh); particles.splice(i, 1); }
+  }
+}
+
+// ---------- Race ----------
+function startRace() {
+  R = { L: raceLayout(spawn), state: 'idle', auto: !mp, idle: 0, lap: 0, cp: 0, lapStart: 0, t0: 0, goAt: 0, laps: [], order: [], hint: 0, msg: '', msgT: 0 };
+  if (mp || !st.built.race) { buildTrack(R.L); st.built.race = true; ctx.rebuild(); }
+  placeOnTrack(0);
+  ctx.toast('🏁 Race!', mp ? 'Press R to start the race for everyone. 3 laps, checkpoints in order.' : 'The race starts in a moment. 3 laps, checkpoints in order. Press R to restart.');
+}
+
+function placeOnTrack(slotNo) {
+  const L = R.L;
+  ctx.tp(L.cx - 2 - Math.floor(slotNo / 3) * 2 + 0.5, L.y0 + 1.01, L.cz + L.hz + (slotNo % 3) - 1 + 0.5);
+  ctx.setView(-Math.PI / 2, 0);          // face east, the way the race goes
+}
+
+// Every player gets a starting spot by order of their name in the room.
+const slotNo = () => {
+  const ids = mp ? ctx.players().map(p => p.peer).sort() : ['me'];
+  return Math.max(0, ids.indexOf(me()));
+};
+
+function beginRace(goAt) {
+  if (!R || R.state === 'count' || R.state === 'run') return;
+  const t = now();
+  R.goAt = goAt > t - 1000 && goAt < t + 6000 ? goAt : t + 3000;
+  R.state = 'count'; R.lap = 0; R.cp = 0; R.laps = []; R.order = [];
+  placeOnTrack(slotNo());
+}
+
+function showBig(text, color = '#ffffff') {
+  const e = el('modeBig');
+  if (!e) return;
+  e.hidden = !text;
+  if (text && e.textContent !== text) e.textContent = text;
+  e.style.color = color;
+}
+
+const near = (p, c, r) => Math.abs(p.x - (c.x + 0.5)) <= r && Math.abs(p.z - (c.z + 0.5)) <= r;
+
+function updateRace(dt) {
+  const L = R.L, p = ctx.pos();
+  R.msgT = Math.max(0, R.msgT - dt);
+  if (R.state === 'idle') {
+    R.idle = ctx.active() ? R.idle + dt : 0;
+    if (R.auto && R.idle > 1.5) { R.auto = false; beginRace(now() + 3000); }   // alone: start by itself
+    return;
+  }
+  if (R.state === 'count') {
+    const left = R.goAt - now();
+    if (left > 0) { showBig(String(Math.ceil(left / 1000)), '#ffdd55'); return; }
+    R.state = 'run'; R.t0 = R.lapStart = R.goAt; R.lap = 1; R.cp = 0;
+    showBig('GO!', '#55ff55');
+    setTimeout(() => { if (R && R.state === 'run') showBig(''); }, 900);
+    return;
+  }
+  if (R.state !== 'run') return;
+  if (p.y < L.y0 - 3 || p.y > L.y0 + 12) return;
+  if (R.cp < L.cps.length) {
+    if (near(p, L.cps[R.cp], 2.5)) { R.cp++; R.msg = `Checkpoint ${R.cp} of ${L.cps.length}!`; R.msgT = 2; }
+    else {
+      const wrong = L.cps.some((c, j) => j > R.cp && near(p, c, 2.5)) || (R.cp === 0 && near(p, L.finish, 2.5) && now() - R.t0 > 4000);
+      R.hint = wrong ? R.hint + dt : 0;
+      if (R.hint > 0.6) { R.hint = -2; R.msg = `Go through checkpoint ${R.cp + 1} first!`; R.msgT = 2.5; }
+    }
+  } else if (near(p, L.finish, 2.5)) {
+    const t = now();
+    R.laps.push(t - R.lapStart);
+    R.lapStart = t; R.cp = 0;
+    if (R.lap >= LAPS) finishRace(t - R.t0);
+    else { R.lap++; R.msg = `Lap ${R.lap} of ${LAPS}!`; R.msgT = 2.5; }
+  }
+}
+
+function finishRace(ms) {
+  R.state = 'idle';
+  const better = st.bestRace === null || ms < st.bestRace;
+  if (better) st.bestRace = ms;
+  S.recordRaceTime(ms);
+  send({ k: 'rf', ms: Math.round(ms) });
+  raceResult(me(), ms);
+  ctx.toast('🏁 Finished!', `3 laps in ${S.fmtTime(ms)}.${better ? ' New best time!' : ` Your best is ${S.fmtTime(st.bestRace)}.`}`);
+  markDirty();
+}
+
+// Someone finished (us or a friend): show the order in chat. Finishing gives coins; coming first gives more.
+function raceResult(peer, ms) {
+  if (!R || R.order.some(o => o.peer === peer)) return;
+  R.order.push({ peer, ms });
+  const place = R.order.length;
+  ctx.chat(`🏁 ${place}. ${nameOfPeer(peer)}: ${S.fmtTime(ms)}`);
+  if (peer !== me()) return;
+  S.awardTrophy('wins', 'race');
+  giveCoins(20 + (mp ? (place === 1 ? 30 : 0) : 0), mp && place === 1 ? 'you won the race!' : 'finished the race');
+}
+
+// ---------- Hide and Seek ----------
+const HIDE_MS = 30000, ROUND_MS = 300000;
+function startSeek() {
+  HS = { state: 'lobby', t0: 0, seekers: new Set(), hiders: new Set(), tags: {}, scores: {}, checkT: 0 };
+  ctx.toast('🙈 Hide and Seek', 'Press R to start a round. One seeker is picked. The seeker counts to 30 while everyone hides.');
+}
+
+function beginSeek(seeker, t0) {
+  if (!HS || (HS.state !== 'lobby')) return;
+  const ids = ctx.players().map(p => p.peer);
+  if (!ids.includes(seeker)) ids.push(seeker);
+  HS.seekers = new Set([seeker]);
+  HS.hiders = new Set(ids.filter(id => id !== seeker));
+  HS.tags = {};
+  const t = now();
+  HS.t0 = t0 > t - 3000 && t0 < t + 3000 ? t0 : t;
+  HS.state = 'hide';
+  const iAm = HS.seekers.has(me());
+  ctx.chat(`🙈 ${nameOfPeer(seeker)} is the seeker! Hiders have 30 seconds.`);
+  if (iAm) ctx.toast('🔍 You are the seeker!', 'Your screen is dark while the others hide. Then hit hiders to tag them.');
+  else ctx.toast('🙈 Hide!', 'You have 30 seconds to hide. Your name tag is hidden. Do not get tagged!');
+}
+
+function updateSeek(dt) {
+  if (HS.state === 'lobby') return;
+  const t = now();
+  if (HS.state === 'hide' && t >= HS.t0 + HIDE_MS) {
+    HS.state = 'seek';
+    ctx.toast('👀 Ready or not!', HS.seekers.has(me()) ? 'Go find them! Hit a hider to tag them.' : 'The seeker is coming!');
+  }
+  HS.checkT += dt;
+  if (HS.checkT > 1 && HS.state === 'seek') {                  // drop players who left
+    HS.checkT = 0;
+    const here = new Set(ctx.players().map(p => p.peer));
+    for (const id of [...HS.hiders]) if (!here.has(id)) HS.hiders.delete(id);
+    for (const id of [...HS.seekers]) if (!here.has(id)) HS.seekers.delete(id);
+  }
+  if (HS.state === 'seek' && (t >= HS.t0 + HIDE_MS + ROUND_MS || HS.hiders.size === 0 || HS.seekers.size === 0)) endSeek();
+}
+
+function endSeek() {
+  const all = HS.hiders.size === 0;
+  HS.state = 'lobby';
+  const won = HS.hiders.has(me());
+  const secs = Math.round((now() - HS.t0 - HIDE_MS) / 1000);
+  ctx.chat(all ? `🔍 Seekers found everyone in ${secs} seconds!` : '⏰ Time is up! The hiders win!');
+  for (const id of HS.hiders) HS.scores[nameOfPeer(id)] = (HS.scores[nameOfPeer(id)] || 0) + 1;
+  for (const [id, n] of Object.entries(HS.tags)) HS.scores[nameOfPeer(id)] = (HS.scores[nameOfPeer(id)] || 0) + n;
+  const lines = Object.entries(HS.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n}: ${v}`);
+  ctx.chat(`📊 Scores: ${lines.join(', ') || 'none yet'}`);
+  if (won) { S.awardTrophy('wins', 'seek'); giveCoins(20, 'you stayed hidden!'); }
+  else if (HS.tags[me()]) giveCoins(5 * HS.tags[me()], 'tagged hiders');
+  HS.seekers = new Set(); HS.hiders = new Set();
+  markDirty();
+}
+
+// A hider was tagged by a seeker.
+function tagged(who, by) {
+  if (!HS || HS.state !== 'seek' || !HS.hiders.has(who) || !HS.seekers.has(by)) return;
+  HS.hiders.delete(who);
+  HS.seekers.add(who);
+  HS.tags[by] = (HS.tags[by] || 0) + 1;
+  ctx.chat(`🔍 ${nameOfPeer(by)} found ${nameOfPeer(who)}! ${HS.hiders.size} hider${HS.hiders.size === 1 ? '' : 's'} left.`);
+  if (who === me()) ctx.toast('🔍 You were found!', 'Now you are a seeker. Find the other hiders!');
+}
+
+// ---------- Building Contest ----------
+const VIEW_MS = 15000;
+function startContest() {
+  BC = { state: 'idle', auto: !mp, idle: 0, mins: meta.cm || 10, endAt: 0, plots: [], votes: {}, prevMode: null, mineIdx: 0 };
+  ctx.toast('🏗️ Building Contest', mp ? 'Press R to start the contest. Everyone gets a plot.' : `Build anything on your plot in ${BC.mins} minutes. It starts in a moment. Press R to restart.`);
+}
+
+function beginContest(mins, t0) {
+  if (!BC || BC.state === 'build' || BC.state === 'view') return;
+  BC.mins = CONTEST_MINUTES.includes(mins) ? mins : 10;
+  const ids = mp ? ctx.players().map(p => p.peer).sort() : ['me'];
+  BC.plots = ids.slice(0, 12).map((peer, i) => ({ peer, ...plotRect(spawn, i) }));
+  BC.votes = {};
+  const t = now();
+  BC.endAt = (t0 > t - 5000 && t0 < t + 5000 ? t0 : t) + BC.mins * 60000;
+  BC.state = 'build';
+  for (const p of BC.plots) buildPlot(p);
+  ctx.rebuild();
+  BC.mineIdx = Math.max(0, BC.plots.findIndex(p => p.peer === me()));
+  BC.prevMode = ctx.gamemode();
+  ctx.setMode('creative');
+  const m = BC.plots[BC.mineIdx];
+  if (m) { ctx.tp(m.x0 + 8, m.y0 + 1.01, m.z0 + 8); ctx.setView(0, 0); }
+  ctx.toast('🏗️ Build!', `You have ${BC.mins} minutes. Build on your 16 x 16 plot (the stone brick square). Fly with a double jump.`);
+}
+
+const mine = () => (BC && BC.plots[BC.mineIdx]) || null;
+// While building you can only change blocks above the floor of your own plot.
+export function canEdit(x, y, z) {
+  if (!BC || BC.state === 'idle') return true;
+  if (BC.state !== 'build') return false;
+  const p = mine();
+  return !!p && x >= p.x0 && x < p.x0 + PLOT && z >= p.z0 && z < p.z0 + PLOT && y > p.y0 && y <= p.y0 + 30;
+}
+
+function updateContest(dt) {
+  const t = now();
+  if (BC.state === 'idle') {
+    BC.idle = ctx.active() ? BC.idle + dt : 0;
+    if (BC.auto && BC.idle > 1.5) { BC.auto = false; beginContest(BC.mins, now()); }
+    return;
+  }
+  if (BC.state === 'build' && t >= BC.endAt) { BC.state = 'view'; BC.viewIdx = -1; ctx.setFlying(true); }
+  if (BC.state !== 'view') return;
+  const idx = Math.floor((t - BC.endAt) / VIEW_MS);
+  if (idx >= BC.plots.length) { endContest(); return; }
+  if (idx !== BC.viewIdx) {
+    BC.viewIdx = idx;
+    const p = BC.plots[idx];
+    ctx.tp(p.x0 + 8, p.y0 + 9, p.z0 - 9);
+    ctx.setView(Math.PI, -0.4);
+    ctx.setFlying(true);
+    if (mp) ctx.toast(`⭐ ${nameOfPeer(p.peer)}'s build`, p.peer === me() ? 'This is yours!' : 'Press 1 to 5 to give it stars.');
+  }
+}
+
+export function vote(stars) {
+  const p = BC.plots[BC.viewIdx];
+  if (!p || p.peer === me()) { ctx.chat('You cannot vote for your own build.'); return; }
+  castVote(p.peer, me(), stars);
+  send({ k: 'bv', o: p.peer, n: stars });
+  ctx.chat(`You gave ${nameOfPeer(p.peer)} ${stars} star${stars === 1 ? '' : 's'}.`);
+}
+function castVote(owner, voter, n) {
+  if (!BC || !(n >= 1 && n <= 5)) return;
+  (BC.votes[owner] || (BC.votes[owner] = {}))[voter] = Math.round(n);
+}
+
+function endContest() {
+  BC.state = 'idle';
+  ctx.setFlying(false);
+  if (BC.prevMode) { ctx.setMode(BC.prevMode); BC.prevMode = null; }
+  ctx.tp(spawn.x + 0.5, spawn.y, spawn.z + 0.5);
+  if (!mp) {
+    ctx.toast('🎉 Great build!', 'Time is up! Take a screenshot of your build to show your friends. You earned 25 coins.');
+    giveCoins(25);
+    S.awardTrophy('wins', 'contest');
+    return;
+  }
+  const rows = BC.plots.map(p => {
+    const v = Object.values(BC.votes[p.peer] || {});
+    return { name: nameOfPeer(p.peer), peer: p.peer, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0, n: v.length };
+  }).sort((a, b) => b.avg - a.avg);
+  ctx.chat('🏆 Contest results:');
+  rows.forEach((r, i) => ctx.chat(`${i + 1}. ${r.name}: ${r.avg.toFixed(1)} stars (${r.n} vote${r.n === 1 ? '' : 's'})`));
+  if (rows.length && rows[0].avg > 0 && rows.filter(r => r.avg === rows[0].avg).some(r => r.peer === me())) {
+    S.awardTrophy('wins', 'contest');
+    giveCoins(50, 'you won the building contest!');
+  }
+}
+
+// ---------- Snowball Fight ----------
+function startSnow() {
+  SB = { state: 'idle', teams: {}, score: { r: 0, b: 0 }, A: arenaLayout(spawn) };
+  if (mp || !st.built.arena) { buildArena(SB.A); st.built.arena = true; ctx.rebuild(); }
+  for (let k = ctx.countItem(I.SNOWBALL); k < 16; k++) ctx.addItem(I.SNOWBALL);
+  ctx.toast('❄️ Snowball Fight', 'Press R to start a round. Right-click to throw snowballs. First team to 20 hits wins!');
+}
+
+function beginSnow() {
+  if (!SB || SB.state === 'play') return;
+  const ids = ctx.players().map(p => p.peer).sort();
+  if (!ids.includes(me())) ids.push(me());
+  SB.teams = {};
+  ids.forEach((id, i) => { SB.teams[id] = i % 2 === 0 ? 'r' : 'b'; });
+  SB.score = { r: 0, b: 0 };
+  SB.state = 'play';
+  const team = SB.teams[me()];
+  const f = team === 'r' ? SB.A.red : SB.A.blue;
+  ctx.tp(f.x + 0.5, SB.A.y0 + 1.01, f.z + 0.5);
+  ctx.setView(team === 'r' ? -Math.PI / 2 : Math.PI / 2, 0);
+  for (let k = ctx.countItem(I.SNOWBALL); k < 16; k++) ctx.addItem(I.SNOWBALL);
+  ctx.toast(`❄️ You are on the ${team === 'r' ? 'RED' : 'BLUE'} team!`, 'Hit the other team with snowballs. First to 20 hits wins!');
+}
+
+const myTeam = () => (SB && SB.state === 'play' ? SB.teams[me()] : '');
+function snowScore(team) {
+  if (!SB || SB.state !== 'play' || SB.score[team] === undefined) return;
+  SB.score[team]++;
+  if (SB.score[team] >= SNOW_GOAL) endSnow(team);
+}
+function endSnow(team) {
+  SB.state = 'idle';
+  ctx.chat(`🏆 ${team === 'r' ? 'RED' : 'BLUE'} team wins ${SB.score.r} to ${SB.score.b}!`);
+  if (SB.teams[me()] === team) {
+    S.awardTrophy('wins', 'snow');
+    giveCoins(30, 'your team won the snowball fight!');
+  }
+}
+
+// ---------- snowballs ----------
+function makeSnowball(pos, vel, mineOwned) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  mesh.position.copy(pos);
+  ctx.scene.add(mesh);
+  projectiles.push({ mesh, pos: pos.clone(), vel: vel.clone(), life: 4, mine: mineOwned });
+}
+
+function throwSnowball() {
+  const o = ctx.eye(), d = ctx.look();
+  const vel = d.clone().multiplyScalar(22);
+  vel.y += 1.5;
+  const start = o.clone().addScaledVector(d, 0.5);
+  makeSnowball(start, vel, true);
+  send({ k: 'st', p: [start.x, start.y, start.z].map(v => Math.round(v * 10) / 10), v: [vel.x, vel.y, vel.z].map(v => Math.round(v * 10) / 10) });
+}
+
+function hitRemote(p) {
+  for (const o of ctx.players()) {
+    if (o.isMe || ![o.x, o.y, o.z].every(Number.isFinite)) continue;
+    if (Math.abs(p.x - o.x) < 0.55 && Math.abs(p.z - o.z) < 0.55 && p.y > o.y - 0.1 && p.y < o.y + 1.9) return o;
+  }
+  return null;
+}
+
+function updateProjectiles(dt) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const s = projectiles[i];
+    s.vel.y -= 12 * dt;
+    s.life -= dt;
+    const steps = Math.max(1, Math.ceil(s.vel.length() * dt / 0.4));
+    let gone = s.life <= 0;
+    for (let k = 0; k < steps && !gone; k++) {
+      const from = s.pos.clone();
+      s.pos.addScaledVector(s.vel, dt / steps);
+      if (isSolid(Math.floor(s.pos.x), Math.floor(s.pos.y), Math.floor(s.pos.z))) { gone = true; break; }
+      if (!s.mine) continue;
+      const dir = s.pos.clone().sub(from), len = dir.length();
+      const hit = len > 0 ? ctx.mobRay(from, dir.normalize(), len) : null;
+      if (hit) { ctx.hitMob(hit.mob, 1, from); gone = true; break; }
+      const who = myTeam() ? hitRemote(s.pos) : null;
+      if (who) {                                                 // only the other team counts, and only in a round
+        if (who.tm && who.tm !== myTeam()) { ctx.sendHit(who.peer, 2); send({ k: 'sh', t: myTeam() }); snowScore(myTeam()); }
+        gone = true;
+      }
+    }
+    s.mesh.position.copy(s.pos);
+    if (gone) { ctx.scene.remove(s.mesh); projectiles.splice(i, 1); }
+  }
+}
+
+// ---------- called by main: right clicks ----------
+// Right click on a block. Returns true when we used it.
+export function useBlock(hit) {
+  if (!ctx || !st || !hit || getBlock(hit.x, hit.y, hit.z) !== B.TREASURE_CHEST) return false;
+  openTreasure(hit.x, hit.y, hit.z);
+  return true;
+}
+
+// Right click holding something we handle: a snowball, an apple or a clue scroll. Returns true when used.
+export function useItem(id) {
+  if (!ctx || !st) return false;
+  if (id === I.CLUE_SCROLL) {
+    ctx.toast('📜 Clue', T ? currentClue() : 'This scroll belongs to a Treasure Hunt.');
+    return true;
+  }
+  if (id === I.APPLE) {
+    ctx.heal(8);
+    ctx.consumeHeld();
+    return true;
+  }
+  if (id === I.SNOWBALL) {
+    if (throwCd > 0 || frozen()) return true;
+    throwCd = 0.35;
+    throwSnowball();
+    if (!(SB && SB.state === 'play') && ctx.gamemode() !== 'creative') ctx.consumeHeld();   // fights have all the snowballs you want
+    return true;
+  }
+  return false;
+}
+
+// ---------- called by main: keys ----------
+export function key(code) {
+  if (!ctx || !st) return false;
+  if (code === 'KeyB') { openShop(); return true; }
+  if (code === 'KeyR' && needsStart()) { startRound(); return true; }
+  return false;
+}
+// Digits 1-5 vote while viewing a plot. Returns true when used (so the hotbar slot does not change).
+export function digit(n) {
+  if (!BC || BC.state !== 'view' || !mp || n > 5) return false;
+  vote(n);
+  return true;
+}
+
+export const needsStart = () => !!st && (play === 'race' || play === 'seek' || play === 'contest' || play === 'snow');
+export const modeName = () => PLAYS.find(p => p.id === play).name;
+
+// Start a round of the mode being played (for everyone in the room).
+export function startRound() {
+  if (!st) return;
+  const t = now();
+  if (play === 'race') { send({ k: 'rs', t: t + 3000 }); beginRace(t + 3000); }
+  else if (play === 'contest') { send({ k: 'bc', m: BC.mins, t }); beginContest(BC.mins, t); }
+  else if (play === 'snow') { send({ k: 'sb', t }); beginSnow(); }
+  else if (play === 'seek' && HS.state === 'lobby') {
+    const ids = ctx.players().map(p => p.peer);
+    if (!ids.includes(me())) ids.push(me());
+    const seeker = ids[Math.floor(Math.random() * ids.length)];
+    send({ k: 'hs', s: seeker, t });
+    beginSeek(seeker, t);
+  }
+}
+
+// ---------- called by main: hits between players ----------
+// We hit another player. Returns true when this mode handled it (the normal hit rules are skipped).
+export function attackPlayer(target) {
+  if (!ctx || !st) return false;
+  if (play === 'seek' && HS) {
+    if (HS.state === 'seek' && HS.seekers.has(me()) && HS.hiders.has(target.peer)) ctx.sendHit(target.peer, 0.1);
+    return true;
+  }
+  if (play === 'snow') return true;                              // snowballs only, no fist fights
+  return false;
+}
+
+// Another player hit us. Returns true when this mode handled it (no normal damage).
+export function onPvpHit(dmg, from, name, peer) {
+  if (!ctx || !st) return false;
+  if (play === 'seek' && HS) {
+    if (HS.state === 'seek' && HS.seekers.has(peer) && HS.hiders.has(me())) {
+      send({ k: 'tg', w: me(), b: peer });
+      tagged(me(), peer);
+    }
+    return true;
+  }
+  if (play === 'snow') {
+    if (SB && SB.state === 'play' && SB.teams[peer] && SB.teams[peer] !== SB.teams[me()]) ctx.softHit(from);   // 1 heart, never the last one
+    return true;
+  }
+  return false;
+}
+
+// ---------- called by main: things that happened ----------
+export function onKill(key) {
+  if (!st) return;
+  if (ctx.gamemode() !== 'creative') {
+    const n = S.coinsForKill(key);
+    if (n > 0) giveCoins(n);
+    if (S.TROPHY_BOSSES.some(b => b[0] === key)) {
+      const first = !S.loadTrophies().boss[key];
+      S.awardTrophy('boss', key);
+      if (first) ctx.chat(`🏆 New trophy: ${S.TROPHY_BOSSES.find(b => b[0] === key)[1]}!`);
+    }
+  }
+}
+
+export function onStat(stat, amount) {
+  if (!st) return;
+  const ch = S.dailyProgress(st, seed, stat, amount);
+  markDirty();
+  if (ch) {
+    ctx.toast('📅 Daily challenge done!', `${ch.text}. You earned ${ch.coins} coins.`);
+    giveCoins(ch.coins);
+  }
+}
+
+export function onNewDay() {
+  if (!st) return;
+  const day = S.nextDay(st);
+  markDirty();
+  const ch = S.dailyChallenge(seed, day);
+  ctx.chat(`☀️ Day ${day}. Today's challenge: ${ch.text} (${ch.coins} coins)`);
+}
+
+// Breaking snow gives snowballs too.
+export function onMined(id) {
+  if (!st) return;
+  if (id === B.SNOW) { ctx.addItem(I.SNOWBALL); ctx.addItem(I.SNOWBALL); }
+}
+
+// ---------- called by main: messages from other players (room topic "gm") ----------
+export function onGame(d, peer) {
+  if (!st || !d || typeof d.k !== 'string') return;
+  switch (d.k) {
+    case 'tr': if (T && Number.isInteger(d.i) && d.i >= 0 && d.i < TREASURES) markFound(d.i, false); break;
+    case 'rs': if (play === 'race' && Number.isFinite(d.t)) beginRace(d.t); break;
+    case 'rf': if (play === 'race' && Number.isFinite(d.ms)) raceResult(peer, d.ms); break;
+    case 'hs': if (play === 'seek' && typeof d.s === 'string') beginSeek(d.s, Number(d.t)); break;
+    case 'tg': if (play === 'seek' && typeof d.w === 'string') tagged(d.w, peer); break;
+    case 'bc': if (play === 'contest' && Number.isFinite(d.t)) beginContest(d.m, d.t); break;
+    case 'bv': if (BC && typeof d.o === 'string') castVote(d.o, peer, d.n); break;
+    case 'sb': if (play === 'snow') beginSnow(); break;
+    case 'sh': if (SB && (d.t === 'r' || d.t === 'b')) snowScore(d.t); break;
+    case 'st':
+      if (Array.isArray(d.p) && Array.isArray(d.v) && d.p.length === 3 && d.v.length === 3 && [...d.p, ...d.v].every(Number.isFinite)) {
+        if (projectiles.length < 60) makeSnowball(new THREE.Vector3(...d.p), new THREE.Vector3(...d.v), false);
+      }
+      break;
+    default: break;
+  }
+}
+
+// Extra things to tell other players about us: our team, and whether our name tag is hidden.
+export function presenceExtra() {
+  const out = {};
+  if (SB && SB.state === 'play' && SB.teams[me()]) out.tm = SB.teams[me()];
+  if (HS && HS.state !== 'lobby' && HS.hiders.has(me())) out.hd = 1;
+  return out;
+}
+
+// True while the player must stand still: the race countdown, the seeker's 30 seconds, viewing builds.
+export function frozen() {
+  if (!st) return false;
+  if (R && R.state === 'count') return true;
+  if (HS && HS.state === 'hide' && HS.seekers.has(me())) return true;
+  if (BC && BC.state === 'view') return true;
+  return false;
+}
+
+// ---------- called by main every frame ----------
+export function update(dt) {
+  if (!ctx || !st) return;
+  throwCd = Math.max(0, throwCd - dt);
+  popT = Math.max(0, popT - dt);
+  updateParticles(dt);
+  updateProjectiles(dt);
+  if (R) updateRace(dt);
+  if (HS) updateSeek(dt);
+  if (BC) updateContest(dt);
+  saveT += dt;
+  if (dirty && saveT > 3) { saveT = 0; save(); }
+  paintHud();
+}
+
+function mmss(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// The lines under the player's name: day, coins and whatever the mode needs.
+export function hudLines() {
+  const lines = [`📅 Day ${st.day}   🪙 ${st.coins}${popT > 0 ? ` (${popText})` : ''}`];
+  const t = now();
+  if (T) lines.push(`💎 Treasures ${T.found.length}/${TREASURES}  ·  Facing ${DIRS[((Math.round(-ctx.yaw() / (Math.PI / 4)) % 8) + 8) % 8]}`);
+  if (R) {
+    if (R.state === 'run') {
+      lines.push(`🏁 Lap ${R.lap}/${LAPS} · Checkpoint ${R.cp}/${R.L.cps.length} · ${S.fmtTime(t - R.t0)}`);
+      if (R.msgT > 0) lines.push(R.msg);
+    } else {
+      lines.push(`🏁 Race${R.state === 'count' ? ': get ready!' : ': press R to start'}${st.bestRace !== null ? ` · best ${S.fmtTime(st.bestRace)}` : ''}`);
+    }
+  }
+  if (HS) lines.push(seekLine(t));
+  if (BC) lines.push(contestLine(t));
+  if (SB) lines.push(SB.state === 'play' ? `❄️ ${SB.teams[me()] === 'r' ? 'RED' : 'BLUE'} team · Red ${SB.score.r} - Blue ${SB.score.b} (first to ${SNOW_GOAL})` : '❄️ Snowball Fight: press R to start');
+  return lines;
+}
+function seekLine(t) {
+  if (HS.state === 'lobby') return '🙈 Hide and Seek: press R to start a round';
+  const role = HS.seekers.has(me()) ? '🔍 Seeker' : '🙈 Hider';
+  if (HS.state === 'hide') return `${role} · ${HS.seekers.has(me()) ? 'counting' : 'hide!'} ${Math.ceil((HS.t0 + HIDE_MS - t) / 1000)}s`;
+  return `${role} · ${HS.hiders.size} hider${HS.hiders.size === 1 ? '' : 's'} left · ${mmss(HS.t0 + HIDE_MS + ROUND_MS - t)}`;
+}
+function contestLine(t) {
+  if (BC.state === 'idle') return '🏗️ Building Contest: press R to start';
+  if (BC.state === 'build') return `🏗️ Build! ${mmss(BC.endAt - t)} left`;
+  const idx = Math.max(0, BC.viewIdx);
+  const p = BC.plots[idx];
+  return p ? `⭐ Viewing ${nameOfPeer(p.peer)}'s build (${idx + 1}/${BC.plots.length})${mp ? ' · press 1-5 to vote' : ''}` : '';
+}
+
+// The daily challenge and the treasure clue, for the quest list: [{ title, text, done }].
+export function questRows() {
+  if (!st) return [];
+  const rows = [];
+  const ch = S.dailyChallenge(seed, st.dc.day);
+  rows.push({ title: `📅 Day ${st.day}: ${ch.text}`, text: st.dc.done ? `Done! +${ch.coins} coins` : `${Math.floor(st.dc.n)}/${ch.goal} · ${ch.coins} coins`, done: st.dc.done });
+  if (T && T.found.length < TREASURES) rows.push({ title: `🗺️ Clue ${T.found.length + 1} of ${TREASURES}`, text: currentClue(), done: false });
+  return rows;
+}
+
+function paintHud() {
+  setText('hudMode', hudLines().join('\n'));
+  // big text in the middle: the race countdown (set above), and the seeker's dark screen
+  const dark = el('modeDark');
+  if (dark) {
+    const seeking = HS && HS.state === 'hide' && HS.seekers.has(me());
+    dark.hidden = !seeking;
+    if (seeking) dark.textContent = `You are the seeker! The hiders are hiding... ${Math.max(0, Math.ceil((HS.t0 + HIDE_MS - now()) / 1000))}`;
+  }
+}
+
+// ---------- shop ----------
+const iconOf = id => itemIcon(id).toDataURL();
+
+export function openShop() {
+  if (!st) return;
+  const panel = el('shopPanel');
+  if (!panel) return;
+  try { document.exitPointerLock(); } catch (e) { /* not locked */ }
+  const title = panel.querySelector('h2');
+  if (title) title.textContent = 'Coin Shop';           // the goblin's gem shop borrows this panel and changes the title
+  renderShop();
+  panel.hidden = false;
+}
+export function closeShop() { const p = el('shopPanel'); if (p) p.hidden = true; }
+
+// Buy shop item `index`: pay, then put it in the inventory. Gives the coins back if the bag is full.
+export function buyItem(index) {
+  const it = S.SHOP_ITEMS[index];
+  const r = S.buy(st.coins, index);
+  if (!r.ok) return r.reason;
+  let given = 0;
+  for (let k = 0; k < it.n; k++) if (ctx.addItem(it.id)) given++;
+  if (given < it.n) {                                            // not everything fit: pay only for what did
+    const paid = Math.ceil(it.price * given / it.n);
+    st.coins = st.coins - paid;
+    markDirty();
+    return given ? `Your bag is nearly full: you got ${given} for ${paid} coins.` : 'Your bag is full.';
+  }
+  st.coins = r.coins;
+  markDirty();
+  save();
+  return `Bought ${it.n} ${itemName(it.id)}!`;
+}
+
+function renderShop() {
+  setText('shopCoins', `🪙 ${st.coins} coins`);
+  const list = el('shopList');
+  list.innerHTML = '';
+  S.SHOP_ITEMS.forEach((it, i) => {
+    const row = document.createElement('div');
+    row.className = 'shop-row';
+    row.innerHTML = '<img alt=""><span></span><button type="button"></button>';
+    row.children[0].src = iconOf(it.id);
+    row.children[1].textContent = `${it.n > 1 ? it.n + ' x ' : ''}${itemName(it.id)}`;
+    const btn = row.children[2];
+    btn.textContent = `${it.price} 🪙`;
+    btn.disabled = st.coins < it.price;
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      setText('shopMsg', buyItem(i));
+      renderShop();
+    });
+    list.appendChild(row);
+  });
+}
+
+// ---------- trophy room ----------
+// Fill the Trophies screen: a card for every boss and every mode win, grey when locked.
+export function renderTrophies(list, best) {
+  const t = S.loadTrophies();
+  list.innerHTML = '';
+  const card = (icon, name, count) => {
+    const d = document.createElement('div');
+    d.className = 'trophy' + (count ? ' got' : '');
+    d.innerHTML = '<b></b><span></span>';
+    d.children[0].textContent = count ? `🏆 ${name}` : `🔒 ${name}`;
+    d.children[1].textContent = count ? (count > 1 ? `${icon} x${count}` : `${icon} Won!`) : 'Locked';
+    list.appendChild(d);
+  };
+  for (const [key, name] of S.TROPHY_BOSSES) card('⚔️', `${name} defeated`, t.boss[key] || 0);
+  for (const [key, name] of S.TROPHY_WINS) card('🎖️', name, t.wins[key] || 0);
+  best.textContent = t.bestRace === null ? 'Best race time: none yet' : `Best race time: ${S.fmtTime(t.bestRace)}`;
+}

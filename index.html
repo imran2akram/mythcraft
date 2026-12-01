@@ -34,6 +34,16 @@
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; margin-top: 12px; text-shadow: 1px 1px #222; }
   .row2 button { padding: 10px; }
+  .picker input[type=search] { margin-bottom: 8px; padding: 10px; font-size: 9px; }
+  .picker-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+  .chip { width: auto; flex: none; padding: 8px 10px; font-size: 8px; white-space: nowrap; }
+  .chip.on, .pick.on { background: #a0a0a0; border-color: #fff #555 #555 #fff; }
+  .picker-list { max-height: 220px; overflow-y: auto; margin-top: 6px; padding: 6px; background: rgba(0,0,0,.3); -webkit-overflow-scrolling: touch; }
+  .picker-head { font-size: 8px; color: #ffff55; margin: 8px 0 4px; text-shadow: 1px 1px #222; }
+  .picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+  .pick { padding: 8px 6px; font-size: 8px; min-height: 40px; text-align: left; }
+  .picker-empty { font-size: 8px; padding: 12px; text-align: center; }
+  .char-meta { font-size: 9px; color: #ffff55; margin-top: 10px; text-shadow: 1px 1px #222; }
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .tab-btn { padding: 10px 6px; font-size: 9px; }
   .tab-btn.on { background: #a0a0a0; border-color: #fff #555 #555 #fff; }
@@ -51,6 +61,19 @@
   .mod-row .state.off { color: #9a9a9a; }
   #modInfo { font-size: 9px; line-height: 1.8; text-shadow: 1px 1px #222; }
   #modInfo h3 { margin: 0 0 8px; font-size: 11px; }
+  .modtabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .modtabs .mod-tab { font-size: 8px; padding: 6px 8px; width: auto; flex: 1 1 auto; }
+  .mod-tab.sel { outline: 2px solid #fff; }
+  .mod-row .swatch { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1px solid #000; }
+  .modbtns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .modbtns button { font-size: 9px; padding: 8px; width: auto; flex: 1 1 auto; }
+  .mmform { display: flex; flex-direction: column; gap: 8px; font-size: 9px; }
+  .mmform input[type=text] { font: inherit; padding: 6px; }
+  #mmControls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; max-height: 45vh; overflow: auto; padding: 4px; background: rgba(0,0,0,.35); }
+  .mm-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: center; font-size: 8px; }
+  .mm-row input[type=range] { grid-column: 1 / 2; width: 100%; }
+  .mm-row b { font-weight: normal; min-width: 28px; text-align: right; }
+  @media (max-width: 560px) { #mmControls { grid-template-columns: 1fr; } }
   @media (max-width: 560px) { .modscreen { grid-template-columns: 1fr; } }
   #play { padding: 12px 10px; }
   #resetProgress { font-size: 8px; padding: 8px; }
@@ -70,6 +93,7 @@
   #hud .name { font-size: 11px; }
   #hudPower { white-space: pre-line; }
   #hudMine { color: #ffff55; }
+  #hudMagic { color: #d8b4ff; white-space: pre-line; }
 
   /* breath bubbles, above the right side of the hotbar like Minecraft */
   /* experience bar, the green bar above the hotbar */
@@ -79,9 +103,18 @@
   #xpFill { height: 100%; width: 0; background: #80ff20; }
   #xpLevel { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); color: #80ff20; font-size: 11px;
     text-shadow: 2px 2px #000, -1px -1px #000; }
-  #bubbles { position: fixed; z-index: 10; pointer-events: none; bottom: 72px; right: calc(50% - 206px);
+  #bubbles { position: fixed; z-index: 10; pointer-events: none; bottom: 92px; right: calc(50% - 206px);
     color: #8fd3ff; font-size: 13px; letter-spacing: 2px; text-shadow: 2px 2px #000, -1px -1px #000; }
-  @media (max-width: 640px) { #bubbles { right: calc(50% - 165px); bottom: 70px; font-size: 10px; } }
+  @media (max-width: 640px) { #bubbles { right: calc(50% - 165px); bottom: 86px; font-size: 10px; } }
+  /* hunger: 10 drumsticks above the right side of the hotbar */
+  #hunger { position: fixed; z-index: 10; pointer-events: none; bottom: 72px; right: calc(50% - 206px); font-size: 13px;
+    letter-spacing: 1px; text-shadow: 1px 1px #000; white-space: nowrap; }
+  #hunger .d { font-style: normal; }
+  #hunger .d.h { opacity: .55; }
+  #hunger .d.e { opacity: .2; filter: grayscale(1); }
+  @media (max-width: 640px) { #hunger { right: calc(50% - 165px); bottom: 70px; font-size: 10px; } }
+  /* going to bed: the screen fades to black and back */
+  #sleepFade { position: fixed; inset: 0; z-index: 44; background: #000; opacity: 0; pointer-events: none; }
   #hearts { display: none; position: fixed; z-index: 10; pointer-events: none; bottom: 72px;
     left: calc(50% - 206px); color: #ff3b3b; font-size: 14px; letter-spacing: 2px;
     text-shadow: 2px 2px #000, -1px -1px #000; }
@@ -108,6 +141,40 @@
   #craftGrid .slot, #craftOut { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
   #craftOut { width: 48px; height: 48px; }
   #craftArrow { color: #404040; font-size: 14px; }
+  /* the furnace screen: input over fuel, a progress arrow, and the output */
+  #furnaceArea { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  #furnaceArea .col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #furnaceArea .slot { width: 44px; height: 44px; cursor: pointer; border-color: #555 #fff #fff #555; }
+  #fOut { width: 52px !important; height: 52px !important; }
+  #fFlame { width: 12px; height: 22px; background: #5a5a5a; border: 1px solid #333; display: flex; align-items: flex-end; }
+  #fFlameFill { width: 100%; height: 0; background: linear-gradient(#ffd24a, #e8560c); }
+  #fArrow { width: 44px; height: 14px; background: #8b8b8b; border: 2px solid #555; }
+  #fArrowFill { height: 100%; width: 0; background: #3a3a3a; }
+  /* fighting: armour points above the hearts, armour slots beside the inventory, the Enchanting Table, durability bars */
+  #armor { position: fixed; z-index: 10; pointer-events: none; bottom: 92px; left: calc(50% - 206px); font-size: 13px;
+    letter-spacing: 1px; text-shadow: 1px 1px #000; white-space: nowrap; }
+  #armor .a { font-style: normal; }
+  #armor .a.h { opacity: .6; }
+  #armor .a.e { opacity: .2; filter: grayscale(1); }
+  @media (max-width: 640px) { #armor { left: calc(50% - 165px); bottom: 86px; font-size: 10px; } }
+  #invRow { display: flex; gap: 10px; align-items: flex-end; }
+  #gearCol { display: flex; flex-direction: column; gap: 2px; }
+  #gearCol .slot { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
+  #gearCol .slot.empty::before { content: attr(data-icon); position: absolute; font-size: 18px; opacity: .3; }
+  @media (max-width: 640px) { #invRow { flex-direction: column; align-items: flex-start; } #gearCol { flex-direction: row; } }
+  .slot .dur { position: absolute; left: 3px; right: 3px; bottom: 2px; height: 3px; background: #000; pointer-events: none; display: block; }
+  .slot .dur b { display: block; height: 100%; }
+  .slot.ench img { filter: drop-shadow(0 0 3px #c06bff) hue-rotate(10deg) saturate(1.3); }
+  .slot.ench::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(192,107,255,.5) 50%, transparent 70%);
+    background-size: 250% 100%; animation: enchShimmer 2.4s linear infinite; }
+  @keyframes enchShimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+  #enchantArea { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  #enchantArea #eSlot { width: 52px; height: 52px; cursor: pointer; border-color: #555 #fff #fff #555; }
+  #eCol { display: flex; flex-direction: column; gap: 6px; }
+  #eOpts { display: flex; flex-direction: column; gap: 4px; }
+  .eopt { font: inherit; font-size: 8px; padding: 8px 10px; background: #3b2a5a; color: #e8d8ff; border: 2px solid #1a1030; cursor: pointer; text-align: left; min-width: 220px; }
+  .eopt:disabled { background: #555; color: #999; cursor: default; }
+  #eNote { font-size: 7px; color: #555; max-width: 260px; }
   #invGrid { display: grid; grid-template-columns: repeat(9, 40px); gap: 2px; width: max-content; }
   #invGrid .slot { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
   #invGrid .slot:nth-child(28) { margin-top: 0; }
@@ -129,6 +196,8 @@
 
   #hurt { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0;
     background: radial-gradient(transparent 40%, #c00); }
+  #portalFx { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, rgba(170,80,255,.35), rgba(70,10,140,.9)); }
   #clickHint { display: none; position: fixed; inset: 0; z-index: 30; align-items: center; justify-content: center;
     background: rgba(0,0,0,.45); text-align: center; padding: 16px; }
   #clickHint > div { background: #2a2a2a; border: 3px solid #000; padding: 16px 20px; max-width: 90vw; }
@@ -141,8 +210,27 @@
   #dead .row { display: flex; gap: 10px; justify-content: center; }
   #dead .note { font-size: 9px; line-height: 1.8; max-width: 360px; }
 
+  /* game modes: shop, trophies, round overlays */
+  #hudMode { white-space: pre-line; color: #ffe9a8; }
+  #modeBig { position: fixed; left: 0; right: 0; top: 26%; z-index: 13; text-align: center; font-size: 56px;
+    pointer-events: none; text-shadow: 4px 4px #000; }
+  #modeDark { position: fixed; inset: 0; z-index: 14; background: #000; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; line-height: 2; font-size: 12px; }
+  #shopPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.8); overflow: auto; display: flex; justify-content: center; padding: 16px; }
+  #shopPanel .box { width: min(520px, 100%); display: flex; flex-direction: column; gap: 10px; }
+  #shopPanel h2 { font-size: 14px; text-align: center; margin: 8px 0; }
+  #shopCoins { text-align: center; color: #ffdd55; font-size: 12px; }
+  #shopMsg { text-align: center; min-height: 14px; color: #9fe68a; font-size: 9px; }
+  .shop-row { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; background: rgba(255,255,255,.08); padding: 6px 8px; }
+  .shop-row img { width: 32px; height: 32px; image-rendering: pixelated; }
+  .shop-row button { width: auto; padding: 8px 10px; font-size: 9px; }
+  .shop-row button:disabled { opacity: .45; cursor: default; }
+  .trophy-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 8px; }
+  .trophy { background: rgba(0,0,0,.45); padding: 8px; line-height: 1.7; font-size: 8px; color: #888; }
+  .trophy.got { color: #ffe27a; background: rgba(120,90,10,.5); }
+  .trophy b { display: block; font-weight: normal; font-size: 9px; }
   [hidden] { display: none !important; }
-  body.hud-hidden #hud, body.hud-hidden #hotbar, body.hud-hidden #hearts, body.hud-hidden #crosshair,
+  body.hud-hidden #hud, body.hud-hidden #hotbar, body.hud-hidden #hearts, body.hud-hidden #hunger, body.hud-hidden #armor, body.hud-hidden #crosshair,
   body.hud-hidden #debugInfo { visibility: hidden; }
 
   /* boss health bar, like Minecraft's purple bar at the top */
@@ -150,6 +238,11 @@
     text-align: center; pointer-events: none; text-shadow: 2px 2px #000; font-size: 9px; }
   #bossTrack { margin-top: 6px; height: 8px; background: #2a1036; border: 2px solid #000; }
   #bossFill { height: 100%; width: 100%; background: #c35cff; }
+  #bossHeads { display: flex; gap: 3px; margin-top: 4px; }
+  #bossHeads i { flex: 1; height: 5px; background: #1a2a1a; border: 1px solid #000; }
+  #bossHeads b { display: block; height: 100%; background: #7fd45a; }
+  #ink { position: fixed; inset: 0; z-index: 6; pointer-events: none; opacity: 0; transition: opacity .2s;
+    background: radial-gradient(circle, rgba(14,6,30,.9), #050210); }
 
   #debugInfo { position: fixed; right: 12px; top: 12px; z-index: 10; pointer-events: none; white-space: pre-line;
     text-align: right; text-shadow: 2px 2px #000; font-size: 8px; line-height: 1.8; }
@@ -210,6 +303,8 @@
   #tMine  { right: calc(84px + env(safe-area-inset-right, 0px));  bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   #tPlace { right: calc(84px + env(safe-area-inset-right, 0px));  bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
   #tE     { right: calc(152px + env(safe-area-inset-right, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  #tR     { right: calc(220px + env(safe-area-inset-right, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  #tF     { right: calc(220px + env(safe-area-inset-right, 0px)); bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
   #tQ     { right: calc(152px + env(safe-area-inset-right, 0px)); bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
   #tPause { right: calc(12px + env(safe-area-inset-right, 0px));  top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tInv   { right: calc(64px + env(safe-area-inset-right, 0px));  top: calc(12px + env(safe-area-inset-top, 0px)); }
@@ -326,6 +421,9 @@
       <div class="row2"><span>Difficulty</span><button id="cwDifficulty" type="button">Normal</button></div>
       <div class="row2"><span>Allow Cheats</span><button id="cwCheats" type="button">OFF</button></div>
       <div class="note">Cheats let you use commands like /gamemode, /give and /summon.</div>
+      <div class="row2"><span>Mode</span><button id="cwPlay" type="button">Normal</button></div>
+      <div class="note" id="cwPlayDesc"></div>
+      <div class="row2" id="cwMinsRow" hidden><span>Contest time</span><button id="cwMins" type="button">10 minutes</button></div>
       <div class="row2"><span>AI Hunter</span><button id="cwRobot" type="button">OFF</button></div>
       <div class="note">Manhunt on your own: an AI Hunter hunts you. It comes back 30 seconds after you beat it.</div>
       <div class="row2"><span>Goal</span><button id="cwGoal" type="button">Survive 100 days</button></div>
@@ -336,7 +434,7 @@
       <label for="seed">Seed for the World Generator</label>
       <input id="seed" maxlength="40" placeholder="Leave blank for a random seed" autocomplete="off">
       <div class="row2"><span>Generate Structures</span><button id="cwStructures" type="button">ON</button></div>
-      <div class="note">Trial Chambers with Trial Spawners.</div>
+      <div class="note">Trial Chambers, Ancient Cities, Ruined Portals, Nether Fortresses and Strongholds.</div>
       <div class="row2"><span>Bonus Chest</span><button id="cwBonus" type="button">OFF</button></div>
       <div class="note">Start with a chest of wood, planks, sticks and coal.</div>
     </div>
@@ -344,9 +442,12 @@
       <label for="name">Your name</label>
       <input id="name" maxlength="16" placeholder="Optional" autocomplete="off">
       <label for="character" style="margin-top:12px">Character</label>
-      <select id="character"></select>
-      <ul id="charPowers"></ul>
+      <div id="characterPicker"></div>
+      <input type="hidden" id="character" value="player">
+      <div class="char-meta" id="charMeta"></div>
       <div class="note" id="charBlurb" style="margin-top:8px"></div>
+      <ul id="charPowers"></ul>
+      <div class="note" id="charLore"></div>
     </div>
     <div class="pair">
       <button id="play" type="button">Create New World</button>
@@ -364,7 +465,12 @@
       <label for="mpName" style="margin-top:12px">Your name</label>
       <input id="mpName" maxlength="16" placeholder="Shown above your head" autocomplete="off">
       <label for="mpCharacter" style="margin-top:12px">Character</label>
-      <select id="mpCharacter"></select>
+      <div id="mpCharacterPicker"></div>
+      <input type="hidden" id="mpCharacter" value="player">
+      <div class="char-meta" id="mpCharMeta"></div>
+      <div class="note" id="mpCharBlurb" style="margin-top:8px"></div>
+      <ul id="mpCharPowers"></ul>
+      <div class="note" id="mpCharLore"></div>
       <div class="row2"><span>Game Mode</span><button id="mpMode" type="button">Survival</button></div>
       <div class="note" id="mpModeDesc"></div>
       <div class="row2"><span>Difficulty</span><button id="mpDifficulty" type="button">Normal</button></div>
@@ -375,6 +481,9 @@
       <div class="row2"><span>Generate Structures</span><button id="mpStructures" type="button">ON</button></div>
       <div class="row2"><span>Bonus Chest</span><button id="mpBonus" type="button">OFF</button></div>
       <div class="note" style="margin-top:8px">The first player in a world picks these. If friends are already playing there, you join their world as it is.</div>
+      <div class="row2"><span>Mode</span><button id="mpPlay" type="button">Normal</button></div>
+      <div class="note" id="mpPlayDesc"></div>
+      <div class="row2" id="mpMinsRow" hidden><span>Contest time</span><button id="mpMins" type="button">10 minutes</button></div>
       <div class="row2"><span>I am a</span><button id="mpRole" type="button">Player</button></div>
       <div class="note" id="mpRoleDesc"></div>
       <div class="row2"><span>AI Hunter</span><button id="mpRobot" type="button">ON</button></div>
@@ -399,11 +508,36 @@
   <!-- Mods, like Minecraft's mod list -->
   <div class="box wide" id="modsScreen" hidden>
     <h2>Mods</h2>
+    <div id="modTabs" class="modtabs"></div>
     <div class="modscreen">
       <div id="modList" class="modlist"></div>
       <div class="panel" id="modInfo"></div>
     </div>
+    <button id="makeMod" type="button">Make a Mod</button>
     <button id="modsDone" type="button">Done</button>
+  </div>
+
+  <!-- Mod Maker: build your own mod -->
+  <div class="box wide" id="modMakerScreen" hidden>
+    <h2 id="mmTitle">Make a Mod</h2>
+    <div class="mmform">
+      <label>Name <input id="mmName" type="text" maxlength="24" placeholder="My Mod"></label>
+      <label>Colour <input id="mmColor" type="color" value="#55aaff"></label>
+      <div id="mmControls"></div>
+    </div>
+    <button id="mmSave" type="button">Save</button>
+    <button id="mmCancel" type="button">Cancel</button>
+  </div>
+
+  <!-- Trophy room -->
+  <div class="box" id="trophiesScreen" hidden>
+    <h2>Trophies</h2>
+    <div class="panel">
+      <div class="note">A trophy for every boss you defeat and every game mode you win.</div>
+      <div class="note" id="trophyBest" style="margin-top:6px;color:#ffff55"></div>
+      <div class="trophy-list" id="trophyList"></div>
+    </div>
+    <button id="trophiesDone" type="button">Done</button>
   </div>
 
   <!-- Power challenges -->
@@ -415,23 +549,31 @@
       <ul id="achList"></ul>
       <p><button id="resetProgress" type="button">Wipe progress</button></p>
     </div>
+    <button id="toTrophies" type="button">Trophies</button>
     <button id="challengesDone" type="button">Done</button>
   </div>
 </div>
 
 <canvas id="game"></canvas>
 <div id="hurt"></div>
+<div id="ink"></div>
+<div id="portalFx"></div>
 <div id="crosshair"></div>
 <div id="hud">
   <div class="name" id="hudName"></div>
   <div id="hudWorld"></div>
   <div id="hudPower"></div>
   <div id="hudGoal"></div>
+  <div id="hudMagic"></div>
+  <div id="hudMode"></div>
   <div id="hudMine"></div>
 </div>
 <div id="hearts"></div>
 <div id="xpbar" hidden><div id="xpLevel"></div><div id="xpTrack"><div id="xpFill"></div></div></div>
 <div id="bubbles" hidden></div>
+<div id="hunger" hidden></div>
+<div id="armor" hidden></div>
+<div id="sleepFade"></div>
 <div id="hotbar"></div>
 <div id="controlsBox" hidden>
   <div class="cb-title">Controls <span>(C hides this)</span></div>
@@ -461,12 +603,25 @@
       <div id="craftArrow">➜</div>
       <div class="slot" id="craftOut"><img alt=""><em></em></div>
     </div>
+    <div id="furnaceArea" hidden>
+      <div class="col">
+        <div class="slot" id="fIn"><img alt=""><em></em></div>
+        <div id="fFlame"><div id="fFlameFill"></div></div>
+        <div class="slot" id="fFuel"><img alt=""><em></em></div>
+      </div>
+      <div id="fArrow"><div id="fArrowFill"></div></div>
+      <div class="slot" id="fOut"><img alt=""><em></em></div>
+    </div>
+    <div id="enchantArea" hidden>
+      <div class="slot" id="eSlot"><img alt=""><em></em></div>
+      <div id="eCol"><div id="eOpts"></div><div id="eNote"></div></div>
+    </div>
     <div id="creativeArea" hidden>
       <div class="note">Creative: click an item to pick up a full stack.</div>
       <div id="creativeGrid"></div>
     </div>
-    <div id="invGrid"></div>
-    <p id="invHint">Click a slot to pick up or put down. Esc closes.</p>
+    <div id="invRow"><div id="gearCol"></div><div id="invGrid"></div></div>
+    <p id="invHint">Click a slot to pick up or put down. Right click puts down one (or picks up half). Esc closes.</p>
     <button id="invClose" type="button">Close</button>
   </div>
 </div>
@@ -474,8 +629,19 @@
 
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
-<div id="bossbar" hidden><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="modeBig" hidden></div>
+<div id="modeDark" hidden></div>
+<div id="shopPanel" hidden>
+  <div class="box">
+    <h2>Coin Shop</h2>
+    <div id="shopCoins"></div>
+    <div id="shopMsg"></div>
+    <div id="shopList"></div>
+    <button id="shopDone" type="button">Done</button>
+  </div>
+</div>
+<div id="bossbar" hidden><div id="bossName"></div><div id="bossTrack"><div id="bossFill"></div></div><div id="bossHeads"></div></div>
 <div id="debugInfo"></div>
 <div id="chatLog"></div>
 <div id="touch" hidden>
@@ -487,6 +653,8 @@
   <button class="tbtn" id="tPlace" type="button">Place / Use</button>
   <button class="tbtn" id="tE" type="button">Power E</button>
   <button class="tbtn" id="tQ" type="button">Power Q</button>
+  <button class="tbtn" id="tR" type="button" hidden>Power R</button>
+  <button class="tbtn" id="tF" type="button" hidden>Power F</button>
   <button class="tbtn small" id="tPause" type="button">Pause</button>
   <button class="tbtn small" id="tInv" type="button">Items</button>
   <button class="tbtn small" id="tView" type="button">View</button>
@@ -509,7 +677,8 @@
           <tr><td>Space</td><td>Jump (swim up, fly up)</td></tr>
           <tr><td>Shift</td><td>Sneak (fly down)</td></tr>
           <tr><td>Hold left click</td><td>Mine a block, hit a monster</td></tr>
-          <tr><td>Right click</td><td>Place a block, open a table, flip a lever</td></tr>
+          <tr><td>Right click</td><td>Place a block, open a table or furnace, flip a lever, sleep in a bed</td></tr>
+          <tr><td>Hold right click</td><td>Eat food (hold it in your hand)</td></tr>
           <tr><td>1 to 9</td><td>Pick a hotbar slot</td></tr>
           <tr><td>E and Q</td><td>Use your two powers</td></tr>
           <tr><td>I</td><td>Inventory and crafting</td></tr>
@@ -540,6 +709,8 @@
         </table>
         <h3 style="margin-top:14px">⛏️ Getting started</h3>
         <p>Punch a tree for wood. Press I and put wood in the grid to make planks. Four planks make a Crafting Table. Build a shelter before night, when monsters come out.</p>
+        <h3 style="margin-top:14px">🍖 Staying alive</h3>
+        <p>Cows, pigs, sheep and chickens roam the grass by day. Cook their meat in a Furnace (8 cobblestone in a ring) with coal or wood. Eat by holding right click: the drumsticks above the hotbar are your hunger. Hoe dirt to make Farmland and plant seeds, carrots or potatoes. Right click water with a Fishing Rod. At night, right click a Bed to sleep until morning.</p>
         <h3 style="margin-top:14px">🏃 Manhunt</h3>
         <p>In Multiplayer, pick Player or Hunter. Hunters chase the players; players try to survive their goal (1, 3, 10 or 100 days) and can fight back. If nobody is a Hunter, an AI Hunter chases the players. You can play against the AI Hunter on your own too: turn on AI Hunter when you create a world.</p>
       </div>

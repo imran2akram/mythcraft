@@ -22,14 +22,55 @@ python3 -m http.server 8000
   side can't hurt each other.
 - **AI Hunter:** if nobody is a Hunter, an AI Hunter chases the players. Turn it on in Create New World
   to play Manhunt on your own. It comes back 30 seconds after being beaten.
-- **Super Hunter:** a human Hunter facing more than 5 players hits twice as hard, runs faster, takes
-  half damage and has all their creature's powers.
+- **Super Hunter:** a human Hunter facing more than 5 players hits twice as hard, runs faster and takes
+  half damage. Super Hunters have **no powers**: they can't use or unlock any.
+- **Hunter characters:** a Hunter picks a hunter character (Wolf, Eagle, Shark, Cheetah, Owl, Robot,
+  Drone, Mech Suit or Cyborg) or the plain Minecraft Player. Each has two hunter-only powers, unlocked by
+  hunter challenges (hit and catch players). They only work, and only count, in Manhunt games.
+  Players can't pick hunter characters, and Hunters can't pick myths.
 - **Player list:** hold Tab (or tap List) to see everyone, their side and their hearts.
 - **Quest tracker:** click a challenge on the Power Challenges screen to pin it. Pinned quests (up to 5)
   stay in a list on the side of the screen with what to do and how far along you are.
 - **Levels:** the green bar above the hotbar. Experience comes from defeating monsters, mining ores,
   finishing Trials and surviving Manhunt days. There is no top level. `/xp add <n>` (cheats) adds points
   or levels.
+
+## Game modes 🎲
+
+Pick a **Mode** on Create New World (Game tab) or on the Multiplayer screen. Multiplayer-only modes
+(Hide and Seek, Snowball Fight) only show up on the Multiplayer screen. Coins, the shop, daily challenges and
+trophies work in every mode. In multiplayer, the first player in a world picks the mode and later players join it.
+In modes with rounds, press **R** (or the Start Round button on the pause screen) to start one.
+
+- **Treasure Hunt:** 5 hidden Treasure Chests within about 150 blocks of spawn: on the ground, buried, in the top of a
+  tree or in a cave. The same seed always hides them in the same places. You start with a Clue Scroll (right-click it to
+  read the clue again). Each clue gives a direction, a rough distance and what the place is like (biome, near water, high or
+  low). Open a chest (right-click) for loot, coins and the next clue. The HUD shows "Treasures 2/5". Treasure Chests can't be
+  broken in Survival. Finding all 5 gives a firework show, coins and a trophy. Friends in the same world share finds.
+- **Race:** a track by spawn: a loop of red and blue stripes with yellow edges, three arches for checkpoints and a black
+  and white finish line. Countdown 3-2-1-GO, then 3 laps with the checkpoints in order. Your best time is saved for the
+  world and shown in the Trophy room. In multiplayer, everyone races and the finishing order shows in chat.
+- **Hide and Seek (multiplayer):** a random seeker is picked. The seeker's screen goes dark and frozen for 30 seconds while
+  everyone else hides (hiders' name tags are hidden). Then the seeker hits hiders to tag them, and tagged hiders become
+  seekers. The round ends when everyone is found or after 5 minutes. Scores show in chat.
+- **Building Contest:** pick 5, 10 or 15 minutes. Everyone gets a flat 16 x 16 plot (plots stand in a row) and the Creative
+  inventory, and can only build on their own plot. When time is up, everyone flies past each plot for 15 seconds and votes
+  1 to 5 stars with the 1-5 keys. Results show in chat. Playing alone, you get a "Great build!" ending (take a screenshot).
+- **Snowball Fight (multiplayer):** a snow fort arena by spawn, red team against blue. Right-click to throw Snowballs
+  (unlimited in a round). A hit costs the other player one heart and pushes them back (never the last heart). First team to
+  20 hits wins. Snowballs also work in Normal mode: breaking Snow gives some, and they only knock monsters back a little.
+
+## Coins, shop, daily challenges and trophies 🪙
+
+- **Coins:** earned from defeating monsters (1 to 5), treasure, race wins, contests, daily challenges and wins. The coin
+  counter is on the HUD and is saved for each world.
+- **Shop:** press **B**, or use Shop on the pause screen. 15 things to buy: Apples (right-click to heal), Snowballs, planks,
+  stone bricks, tools, a Bed, Glowstone, Obsidian, an Ender Pearl, a Diamond and more.
+- **Day counter and daily challenges:** the HUD shows "Day 12". Each new day (every 4 minutes) has one challenge in the
+  quest list, like "Mine 20 stone" or "Walk 500 blocks". The same world and day always give the same challenge. Finishing it gives coins.
+- **Trophies:** the Trophies screen (pause screen, or Power Challenges on the title screen) has a trophy for each boss you
+  beat (Ender Dragon, Wither, Warden, Kraken, Hydra and more) and for each mode win. Locked ones are grey. Stored in this
+  browser (`blockRealms.trophies`).
 
 ## Title screen 🎮
 
@@ -42,9 +83,10 @@ python3 -m http.server 8000
   gets that world's settings. Type a world name. Everyone who types the same name plays in the same world: you
   see each other, share block changes and chat. Friends need the game shared with them. A
   multiplayer world lasts while people are in it; monsters are not shared.
-- **Mods:** a mod list with details; switch each one on or off.
-- **Character:** the normal Minecraft Player (no powers) or one of 22 creatures. Each creature comes
-  with two powers that suit it. You don't pick the powers; the creature does.
+- **Mods:** a mod list with categories and details; switch each one on or off, or make your own mod.
+- **Character:** the normal Minecraft Player (no powers), one of 22 classic creatures, or one of about
+  190 myths, gods and heroes from 20 civilisations. A picker with a search box and civilisation tabs lists
+  them (see Characters below). You don't pick the powers; the character does.
 - **Seed:** type any text. The same text always makes the same world.
 - **Power Challenges:** each power unlocks from one hard challenge, like defeating the Ender Dragon (see below).
 - **Options:** settings (see below). Cheats are set for each world when you create it.
@@ -52,7 +94,7 @@ python3 -m http.server 8000
 ## Powers 🔓
 
 Every power is locked until you beat its challenge. There are no levels: one hard challenge
-unlocks one power for good. E uses a creature's first power, Q the second.
+unlocks one power for good. E uses a character's first power, Q the second. Gods have up to four powers: R and F use the third and fourth.
 When you unlock a power, the message says whether your creature can use it, and if not, which
 creatures can. To check your unlocked powers during a game, press Esc and click **Power Challenges**.
 
@@ -79,6 +121,97 @@ creatures can. To check your unlocked powers during a game, press Esc and click 
 | Speed Digger | Trial: dig down to height 3 within 3 minutes of pressing Play | Tunnel |
 | Marathon | Walk 5000 blocks | Swift |
 
+### More powers from myths and hunters
+
+The newer powers are described by data in `characters.js` and run by one shared engine (`powerfx.js`): projectiles,
+area effects, leaps, buffs, shields, summons, radar, a bridge and more. Each still needs its own challenge.
+Hunter powers (🎯) need hunter challenges and only work in Manhunt.
+
+| Challenge | How to beat it | Power |
+| --- | --- | --- |
+| Deep Diver | Dig down to height 10 or lower | Water Breathing |
+| Moon Watcher | Survive 3 whole nights | Night Vision |
+| Cloud Hopper | Climb to height 60 | Wing Leap |
+| Above the Clouds | Climb to height 70 | Cloud Somersault |
+| Long Walk | Walk 12000 blocks | Winged Sandals |
+| Eye Contact | Defeat 8 basilisks | Stone Gaze |
+| Monster Hunter | Defeat 150 monsters | Divine Shield |
+| Heavy Hitter | Mine 600 stone | Heavy Throw |
+| Brighter Than Fire | Defeat 6 phoenixes | Sun Blast |
+| Kraken Catcher | Defeat 6 krakens | Trident Bolt |
+| Fletcher | Craft arrows 16 times at the Fletching Table | Arrow Shot |
+| Weaponsmith | Craft 3 diamond swords | Spear Throw |
+| Strongest Around | Defeat 300 monsters | Mighty Strength |
+| Web Cleaner | Defeat 40 spiders | Venom Spit |
+| Bone Collector | Defeat 60 skeletons | Hex |
+| Storm Chaser | Complete 8 Trials | Thunderstorm |
+| Lumberjack | Chop 300 logs | Wild Growth |
+| Battle Frenzy | Trial: defeat 25 monsters within 60 seconds | War Cry |
+| Desert Digger | Mine 300 sand | Sandstorm |
+| Pack Leader | Defeat 15 endermen | Call the Pack |
+| Fire Fighter | Defeat 15 blazes | Inferno |
+| Cool Down | Defeat 25 magma cubes | Whirlpool |
+| Sweet Dreams | Defeat 5 ghasts | Lullaby |
+| Obsidian Miner | Mine 12 obsidian with a diamond pickaxe | Far Sight |
+| Quiet Please | Defeat the Warden | Soul Harvest |
+| Master Builder | Craft 12 furniture blocks (chests, beds, shelves, barrels) | Shining Bridge |
+| Cobble Maker | Mine 400 cobblestone | Net Trap |
+| Good Vibrations | Collect 60 redstone | Rally Song |
+| Wanderer | Walk 25000 blocks | Fairy Mist |
+| Pot of Gold | Collect 64 iron ingots | Lucky Find |
+| 🎯 First Catch | Catch a player as a hunter | Scent Tracking |
+| 🎯 Sharp Eyes | Catch 3 players as a hunter | Eagle Eye |
+| 🎯 Deep Sea Hunter | Catch 6 players as a hunter | Blood Scent |
+| 🎯 Sneak Attack | Hit players 20 times as a hunter | Pounce |
+| 🎯 Top Predator | Hit players 60 times as a hunter | Dive Attack |
+| 🎯 Feeding Frenzy | Trial: hit players 10 times within 30 seconds | Frenzy |
+| 🎯 Double Catch | Trial: catch 2 players within 2 minutes | Sprint Burst |
+| 🎯 Target Locked | Catch 10 players as a hunter | Laser Beam |
+| 🎯 Power Cut | Hit players 150 times as a hunter | EMP Pulse |
+| 🎯 Rocket Scientist | Catch 15 players as a hunter | Rocket Boost |
+| 🎯 Big Stomper | Catch 20 players as a hunter | Mech Stomp |
+| 🎯 Night Shift | Catch 4 players as a hunter | Night Sight |
+| 🎯 Full Upgrade | Catch 30 players as a hunter | Overclock |
+
+
+### Characters 🧙
+
+Every character is a row in `characters.js`: name, civilisation, kind (creature, god or hero), a one-line story,
+colours and extras (wings, horns, tail, crown...) for the blocky model, and its powers. The picker on Create New
+World and Multiplayer shows the civilisation, kind, story, each power with its description and 🔒 or ✅, and for gods
+a "story" line with abilities that aren't game powers. Saved worlds keep the character by its id.
+
+Gods come only from ancient religions that few people practise today (Greek, Roman, Egyptian, Norse, Celtic,
+Mesopotamian, Maya, Aztec, Inca and Slavic). For traditions that are still lived today (Indian, Chinese, Japanese,
+Persian, African, Polynesian, Aboriginal Australian, Native American, Korean, Arabian) there are only creatures and
+folk heroes.
+
+| Civilisation | Characters | Gods |
+| --- | --- | --- |
+| 🐉 Classic Creatures (23) | Minecraft Player, Dragon, Phoenix, Hydra, Necromancer, Lich, Vampire, Werewolf, Wendigo, Yeti, Griffin, Valkyrie, Djinn, Pixie, Centaur, Unicorn, Mermaid, Kraken, Troll, Minotaur, Golem, Sphinx, Kitsune | - |
+| 🏛️ Greek (18) | Medusa, Pegasus, Cerberus, Cyclops, Siren, Daedalus, Icarus, Hercules, Perseus, Achilles, Atalanta | Zeus, Poseidon, Athena, Hermes, Artemis, Apollo, Hades |
+| 🦅 Roman (10) | Romulus, Aeneas, Lupa | Jupiter, Mars, Neptune, Minerva, Mercury, Vulcan, Diana |
+| 🔺 Egyptian (10) | Ammit, Apep, Bennu | Ra, Anubis, Horus, Isis, Thoth, Bastet, Sobek |
+| ⚡ Norse (10) | Fenrir, Sleipnir, Frost Giant, Beowulf | Thor, Odin, Loki, Freyja, Heimdall, Skadi |
+| 🍀 Celtic (11) | Kelpie, Leprechaun, Cu Chulainn, King Arthur, Merlin | The Dagda, Lugh, The Morrigan, Brigid, Cernunnos, Manannan mac Lir |
+| 🏺 Mesopotamian (10) | Lamassu, Anzu, Gilgamesh, Enkidu | Marduk, Ishtar, Enki, Shamash, Ereshkigal, Enlil |
+| 🦚 Persian (10) | Simurgh, Peri, Div, Karkadann, Azhdaha, Huma Bird, Rakhsh, Rostam, Kaveh the Blacksmith, Arash the Archer | - |
+| 🐘 Indian (10) | Naga, Garuda, Makara, Airavata, Yali, Jatayu, Arjuna, Bhima, Karna, Savitri | - |
+| 🐲 Chinese (10) | Chinese Dragon, Qilin, Fenghuang, Nian, Jiangshi, Pixiu, Huli Jing, Sun Wukong, Mulan, Hou Yi | - |
+| 🦊 Japanese (10) | Tengu, Kappa, Oni, Tanuki, Yuki-onna, Ryu, Baku, Momotaro, Kintaro, Issun-boshi | - |
+| 🐯 Korean (10) | Dokkaebi, Haetae, Gumiho, Bulgasari, Imugi, Samjoko, Bonghwang, Chollima, Hong Gildong, Jumong | - |
+| 🌽 Maya (10) | Hero Twins, Camazotz, Seven Macaw, Alux, Zipacna | Kukulkan, Itzamna, Chaac, Ixchel, Ah Puch |
+| 🦜 Aztec (10) | Ahuizotl, Cipactli, Xoloitzcuintli, Eagle Warrior | Quetzalcoatl, Huitzilopochtli, Tlaloc, Tezcatlipoca, Xolotl, Chalchiuhtlicue |
+| 🏔️ Inca (10) | Amaru, Apu Kuntur, Ukuku, Chullachaqui, Manco Capac | Inti, Viracocha, Mama Quilla, Illapa, Mama Cocha |
+| 🕷️ African (10) | Anansi, Ninki Nanka, Grootslang, Mokele-mbembe, Impundulu, Tikoloshe, Kongamato, Abada, Adze, Sundiata Keita | - |
+| 🌺 Polynesian (10) | Maui, Rata, Kupe, Taniwha, Moo, Menehune, Patupaiarehe, Pouakai, Manaia, Marakihau | - |
+| 🦘 Aboriginal Australian (9) | Bunyip, Yowie, Tiddalik, Muldjewangk, Min Min Light, Burrunjor, Drop Bear, Yara-ma-yha-who, Quinkan | - |
+| 🦅 Native American (9) | Thunderbird, Mishipeshu, Horned Serpent, Piasa Bird, Sasquatch, Pukwudgie, Wampus Cat, Ogopogo, Memegwesi | - |
+| 🪆 Slavic (10) | Baba Yaga, Koschei, Firebird, Leshy, Ilya Muromets | Perun, Veles, Svarog, Dazhbog, Morana |
+| 🐪 Arabian (10) | Roc, Ghoul, Marid, Ifrit, Sand Jinn, Sinbad, Aladdin, Ali Baba, Scheherazade, Flying Carpet | - |
+| 🎯 Hunters (9) | Wolf, Eagle, Shark, Cheetah, Owl, Robot, Drone, Mech Suit, Cyborg | - |
+
+
 ### Trials and bosses ⚔️
 
 - **Trial Spawners** stand on cobblestone floors around the world (`/locate` finds the nearest
@@ -89,6 +222,13 @@ creatures can. To check your unlocked powers during a game, press Esc and click 
   click it. The dragon has 400 health.
 - **Wither:** craft a Wither Altar (3 coal, 3 diamonds, 3 coal), place it and right click it. The
   Wither has 300 health and breaks blocks as it flies.
+- **Ancient Cities** are rare halls deep underground (`/locate city` finds the nearest one). Walk in
+  down a spiral stair shaft from the surface. The floor is deepslate tiles and bricks with patches of
+  sculk, lit by soul lanterns, with a portal frame of reinforced deepslate in the middle and 2 to 4
+  Ancient Chests (right click one for diamonds, iron ingots and a diamond tool).
+- **Warden:** wakes when you walk within 12 blocks of a city's middle, or step on a Sculk Sensor. It has
+  500 health, hits harder than the Wither (14 damage) and walks slowly, so you can outrun it. You can also
+  `/summon warden`.
 - A purple health bar shows at the top while a boss is alive.
 
 Creatures and their powers: Dragon (Fire Breath, Flight), Phoenix (Fire Breath, Healing Light),
@@ -112,7 +252,7 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 - 1-9 pick a hotbar slot
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
 - **V** switches between first and third person
-- E and Q use your powers
+- E and Q use your powers; gods also have R and F
 - T or / opens the chat. You can start a command with `/` or with the word `command`, e.g. `command powers`. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
 - F1 hides the HUD, F3 shows the debug screen
 
@@ -121,7 +261,7 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 The game spots a touch screen and shows touch controls:
 
 - Left stick: walk. Drag anywhere on the right side: look around. A quick tap there hits.
-- Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q
+- Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q (and R, F for gods)
 - Top row: Pause, Items (inventory), View (third person), Chat (commands)
 - Tap a hotbar slot to pick it. Tap the inventory's Close button to go back.
 
@@ -129,13 +269,17 @@ Turning the phone sideways gives the most room.
 
 ## Tools ⛏️
 
-Craft pickaxes, swords, axes and shovels at a Crafting Table, in wood (planks), stone (cobblestone),
+Craft pickaxes, swords, axes, shovels and hoes at a Crafting Table, in wood (planks), stone (cobblestone),
 iron and diamond, in Minecraft's shapes (a pickaxe is 3 of the material across the top and 2 sticks
-down the middle).
+down the middle; a hoe is 2 across the top and 2 sticks down the right).
 
-- Stone, cobblestone, coal and redstone ore need a **wooden pickaxe** or better
+- Stone, cobblestone, deepslate, coal and redstone ore need a **wooden pickaxe** or better
 - Iron ore needs a **stone pickaxe** or better
+- Gold ore needs an **iron pickaxe** or better
 - Diamond ore needs an **iron pickaxe** or better
+- Obsidian needs a **diamond pickaxe**
+- Netherrack, Nether Bricks, Nether Quartz Ore, Stone Bricks and End Stone need a **wooden pickaxe** or better
+- End Portal Frames and bedrock can't be broken in Survival
 
 With the wrong tool a block breaks very slowly and drops nothing. Better tools are faster; axes speed up
 wood, shovels speed up dirt, sand and snow, and swords hit harder.
@@ -144,14 +288,152 @@ wood, shovels speed up dirt, sand and snow, and swords hit harder.
 
 Press I for the 2x2 grid. Stand at a table and right click it for the 3x3 grid.
 
-- Inventory: planks, sticks, a Crafting Table, and a Lever
-- Crafting Table: chest, bed, bookshelf, barrel, the other tables, Wireless Transmitter, Wireless Receiver
-- Cartography Table: map
+- Slots: left click picks up or puts down a whole stack. **Right click puts down just one** (or picks up half
+  a stack), so you can spread 8 cobblestone over a recipe.
+- Inventory: planks, sticks, a Crafting Table, a Lever, a Flint and Steel (Iron Ingot + Flint, in any order),
+  Stone Bricks (4 Cobblestone in a square, makes 4), Blaze Powder (a Blaze Rod makes 2) and an Eye of Ender
+  (Ender Pearl + Blaze Powder, in any order), String (1 Wool makes 4) and Nether Bricks (4 Nether Brick items)
+- Crafting Table: furnace, chest, bed (3 wool + 3 planks), bookshelf, barrel, bread (3 wheat in a row), fishing
+  rod, hoes, the other tables, Wireless Transmitter, Wireless Receiver, wands (see Magic)
+- Cartography Table: map, House Blueprint (see Magic)
 - Fletching Table: arrows
-- Smithing Table: iron ingot (from raw iron and coal)
+- Smithing Table: iron ingot (from raw iron and coal; a Furnace does it too, see below)
 
 Tables: Crafting, Cartography, Fletching, Smithing.
-Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels don't store anything yet.
+Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels hold 27 stacks each: right click to open (see Machines).
+
+## Furnace and smelting 🔥
+
+Craft a **Furnace** at a Crafting Table from 8 cobblestone in a ring (the middle stays empty). Place it and
+right click it to open the furnace screen: an input slot on top, a fuel slot below, and the output on the right.
+Put something to smelt in the top slot and fuel in the lower one. A fire shows how much fuel is left and an
+arrow shows the progress. Take the result out of the right slot.
+
+- Smelting takes 5 seconds per item and **carries on while the screen is closed** (as long as the furnace is in
+  the part of the world around you). A lit furnace glows. Fuel is only used when there is something to smelt.
+- Fuel: Coal and Charcoal (40 seconds each, 8 items), Blaze Rod (120), Wood (10), Planks (5), Stick (2.5)
+- Smelts: Raw Iron to Iron Ingot, Raw Gold to Gold Ingot, Sand to Glass, Cobblestone to Stone, Log (Wood) to
+  Charcoal, Netherrack to Nether Brick, and cooking: Raw Beef, Porkchop, Chicken, Mutton and Fish, and Potato
+  (to Baked Potato). Ore blocks work too.
+- Iron ore already dropped Raw Iron, and the Smithing Table already turned raw iron and coal into an ingot, so
+  nothing changed there: the Furnace is a second way. The Smithing Table recipe still works.
+- **Gold Ore** is new: it generates below height 16 (deeper than most iron) and needs an iron pickaxe. It drops
+  Raw Gold. **Glass** is new too (it breaks without dropping anything). Mining a furnace gives back what was
+  inside it.
+- Furnace contents are saved with the world. In multiplayer, furnaces are your own: other players don't see inside.
+
+## Farming 🌾
+
+- Craft a **Hoe** (wood, stone, iron or diamond). Right click grass or dirt with it to make **Farmland**.
+- Breaking grass sometimes drops **Wheat Seeds** (about 1 time in 8) and, more rarely, a **Carrot** or a **Potato**
+  (about 1 in 30 each). Right click Farmland with Wheat Seeds, a Carrot or a Potato to plant it (it uses one up).
+- Crops grow in 4 stages over about 3 minutes (each plant a little different). A crop remembers when it was
+  planted, so one in a part of the world you walked away from catches up when you come back. Growth is saved with
+  the world. Sleeping through a night grows crops too.
+- Hit a crop to harvest it. Ripe wheat gives Wheat and some seeds, ripe carrots and potatoes give 1 to 3 more.
+  A young plant just gives its seed back. If the farmland under a crop is dug up, the crop pops off.
+- **Bread** is 3 Wheat in a row at a Crafting Table. There is no water needed and no bone meal yet.
+- In multiplayer a crop only grows on the screen of the player who planted it.
+
+## Animals 🐄
+
+**Cows, pigs, sheep and chickens** spawn on grass in the Overworld in the daytime, in small herds near you
+(never more than 14), and wander about. Hit one and it runs away for a few seconds. They drop food straight into
+your inventory:
+
+- Cow: Raw Beef and sometimes Leather
+- Pig: Raw Porkchop
+- Sheep (white): Raw Mutton and Wool
+- Chicken: Raw Chicken and sometimes Feathers
+
+Monster powers, your undead allies, Peaceful and `/kill @e` leave animals alone, and they don't count as
+monsters for challenges. `/summon cow` (or pig, sheep, chicken) puts one in front of you. Breeding, shearing and
+eggs are not in yet. **Wool** is a block you can build with. 1 Wool makes 4 **String**, and spiders drop 0 to 2
+String too.
+
+## Hunger and food 🍗
+
+Ten drumsticks above the right side of the hotbar show how full you are (Creative has no hunger). Hunger goes down
+slowly: a little with time, a little for each block you walk, more when sprinting, and a bit for each jump.
+
+- **Eat** by holding right click with food in your hand for about 1.5 seconds. You can only eat when you are not full.
+- Food: Cooked Beef and Porkchop 8, Cooked Chicken and Mutton 6, Bread, Baked Potato and Cooked Fish 5, Carrot 3,
+  Raw Beef and Porkchop 3, Raw Chicken, Mutton and Fish 2, Potato 1 (points; each drumstick is 2). Raw food is fine
+  to eat, it just fills you up less. Cook it in a Furnace.
+- A nearly full bar (9 drumsticks or more) heals you slowly. Under 3.5 drumsticks your health stops coming back by itself.
+  At 0 you slowly lose health, but it never takes you below one heart. On **Peaceful** hunger doesn't hurt.
+- Dying fills the bar again. Hunger is saved with the world. `/hunger <0-20>` sets it (cheats).
+
+## Fishing 🎣
+
+Craft a **Fishing Rod** at a Crafting Table from 3 sticks and 2 string (sticks along the diagonal, string down the
+right: `..S`, `.ST`, `S.T`). Hold it and right click while looking at water to cast a bobber. After 3 to 10
+seconds a fish bites: the bobber dips, drops splash and the screen says so. Right click within 2 seconds to reel in
+a Raw Fish (about 1 time in 8 something nicer: Gold Ingot, Leather, String, Flint or a Feather). Miss it and the
+fish gets away, but the line stays and another one may bite. Right click with no bite to pull the line back in.
+Walk too far away or put the rod away and the line comes in. Cook fish in a Furnace.
+
+## Beds and sleeping 🛏️
+
+Craft a **Bed** at a Crafting Table from 3 wool in a row over 3 planks. Wool comes from sheep.
+
+- Right click a bed to set your **respawn point**, day or night. When you die you wake up next to it (or on top
+  of it if there is no room). If the bed was broken or is blocked you wake up at the world spawn and are told so.
+- At **night**, right click a bed to sleep: the screen fades, the time jumps to morning and the night passes for
+  crops and furnaces too. If a monster is within 8 blocks you get "You may not rest now, there are monsters nearby".
+- Beds only work in the Overworld.
+- Multiplayer: the night only skips when everyone in the world is in bed at about the same time (within 10 seconds).
+  If not, you just get the respawn point and are told the night goes on.
+## Magic 🔮
+
+Find **Magic Crystals** in the chests of **Wizard Towers** (`/locate wizard_tower`), or dig **Crystal Ore** (rare,
+below height 15, needs an iron pickaxe or better).
+
+- **Wizard Tower:** a rare tall stone brick tower with a purple roof, on flat land. A stair spiral round a bookshelf
+  pillar climbs to the top room (the door is on the west side). The chest up there holds Magic Crystals, one random
+  wand and two Spell Books.
+- **Wands** (Crafting Table, a crystal with its element on its left and two sticks under it):
+  Fire Wand (Blaze Powder), Ice Wand (Snow) and Healing Wand (Glowstone). Right click to cast. Each wand has a
+  cooldown (shown on its hotbar slot) and 50 uses (the number on the slot). Creative never wears them out.
+  - Fire: a fireball flies where you aim and hurts the first monster it hits. It never breaks blocks.
+  - Ice: freezes monsters round the spot you aim at for 3 seconds. They stop dead and turn blue.
+  - Healing: gives you 3 hearts.
+- **Spell Books** (found in tower chests): right click to read one. The effect lasts 30 seconds, shown on the screen
+  with the time left, and the book is used up. Levitate floats you up (Shift sinks), then a gentle fall until you
+  land. Night Vision makes everything bright. Speed makes you walk 50% faster.
+- **Joke Book** (inventory: 1 Planks + 1 Bookshelf): right click for a joke. It tells all 35 jokes before it repeats
+  any, and is never used up.
+- **House Blueprint** (Cartography Table: 2 Planks + 1 Coal, in any order): it never builds anything. Right click
+  the ground to see a blue see-through ghost house, with the door towards you. It is only a picture: you can walk
+  through it and it isn't saved. Build it yourself with blocks; the ghost blocks disappear as real blocks fill them,
+  and the screen shows `Blueprint: 37 of 120 blocks`. Right click again (or press B) to change between 3 houses
+  (Flat Cottage, Pointy House, Long Hut). Shift + right click puts it away.
+- `/give` knows every one of these (`/give fire_wand`, `/give spell_book_levitate`, `/give joke_book`,
+  `/give blueprint`, `/give crystal`).
+## Decorations and gadgets 🎀
+
+These use planks, sticks, snow, iron and obsidian (banners and paintings do not need wool).
+All of them are in the Creative inventory and work with `/give` (for example `/give banner`, `/give grappling_hook`).
+
+| Thing | Recipe | How it works |
+| --- | --- | --- |
+| Banner | Crafting Table: 6 planks (2 rows of 3) over a stick in the middle | Put it on a wall or the ground. Right click: next pattern (Stripes, Cross, Border, Half, Star, Sun, Moon); after the last one the colour changes (8 colours). Hold Redstone (red), Diamond (blue), Blaze Powder (orange), Quartz (white) or Coal (black) and right click to pick that colour |
+| Sign | Crafting Table: 3 planks over a stick in the middle (makes 2) | Place it, then a box opens: 4 lines of up to 15 letters. Right click it again to change the text. Esc or Done saves |
+| Item Frame | Crafting Table: 6 sticks and 1 plank, planks in the middle (makes 2) | On a wall. Right click with an item to show it; right click with an empty hand to clear it (the item is not used up) |
+| Painting | Crafting Table: 8 sticks around 1 plank | On a wall. It picks one of 8 pictures (Sunset, Mountains, Dragon, Castle, Flower, Ocean, Rainbow, Cat); right click to change it |
+| Ladder | Crafting Table: 7 sticks in an H shape (makes 3) | On a wall. Walk into it: forward or jump climbs, Shift holds still, otherwise you slide down slowly |
+| Scaffolding | Crafting Table: 2 planks and 5 sticks (makes 4) | Stacks up and breaks at once. Jump to climb up inside it, Shift to climb down, otherwise you hold still |
+| Birthday Cake | Crafting Table: 3 Snow (top row), 2 Redstone Dust (sides, middle row), 3 planks (bottom row) | On the ground. Right click eats a slice (7 of them): +1 heart and a firework |
+| Glow Paint | Inventory: Glowstone + Redstone Dust (makes 8) | Right click a block to make it glow like Glowstone. Breaking the block removes the paint |
+| Grappling Hook | Crafting Table: 3 Iron Ingots and 2 sticks (hook shape) | Right click: a rope flies to the block you aim at (up to 24 blocks) and pulls you there in about half a second. Waits 2 seconds between uses |
+| Lava Surfboard | Crafting Table: 2 Obsidian (top corners) over 3 planks | Aim at lava or water and right click to ride: WASD glides at boat speed, lava can't hurt you. Shift gets you off at the nearest shore and you keep the board |
+| Weather Wand | Inventory: Blaze Rod + Diamond | Right click: clear, rain, snow, thunder, round and round. Rain and snow fall around you, the sky goes darker, and thunder flashes |
+
+Banners, signs, frames, paintings and cakes are drawn as small meshes only near you (30 blocks). What they remember (banner
+colours, sign text, cake slices, glow paint) is saved with the world in `blockData`. In multiplayer the details come with each block
+change, so others see your signs and banners; players who join later get the blocks but not the details.
+The Weather Wand and the `/weather` command both call `setWeather(kind)` in `weather.js` (see Weather).
+On phones and tablets there is no Shift, so ladders slide down and scaffolding holds still.
 
 ## Wireless redstone 📡
 
@@ -161,12 +443,70 @@ Furniture: Chest, Bed, Bookshelf, Barrel. Chests and barrels don't store anythin
 
 All transmitters and receivers share one channel. Separate frequencies are not built yet.
 
+## Redstone machines ⚙️
+
+Everything here is made at the Crafting Table unless it says Inventory. Machines react to a block changing
+nearby, so they cost almost nothing when nothing is happening.
+
+**Power.** Levers, Buttons (on for 1 second) and Redstone Blocks power things. **Redstone Dust** (hold it and
+right click the floor) carries power up to 15 blocks, and climbs one block up or down. Anything touching a lit
+source or lit dust is powered.
+
+| Machine | How to make it | What it does |
+| --- | --- | --- |
+| Button | Inventory: Cobblestone + Redstone, makes 2 | Right click: power for 1 second |
+| Redstone Block | 9 Redstone | Always powered |
+| Note Block | planks around 1 Redstone | Right click to change the pitch (25 steps, shown as "Note: F#"). Plays when powered or punched. Wood below = bass, stone = drum, sand or gravel = snare, glowstone = flute, anything else = bell |
+| Piston | 3 planks, 2 cobblestone, 1 iron, 1 redstone (row 1 planks, row 2 cobble-iron-cobble, row 3 cobble-redstone-cobble) | Pushes up to 12 blocks the way you were looking when you placed it (a coloured nozzle shows the front). Pulls back when the power goes. Can't push bedrock, obsidian or other unbreakable blocks |
+| Sticky Piston | Inventory: Piston + Flint | Like a piston, and pulls one block back |
+| TNT | Coal and Sand in a checker pattern | Light with Flint and Steel (right click) or power. 4 second fuse that flashes. Blasts other TNT nearby into the air |
+| Cannon | 6 iron + TNT | Fires a primed TNT the way it faces when powered, every 1.5 seconds. It explodes when it lands |
+| Hopper | 5 iron + Chest | Moves 1 item every 0.4 seconds from the container above (or an item lying above it) into the container it faces |
+| Dropper | 7 cobblestone + 1 redstone | Drops one item from its 9 slots when powered |
+| Rail | 6 iron + 1 stick, makes 8 | Joins up with the rails next to it, straight or round a corner |
+| Powered Rail | 6 iron + stick + redstone, makes 4 | Lit by power (or by a lit powered rail up to 8 rails away): speeds carts up. Dark ones brake |
+| Minecart | 5 iron | Right click it on a rail. Walk into it to push it, right click to ride (W faster, S slower, Shift to get off), hit it to pick it up |
+| Jetpack | iron, redstone and blaze powder | Keep it in your inventory and hold Space to fly up. Each Redstone Dust in your inventory is 10 seconds of fuel |
+| Teleporter Pads | iron, redstone, ender pearl, makes 2 | Pads link in pairs in the order you place them ("Pad A linked to pad B"). Step on one to go to the other. 3 second cool-down |
+| Password Door | planks, redstone, iron | 2 blocks high. You pick the password when you place it. Right click for a keypad, or say the password in chat within 5 blocks. Open for 5 seconds |
+
+Chests, barrels, hoppers and droppers open a screen when you right click them. A broken chest drops what is
+inside on the floor. Dropped items are small blocks you walk over to pick up; they disappear after 2 minutes
+and are not saved.
+
+Machine details (which way a piston faces, what is in a chest, passwords, pad links) are saved with the world
+as `blockData`. In multiplayer other players see the blocks move, but only the player who flips a switch runs
+the machines, and machine details are not shared. Not built yet: sloped rails, hopper minecarts, TNT in
+multiplayer, pressure plates.
+
+## Ores are rare 💎
+
+Ores are harder to find and slower to mine than in earlier versions: about half as many coal, iron, copper and gold ores, diamonds about a third as common and only below height 10, ore blocks take 1.5× as long to break, and smelting takes 7 seconds per item.
+
 ## Mods 🔧
 
-Eight mods change the rules. Turn them on in the menu. They are saved in this browser.
+Mods change the rules. Open **Mods** in the menu, pick a category tab (All, Player, Monsters, World,
+Cheats, My Mods), choose a mod and press Enable. Each mod shows its category, version and author. Mods
+are per player and saved in this browser (`blockRealms.mods`); they combine (numbers multiply, switches
+turn things on).
 
-Big Monsters, Low Gravity, Hardcore, Bright Nights, Speedy Feet, Quick Hands, Monster Party,
-Feather Feet.
+- **Player:** Speedy Feet, Turbo Sprint, Super Jump, Tiny Me, Giant Me, Long Arms, Iron Skin, Glass Cannon,
+  Feather Feet, Bouncy Blocks, Fire Immunity, Water Walker, No Regeneration, No Hunger
+- **Monsters:** Big Monsters, Giant Monsters, Monster Shrink, Monster Party, One-Hit Monsters, Friendly Monsters
+- **World:** Low Gravity, Moon Gravity, Bright Nights, Always Day, Always Night, Fast Day, Crazy Day,
+  Rainbow World, Slippery World, Item Rain
+- **Cheats:** Quick Hands, Super Tools, Double Ores, Treasure Luck
+
+No Hunger keeps the hunger bar from going down (you can still eat). Double Ores also works on Gold Ore and Crystal Ore.
+
+### Mod Maker
+
+Press **Make a Mod**: type a name (up to 24 letters), pick a colour, then set sliders (size, reach, speeds,
+jump, gravity, damage, mining, ore and chest loot, monster size/damage/count, day speed, night light) and
+switches (no regeneration, no fall damage, one-hit monsters, friendly monsters, always day/night, rainbow,
+item rain, bouncy, slippery, fire immunity, walk on water). Save puts it under **My Mods**, where you can
+Enable, Edit or Delete it. Your mods are saved in this browser (`blockRealms.customMods`, up to 20) and
+combine with the built-in mods.
 
 ## Settings and cheats ⚙️
 
@@ -180,54 +520,592 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | Command | What it does |
 | --- | --- |
 | `/gamemode survival` or `creative` | Creative: no damage, instant mining, blocks never run out, double-tap Space to fly |
-| `/give <item> [count]` | e.g. `/give diamond 64`, `/give end_altar` |
+| `/give <item> [count]` | e.g. `/give diamond 64`, `/give end_altar`, `/give furnace`, `/give wheat_seeds 5`, `/give cooked_beef 8` |
 | `/time set day`, `noon`, `night`, `midnight` | Change the time |
+| `/time add <seconds>` | Skip ahead: crops grow and furnaces smelt (the time of day moves on too) |
+| `/hunger <0-20>` | Set your hunger bar (20 is full) |
 | `/tp <x> <y> <z>` | Teleport (`~` means where you are) |
-| `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither` |
+| `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither`, `/summon end_crystal`. Also the animals: `/summon cow`, `pig`, `sheep`, `chicken` |
+| `/summon cod`, `axolotl gold`, `frog warm`, `allay`, `sniffer`, `bee`, `mermaid` ... | The new creatures (see Creatures). `/creature list`, `grow`, `honey` help to try them out |
 | `/kill`, `/kill @e` | Kill yourself, or remove every monster |
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
-| `/locate` | Where the nearest Trial Spawner is |
+| `/locate`, `/locate city` | Where the nearest Trial Spawner or Ancient City is |
+| `/locate <place>` | The nearest mythical place (see Mythical places) |
+| `/locate village`, `outpost`, `monument`, `shipwreck`, `desert_temple`, `jungle_temple`, `mansion`, `mineshaft`, `buried_treasure` | The nearest Minecraft-style structure (see Minecraft structures) |
+| `/raid`, `/trader` | Get a Bad Omen (a raid starts in a village), or call a Wandering Trader |
+| `/locate fortress`, `/locate portal`, `/locate stronghold` | The nearest Nether Fortress (in the Nether), Ruined Portal or Stronghold (in the Overworld) |
+| `/locate wizard_tower` | The nearest Wizard Tower (Overworld) |
+| `/locate end_city` | The nearest End City on the outer End islands (then `/dimension end` and `/tp`) |
+| `/locate ice_dragon`, `pirate_ship`, `goblin_shop`, `haunted_house`, `slime_arena`, `moon_base` | The nearest Legends place (see Legends; `moon_base` works on the Moon) |
+| `/locate mermaid_kingdom` | The nearest sunken Mermaid Kingdom (deep ocean) |
+| `/dimension overworld`, `nether`, `end` or `moon` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
+| `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
 | `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
 | `/seed`, `/help` | Work without cheats too |
 
 Like Minecraft's achievements, nothing done in Creative Mode counts towards the power challenges.
 
+## The Nether 🔥
+
+A second world of red caves, lava seas and fortresses. It has dark red fog and no sun, so there is no day and night.
+
+**How to get there**
+
+1. Find a **Ruined Portal** in the Overworld (`/locate portal`): a broken obsidian frame on a netherrack
+   platform. Its chest holds 10 Obsidian and a Flint and Steel. Or make your own: obsidian needs a diamond pickaxe.
+2. Finish the frame. It is a rectangle of obsidian around an empty space, from 2 wide and 3 high inside up to 21 x 21,
+   standing either way round. The corners are not needed.
+3. Hold the Flint and Steel and right click the obsidian. The inside fills with purple portal.
+4. Stand in the portal for 3 seconds (no wait in Creative) and you are in the Nether. Breaking a frame block puts the portal out.
+
+Flint comes from Gravel (about 1 in 3 blocks). Gravel is in patches underground and on some beaches. Make a Flint and Steel
+from an Iron Ingot and a Flint.
+
+Nether coordinates are the Overworld's divided by 8 (and times 8 on the way back). You arrive in a portal. If there is no
+portal within about 16 blocks, the game builds a small one on an obsidian platform, so you can always go home.
+If you die in the Nether you wake up in the Overworld.
+
+**In the Nether:** bedrock floor and ceiling, netherrack caves, lava up to height 12 (it burns you, and you keep burning
+for a few seconds until you reach water), Soul Sand, Glowstone hanging from the ceilings, Nether Quartz Ore, and
+**Nether Fortresses** (`/locate fortress`): nether brick halls with roofed corridors and open bridges, and chests
+with diamonds, iron, a Flint and Steel and obsidian.
+
+**Nether monsters** (only in the Nether): Blaze (near fortresses, hovers and shoots fireballs that set you on fire),
+Piglin (gold, leaves you alone until you hit it), Magma Cube (hops) and Ghast (a big white flier whose fireballs explode;
+it keeps its distance). They do not burn in the sun, because there is none.
+
+**Multiplayer:** players in different dimensions can't see or hit each other, and block changes only show up for players
+in the same dimension. Older pages that don't send a dimension are treated as the Overworld.
+
+**Saves:** your changes in each dimension, which dimension you are in and where you stand are saved. Older saves load as
+Overworld worlds.
+
+## The End 🌌
+
+A black void with one island of End Stone, a ring of tall obsidian pillars and the Ender Dragon. The sky is dark
+purple with stars and there is no day and night.
+
+**How to get there**
+
+1. Get **Ender Pearls** (an Enderman drops one when you defeat it) and **Blaze Rods** (from Blazes in the Nether).
+   Craft a Blaze Rod into 2 **Blaze Powder**, then Ender Pearl + Blaze Powder into an **Eye of Ender**.
+2. Find a **Stronghold**: right click an Eye of Ender in the Overworld and it shows which way the nearest one is
+   and how far (1 time in 5 the eye is used up; in Creative never). Or use `/locate stronghold`.
+3. A Stronghold is deep underground (floor at height 7). A spiral stair of stone bricks leads down from the
+   surface to a hall, then a corridor to the portal room: 12 **End Portal Frames** round a 3 x 3 hole over lava.
+   Some frames (about 1 in 10) already have an eye.
+4. Hold an Eye of Ender and right click each empty frame. When all 12 have an eye, the middle fills with black End
+   Portal. Step in and you are in the End at once. Any ring of 12 frames works, so you can build your own.
+
+**The island:** you arrive on a 5 x 5 obsidian platform at the island's edge. There are 8 obsidian pillars, each
+with a pink **End Crystal** on top and a stair of End Stone up its outer side. Crystals heal the Ender Dragon
+while they are alive (a little each, all the time), so break them first: one hit and a crystal explodes
+(it hurts a little if you are next to it). Endermen (never more than 4) wander the island. There is nothing under the
+island: if you fall below the world you die ("You fell out of the world", Creative just puts you back).
+
+**The dragon:** going into the End wakes the Ender Dragon (400 health) if you have not beaten it in this world.
+Beating it counts for the Flight power challenge, like before. It builds an **exit portal** in the middle of the
+island: a bedrock fountain round End Portal blocks, with the **Dragon Egg** on top. Step into the exit portal to
+go back to the Overworld spawn. Come back later and there is no dragon, and the exit portal is still there.
+Dying in the End wakes you in the Overworld.
+
+**Saves and multiplayer:** the End's changes, the dimension you are in and whether the dragon was beaten are saved with
+the world (`endDefeated`). In multiplayer the End works with the same dimension rules as the Nether (players in
+different dimensions can't see each other and blocks are shared per dimension), but "dragon beaten" belongs to each
+player and is not saved. Monsters, the dragon and the crystals are not saved: they come back when you enter the End
+if the dragon is still alive.
+
+### The outer End 🏰🪽
+
+Beating the dragon opens the rest of the End.
+
+**The End Gateway:** when the dragon dies, a small **gateway** also appears on the west side of the island (a 3 x 3
+bedrock plinth with corner posts and a glowing End Gateway block in the middle; it can't be broken in Survival). Worlds
+where the dragon was beaten before this existed get one the next time you enter the End. Step into it and you arrive
+about 200 blocks away on an outer island, next to a gateway that takes you back.
+
+**Outer islands:** End Stone islands float in the void from about 200 blocks out (radius 11 to 22, one at most in each
+64 x 64 square, about 3 in 4 squares have one). They always come out the same for a seed. **Chorus plants** grow on them:
+branching purple towers with a pale **Chorus Flower** on every tip. Breaking any chorus block drops **Chorus Fruit**.
+Right click Chorus Fruit to eat it: you teleport to a random safe spot up to 8 blocks away (also a bit of hunger; in
+Creative it is not used up). If there is no safe spot nearby, nothing happens.
+
+**End Cities:** on islands with a radius of 16 or more (about 3 in 5) stands a 9 x 9 **purpur** tower, 15 high plus roof,
+battlements and a spire. A 1-block-high stair of purpur blocks winds up inside on each floor (4 steps, you walk up them),
+there are windows, a door on the south side and lamps. The first floor is a hall, the second is split by a wall with a
+doorway (a chest room behind it), the third is a hall. Each of the three floors has an **End City Chest** that gives its
+loot when you right click it (diamonds, iron, a plain tool, sometimes gold, Firework Rockets and **Shulker Shells**).
+Some cities (about half) have an **End Ship** floating beside the tower: a purpur ship with a cabin, a **Dragon Head** on
+the prow and an **End Ship Chest** that always holds an **Elytra**, rockets, a diamond and iron. `/locate end_city`
+finds the nearest city, then `/dimension end` and `/tp`.
+
+**Shulkers:** purple boxes sit in niches in the walls of the second and third floor (so each city has 2). They never
+move. A closed Shulker takes only 30% of the damage. Within 20 blocks one opens and shoots a slow bullet that follows
+you; a hit makes you **float up for 3 seconds** (then you drift down slowly, so it never hurts). They are 30 health and
+drop 1 or 2 **Shulker Shells**. A beaten Shulker does not come back in this play session; when you reload the game they
+come back (they are not saved). Not shot in Peaceful. `/summon shulker` puts one next to you.
+
+**Shulker Boxes:** craft 2 Shulker Shells + a Chest (any order, in the inventory grid). It is a 27 slot chest. Break it
+and it drops as one item **with everything inside it** (stored on the inventory stack as `box`, saved with the world);
+place it and the contents are back. Boxes and Elytras never stack. (You can still put a box inside another box, which
+Minecraft does not allow.)
+
+**Elytra:** wings. There is no armour screen, so the Elytra counts as **worn when it is anywhere in your hotbar** (the
+9 slots). **Jump while you are falling** to start gliding (not on the ground, not in water, not flying in Creative);
+the game says "Gliding!" and the HUD shows your speed. Look **down** to speed up and sink, look **up** to slow down and sink
+less, look level for a long slow glide (about 16 blocks a second, sinking 3 a second). **Shift** folds the wings; touching
+down gently never hurts and does not count as a fall. Landing or hitting a wall faster than 12 blocks a second hurts (1
+heart per 2 blocks a second over). The physics is Minecraft's glider in 1/20 second steps (`endextras.js`). The only
+ways to get an Elytra are an End Ship chest and `/give elytra`.
+
+**Firework Rocket:** stick + feather + blaze powder (any order, inventory grid) make 3. Right click one **while gliding**
+for a 1 second push of about 22 blocks a second in the direction you look. Used on the ground it just tells you how.
+
+**Commands:** `/give elytra`, `/give shulker_box`, `/give chorus_fruit`, `/give firework_rocket`, `/give shulker_shell`,
+`/summon shulker`, `/locate end_city`. **Saves:** nothing new beyond the box contents on inventory stacks and the
+gateway blocks (they are ordinary block edits).
+
+Not built: more than one gateway pair, enchantments, End Rods, shulker colours, a
+visible wing model on the player.
+
+## Bosses 🐙🐍
+
+Two lair bosses, besides the Ender Dragon and the Wither. Each lair is made once per world and is always in
+the same place for a seed. Use `/locate kraken` or `/locate hydra` (cheats) to find one. Beating a lair boss is
+remembered in the world save; its lair stays quiet after that. Both fights count towards the Kraken and Hydra
+challenges, give as much experience as the Wither, and drop treasure plus a Kraken Tooth or a Hydra Scale.
+
+- **Kraken's Lair:** a round crater in the deep ocean floor with 8 dark prismarine pillars (lit on top) and a
+  Lair Chest. Swim within 16 blocks and the Kraken (350 health) wakes, once per session. It slams with its 8
+  tentacles when you are close, pulls you in a little, and squirts ink that hides the screen for 3 seconds.
+- **Hydra Lair:** a mossy brick ring on flat forest or jungle ground, with a Hydra Altar and a Lair Chest.
+  Right click the altar to wake the Hydra (300 health). It starts with 3 heads, and the front head takes the
+  hits. When a head is cut off, two grow back after 5 seconds, up to 7 heads, unless you hit the hydra again
+  in that time. More heads means harder bites. The boss bar shows the head count and a bar for each head.
+- **Cheats:** `/summon kraken_boss` and `/summon hydra_boss`. (Summoned bosses do not count as beating a lair.)
+## New biomes 🌸
+
+Seven rare biomes grow out of the old ones (find them with `/locate biome <name>`, then `/tp`):
+
+- **Cherry Grove**: pink-leaved trees, and pink petals drifting down.
+- **Mushroom Island**: a small island in the sea with mycelium and giant mushrooms. No monsters spawn here. The
+  red mushroom caps are **Bouncy Mushrooms**: land on one and it launches you about 7 blocks up, with no fall damage.
+- **Ice Spikes**: tall spikes of Packed Ice on the snow.
+- **Badlands**: striped red, orange, yellow and white terracotta, and flat-topped mesas.
+- **Bamboo Jungle**: bamboo stalks (they need an axe). **Pandas** live here: black and white, harmless, they
+  munch bamboo and sometimes roll over. `/summon panda` works anywhere.
+- **Candy Land** (very rare): frosting grass, chocolate dirt, candy cane blocks and lollipop trees.
+- **Volcano** (rare): a basalt cone with a lava crater. It erupts every few minutes while you are within about
+  80 blocks: sparks, falling lava bombs (they hurt if they hit you) and a screen shake. The bombs never break blocks.
+
+## Underground 💎
+
+Rare pockets under the ground (`pickaxe` needed for most of these):
+
+- **Crystal caves** lined with glowing Blue and Pink Crystal.
+- **Amethyst geodes**: a ball of Calcite and Amethyst Block with Budding Amethyst and Amethyst Clusters inside. Mining
+  Budding Amethyst or a Cluster drops an **Amethyst Shard** (4 shards make an Amethyst Block).
+- **Lush caves**: Moss, Azalea and hanging Glow Berries, which glow.
+- **Dripstone caves**: Dripstone Block with pointed stalactites and stalagmites. Landing on a stalagmite hurts a lot.
+- **Copper Ore** (needs a stone pickaxe) drops Raw Copper. Smelt it at the Smithing Table with coal for a Copper Ingot;
+  9 ingots make a **Copper Block**. Copper Blocks you place slowly turn green: Copper, Exposed, Weathered, Oxidized
+  (each block has a small chance every half minute while you are near).
+
+## The Sky Kingdom ☁️
+
+Very rare floating islands, up at height 34 to 46 (`/locate sky`). One big grassy island with trees and a small stone
+brick castle, a few little ones (one has a bouncy mushroom), puffs of cloud, and bridges between them: a **Rainbow Bridge**
+and paths of **Cloud** blocks. Cloud blocks are solid and white and a bit see-through. Rainbow Blocks glow. Craft 4
+Rainbow Blocks at a Crafting Table from one Red, one Orange and one Yellow Terracotta, a Cactus and a Packed Ice (any order).
+
+## Weather 🌧️
+
+Clear, rain, snow and thunderstorms. The weather is planned from the world's seed in blocks of three in-game days, so
+it is the same for everybody in a world and nothing needs to be sent over the network. Rain turns to snow in cold biomes
+and high up (height 36 or more). Rain and snow are only drawn around you, the sky gets darker and greyer, and in a
+thunderstorm there are flashes and lightning bolts. Lightning only starts a fire if the game has a Fire block.
+`/weather clear|rain|thunder|snow` (cheat) sets it until the plan changes. The Weather Wand (see Decorations) steps through
+clear, rain, snow and thunder with `nextWeather()`; it and the command both use `setWeather(kind)` in `weather.js`.
+
+## Maps 🗺️
+
+Craft a Map at the Cartography Table (8 planks around a stick). Hold it and a 128 x 128 block picture of the ground
+appears in the top right corner. It is centred on where you first held that Map, fills in as you explore (the top block
+of each column, and an arrow for you), and each Map item remembers its own picture in the saved world.
+
 ## What's in the world 🌍
 
-- Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean
-- Water, sand beaches, caves, coal, iron, diamond and redstone ore
+- Biomes: Plains, Forest, Desert, Snowy Tundra, Jungle, Mountains and Ocean, plus the rare ones above
+- Ruined Portals: rare broken obsidian frames with a chest, in the Overworld
+- Wizard Towers: rare tall towers with a magic chest, and Crystal Ore deep underground (see Magic)
+- Strongholds: underground stone brick halls with an End Portal, one in most 256 x 256 areas
+- Gravel, Obsidian, Flint
+- Water, sand beaches, caves, coal, iron, gold, diamond and redstone ore
+- Bedrock at the very bottom (it can't be broken in Survival, but Creative can break it), and Deepslate
+  below about height 8. Deepslate, Cobbled Deepslate, Deepslate Bricks and Deepslate Tiles need a wooden
+  pickaxe; Reinforced Deepslate can't be broken in Survival. Also Sculk, Sculk Sensor and Soul Lantern.
 - Trees and cacti, with different shapes per biome
 - Painted block textures (original, not copied from Minecraft), and a day and night cycle
 - Health: 10 hearts. Monsters and falls hurt you, and your health slowly comes back. Monsters hit half as hard as before, and hitting anything knocks it back (monsters knock you back too).
 - Monsters only spawn at night. Zombies and skeletons burn in daylight.
 - Breath: underwater, 10 bubbles show how much air is left (about 15 seconds). When they run out you lose a heart every second until you come up. Creative mode doesn't drown.
 - Monsters: Zombie, Skeleton, Spider, Creeper, Slime, Enderman. Mythic: Dragon, Griffin, Phoenix,
-  Hydra, Kraken (lives in the sea), Basilisk, Wendigo.
+  Hydra, Kraken (lives in the sea), Basilisk, Wendigo. Nether: Blaze, Piglin, Magma Cube, Ghast.
+  End: End Crystal. Legends: Ice Dragon, Pirates and their Captain, Goblin, Ghosts, Giant Slime, Moon Bunny, Alien. Endermen drop Ender Pearls and Blazes drop Blaze Rods. Animals: Cow, Pig, Sheep, Chicken.
+
+## Mythical places 🏛️
+
+Fourteen super-rare places from old stories hide in the Overworld. Each kind has about one in every
+1024 x 1024 blocks (and some areas have none), so use `/locate <place>` (cheats on) to find one, then `/tp`.
+Each has a **Mythic Chest** with treasure that fits the place (right click it). The first time you arrive at
+each place a toast says "You discovered ...!" (saved for each world). They are not made in Superflat or when
+Generate Structures is off.
+
+| `/locate` name | Place |
+| --- | --- |
+| `labyrinth` | A real stone maze. Daedalus' workshop chest is in the middle, guarded by the **Minotaur** (strong, 220 health). The entrance is on the south side |
+| `olympus` | A marble temple on a cloud island, with a marble stair up from the ground |
+| `asgard` | A golden hall on a sky island. Walk up the rainbow bridge (Bifrost) |
+| `vanaheim` | A green grove of tall trees round a mossy altar |
+| `folkvangr` | A flower field with Freyja's hall (flower roof) |
+| `valhalla` | A great wooden hall with a roof of shields |
+| `atlantis` | A sunken city of marble domes in the sea. Swim to the tower and climb down the stair into the dry domes |
+| `avalon` | A misty island in the sea with a stone circle and the sword in the stone |
+| `camelot` | A castle with the Round Table in its keep |
+| `el_dorado` | A golden step pyramid and golden houses |
+| `xibalba` | A Maya underworld hall deep underground (a stair comes out on the surface) |
+| `pyramid_of_ra` | A sandstone pyramid with a golden top and a burial chamber inside |
+| `kunlun` | A tall snowy mountain with a jade path and a jade palace on top |
+| `babylon` | The blue Ishtar Gate and a stepped ziggurat with hanging gardens |
+
+New blocks for building: Gold Block, Marble, Cloud (solid, you can walk on it), Rainbow, Mossy Bricks, Shield,
+Pink Flowers, Yellow Flowers, Sandstone, Hieroglyphs, Jade, Blue Glazed Brick, Clay Brick and the Mythic Chest.
+The code is in `places.js`.
+
+## Minecraft structures 🏘️
+
+Ten classic Minecraft-style structures, all made from the world seed (the same seed always gives the same ones, and
+none are made in Superflat or when Generate Structures is off). Each one is walkable and never a trap. With cheats on,
+`/locate <name>` finds the nearest one and `/tp` takes you there. Arriving shows a toast with a hint.
+
+| `/locate` name | What it is |
+| --- | --- |
+| `village` | 5 to 10 small houses along crossing gravel/dirt paths, a well and a bell in the middle, farm plots (wheat, carrots, potatoes, pumpkins), lamp posts and an Iron Golem or two. Plains, savanna (orange terracotta), desert (sandstone) and snow (dark wood) variants follow the biome. One villager lives in each house |
+| `outpost` | A dark wooden Pillager Outpost tower with an outside stair up to a deck, an Outpost Chest and pillagers. The leader is the **Pillager Captain** with a red banner on his head |
+| `monument` | A big flooded prismarine Ocean Monument with sea lanterns, gates, an air-filled treasure room with Gold Blocks and a Monument Chest, 8 **Guardians** and one **Elder Guardian** |
+| `shipwreck` | A broken wooden ship on the sea floor or a beach, with 2 chests (one may hold a **Treasure Map**) |
+| `buried_treasure` | One buried chest two blocks under beach sand: dig where a Treasure Map shows the X |
+| `desert_temple` | A sandstone pyramid with a pillared hall and a stair down to a secret room with 4 chests and a pressure plate over TNT |
+| `jungle_temple` | A mossy cobblestone temple with a tripwire that shoots arrows, and a three-lever puzzle that opens a hidden chest |
+| `mansion` | A rare 3-floor dark wood house in forests, about 15 rooms on each floor joined by doors and stair wells, with chests, **Evokers** and **Vindicators** (Woodland Mansion) |
+| `mineshaft` | Underground tunnels with wooden supports, rails, cobwebs, chests and **Cave Spiders**, reached by a stair from the surface |
+
+**Villagers and trading.** Villagers wear a robe in the colour of their job (farmer, librarian, smith, fisher,
+cartographer). They wander near their house by day, go inside at night and run from monsters. Right-click one to trade:
+every villager has 3 to 5 trades that are always the same for that villager (farmer: 20 wheat for an Emerald, an Emerald for
+6 bread; smith: iron and coal for Emeralds, Emeralds for iron and diamond tools; librarian: joke book and spell books;
+fisher: fish for Emeralds, fishing rods; cartographer: a Map and a **Treasure Map**). Each trade can be used a few times
+a day and everything **restocks when a new day begins**. The villager's chest and the village bell (right-click rings it:
+villagers hurry home) are in the village.
+
+**Emeralds.** The Emerald item (the money of the trades) comes from trading, from Emerald Ore (rare single ores in
+mountains, needs an iron pickaxe) and from loot. 9 Emeralds make an Emerald Block (and back).
+
+**Golems.** Iron Golems live in villages and hit monsters hard. Build your own: 4 Iron Blocks in a T (9 iron ingots make
+a block) with a Carved Pumpkin on top (find a Pumpkin on a village farm, carve it in your inventory). A **Snow Golem** is
+2 Snow blocks with a Carved Pumpkin on top; it throws snowballs at monsters.
+
+**Raids.** Beat a Pillager Captain at an outpost to get **Bad Omen** (shown on the left). When you walk into a village with it,
+a raid starts: 3 waves of pillagers, vindicators and (wave 3) an evoker attack, with a red raid bar at the top. Beat all three to
+become the **Hero of the Village** (toast, and cheaper trades for one day). If you die or run away, the raiders leave.
+`/raid` (cheats) gives you a Bad Omen.
+
+**Guardians and Mining Fatigue.** Guardians shoot a beam from a distance (a few hearts, never the last one). The Elder
+Guardian's beam also gives **Mining Fatigue**: mining takes 3 times longer for 60 seconds (shown on the left).
+
+**Shipwrecks, Treasure Maps and buried treasure.** Hold a Treasure Map and the HUD says "Treasure X: 123 blocks north-east".
+Walk there; "The X is right here! Dig down!" shows near it. The buried chest holds diamonds, gold, iron, emeralds and a
+**Heart of the Sea**. (`/give treasure_map` gives one to the nearest buried treasure.)
+
+**Temples.** Desert temple: stepping on the pressure plate in the secret room sets off the TNT under the floor after 2 seconds:
+a short blast that can hurt (never takes the last heart and is gentler on Easy) but the floor and the chests stay.
+Jungle temple: stepping on the tripwire in the corridor makes the arrow dispensers shoot (2 damage each, never the last heart).
+The three levers on the back wall have a red block (switch it on) or a blue block (leave it off) above them: match them all
+and the wall in front of the hidden chest opens.
+
+**Trial Keys and Vaults.** Winning a Trial now also gives a **Trial Key**. Each Trial Chamber has a **Vault** next to its
+spawner: right-click it with a key for loot (diamonds, emeralds, iron, a golden apple, maybe an ender pearl). A vault opens
+once for each player (saved for each world) and can't be broken.
+
+**Wandering Trader and llamas.** In the daytime, now and then, a Wandering Trader appears near you with 2 llamas and stays
+for about 4 minutes. It sells 5 fun things for Emeralds (glowstone, bamboo, bouncy mushrooms, a saddle, a golden apple...;
+always the same for that trader). Llamas spit at monsters; tame one with an apple (or ride it until it is tame), saddle it
+and ride (it uses the horse riding of Rides and pets). `/trader` (cheats) calls one.
+
+Loot chests (Village, Shipwreck, Temple, Mansion, Mineshaft, Outpost, Buried Treasure and Monument chests) work like the
+Mythic Chests: right-click once for the loot, then they are ordinary Chests.
+
+New blocks: Emerald Ore, Emerald Block, Village Bell, Dark Log, Prismarine Bricks, Sea Lantern, Mossy
+Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb
+and the 8 loot chests (Dark Planks is the Legends block). New items: Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot (food).
+Recipes: Iron Block, Emerald Block (and back), Carved Pumpkin, Prismarine Bricks, Golden Carrot.
+The code: `structures.js` (where they are and what they are built of), `structblocks.js`, `structlogic.js` (trades, raid waves,
+loot, hints), `structmobdefs.js` and `structmobs.js` (the mobs), `structfx.js` (villages, raids, traps, the trader; the hooks
+`main.js` calls) and `structui.js` (the trade screen and raid bar).
+
+## Rides and pets 🐴🐺🐉
+
+Animals live in their own list, so monsters never touch them. Pets never despawn, and tamed animals, pets,
+boats and carpets are saved with the world (name, spot, saddle, wolf armor, dragon age, and what you were riding).
+Wild ones come and go (at most 14 around you).
+
+**Riding:** right-click a ride to climb on. The camera stays first person but is higher. WASD steers, Space jumps
+(or goes up on a flyer), Shift gets off (a flyer has to be on the ground; in the air Shift goes down).
+
+| Ride | Where | How to get it | Notes |
+| --- | --- | --- | --- |
+| Horse | Plains, 6 coats | Ride it bareback: it bucks you off 3 times, then it is tame. Apples help (2 apples). Then right-click with a Saddle | Fast, jumps 2 blocks |
+| Camel | Desert | Same as the horse | Tall, slow. Sprint dashes. It has two seats, but singleplayer uses one |
+| Unicorn | Plains (rare) | Feed a Golden Apple (or 3 Apples) | White, gold horn, rainbow mane. Fast, leaves a rainbow trail and slowly heals its rider. No saddle needed |
+| Royal Griffin | Mountains (rare, flying) | 2 meat (any raw or cooked beef, porkchop, chicken or mutton), then a Saddle | Flies: Space up, Shift down |
+| T-Rex, Triceratops | Jungle | T-Rex 2 meat, Triceratops 2 Apples, then a Saddle | Original blocky dinosaurs |
+| Boat | Water | Craft it | Fast on water, stops at the shore. Left-click the empty boat to pick it up |
+| Magic Carpet | Anywhere | Craft it | Flies slowly, no fall damage. Left-click to pick it up |
+
+**Pets:** tame them, then right-click to make them sit or follow. They teleport to you if you get far away.
+- **Wolf** (forests, snow): 3 Bones. Fights what you hit and what hits you. A pet that is hurt too much rests for a bit.
+  Right-click with **Wolf Armor** (4 Scutes) and it takes half damage.
+- **Cat** (plains): 3 meat. Creepers keep away from a tamed cat.
+- **Pet Slime** (low ground, or rarely at night): a Slimeball, Apple or meat. Bounces after you and never hurts you.
+- **Armadillo** (desert): rolls into a ball when scared. Right-click it for a **Scute** (once every 45 seconds).
+- **Robot Miner:** craft it, place it, right-click: **Mine!** Every 10 seconds it mines one ore (coal, iron, diamond,
+  redstone, quartz) within 6 blocks and gives it to you. Right-click again to stop. It does not keep track of blocks
+  you placed, so it only looks at ore ids.
+- **Pet Dragon:** after the Ender Dragon is beaten, right-click the **Dragon Egg**. It wobbles for 60 seconds and a baby
+  dragon hatches and flies beside you. After 10 minutes of being your pet (or 20 meat) it grows up: ride it,
+  Space up, Shift down, left-click shoots a fireball (hurts monsters, never blocks).
+
+**Phoenix Feather:** flying monsters sometimes drop one (and Ancient Chests). If you would die while you have one,
+it burns up and you come back on the spot with 4 hearts.
+
+**New items:** Bone (skeletons, zombies), Slimeball (slimes), Apple (5% from leaves, the same Apple as the game modes),
+Saddle (3 leather + 2 iron ingots at a Crafting Table), Boat (5 planks in a U), Magic Carpet (3 planks over a diamond),
+Robot Miner (2 rows: iron, redstone, iron / three iron), Golden Apple (apple + diamond), Scute,
+Wolf Armor, Phoenix Feather.
+
+**Commands (cheats):** `/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner`,
+`/give <item>`, and `/pet grow|tame|saddle|come|hatch|list` for the newest pet within 15 blocks (`hatch` makes eggs hatch now). With cheats on, the Dragon Egg hatches even before the dragon is beaten.
+
+Not done: riders are not shown to other players in multiplayer, and the second camel seat is only a look.
+
+## Legends: dragons, pirates, goblins, ghosts, slime and the Moon 🌙
+
+Five rare places in the Overworld and a whole new dimension. All of them are made from the seed (the same world always
+has them in the same spots), are not made in Superflat or with Generate Structures off, and have a `/locate` name (cheats).
+Beating a boss stays remembered in the world save (`legends.done`); cheat-summoned bosses never count as beating a place.
+
+| `/locate` name | What it is |
+| --- | --- |
+| `ice_dragon` | A frozen lair on an ice mound in the snow (Snowy Tundra or Ice Spikes): packed ice, ice spikes, a back wall and the Ice Dragon's chest |
+| `pirate_ship` | A ship on the deep sea: black sail, 4 cannons, a captain's cabin, and a hold with a treasure chest (hatch in the deck, scaffolding ladder down) |
+| `goblin_shop` | A stair going down into a hill, then a small brick cave shop with a goblin |
+| `haunted_house` | A dark two-storey house in a forest or on the plains, with ghosts, a creaky dark floor and a secret room behind a bookshelf |
+| `slime_arena` | A mossy swamp crater with pools, dripstone pillars and glowing berries, where the Giant Slime lives |
+| `moon_base` | On the Moon only (`/dimension moon` first): a glass dome with an airlock, a bed, a crafting table and supplies |
+
+- **Ice Dragon** (400 health, boss bar): wakes when you come within 30 blocks (once per session, until beaten). It circles you in the
+  air and every few seconds breathes a cone of frost: it hurts, **slows you down** while you are in it, and **freezes water into Ice**.
+  It bites if you are right next to it. Beating it gives 6 Diamonds, 6 Iron, an **Ice Dragon Scale**, and the lair chest holds more.
+- **Pirate ship:** pirates (Zombie and Skeleton Pirates) and the **Pirate Captain** (120 health, mini-boss with a boss bar) wake when you come
+  within 45 blocks. The **cannons** fire cannonballs at you from up to 32 blocks (every 3 to 4 seconds): they hurt a bit if they land next to you, make a
+  small puff and **never break blocks**. Break a cannon block and it stops. The ship is anchored; it does not sail.
+- **Goblin gem shop:** right click the goblin (friendly, can't be hurt). Sell and buy **Diamonds, Magic Crystals, Amethyst Shards, Nether Quartz,
+  Blue and Pink Crystal and Amethyst Blocks** for coins (the world's coins from the Coin Shop; in a world without coins, in diamonds). It also buys Ice Dragon Scales.
+- **Haunted house:** **friendly ghosts** float about, see-through, and never hurt you. Right click one for a joke or a riddle (right click again within 15
+  seconds for the riddle's answer). Walking on the dark planks creaks. Mine one of the three middle bookshelves in the big room to find the secret room and its chest.
+- **Giant Slime** (8 x 8 x 8, 240 health, boss bar): when it dies it splits into **2 medium slimes** (4 x 4 x 4), and each of those into **2 small slimes**
+  (2 x 2 x 2); small ones just die. That is 7 slimes in all. It drops lots of Slimeballs and a **Slime Crown** (wear it: it is shown on your head in third person while it is in your bag).
+- **`/summon`:** `ice_dragon`, `pirate_zombie`, `pirate_skeleton`, `pirate_captain`, `goblin`, `ghost`, `giant_slime`, `slime_medium`, `slime_small`, `moon_bunny`, `alien`.
+
+### The Moon 🌙
+
+1. Craft **Moon Portal Frames** at a Crafting Table: 6 Iron Ingots in the top and bottom rows, 2 Amethyst Shards (or 2 Magic Crystals) either side of 1 Redstone in
+   the middle row. It makes 4, and a portal needs 10, so craft 3 times.
+2. Build a frame like the Nether's: a rectangle of Moon Portal Frames around an empty inside (2 wide and 3 high inside, up to 21 x 21, either way round,
+   corners not needed: a 4 x 5 frame). Hold a **Flint and Steel**, right click a frame block: the inside fills with a pale portal. Stand in it 3 seconds.
+   Breaking a frame block puts it out. Or use `/dimension moon`.
+3. The Moon is the same size as the Overworld, x and z stay the same. If there is no portal within about 16 blocks, the game builds a little one on a panel platform, so you can go home.
+
+**On the Moon:** a grey cratered ground (Moon Dust over Moon Rock, bedrock at the bottom), a black starry sky with the big blue-green **Earth** hanging in it,
+**low gravity** (0.3 times: you jump about 4 times as high and fall slowly; fall damage counts the fall at 0.3), no water and no air problems (there is no air mechanic).
+**Moon Cheese Ore** (yellow, needs a wooden pickaxe) drops **Moon Cheese**, which you can eat (5 hunger points). Moon Rock, Moon Dust, Moon Base Panels (4 from 4 Moon Rock in the inventory), plus some
+iron, diamonds and crystal ore. **Moon Bases** (about one in every 160 x 160 blocks) have a glass dome, an airlock door and a chest.
+**Mobs:** friendly **Moon Bunnies** hop about and can't be hurt; tiny green **Aliens** (8 health, light hits) come out at night (the sun still sets).
+Dying on the Moon wakes you at home. Block changes on the Moon are saved (`dimBlocks.moon`) and shared in multiplayer like the Nether's (`dm: 'moon'`).
+
+## Netherite and fighting gear ⚔️
+
+- **Ancient Debris:** a very rare block deep in the Nether (y 4 to 20, buried in the rock). It needs a **diamond pickaxe**
+  (or better), is blast-proof (creepers and ghast fireballs can't break it) and gives 10 XP. Smelt it in a Furnace to get
+  **Netherite Scrap**. **Netherite Ingot** = 4 Netherite Scrap + 4 Gold Ingots (any order, at the Crafting Table).
+- **Smithing Table upgrade:** open the Smithing Table, put a **diamond tool or armour piece** and a **Netherite Ingot** in the
+  grid, and take the netherite version. It keeps the enchantments and the share of wear that was left. Netherite tools are
+  tier 5, faster than diamond. **Only the Netherite Pickaxe breaks Bedrock** (Reinforced Deepslate, End Portal Frames and
+  Treasure Chests still can't be broken, and Bedrock gives nothing).
+- **Armour:** helmet, chestplate, leggings and boots in leather, iron, diamond (crafted in Minecraft's shapes from leather,
+  iron ingots or diamonds) and netherite (smithing). The inventory screen has four **armour slots and an off-hand slot** beside
+  the grid. Right click armour in your hand to wear it. Points (like Minecraft): leather 7, iron 15, diamond 20, netherite 20.
+  Each point blocks 4% of a hit, at most 80%. Falling and drowning ignore armour. Netherite also resists knockback (10% a piece).
+  The **armour bar** (shields) shows above the hearts. Armour wears out (a bar under the icon) and breaks at 0. It shows on
+  the player model in third person (V). Armour and the off-hand are saved with the world (`armor`, `off`).
+- **Bow and arrows:** a Bow is 3 sticks and 3 string. Hold right click to draw (full power after 1 second, a quick tap does
+  nothing), let go to shoot. It uses an Arrow from your inventory (a Fletching Table makes 4 from a stick and coal). Arrows hurt
+  monsters, and Manhunt players on the other side (same hit message as a normal hit, at most 8). Arrows that landed in a
+  block can be picked up again by walking over them. **Skeletons now shoot arrows** from a distance.
+- **Shield:** a Battle Shield is 6 planks and an iron ingot. Hold it in the hand or the **off-hand** and hold right click: hits
+  from the front are blocked (the shield wears down), you walk slower and get pushed back much less. Hits from behind still hurt.
+- **Enchanting Table** (a Book, 2 diamonds and 4 obsidian; a Book is leather and 3 planks): right click it, put a tool, sword,
+  armour piece, bow or shield in the slot and pick one of three offers that cost **1, 2 or 3 levels**. The offers change
+  after every enchanting. Enchantments: Sharpness (+1 damage a level), Fire Aspect (sets monsters on fire), Efficiency, Fortune
+  (more ore drops), Protection, Feather Falling, Unbreaking and Power (bows). They are stored on the item (`ench`), shown with a
+  purple shimmer, and listed when the mouse rests on the slot.
+- **Brewing and potions:** a Brewing Stand is a Blaze Rod and 3 cobblestone. Craft Glass Bottles (3 glass), right click water
+  with one for a **Water Bottle**, then open the Brewing Stand: its 3 x 3 grid takes 1, 2 or 3 Water Bottles with one
+  ingredient and makes that many potions. Healing: Glowstone. Swiftness: Feather. Strength: Blaze Powder. Night Vision: Magic
+  Crystal. Fire Resistance: Nether Quartz. Water Breathing: Raw Fish. Hold right click for a moment to drink (you get the Glass
+  Bottle back). Timers show on the HUD (Swiftness and Night Vision use the same timers as the spell books).
+- **Totem of Undying:** found in Ancient chests (15%) and dropped by **Evokers** (with some Emeralds). Hold it, or keep it in the off-hand: when you would die you live on with
+  1 heart and regeneration, with a burst of gold, and the totem is used up. It shares the code path of the Phoenix Feather.
+- **Super Hunters** also start with full netherite armour, a shield, a bow, arrows and a totem.
+- **In chests:** slots you fill by hand keep the whole stack (enchantments, wear, a Shulker Box's contents). Hoppers and droppers move one plain item at a time, so they drop the enchantments (known limitation).
+- **Commands:** `/give` works for everything (`/give netherite_ingot`, `/give potion_of_healing`, `/give ancient_debris`...).
+  `/enchant <name> [level]` enchants what you hold (sharpness, fire_aspect, efficiency, fortune, protection, feather_falling,
+  unbreaking, power).
+
+## Creatures 🐸🐝🧜
+
+New animals and helpers with their own code (`creatures.js`, rules in `creaturelogic.js`). They are friendly, and `/summon`
+works for all of them (`/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen`; add a colour
+for `axolotl pink|blue|gold|cyan` and `frog temperate|cold|warm`). `/creature list|grow|honey` helps when trying things out.
+There is a spawn cap for each kind, so the world never fills up.
+
+**Buckets.** Craft a **Bucket** at a Crafting Table from 3 iron ingots in a V. Right click water with it for a **Water Bucket**, or
+lava for a **Lava Bucket**; right click a block to pour it out again (water dries up in the Nether and the End). Right click an
+axolotl, a fish (cod, salmon, tropical) or a tadpole with a Water Bucket to carry it home (**Bucket of Axolotl**, **Bucket of Cod**...),
+and right click a block with that bucket to let it go. Water is a single block (it doesn't flow).
+
+| Creature | Where | What it does |
+| --- | --- | --- |
+| **Fish** (cod, salmon, tropical) | Ocean water, 3 or more deep | Swim about. Hit one for Raw Fish |
+| **Axolotl** (pink, cyan, gold, rare blue) | Water pools in lush caves (lush caves now have a pool on the floor) | Fights sea monsters (water monsters like the Kraken), plays dead for 6 seconds and heals when hurt |
+| **Frog** (green, cold green-white, warm orange) | Low ground near water (the colour follows the biome) | Hops, and chases and eats slimes |
+| **Tadpole** | Shallow fresh water | Grows into a frog after 10 minutes; the frog's colour comes from the biome where it grew up |
+| **Allay** | Rare in forests and cherry groves, by day | Right click it holding an item: it collects that item lying nearby and brings it to you, or to a note block it heard. It dances when a note block plays. Right click with an empty hand to stop |
+| **Sniffer** | Hatches from a **Sniffer Egg** (rare in Ancient chests, Atlantis chests and the Queen's treasure). Right click the ground with the egg; it hatches in 60 seconds | Sniffs and digs up **Torchflower Seeds** and **Pitcher Pods**. Right click grass or dirt with a seed to grow a Torchflower or a Pitcher Plant |
+| **Bee** | Cherry groves, flowers, and around Bee Nests | Visits flowers (Pink and Yellow Flowers, ancient flowers, cherry blossom) and carries pollen home |
+
+**Bees and honey.** Bee Nests hang under the leaves of some oak and cherry trees. Each trip a bee makes with pollen adds honey; a hive is
+full at 5 (right click it to see how full). Right click a full hive with an empty hand for 3 **Honeycomb**, or with a **Glass Bottle**
+(3 glass in a V) for a **Honey Bottle** (food, 6 points). A **Beehive** is 6 planks around 3 honeycomb, and bees move in to a Beehive
+too. Break a hive or nest and 4 angry bees chase you and sting (1 heart each).
+
+**The Mermaid Kingdom.** `/locate mermaid_kingdom`. A rare sunken city on the deep sea floor (one in some 192 x 192 areas): a bowl
+of coral blocks with a palace, a throne room, four towers, four little houses, lit paths and a ring of kelp. In the palace water you
+can breathe (air bubbles). **Mermaids** are friendly: give one a fish (or a Kraken Tooth) and they give you a **Sea Pearl** (or 5).
+The **Mermaid Queen** on her throne gives you her **Trident** once for each world when you bring her 10 pearls. The chest in the
+palace has pearls, diamonds, sea lanterns and sometimes a Sniffer Egg.
+
+**Trident.** Hits like a diamond sword, and right click throws it: it flies out, hits monsters on the way (9 damage), and comes back.
+It never leaves your inventory.
+
+**Saves.** The world save has a `creatures` field: kept animals (the ones you let out of a bucket, hatched sniffers, allays), eggs,
+honey in each hive and whether the Queen gave the Trident. Wild animals and the mermaids are not saved (they come back).
+Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 223 (the Sea Lantern is the Structures one).
 
 ## Not in it yet 🚧
 
-Hunger and food, sound and music, key rebinding, shared monsters in multiplayer, the Nether and the End dimension, chests that store
-things, items dropped by explosions, and redstone beyond levers, transmitters and lamps.
+Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
+
+## Ids (for developers) 🔢
+
+Every block and item has a number. **Blocks are 1 to 999** and **items start at `ITEM_BASE`, 1000**
+(`blocks.js` exports `ITEM_BASE` and `isBlock(id)`; never write 100 or 99 for this boundary). Chunks store blocks as
+`Uint16Array`. Ids are handed out in the order the features were merged, and each block list is in the same order as
+its ids (`BLOCKS[id]`):
+
+| Feature | Blocks | Items |
+| --- | --- | --- |
+| Base game (up to the End) | 1-57 | 1000-1032 (tools 1010-1025) |
+| Survival | 58-75 | 1033-1060 |
+| Places | 76-89 | |
+| Magic | 90-92 | 1061-1069 |
+| Game modes | 93-97 | 1070-1072 (Snowball, Clue Scroll, Apple) |
+| Bosses | 98-100 (Mossy Bricks is the Places block) | 1073-1074 |
+| Decorations | 101-107 | 1075-1078 |
+| Redstone machines (`machineblocks.js`) | 108-133 | 1079-1080 |
+| World features (`worldblocks.js`, `FIRST_ID`) | 134-166 (Cloud and Rainbow are the Places blocks) | 1081-1083 |
+| Rides and pets (`petitems.js`) | | 1084-1093 (Apple is the Game modes one) |
+| Outer End (`endblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 167-176 (Purpur Block, Purpur Pillar, End Stone Bricks, Chorus Plant, Chorus Flower, End Gateway, Shulker Box, Dragon Head, End City Chest, End Ship Chest) | 1094-1097 (Elytra, Chorus Fruit, Firework Rocket, Shulker Shell) |
+| Legends (`legendblocks.js`, `legenditems.js`) | 177-186: Moon Rock, Moon Dust, Moon Cheese Ore, Moon Base Panel, Moon Portal Frame, Moon Portal, Slime Block, Ice, Dark Planks, Ship Cannon | 1098-1100: Ice Dragon Scale, Moon Cheese, Slime Crown |
+| Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
+| Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
+| Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
+
+A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+(256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
+
+**Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
+stored item id from 100 to 999 moves up by 900: the inventory, furnaces, chests and other containers and item frames
+(`blockData`), and the challenge stats keyed by item (`item:104`). Ids this version does not know (for example from a
+newer save) are dropped instead of crashing. If you add something that stores item ids in a save, add it to `migrateSave`
+in `saves.js` and to `test/migrate.test.mjs`.
+
+**Structure saves:** a world save has `struct: { omen, hero, vaults, cleared, won }` (Bad Omen, the day Hero of the Village ends, opened vault
+positions as "x,y,z", outposts and monuments whose defenders were beaten, raids won). A Treasure Map is an inventory slot with `mid: "t<x>,<z>"`
+(where the X is). Villagers, golems and raiders are not saved: they come back when you walk near (villagers and their trades are the same every time).
+
+**Multiplayer topics** (the room `emit` names, see `mp.js`): `opts`, `block`, `hello`, `sync`, `hit`, `died`, `chat`,
+`gm` (game mode messages) and `emp` (a hunter's EMP). No feature since added a topic (Legends, Structures, Creatures and fighting all use these; the Moon is `dm: 'moon'` in `block`). A `sync` message carries at most 50 block changes, so each one
+stays under 4 KiB.
 
 ## Files 📁
 
 - `index.html`: the menu, hotbar, inventory and page styles
-- `main.js`: player, powers, mining, inventory, crafting screens, redstone, achievements and the menu
-- `playermodel.js`: the blocky player model used in third person
-- `mods.js`: the mod list and how mods change the rules
-- `powers.js`: all 20 powers
-- `progress.js`: power challenges, the creature list and saved progress
+- `main.js`: player, powers (the older ones), mining, inventory, crafting screens, wireless redstone, achievements and the menu
+- `redstone.js`: machine rules (dust power, pistons, rails, hoppers, pads, doors) and the saved `blockData`; `machines.js`: what you see and hear (TNT, minecarts, items, jetpack, sounds); `machineblocks.js`: their blocks and textures
+- `playermodel.js`: the blocky player model, drawn from a look (colours, wings, horns, tail...)
+- `characters.js`: the myth, god, hero and hunter characters, civilisations and the newer powers with their challenges
+- `charpicker.js`: the searchable character picker with civilisation tabs
+- `powerfx.js`: the shared engine for data-driven powers
+- `mods.js`: the mod list, the Mod Maker controls and how mods change the rules
+- `powers.js`: all the powers (20 classic ones, the rest come from `characters.js`)
+- `progress.js`: power challenges, the classic creature list, the full character list and saved progress
 - `settings.js`: the options screen
 - `commands.js`: chat commands and cheats
 - `mp.js`: multiplayer (other players, shared blocks, chat, Manhunt hits)
 - `saves.js`: saved worlds in this browser
 - `mobs.js`: monster models, spawning, AI, allies and combat
+- `survival.js`: smelting, furnaces, crops, hunger, fishing, beds and animal drops (plain rules and saved state)
+- `bosses.js`: Hydra head rules (no graphics, so it can be tested)
 - `blocks.js`: block types, the painted texture atlas and block icons
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
-- `world.js`: terrain, biomes, caves, trees, physics and block meshes
+- `places.js`: the 14 mythical places (where they are and what they are built of)
+- `endblocks.js`, `endgen.js`, `endextras.js`, `endmain.js`, `shulker.js`: the outer End. Its blocks, items and icons (no imports); the islands, cities, ships, chorus plants and gateways (the same every time, one 64 x 64 cell at a time, no Three.js); glide physics, Chorus Fruit, Shulker Box contents and loot (no Three.js); the game side (gateway, chests, spawning Shulkers, gliding); the Shulker and its bullets
+- `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
+- `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
+- `fighting.js`: armour maths, durability, enchantments, bows, shields, potions, the totem and the bedrock rule (no Three.js beyond the item tables); `fightitems.js`, `fightblocks.js`, `fightrecipes.js`: their items, blocks and recipes; `arrows.js`: arrows in flight
+- `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
+- `magic.js`: wands, spell books and the joke book
+- `blueprint.js`: the three ghost houses; `ghost.js` draws them; `magicfx.js` has the spell flashes
+- `decor.js`: banners, signs, item frames, paintings, birthday cakes, fireworks and the sign editor
+- `worldblocks.js`: the blocks and textures of the new biomes, caves and Sky Kingdom (ids start at 134)
+- `worldfeatures.js`: volcanoes, cave pockets and the Sky Kingdom
+- `legends.js`: the five Legends places (where they are and what they are built of); `moon.js`: the Moon's ground, craters and Moon Bases; `legendmobs.js`: the new mobs, slime splitting, ghost jokes, gem prices and the Ice Dragon's moves (no Three.js); `legendgame.js`: waking things up, cannons, the frost breath, the goblin shop and the Moon's sky; `legendblocks.js`, `legenditems.js`, `legendrecipes.js`: their blocks, items and recipes
+- `creatures.js`, `creaturelogic.js`, `creatureitems.js`, `creatureblocks.js`, `creaturerecipes.js`: fish, axolotls, frogs, allays, sniffers, bees, mermaids, buckets and the Trident (models, AI, clicks and saves; rules, spawn tables and the kingdom's layout with no Three.js; the items; the blocks; the recipes)
+- `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
 
 ## Tests
 
@@ -236,5 +1114,34 @@ A zero-dependency smoke test catches bad merges (conflict markers, syntax errors
 ```
 node test/smoke.mjs
 ```
+
+Every other test is a Node script in `test/`. Most import `world.js`, which imports Three.js, so point `THREE_MODULE` at a
+local copy of `three.module.js` (version 0.160.0); without it they skip themselves. Run them all with:
+
+```
+for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
+```
+
+- `nether.test.mjs`: dimensions, structures, portal frames and saves. `end.test.mjs`: the Stronghold (frames, a walkable
+  route to the surface), filling 11 and 12 frames, the End island, pillars, platform, exit portal and the new recipes.
+- `endextras.test.mjs`: outer islands and End Cities (same every time, 200+ blocks out, a walkable route up the tower), ships, chorus plants, both gateways, Shulker Box contents through break and place, glide physics, Chorus Fruit, loot and the new recipes.
+- `survival.test.mjs`: recipes, smelting, crop growth and catching up, hunger, bed spots, fishing odds, animals and the furnace and crop saves.
+- `structures.test.mjs`: each Minecraft structure found for some seed, the same every time and walkable (a breadth-first walk reaches
+  every chest), villager trades (same every time, 3 to 5 offers, restock, Hero prices), raid waves, treasure map hints, loot, vaults and the `struct` save field.
+- `places.test.mjs`: the 14 mythical places. `magic.test.mjs`: magic recipes, the Wizard Tower (same every time, a walkable
+  route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,
+  cap of 7) and where the lairs go.
+- `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
+- `decor.test.mjs`: decoration recipes, block details (banner, sign, glow paint) and their save round-trip, and weather.
+  `redstone.test.mjs`: dust power, pistons, rails, hoppers, pads, doors, and the `blockData` save round-trip.
+- `worldgen.test.mjs`: the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,
+  cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
+- `creatures.test.mjs`: spawn tables and caps, tadpole growth, buckets, hives, trading, the Trident, saves, and the Mermaid Kingdom (same place and blocks for a seed; the world checks need `THREE_MODULE`).
+- `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
+  civilisations, and hunters and players stay separate.
+- `legends.test.mjs`: the five Legends places (same every time, built with their chests), slime splitting (1 + 2 + 4), the Moon (same every time, craters, cheese ore, a Moon Base, saves) and the Moon portal frame detection and recipes.
+- `fighting.test.mjs`: netherite and armour recipes, armour maths, durability, enchant offers and saves, bows, shields, brewing, the totem, the bedrock rule and where Ancient Debris generates.
+- `migrate.test.mjs`: a version 1 save (item 104) loads as 1004, including furnaces, containers, item frames and
+  challenge stats, and unknown ids do not crash.
 
 Multiplayer message types (`world.emit('<topic>', ...)` / `world.on('<topic>', ...)` in `mp.js`) must be string literals and must be added to `room-topics.json`, mapping each topic to its access level (`"interact"` or `"admin"`). The game is published with that file as its room topics, and a topic missing from it is silently dropped for non-editor players. The smoke test fails if the code and the file disagree.
