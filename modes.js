@@ -352,6 +352,7 @@ function startTeam() {
     resetMe: () => { ctx.resetMe(); U = UP.newUpgrades(); upDay = 0; loGiven = false; },       // a new round: upgrades start over
     roleSetup: () => ctx.roleSetup(),
     eliminate: why => ctx.eliminate(why),
+    giveFlag: () => ctx.giveFlag && ctx.giveFlag(), removeFlag: f => ctx.removeFlag && ctx.removeFlag(f),       // the Base Flag (peace.js)
     onWin: w => {
       if (TM.team() !== w || TM.isOut()) return;
       giveCoins(30, 'your team won the Team Battle');
@@ -436,6 +437,14 @@ function renderLoadout() {
   t.textContent = 'Netherite tools are always included. You get everything when peace time ends.';
   box.appendChild(t);
 }
+// ----- peace time rules (peace.js): Base Flag, base zones, no following -----
+export function placeFlag(x, y, z, dim) {
+  if (!TM) { ctx.toast('🚩 Base Flag', 'The Base Flag only works in a Team Battle.'); return false; }
+  if (dim !== 'overworld') { ctx.toast('🚩 Not here', 'Put the Base Flag in the Overworld.'); return false; }
+  return TM.placeFlag(x, y, z);
+}
+export const peaceHides = peer => !!TM && TM.peaceHides(peer);
+export const peaceMove = (prev, now, dim) => (TM && dim === 'overworld' ? TM.peaceMove(prev, now, dim) : null);
 export const spectating = () => !!TM && TM.isOut();
 // Defeated: true when that makes the player a spectator (Team Battle is always hardcore once it has started).
 export const onDeath = () => !!TM && TM.died();
@@ -1070,7 +1079,7 @@ export function onGame(d, peer) {
     case 'tg': if (play === 'seek' && typeof d.w === 'string') tagged(d.w, peer); break;
     case 'bc': if (play === 'contest' && Number.isFinite(d.t)) beginContest(d.m, d.t); break;
     case 'bv': if (BC && typeof d.o === 'string') castVote(d.o, peer, d.n); break;
-    case 'tb': case 'tk': case 'tq': case 'ts': case 'tr': case 'cd': case 'dd': if (TM) TM.handle(d, peer); break;
+    case 'tb': case 'tk': case 'tq': case 'ts': case 'tr': case 'cd': case 'dd': case 'fl': if (TM) TM.handle(d, peer); break;
     case 'mg': if (MG) MG.handle(d, peer); break;
     case 'sb': if (play === 'snow') beginSnow(); break;
     case 'sh': if (SB && (d.t === 'r' || d.t === 'b')) snowScore(d.t); break;

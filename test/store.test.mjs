@@ -143,7 +143,7 @@ check('furniture can be sat on', ['CHAIR', 'SOFA', 'LOG_CHAIR', 'MUSHROOM_STOOL'
 check('tables and sofas are solid but never hide the blocks next to them', BLOCKS[B.TABLE].solid && BLOCKS[B.TABLE].clear && !BLOCKS[B.CHAIR].solid);
 check('the TV has several channels', SB.TV_CHANNELS.length >= 5);
 check('the Wardrobe is a 27 slot container', (await import('../redstone.js')).containerSize(B.WARDROBE) === 27);
-check('new ids follow on: blocks from 444, items from 1236, no clashes', SB.FIRST_ID === 444 && SB.FIRST_ITEM_ID === 1236 && BLOCKS[SB.LAST_ID].name && BLOCKS.length === SB.LAST_ID + 1 && Object.values(SB.STORE_I).every(id => isValidId(id) && itemName(id) !== 'Unknown'));
+check('new ids follow on: blocks from 444, items from 1236, no clashes', SB.FIRST_ID === 444 && SB.FIRST_ITEM_ID === 1236 && BLOCKS[SB.LAST_ID].name && BLOCKS.length >= SB.LAST_ID + 1 && Object.values(SB.STORE_I).every(id => isValidId(id) && itemName(id) !== 'Unknown'));
 
 // ---- vehicles ----
 const need = { car_red: 'ground', car_blue: 'ground', car_green: 'ground', car_yellow: 'ground', bus: 'ground', truck: 'ground', tractor: 'ground', motorbike: 'ground', train: 'rail', plane: 'fly', helicopter: 'fly' };

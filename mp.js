@@ -233,7 +233,7 @@ export const humanHunterHere = () => players().some(p => !p.isMe && p.role === '
 export function raycastPlayers(o, d, maxD) {
   let best = null;
   for (const p of players()) {
-    if (p.isMe || p.ot || p.dim !== myDim || ![p.x, p.y, p.z].every(Number.isFinite)) continue;
+    if (p.isMe || p.ot || p.dim !== myDim || (hooks.peaceHides && hooks.peaceHides(p.peer)) || ![p.x, p.y, p.z].every(Number.isFinite)) continue;
     const min = [p.x - 0.35, p.y, p.z - 0.35], max = [p.x + 0.35, p.y + 1.85, p.z + 0.35];
     const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z];
     let t0 = 0, t1 = maxD, ok = true;
@@ -342,7 +342,9 @@ export function update(dt, me) {
     // flash red when hit
     r.flashT = Math.max(0, (r.flashT || 0) - dt);
     const red = r.flashT > 0;
-    r.tag.visible = pr.hd !== 1;                            // hiders in Hide and Seek have no name tag
+    const hid = !!(hooks.peaceHides && hooks.peaceHides(p.peer));       // Team Battle peace time: enemies can't see each other
+    g.visible = !hid;
+    r.tag.visible = pr.hd !== 1 && !hid;                    // hiders in Hide and Seek have no name tag
     const glow = red ? 0xaa0000 : pr.tm === 'r' ? 0x771111 : pr.tm === 'b' ? 0x112288 : 0x000000;   // flash red, or tint by team
     if (glow !== r.glow) {
       r.glow = glow;

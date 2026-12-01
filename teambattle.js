@@ -9,6 +9,8 @@
 // The pure rules are at the top (also used by the tests); createTeamBattle(env) holds one player's copy of the game,
 // driven by room messages (topic "gm") and the players' presence (field `tm`). No Three.js here.
 
+import { ZONE_R, blockedZone, pushOutOfZone, canSee, followPush, isPos } from './peace.js';
+
 export const DAY_MS = 240000;                    // a day is 4 minutes
 export const GOAL_CHOICES = [1, 3, 5, 7, 10, 15, 20, 100];
 export const PEACE_CHOICES = [0, 1, 2, 3];
@@ -76,6 +78,7 @@ export function createTeamBattle(env) {
     team: null, gd: 10, pd: 2, t0: null, jt: 0, kills: { r: 0, b: 0 }, ov: { r: undefined, b: undefined },
     round: 1, hunters: 'r', hf: 'r', wins: { r: 0, b: 0 }, total: { r: 0, b: 0 }, results: [],
     meOut: false, over: null, checkT: 0, everBoth: false,
+    flags: { r: null, b: null }, noteT: 0,       // Base Flag positions ({ x, y, z } or null) and a cooldown for the "No entering" message
   };
   const nameOf = t => TEAMS[t].name;
   const find = peer => env.players().find(x => x.peer === peer);
@@ -110,13 +113,61 @@ export function createTeamBattle(env) {
       s.hunters = other(s.hunters);
       s.t0 = Number.isFinite(t) ? t : env.now();
       s.meOut = false; s.everBoth = false; s.checkT = 2;
+      api.clearFlags();
       env.resetMe();
       env.setRole(api.role());
       env.roleSetup();
+      api.giveFlag();
       const peace = s.pd ? ` Peace time again: ${s.pd} day${s.pd === 1 ? '' : 's'}. You can pick a new character.` : '';
       env.chat(`⚔️ ${said} Round 2: the roles are swapped. ${nameOf(s.hunters)} are the Hunters now.${peace}`);
       env.toast(`⚔️ Round 2: you are a ${api.role() === 'hunter' ? 'Hunter' : 'Player'}!`, `${said}${peace}`);
     },
+    // ----- peace time rules (peace.js) -----
+    flags: () => s.flags,
+    // Each player gets one Base Flag at the start of a round that has peace time.
+    giveFlag() { if (s.pd > 0 && s.team && env.giveFlag) env.giveFlag(); },
+    // Round over: the flags go away (the blocks too) and everybody gets a new one for the next peace time.
+    clearFlags() {
+      for (const t of ['r', 'b']) { const f = s.flags[t]; if (f && env.removeFlag) env.removeFlag(f); s.flags[t] = null; }
+    },
+    // We place our team's flag at (x, y, z). Only in peace time; it moves the flag if the team had one. Returns true when placed.
+    placeFlag(x, y, z) {
+      if (!s.team || s.meOut) return false;
+      if (api.phase() !== 'peace') { env.toast('🚩 Not now', 'The Base Flag is for peace time.'); return false; }
+      const old = s.flags[s.team];
+      s.flags[s.team] = { x, y, z };
+      if (old && (old.x !== x || old.y !== y || old.z !== z) && env.removeFlag) env.removeFlag(old);    // re-placing moves it
+      env.send({ k: 'fl', t: s.team, x, y, z });
+      env.toast('🚩 Base set!', `Your base zone reaches ${ZONE_R} blocks around the flag. The other team can't enter in peace time.`);
+      return true;
+    },
+    // Is the player `peer` hidden from us right now (peace time, other team)? Used for models, name tags and tracking.
+    peaceHides(peer) {
+      const p = find(peer);
+      if (!p || !s.team) return false;
+      return !canSee(s.team, validTeam(p.tm) ? p.tm : null, api.phase(), s.meOut, !!p.ot);
+    },
+    // Peace time movement rules for me. `prev`/`now`: my position last frame and now ({ x, z }), `dim`: my dimension.
+    // Returns { x, z, why } where (x, z) is the nudge to add to my position (a push out of a zone is absolute: `to`), or null.
+    peaceMove(prev, now, dim) {
+      if (!s.team || s.meOut || api.phase() !== 'peace') return null;
+      const zt = blockedZone(s.team, s.flags, 'peace', now);
+      if (zt) {
+        const to = pushOutOfZone(now, s.flags[zt]);
+        if (s.noteT <= 0) { s.noteT = 3; env.toast('🕊️ No entering during peace time!', 'That is the other team\'s base.'); }
+        return { to, why: 'zone' };
+      }
+      let sx = 0, sz = 0;
+      for (const o of env.players()) {
+        if (o.isMe || o.ot || !validTeam(o.tm) || o.tm === s.team || !isPos(o) || (dim && o.dim && o.dim !== dim)) continue;
+        const v = followPush(prev, now, o);
+        if (v) { sx += v.x; sz += v.z; }
+      }
+      if (!sx && !sz) return null;
+      if (s.noteT <= 0) { s.noteT = 3; env.toast('🕊️ No following!', 'Enemies keep their distance in peace time.'); }
+      return { x: sx, z: sz, why: 'follow' };
+    },
+
     // Players on each team. `withMe`: count this player on their own team too.
     counts(withMe = true) {
       const c = { r: 0, b: 0 };
@@ -149,6 +200,7 @@ export function createTeamBattle(env) {
       if (s.t0 !== null || !Number.isFinite(t)) return;
       s.t0 = t;
       env.roleSetup();                                           // Hunters get their Ultra Hunter kit
+      api.giveFlag();
       const peace = s.pd ? ` Peace time: ${s.pd} day${s.pd === 1 ? '' : 's'} with no fighting. Build your base!` : ' No peace time: fight!';
       env.toast('⚔️ Team Battle!', `You are on the ${nameOf(s.team)} team, a ${api.role() === 'hunter' ? 'Hunter' : 'Player'} in round 1. Defeat means you are out!${peace}`);
       env.chat(`⚔️ The Team Battle has started: 2 rounds of ${s.gd} day${s.gd === 1 ? '' : 's'}, roles swap after round 1. ${nameOf(s.hunters)} are the Hunters first. Defeated players are out for the round.${peace}`);
@@ -247,8 +299,11 @@ export function createTeamBattle(env) {
             }
           }
           break;
+        case 'fl':                                               // a teammate placed (or moved) the team's Base Flag
+          if (validTeam(d.t) && t === d.t && [d.x, d.y, d.z].every(Number.isFinite)) s.flags[d.t] = { x: d.x, y: d.y, z: d.z };
+          break;
         case 'tq':                                               // a new player asks: tell them what we know
-          if (s.t0 !== null) env.send({ k: 'ts', t0: s.t0, kl: [s.kills.r, s.kills.b], rd: s.round, hu: s.hunters, wn: [s.wins.r, s.wins.b], tt: [s.total.r, s.total.b] });
+          if (s.t0 !== null) env.send({ k: 'ts', t0: s.t0, kl: [s.kills.r, s.kills.b], rd: s.round, hu: s.hunters, wn: [s.wins.r, s.wins.b], tt: [s.total.r, s.total.b], fg: [s.flags.r, s.flags.b] });
           break;
         case 'ts':
           if (s.t0 === null && Number.isFinite(d.t0)) {
@@ -258,6 +313,7 @@ export function createTeamBattle(env) {
             if (validTeam(d.hu)) s.hunters = d.hu;
             if (Array.isArray(d.wn) && d.wn.length === 2 && d.wn.every(Number.isFinite)) { s.wins.r = d.wn[0]; s.wins.b = d.wn[1]; }
             if (Array.isArray(d.tt) && d.tt.length === 2 && d.tt.every(Number.isFinite)) { s.total.r = d.tt[0]; s.total.b = d.tt[1]; }
+            if (Array.isArray(d.fg) && d.fg.length === 2) d.fg.forEach((f, i) => { if (f && [f.x, f.y, f.z].every(Number.isFinite)) s.flags[i ? 'b' : 'r'] = { x: f.x, y: f.y, z: f.z }; });
             env.setRole(api.role());
             env.toast('⚔️ Team Battle in progress', `You are on the ${nameOf(s.team)} team.`);
           }
@@ -268,6 +324,7 @@ export function createTeamBattle(env) {
 
     // Every frame: is the battle won?
     update(dt) {
+      s.noteT = Math.max(0, s.noteT - dt);
       if (s.t0 === null || s.over) return;
       s.checkT -= dt;
       if (s.checkT > 0) return;
