@@ -348,17 +348,18 @@ Progress is saved in this browser only. "Wipe progress" in the menu starts over.
 
 ## Controls 🕹️
 
-Press **How to Play** on the title or pause screen (or **H** in the game) for the full list. A small controls box also shows on the left while you play on a computer; **C** hides or shows it.
+Press **How to Play** on the title or pause screen (or **H** in the game) for the full list. A compact controls box shows at the bottom right while you play on a computer, listing every key in groups; **C** hides or shows it. The code for the mouse rules is in `controls.js` (pure maths, tested by `test/controls.test.mjs`) and `aimfx.js` (the block outline).
 
-- WASD or arrow keys move (double-tap W or hold Ctrl to sprint; Run button on phones), mouse look, Space jump (or fly up), Shift sneak (or fly down)
+- WASD move (double-tap W or hold Ctrl to sprint; Run button on phones), Space jump (or fly up), Shift sneak (or fly down)
+- **Free Mouse mode** (Options, on by default): the mouse is never locked and the cursor is always shown. You mine, place and attack what is under the **cursor**. Turn the camera by holding the right button and dragging (held over 150 ms; a quick right click still places or uses), with the arrow keys, or by moving the cursor into the edge of the screen (slow). The crosshair is hidden; the block outline follows the cursor. Esc pauses and shows "Click to play". Turn Free Mouse off for the classic locked mouse (Esc frees it).
 - Hold left click to mine. Click a monster to hit it.
 - Right click to place a block, open a table, or flip a lever
+- Aiming: the targeted block gets an outline. Options: Aim Assist (snaps to a block face within 4 degrees when you just miss), Big Crosshair (locked mouse), Camera Smoothing (default on), Mouse Sensitivity (default 60%). **[** and **]** lower and raise sensitivity by 10% with a toast.
 - 1-9 pick a hotbar slot
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
-- **V** switches between first and third person
-- E and Q use your powers; gods also have R and F
+- E, Q and R use your powers (gods also have a 4th power on Z; F opens the Recipe Book; V switches camera view). G waves, X dances. U upgrades, L loadout, B shop.
 - T or / opens the chat. You can start a command with `/` or with the word `command`, e.g. `command powers`. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
-- F1 hides the HUD, F3 shows the debug screen
+- F1 hides the HUD, F2 photo mode, F3 shows the debug screen
 
 ### Phones and tablets 📱
 

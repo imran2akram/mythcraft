@@ -10,6 +10,8 @@ import { makePicker, civName, kindName } from './charpicker.js';
 import { presenceFields, registerCustom, registerAllCustom, defOf } from './customchars.js';
 import { createFx } from './powerfx.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
+import * as Ctl from './controls.js';
+import { createAimBox } from './aimfx.js';
 import { runCommand } from './commands.js';
 import { placeTitle } from './places.js';
 import * as MP from './mp.js';
@@ -182,11 +184,36 @@ let touchPlaying = false;
 const touchMove = { x: 0, y: 0 };   // joystick, -1..1 (y down is positive)
 
 // Is the player in control right now (mouse locked, or playing on a touch screen)?
-const active = () => !!document.pointerLockElement || (TOUCH && touchPlaying && !screen && !chatOpen && !player.dead);
+// Free Mouse mode (the default on a computer): the mouse is never locked; `freePlaying` is true while the game has control.
+const freeMode = () => !TOUCH && !!settings.freeMouse;
+let freePlaying = false;
+const cursor = { x: 0, y: 0, inside: false };        // the mouse position as -1..1 (x right, y up)
+const arrowKeys = {};                                 // arrow keys that turn the camera in Free Mouse mode
+let pendYaw = 0, pendPitch = 0;                       // mouse turn waiting to be smoothed in
+let rightDown = null;                                 // Free Mouse: { t, moved, state } for the right button
+let aimBox = null;
+const active = () => freeMode()
+  ? (freePlaying && !screen && !chatOpen && !player.dead)
+  : (!!document.pointerLockElement || (TOUCH && touchPlaying && !screen && !chatOpen && !player.dead));
+
+// The "Click to play" box: shown whenever the game is waiting for you to click.
+function syncHint() {
+  const playing = freeMode() ? freePlaying : !!document.pointerLockElement;
+  $('clickHint').style.display = playing || player.dead || screen || chatOpen ? 'none' : 'flex';
+  $('hintTip').textContent = TOUCH ? '' : freeMode() ? 'Click to play · Esc pauses · you can use the mouse any time' : 'Click to play · Esc frees the mouse';
+}
+
+// Every menu and screen calls document.exitPointerLock(). In Free Mouse mode there is no lock, so that call pauses instead.
+const realExitLock = document.exitPointerLock ? document.exitPointerLock.bind(document) : () => {};
+document.exitPointerLock = () => {
+  realExitLock();
+  if (freeMode() && freePlaying) { freePlaying = false; rightDown = null; for (const k of Object.keys(keys)) keys[k] = false; for (const k of Object.keys(arrowKeys)) arrowKeys[k] = false; mouseLeft = false; mouseRight = false; syncHint(); paintPauseButtons(); }
+};
 
 // Take control again after a menu closes: lock the mouse, or carry on with touch controls.
 function resume() {
   if (TOUCH) { touchPlaying = true; $('clickHint').style.display = 'none'; return; }
+  if (freeMode()) { freePlaying = true; syncHint(); paintPauseButtons(); return; }
   try {
     const r = $('game').requestPointerLock();
     if (r && r.catch) r.catch(() => {});
@@ -958,9 +985,32 @@ function closeScreen() {
 // ---------- movement helpers ----------
 const forwardFlat = () => new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
 const rightFlat = () => new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-function lookDir() {
+// Where the camera points.
+function camDir() {
   const cp = Math.cos(player.pitch);
   return new THREE.Vector3(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
+}
+// Where you are aiming: the camera centre, or in Free Mouse mode the point under the cursor.
+function lookDir() {
+  if (!freeMode() || !freePlaying || !camera) return camDir();
+  camera.updateMatrixWorld();
+  const q = camera.quaternion;
+  const basis = {
+    fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(q).toArray(),
+    right: new THREE.Vector3(1, 0, 0).applyQuaternion(q).toArray(),
+    up: new THREE.Vector3(0, 1, 0).applyQuaternion(q).toArray(),
+  };
+  const d = Ctl.cursorRayDir(cursor.x, cursor.y, camera.fov, camera.aspect, basis);
+  if (!view3) return new THREE.Vector3(d[0], d[1], d[2]);
+  // third person: the ray starts at the camera, so aim from the eyes at the point it points to
+  const far = camera.position.clone().add(new THREE.Vector3(d[0], d[1], d[2]).multiplyScalar(14));
+  return far.sub(eyePos()).normalize();
+}
+// A block ray with a little aim assist: if the straight line misses, take the nearest block face within a few degrees.
+function reachHit(eye, dir, reach) {
+  const hit = raycast(eye, dir, reach);
+  if (hit || !settings.aimAssist) return hit;
+  return Ctl.assistedHit(a => raycast(eye, new THREE.Vector3(a[0], a[1], a[2]), reach), dir.toArray());
 }
 // Where the player's eyes are. Raycasts start here, even in third-person view.
 function eyePos() {
@@ -1577,7 +1627,7 @@ const buildCtx = {
 function placeBlock() {
   const id = inv[slot] && inv[slot].id;
   if (!id || id >= ITEM_BASE) return;          // only blocks can be placed
-  const hit = raycast(eyePos(), lookDir(), REACH);
+  const hit = reachHit(eyePos(), lookDir(), REACH);
   if (!hit) return;
   const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
   if (!inBounds(x, y, z)) return;
@@ -1623,7 +1673,7 @@ function useBlock() {
   if (held === I.WEATHER_WAND) { useWand(); return; }
   if (Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
-  const hit = raycast(eyePos(), lookDir(), REACH);
+  const hit = reachHit(eyePos(), lookDir(), REACH);
   if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
   if (held === I.TREEHOUSE_KIT) { useTreehouse(hit); return true; }
   if (XF.useItem(held, hit, lookDir())) return true;                // go-kart, balloon, submarine, coaster cart, zip handle, rocket
@@ -2147,7 +2197,7 @@ const toolCtx = {
   spawn: () => (toolSpawn = toolSpawn || findSpawn()), sneak: () => !!(keys.ShiftLeft || keys.ShiftRight), joke: () => nextJoke(),
   getBlock: (x, y, z) => getBlock(x, y, z), changeBlock: (x, y, z, id) => changeBlock(x, y, z, id),
   getData: (x, y, z) => getData(x, y, z), setData: (x, y, z, d) => { setData(x, y, z, d); MP.sendBlock(x, y, z, getBlock(x, y, z), dimension(), d); },
-  raycast: () => raycast(eyePos(), lookDir(), REACH), raycastMob: () => raycastMobs(eyePos(), lookDir(), REACH - 1),
+  raycast: () => reachHit(eyePos(), lookDir(), REACH), raycastMob: () => raycastMobs(eyePos(), lookDir(), REACH - 1),
   rebuild: () => rebuildMesh(), puff: (x, y, z) => burst(x, y, z), setLook: t => { lookTarget = t; },
   openContainer: (slots, title) => openContainer(slots, title), prompt: (title, hint, initial, done) => M.prompt(title, hint, initial, done),
   shoot: (speed, dmg) => { const d = lookDir(); shootArrow(scene, eyePos().addScaledVector(d, 0.6), d, { speed, dmg: dmg * strengthMul() }); record('shoot'); },
@@ -3019,11 +3069,38 @@ function tickMap() {
   showMap(it.mid, { x: p.x, z: p.z, yaw: player.yaw }, topBlockAt);
 }
 
+// Turn the camera: smooth in the mouse turn that is waiting, then arrow keys and the screen edge (Free Mouse).
+function applyLook(dt) {
+  if (pendYaw || pendPitch) {
+    const ty = settings.smoothing ? Ctl.smoothTake(pendYaw, dt) : pendYaw, tp = settings.smoothing ? Ctl.smoothTake(pendPitch, dt) : pendPitch;
+    pendYaw = Math.abs(pendYaw - ty) < 1e-5 ? 0 : pendYaw - ty;
+    pendPitch = Math.abs(pendPitch - tp) < 1e-5 ? 0 : pendPitch - tp;
+    turnBy(ty, tp);
+  }
+  if (freeMode() && active()) {
+    const dragging = rightDown && rightDown.state === 'drag';
+    const r = Ctl.freeTurnRates(arrowKeys, cursor.inside && !dragging && settings.edgeTurn ? cursor : null, settings.sensitivity);
+    turnBy(r.yaw * dt, r.pitch * dt);
+  }
+}
+// Add to the camera angles (pitch is kept from flipping over).
+function turnBy(dyaw, dpitch) {
+  player.yaw += dyaw;
+  player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch + dpitch));
+}
+// A mouse turn in pixels: smoothed in over a few frames, or applied at once.
+function mouseTurn(dx, dy) {
+  const sens = 0.002 * settings.sensitivity / 100;
+  const dyaw = -dx * sens, dpitch = -dy * sens * (settings.invertMouse ? -1 : 1);
+  if (settings.smoothing) { pendYaw += dyaw; pendPitch += dpitch; } else turnBy(dyaw, dpitch);
+}
+
 function update(dt) {
   const p = player;
   const body = p.body;
   if (sleep) { updateSleep(dt); updateHud(); return; }
   if (XF.photoActive()) { XF.photoUpdate(dt); return; }        // photo mode: the game is paused, the camera flies
+  applyLook(dt);
   const prevTime = dayTime;
   dayTime = nextDayTime(dayTime, dt);
   if (dayTime < prevTime) { dayCount++; M2.endNight(insomnia, false); Modes.onNewDay(); if (manhunt) newDay(); }
@@ -3274,9 +3351,10 @@ function update(dt) {
   if (attackQueued && (Pets.fire(eye, dir) || Pets.leftClick({ eye, dir, blockT: Infinity }, petCtx))) attackQueued = false;   // dragon fireball, or pick up a boat
   if (attackQueued && Creatures.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;   // hit a fish or a frog
   if (attackQueued && Myth.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;         // hit a goblin, a mimic, a worm...
-  const blockHit = raycast(eye, dir, REACH);
+  const blockHit = reachHit(eye, dir, REACH);
   const mobHit = raycastMobs(eye, dir, REACH - 1);
   const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
+  if (aimBox) aimBox.show(active() && !hudHidden && !XF.photoActive() && blockHit && !(mobHit && mobHit.t < blockHit.t) ? blockHit : null);   // outline on the targeted block
   lookTarget = '';
   if (attackQueued && M.punch(blockHit)) attackQueued = false;     // hit a minecart, or tap a note block
   if (playerHit && (!blockHit || playerHit.t <= blockHit.t) && (!mobHit || playerHit.t <= mobHit.t)) {
@@ -3436,7 +3514,7 @@ function update(dt) {
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { look: (() => { const d = lookDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
+  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
   if (endVictory) { endVictory = false; finishDragon(); }
   Legends.update(dt);
   XF.update(dt, { dim, night: dayTime > 0.5, day: dayCount, seed: builtSeed || 1 });    // seasons, party, eggs, fireworks, music (extrasfx.js)
@@ -3593,10 +3671,7 @@ function setupInput() {
   canvas.addEventListener('click', lock);
   // The "Click to start" box sits on top of the game, so clicks on it must start the game too.
   $('clickHint').addEventListener('click', e => { if (!e.target.closest('button')) lock(); });
-  document.addEventListener('pointerlockchange', () => {
-    $('clickHint').style.display = document.pointerLockElement || player.dead || screen || chatOpen ? 'none' : 'flex';
-    paintPauseButtons();
-  });
+  document.addEventListener('pointerlockchange', () => { syncHint(); paintPauseButtons(); });
   document.addEventListener('pointerdown', e => {
     if (!screen) return;
     $('cursor').style.left = e.clientX + 'px';
@@ -3609,18 +3684,39 @@ function setupInput() {
       c.style.top = e.clientY + 'px';
       return;
     }
+    if (freeMode()) {
+      const n = Ctl.cursorNdc(e.clientX, e.clientY, window.innerWidth, window.innerHeight);
+      cursor.x = n.x; cursor.y = n.y; cursor.inside = true;
+      if (rightDown && active()) {
+        rightDown.moved += Math.hypot(e.movementX, e.movementY);
+        if (rightDown.state === 'drag') mouseTurn(e.movementX, e.movementY);
+      }
+      return;
+    }
     if (!document.pointerLockElement) return;
-    const sens = 0.002 * settings.sensitivity / 100;
-    const invert = settings.invertMouse ? -1 : 1;
-    player.yaw -= e.movementX * sens;
-    player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * sens * invert));
+    mouseTurn(e.movementX, e.movementY);
   });
+  document.documentElement.addEventListener('mouseleave', () => { cursor.inside = false; });
   document.addEventListener('mousedown', e => {
+    if (freeMode()) {
+      // clicks on menus and panels are not for the game: only the canvas (and the HUD over it) counts
+      if (screen || !active() || e.target.closest('button, input, #chat, #menu, [id$="Panel"]')) return;
+      if (e.button === 0) { mouseLeft = true; attackQueued = true; }
+      if (e.button === 2) { rightDown = { t: performance.now(), moved: 0, state: 'wait' }; setTimeout(decideRight, Ctl.DRAG_MS + 5); }
+      return;
+    }
     if (screen || !document.pointerLockElement) return;
     if (e.button === 0) { mouseLeft = true; attackQueued = true; }
     if (e.button === 2) startRightClick();
   });
-  document.addEventListener('mouseup', e => { if (e.button === 0) mouseLeft = false; if (e.button === 2) mouseRight = false; });
+  document.addEventListener('mouseup', e => {
+    if (e.button === 0) mouseLeft = false;
+    if (e.button === 2) {
+      if (rightDown && rightDown.state === 'wait' && active()) startRightClick();      // a quick right click: place / use
+      rightDown = null;
+      mouseRight = false;
+    }
+  });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
@@ -3630,7 +3726,14 @@ function setupInput() {
     if (e.code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
     if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
     if (screen && e.code === 'Escape') { closeScreen(); return; }
+    if (e.code === 'Escape' && freeMode() && freePlaying && !player.dead) { document.exitPointerLock(); return; }   // Esc pauses in Free Mouse mode
     if (screen || !active()) return;
+    if (!e.repeat && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {                                       // [ and ] change sensitivity
+      changeSetting('sensitivity', Ctl.stepSensitivity(settings.sensitivity, e.code === 'BracketLeft' ? -1 : 1));
+      toast('🖱️ Mouse Sensitivity', `${settings.sensitivity}%  ([ slower, ] faster)`);
+      return;
+    }
+    if (freeMode() && e.code.startsWith('Arrow')) { arrowKeys[e.code] = true; e.preventDefault(); return; }   // arrows turn the camera
     if (!e.repeat && (e.code === 'KeyR' || e.code === 'KeyB' || e.code === 'KeyU' || e.code === 'KeyL') && Modes.key(e.code)) return;     // start a round / the shop
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && Social.emoteByKey(e.code) && !player.dead && !Modes.spectating()) { const em = Social.emoteByKey(e.code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
@@ -3657,8 +3760,8 @@ function setupInput() {
     keys[e.code] = true;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
   });
-  document.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') listOpen = false; });
-  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseLeft = false; mouseRight = false; });
+  document.addEventListener('keyup', e => { keys[e.code] = false; arrowKeys[e.code] = false; if (e.code === 'Tab') listOpen = false; });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in arrowKeys) arrowKeys[k] = false; rightDown = null; mouseLeft = false; mouseRight = false; });
   $('respawn').addEventListener('click', revive);
   $('invClose').addEventListener('click', () => closeScreen());
   $('chatInput').addEventListener('keydown', e => {
@@ -3678,6 +3781,14 @@ function setupInput() {
 
 // Right click (or the Place / Use button): use what is in front of you. If that did nothing and you hold food,
 // keep holding to eat it.
+// Free Mouse: the right button was held for 150 ms. Moved = turn the camera; still = keep using (eat, shield, bow).
+function decideRight() {
+  if (!rightDown || rightDown.state !== 'wait') return;
+  rightDown.state = Ctl.rightAction(performance.now() - rightDown.t, rightDown.moved, false) === 'wait' ? 'wait' : (rightDown.moved >= Ctl.DRAG_PX ? 'drag' : 'hold');
+  if (rightDown.state === 'wait') { setTimeout(decideRight, 20); return; }
+  if (rightDown.state === 'hold' && active()) startRightClick();
+}
+
 function startRightClick() {
   if (Modes.spectating()) return;
   mouseRight = true;
@@ -4014,7 +4125,11 @@ function applySettings() {
   for (const id of ['hud', 'hotbar', 'hearts', 'bossbar', 'debugInfo', 'chat']) $(id).style.zoom = gui;
   if (settings.difficulty === 'Peaceful') clearHostiles(scene);
   XF.applySettings(settings);
+  document.body.classList.toggle('free-mouse', freeMode());
+  document.body.classList.toggle('big-crosshair', !!settings.bigCrosshair);
+  if (freeMode() !== wasFree) { wasFree = freeMode(); freePlaying = false; syncHint(); }      // switching the mouse mode pauses (Options is only open while paused)
 }
+let wasFree = !TOUCH && !!settings.freeMouse;
 
 function openSettings() {
   buildSettingsUI($('settingsList'), settings, changeSetting);
@@ -4076,7 +4191,8 @@ function startWorld(meta, save) {
     ? `${meta.name}: playing as ${char.name}. Tap to start. Left stick walks, drag on the right to look.`
     : `${meta.name}: playing as ${char.name}. Click to start. I = inventory, V = third person.`;
   touchPlaying = false;
-  $('clickHint').style.display = 'flex';
+  freePlaying = false;
+  syncHint();
 
   endDefeated = !!(save && save.endDefeated);
   krakenDefeated = !!(save && save.krakenDefeated);
@@ -4245,7 +4361,7 @@ function quitToTitle() {
   sleep = null; bedRest = 0;
   $('sleepFade').style.opacity = '0';
   $('hunger').hidden = true;
-  touchPlaying = false;
+  touchPlaying = false; freePlaying = false;
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseLeft = false;
   clearMobs(scene);
@@ -4286,6 +4402,7 @@ function initThree() {
   camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 220);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
+  aimBox = createAimBox(scene);
 
   ambient = new THREE.AmbientLight(0xffffff, 0.7);
   scene.add(ambient);

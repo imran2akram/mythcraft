@@ -3,7 +3,12 @@
 export const SETTINGS = [
   { id: 'fov',            name: 'Field of View',     type: 'range',  min: 30, max: 110, step: 1, def: 70,
     show: v => (v === 70 ? 'Normal' : v === 110 ? 'Quake Pro' : String(v)) },
-  { id: 'sensitivity',    name: 'Mouse Sensitivity', type: 'range',  min: 10, max: 200, step: 5, def: 100, show: v => `${v}%` },
+  { id: 'sensitivity',    name: 'Mouse Sensitivity', type: 'range',  min: 10, max: 200, step: 5, def: 60, show: v => `${v}%` },
+  { id: 'freeMouse',      name: 'Free Mouse (cursor always shown)', type: 'toggle', def: true },
+  { id: 'smoothing',      name: 'Camera Smoothing',  type: 'toggle', def: true },
+  { id: 'edgeTurn',       name: 'Turn at Screen Edge (Free Mouse)', type: 'toggle', def: true },
+  { id: 'aimAssist',      name: 'Aim Assist',        type: 'toggle', def: true },
+  { id: 'bigCrosshair',   name: 'Big Crosshair (locked mouse)', type: 'toggle', def: false },
   { id: 'invertMouse',    name: 'Invert Mouse',      type: 'toggle', def: false },
   { id: 'renderDistance', name: 'Render Distance',   type: 'range',  min: 2, max: 8, step: 1, def: 5, show: v => `${v} chunks` },
   { id: 'brightness',     name: 'Brightness',        type: 'range',  min: 0, max: 100, step: 5, def: 50,
