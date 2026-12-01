@@ -1196,11 +1196,11 @@ function hitPlayer(peer, dmg) {
   if (manhunt && manhunt.role === 'hunter') record('hunt:hit');
 }
 // The players on the other side of a manhunt (empty when there is no manhunt).
-const enemyPlayers = () => (manhunt ? MP.players().filter(o => !o.isMe && o.role !== manhunt.role && o.dim === dimension() && Number.isFinite(o.x)) : []);
+const enemyPlayers = () => (manhunt ? MP.players().filter(o => !o.isMe && !Modes.peaceHides(o.peer) && o.role !== manhunt.role && o.dim === dimension() && Number.isFinite(o.x)) : []);
 const fx = createFx({
   get scene() { return scene; },
   player, eye: eyePos, dir: lookDir, forward: forwardFlat, heal, hitPlayer,
-  enemies: enemyPlayers, players: () => MP.players(), arrow: arrowTo,
+  enemies: enemyPlayers, players: () => MP.players().filter(o => !Modes.peaceHides(o.peer)), arrow: arrowTo,        // tracking powers skip hidden enemies (peace time)
   getBlock, changeBlock, rebuild: () => rebuildMesh(), giveItem: id => addItem(id), toast,
   sendEmp: secs => MP.sendEmp(secs),
 });
@@ -1594,6 +1594,7 @@ function placeBlock() {
   if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
   if ((overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false)) || !Modes.canEdit(x, y, z)) return;
   if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id) || !Build.canPlace(buildCtx, x, y, z, id)) return;
+  if (id === B.BASE_FLAG && !Modes.placeFlag(x, y, z, dimension())) return;      // Team Battle: one flag a team, placing again moves it
   changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
   Tg.placed(x, y, z, id);                // an Ender Chest asks for its code (toolgame.js)
@@ -1880,6 +1881,18 @@ function liquidAt(x, y, z) {
   const id = getBlock(Math.floor(x), y - 1, Math.floor(z));
   return (id === B.LAVA || id === B.WATER) && !isSolidId(getBlock(Math.floor(x), y, Math.floor(z)));
 }
+// Push the player out of an enemy base zone (to a spot just outside) or gently away from a close enemy.
+function applyPeaceMove(pm) {
+  const b = player.body;
+  const tx = pm.to ? pm.to.x : b.pos.x + pm.x, tz = pm.to ? pm.to.z : b.pos.z + pm.z;
+  const y0 = Math.floor(b.pos.y);
+  for (let dy = 0; dy <= (pm.to ? 6 : 0); dy++) {
+    if (isSolidId(getBlock(Math.floor(tx), y0 + dy, Math.floor(tz))) || isSolidId(getBlock(Math.floor(tx), y0 + dy + 1, Math.floor(tz)))) continue;
+    b.pos.x = tx; b.pos.z = tz; b.pos.y += dy;
+    if (pm.to) { b.vel.x = 0; b.vel.z = 0; }
+    return;
+  }
+}
 function keepOnLiquid(prevX, prevZ) {
   const p = player.body.pos;
   p.y = board.y;
@@ -1979,7 +1992,7 @@ function manhuntLine() {
     let best = null, bd = Infinity;
     for (const o of MP.players()) {
       if (o.isMe || o.role !== 'player' || !Number.isFinite(o.x)) continue;
-      if (o.ot) continue;                                  // out of the battle
+      if (o.ot || Modes.peaceHides(o.peer)) continue;      // out of the battle, or hidden in peace time
       if (STEALTH_RANGE[o.su] && Math.hypot(o.x - p.x, o.z - p.z) > STEALTH_RANGE[o.su]) continue;       // Stealth: hidden from the tracker unless close
       const d = Math.hypot(o.x - p.x, o.z - p.z);
       if (d < bd) { bd = d; best = o; }
@@ -3232,6 +3245,7 @@ function update(dt) {
   }
   M.update(dt);                              // redstone machines, TNT, minecarts, pads (the rider's position too)
   if (board) keepOnLiquid(prevX, prevZ);
+  { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
   checkDreamVoid();
   if (checkEndVoid()) return;
   if (body.pos.y < -10) respawn();
@@ -4824,6 +4838,7 @@ function setupMenu() {
       // a player we hit was defeated: that is a catch (counts for hunter challenges)
       onDied: (by, peer) => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); Modes.onDied(by, peer); },
       tagPrefix: peer => Modes.tagPrefix(peer),
+      peaceHides: peer => Modes.peaceHides(peer),
       onEmp: secs => { if (manhunt && manhunt.role === 'player') fx.empFor(secs); },
       onHit: (dmg, from, name, peer) => {
         if (Modes.onPvpHit(dmg, from, name, peer)) return;     // Hide and Seek, Snowball Fight
@@ -5134,6 +5149,8 @@ Modes.init({
     k.armor.forEach((st, i) => { loadout.armor[i] = st; });
     for (const [id, n, extra] of k.items) for (let i = 0; i < n; i++) if (!addItem(id, extra)) { toast('🎒 Bag full', 'Some loadout items did not fit.'); break; }
   },
+  giveFlag: () => { addItem(B.BASE_FLAG); toast('🚩 Base Flag', 'Place it to mark your team\'s base (24 blocks around it). Enemies can\'t enter in peace time.'); },
+  removeFlag: f => { if (getBlock(f.x, f.y, f.z) === B.BASE_FLAG) { changeBlock(f.x, f.y, f.z, 0); rebuildMesh(); } },
   clearItems: () => { clearAllItems(); toast('🎒 Everything gone', 'You lost everything you carried.'); },
   eliminate: why => spectate(why),
   spawnMob: (key, x, y, z) => spawnMob(scene, key, { x, y, z }), mobCount: key => mobsOfKey(key).length, dead: () => player.dead,

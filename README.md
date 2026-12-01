@@ -91,6 +91,16 @@ The Create New World screen has the same goal choices.
 - **Peace time** at the start of each round: no fighting, so teams can build secret bases and traps. Traps (TNT,
   pressure plates, tripwires, arrow dispensers, pistons, password doors, trapped chests, observers) are the normal ones
   and work on everyone, your own team too. Direct hits never hurt your own team (no friendly fire).
+- **Peace time rules** (`peace.js`, wired in `teambattle.js`, `modes.js`, `mp.js` and `main.js`). They apply only in peace
+  time (every round) and never to spectators; they switch off when peace time ends and return in round 2's peace time.
+  - **Base Flag** (block 464; every player gets one at the start of each round that has peace time; it can only be placed
+    in a Team Battle, in the Overworld, during peace time). One flag per team: placing it again moves it (the old block is
+    removed). It marks a **24-block base zone** (flat distance). A player from the *other* team who walks into the zone is pushed
+    straight back out with "No entering during peace time!". No flag, no zone. Flag positions go to everybody (`gm` kind
+    `fl`, and the `ts` catch-up carries them). At the end of round 1 the flags (and blocks) are cleared and new ones are given.
+  - **No following.** Enemies are invisible to each other (model and name tag hidden), the tracking powers (Scent Tracking,
+    Sonar, Eagle Eye, Far Sight, Blood Scent: the radar) and the Hunter's nearest-player arrow show nothing, and an enemy who
+    comes within 16 blocks of you by moving closer is gently pushed away (small nudge each frame).
 - **Hardcore.** Once the battle has started, a defeated player is **out for the round**: they lose everything they
   carried (nothing drops; chests in the base keep their things) and become a **spectator** ("You're out!"): they fly around
   and watch, are invisible and can't touch blocks, hit or use team chat (normal chat still works). Before the battle
@@ -148,7 +158,7 @@ The Create New World screen has the same goal choices.
 **Multiplayer messages:** no new room topic. Team Battle uses `gm` (kinds `sl` slowed and `kb` pushed (Loadout effects, `to` is the peer), `tb` start, `tk` defeat point, `tr` roles, `cd` and `dd`
 Captain and Deputy defeated, `rn` round over, `tq`/`ts` catch-up for late joiners), `chat` (field `tc: 1` for team chat) and
 the presence fields `tm` (team), `jt` (when they joined the team), `ot` (out), `sg` (growth stage), `su` (Stealth level),
-`hd` (name tag hidden), `qt` (half visible, Shadow armour), `em` (emote). The world options carry `gd`, `pd` and `hf`.
+`hd` (name tag hidden), `qt` (half visible, Shadow armour), `em` (emote). Peace time adds the `gm` kind `fl` (`{ t, x, y, z }`: a team's Base Flag) and `fg` in `ts`. The world options carry `gd`, `pd` and `hf`.
 
 ## Game modes 2 🎲
 
@@ -1470,8 +1480,9 @@ its ids (`BLOCKS[id]`):
 | Fun extras (`extrasblocks.js`, `extrasitems.js`, `FIRST_ID`, `FIRST_ITEM`) | 436-443 (Arcade Machine, Trampoline, Water Slide, Coaster Track, Zip Line Post, Firework Launcher, Mars Dust, Mars Rock) | 1229-1235 (Coaster Cart, Go-kart, Hot-air Balloon, Submarine, Zip Line Handle, Rocket Ship, Treehouse Kit) |
 | Balance (`balance.js`, `balancerecipes.js`, `FIRST_ITEM`) | none | 1269-1276 (Gold Sword, Gold Axe, 6 Battle Axes) |
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
+| Team Battle peace time (`peace.js`, `FIRST_ID`) | 464 (Base Flag) | none |
 
-A new feature takes the next free ids (blocks 464 and up, items 1269 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 465 and up, items 1297 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
