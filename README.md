@@ -1025,6 +1025,7 @@ honey in each hive and whether the Queen gave the Trident. Wild animals and the 
 Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 223 (the Sea Lantern is the Structures one).
 
 ## Building blocks 🧱
+## Redstone 2 🔴
 
 Stairs, slabs, fences, doors and friends are not cubes. A block with a **`shape`** (`slab`, `stairs`, `fence`, `gate`, `pane`, `door`,
 `trapdoor` or `box`, a fixed list of small boxes: torches, lanterns, chains, candles, carpets, pots, campfires) gets its boxes from
@@ -1105,9 +1106,10 @@ its ids (`BLOCKS[id]`):
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
 | Building blocks (`buildblocks.js`, `buildlogic.js`, `buildrecipes.js`, `FIRST_ID`, `FIRST_ITEM`) | 224-367 (15 coloured Wools (White Wool is the Survival block), 16 Carpets, 16 Concretes, 16 Concrete Powders, 16 Stained Glasses, 16 Glazed Terracottas, 16 Coloured Lights, Quartz Block and Pillar, Mud Bricks, Tuff, Tuff Bricks, Stairs and Slabs of Planks, Cobblestone, Stone Bricks, Sandstone, Quartz and Mud Bricks, Fence, Fence Gate, Wooden Door, Trapdoor, Glass Pane, Torch, Lantern, Campfire, Chain, Candle, Lit Candle, Flower Pot, Redstone Lamp (and on), Copper Bulb (and on)) | 1160-1175 (the 16 Dyes) |
 | Tools and workstations (`toolblocks.js`, `toolitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 368-378 (Jukebox, Anvil, Grindstone, Smoker, Blast Furnace, Stonecutter, Loom, Lectern, Ender Chest, Suspicious Sand, Suspicious Gravel) | 1176-1195 (Compass, Clock, Spyglass, Lead, Name Tag, Shears, Crossbow, Mace, Brush, Goat Horn, Recovery Compass, Bundle, 4 Music Discs, 4 Pottery Sherds) |
-| Minecraft places (`mcplacesblocks.js`, `FIRST_ID`) | 379-400 (Birch, Spruce, Acacia, Mangrove and Pale Oak logs, Mangrove Roots, 4 new leaves, Pale Moss, Mud, Crimson and Warped Nylium and Stems, 2 Wart Blocks, Shroomlight, Blackstone, Gilded Blackstone) | |
+| Minecraft places (`mcplacesblocks.js`, `FIRST_ID`) | 379-399 (Birch, Spruce, Acacia, Mangrove and Pale Oak logs, Mangrove Roots, 4 new leaves, Pale Moss, Mud, Crimson and Warped Nylium and Stems, 2 Wart Blocks, Shroomlight, Blackstone, Gilded Blackstone) | |
+| Redstone 2 (`redstoneblocks.js`, `redstone2.js`) | 400-422 (Observer, Repeater, Comparator, Daylight Sensor, Target Block each with an (on) state; Honey Block, Magma Block, Crafter, Dispenser, Trapped Chest (+open), Armour Stand, Redstone Clock (+on), Tripwire Hook (+on), Stone Pressure Plate (+on)) | 1196-1197 (Hopper Minecart, TNT Minecart) |
 
-A new feature takes the next free ids (blocks 401 and up, items 1196 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 423 and up, items 1198 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1128,6 +1130,7 @@ stays under 4 KiB.
 
 - `index.html`: the menu, hotbar, inventory and page styles
 - `main.js`: player, powers (the older ones), mining, inventory, crafting screens, wireless redstone, achievements and the menu
+- `redstone2.js`, `redstoneblocks.js`: Redstone 2 (observers, repeaters, comparators, crafter, dispenser, slime pushing...)
 - `redstone.js`: machine rules (dust power, pistons, rails, hoppers, pads, doors) and the saved `blockData`; `machines.js`: what you see and hear (TNT, minecarts, items, jetpack, sounds); `machineblocks.js`: their blocks and textures
 - `playermodel.js`: the blocky player model, drawn from a look (colours, wings, horns, tail...)
 - `characters.js`: the myth, god, hero and hunter characters, civilisations and the newer powers with their challenges

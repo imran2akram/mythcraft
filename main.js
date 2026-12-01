@@ -2835,8 +2835,8 @@ function update(dt) {
   // sprinting stops when you stop moving forward, like Minecraft
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
-  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1);
   if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
+  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul();
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -2918,6 +2918,8 @@ function update(dt) {
     } else if (water) {
       body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
       if (keys.Space && !frz) body.vel.y = 3;
+      const bub = M.bubbleAt(Math.floor(body.pos.x), Math.floor(body.pos.y + 0.5), Math.floor(body.pos.z));   // bubble column: soul sand lifts, magma drags
+      if (bub > 0) body.vel.y = Math.max(body.vel.y, 6); else if (bub < 0) body.vel.y = Math.min(body.vel.y, -4);
     } else {
       body.vel.y -= gravity * dt;
       const glideKey = SLOT_KEYS[char.powers.indexOf('glide')];
@@ -3174,6 +3176,7 @@ function update(dt) {
     hitPeer: (peer, d) => hitPlayer(peer, Math.min(F.ARROW_PVP_CAP, d)),
     canPickUp: () => gamemode !== 'creative' && inv.some(st => !st || (st.id === I.ARROW && st.count < STACK)),
     pickUp: () => addItem(I.ARROW),
+    stuckAt: (x, y, z) => M.arrowHit(x, y, z),            // an arrow hit a target block
   });
 
   // the block in hand (first person only)
@@ -4004,6 +4007,7 @@ function initThree() {
     heldId: () => (inv[slot] ? inv[slot].id : 0),
     hurt: (n, x, z) => { damage(Math.round(n * DIFFICULTY_DMG[settings.difficulty])); if (n > 0) knockPlayer({ x, z }, 12); },
     look: lookDir, eye: eyePos, gamemode: () => gamemode,
+    daylight: () => (dimension() === 'overworld' ? Math.max(0, Math.sin(dayTime * Math.PI * 2)) : 0),
     openContainer,
     pause: on => {
       if (on) {
