@@ -3,6 +3,7 @@
 // `blockRealms.modes.<world id>`. Trophies are for every world: `blockRealms.trophies`.
 import { B } from './blocks.js';
 import { I } from './items.js';
+import { addGold, goldForTrophy } from './storelogic.js';
 
 const WORLD_KEY = id => `blockRealms.modes.${id}`;
 export const TROPHY_KEY = 'blockRealms.trophies';
@@ -139,12 +140,17 @@ export const loadTrophies = () => {
 };
 export const saveTrophies = t => writeJson(TROPHY_KEY, t);
 
-// Remember a boss defeat or a mode win (both count how many times).
+// Remember a boss defeat or a mode win (both count how many times). Trophies also earn Mythcraft Gold (storelogic.js):
+// the Gold that came with the last one is in lastGold().
+let goldNow = 0;
+export const lastGold = () => goldNow;
 export function awardTrophy(kind, key) {
   const t = loadTrophies();
   const bag = kind === 'boss' ? t.boss : t.wins;
   bag[key] = (bag[key] || 0) + 1;
   saveTrophies(t);
+  goldNow = goldForTrophy(kind, bag[key]);
+  if (goldNow) addGold(goldNow);
   return bag[key];
 }
 export function recordRaceTime(ms) {

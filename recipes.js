@@ -12,6 +12,9 @@ import { LEGEND_RECIPES } from './legendrecipes.js';
 import { FIGHT_RECIPES } from './fightrecipes.js';
 import { STRUCT_RECIPES } from './structrecipes.js';
 import { CREATURE_RECIPES } from './creaturerecipes.js';
+import { STORE_RECIPES } from './storerecipes.js';
+import { modOn } from './modgate.js';
+import { FURNITURE_IDS } from './storeblocks.js';
 
 export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3, brewing: 3 };
 export const STATION_NAME = {
@@ -39,7 +42,7 @@ export const TABLE_SCREEN = {
   [B.SMITHING]: 'smithing',
   [B.BREWING_STAND]: 'brewing',
 };
-export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL];
+export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL, ...FURNITURE_IDS];
 
 const MATERIALS = [B.PLANKS, B.COBBLE, I.IRON_INGOT, I.DIAMOND];        // wood, stone, iron, diamond
 const TOOL_SHAPES = {
@@ -156,6 +159,8 @@ export const RECIPES = [
   ...STRUCT_RECIPES,
   // Buckets, glass bottles and beehives
   ...CREATURE_RECIPES,
+  // Furniture, vehicles and the store mods' recipes (a recipe with `mod` needs that mod on)
+  ...STORE_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.
@@ -213,6 +218,7 @@ export function findRecipe(cells, size, screen) {
   const stations = SCREEN_STATIONS[screen] || [];
   for (const recipe of RECIPES) {
     if (!stations.includes(recipe.station)) continue;
+    if (recipe.mod && !modOn(recipe.mod)) continue;      // store mods: the recipe only works while the mod is on
     if (recipe.shapeless) {
       if (matchesShapeless(ids, recipe)) return recipe;
     } else if (matchesShaped(rows, recipe)) {

@@ -65,7 +65,7 @@ export const isRail = id => (id >= B.RAIL_NS && id <= B.POWERED_RAIL_EW_ON);
 export const isPoweredRail = id => RAILS_POWERED.includes(id);
 const isPiston = id => id === B.PISTON || id === B.STICKY_PISTON;
 const isDoor = id => id === B.PASSWORD_DOOR || id === B.PASSWORD_DOOR_OPEN;
-export const containerSize = id => (id === B.CHEST || id === B.BARREL || id === B.SHULKER_BOX ? 27 : id === B.DROPPER ? 9 : id === B.HOPPER ? 5 : 0);
+export const containerSize = id => (id === B.CHEST || id === B.BARREL || id === B.SHULKER_BOX || id === B.WARDROBE ? 27 : id === B.DROPPER ? 9 : id === B.HOPPER ? 5 : 0);
 const FACING = new Set([B.PISTON, B.STICKY_PISTON, B.PISTON_HEAD, B.CANNON, B.HOPPER, B.DROPPER]);
 export const hasFacing = id => FACING.has(id);
 

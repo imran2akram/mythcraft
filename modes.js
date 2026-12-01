@@ -8,6 +8,8 @@ import { B } from './blocks.js';
 import { I, itemName, itemIcon } from './items.js';
 import { getBlock, setBlock, surfaceY, biomeAt, BIOME_NAMES, SEA, H, isSolid } from './world.js';
 import * as S from './shop.js';
+import { loadGold } from './storelogic.js';
+import { renderStore } from './storeui.js';
 
 // ---------- the modes ----------
 export const PLAYS = [
@@ -368,7 +370,7 @@ function markFound(i, mine) {
     const t = ctx.pos();
     celebrate(t.x, t.y + 1, t.z);
     giveCoins(50, 'found all 5 treasures!');
-    S.awardTrophy('wins', 'treasure');
+    award('wins', 'treasure');
     ctx.toast('🎉 You found all 5 treasures!', 'Treasure Hunt complete! You earned a trophy and 50 coins.');
     ctx.chat('🏆 All 5 treasures found!');
   }
@@ -491,7 +493,7 @@ function raceResult(peer, ms) {
   const place = R.order.length;
   ctx.chat(`🏁 ${place}. ${nameOfPeer(peer)}: ${S.fmtTime(ms)}`);
   if (peer !== me()) return;
-  S.awardTrophy('wins', 'race');
+  award('wins', 'race');
   giveCoins(20 + (mp ? (place === 1 ? 30 : 0) : 0), mp && place === 1 ? 'you won the race!' : 'finished the race');
 }
 
@@ -545,7 +547,7 @@ function endSeek() {
   for (const [id, n] of Object.entries(HS.tags)) HS.scores[nameOfPeer(id)] = (HS.scores[nameOfPeer(id)] || 0) + n;
   const lines = Object.entries(HS.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n}: ${v}`);
   ctx.chat(`📊 Scores: ${lines.join(', ') || 'none yet'}`);
-  if (won) { S.awardTrophy('wins', 'seek'); giveCoins(20, 'you stayed hidden!'); }
+  if (won) { award('wins', 'seek'); giveCoins(20, 'you stayed hidden!'); }
   else if (HS.tags[me()]) giveCoins(5 * HS.tags[me()], 'tagged hiders');
   HS.seekers = new Set(); HS.hiders = new Set();
   markDirty();
@@ -637,7 +639,7 @@ function endContest() {
   if (!mp) {
     ctx.toast('🎉 Great build!', 'Time is up! Take a screenshot of your build to show your friends. You earned 25 coins.');
     giveCoins(25);
-    S.awardTrophy('wins', 'contest');
+    award('wins', 'contest');
     return;
   }
   const rows = BC.plots.map(p => {
@@ -647,7 +649,7 @@ function endContest() {
   ctx.chat('🏆 Contest results:');
   rows.forEach((r, i) => ctx.chat(`${i + 1}. ${r.name}: ${r.avg.toFixed(1)} stars (${r.n} vote${r.n === 1 ? '' : 's'})`));
   if (rows.length && rows[0].avg > 0 && rows.filter(r => r.avg === rows[0].avg).some(r => r.peer === me())) {
-    S.awardTrophy('wins', 'contest');
+    award('wins', 'contest');
     giveCoins(50, 'you won the building contest!');
   }
 }
@@ -686,7 +688,7 @@ function endSnow(team) {
   SB.state = 'idle';
   ctx.chat(`🏆 ${team === 'r' ? 'RED' : 'BLUE'} team wins ${SB.score.r} to ${SB.score.b}!`);
   if (SB.teams[me()] === team) {
-    S.awardTrophy('wins', 'snow');
+    award('wins', 'snow');
     giveCoins(30, 'your team won the snowball fight!');
   }
 }
@@ -834,6 +836,13 @@ export function onPvpHit(dmg, from, name, peer) {
   return false;
 }
 
+// A trophy: remember it, and say so when it brought Mythcraft Gold (the premium coin of the mod store).
+function award(kind, key) {
+  const n = S.awardTrophy(kind, key);
+  if (S.lastGold() > 0 && ctx) ctx.chat(`🥇 +${S.lastGold()} Mythcraft Gold! You have ${loadGold()}.`);
+  return n;
+}
+
 // ---------- called by main: things that happened ----------
 export function onKill(key) {
   if (!st) return;
@@ -842,7 +851,7 @@ export function onKill(key) {
     if (n > 0) giveCoins(n);
     if (S.TROPHY_BOSSES.some(b => b[0] === key)) {
       const first = !S.loadTrophies().boss[key];
-      S.awardTrophy('boss', key);
+      award('boss', key);
       if (first) ctx.chat(`🏆 New trophy: ${S.TROPHY_BOSSES.find(b => b[0] === key)[1]}!`);
     }
   }
@@ -1037,6 +1046,15 @@ function renderShop() {
       renderShop();
     });
     list.appendChild(row);
+  });
+  // the Coin Store: Mythcraft Gold, the daily rare item, surprise chests and the mods (storeui.js)
+  renderStore(list, {
+    coins: () => st.coins,
+    spend: n => { st.coins = Math.max(0, st.coins - n); markDirty(); save(); },
+    addItem: id => ctx.addItem(id),
+    freeAll: () => ctx.gamemode() === 'creative' || !!(ctx.cheats && ctx.cheats()),
+    msg: t => setText('shopMsg', t),
+    rerender: renderShop,
   });
 }
 

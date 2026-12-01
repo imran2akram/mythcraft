@@ -9,6 +9,10 @@ import { I, itemName } from './items.js';
 import { hitMob, hostilesWithin, nearestHostile } from './mobs.js';
 import * as L from './petlogic.js';
 import { MEAT } from './petitems.js';
+import { VEHICLE_PARTS, VEHICLE_OF_ITEM } from './vehicles.js';
+import { STORE_I } from './storeblocks.js';
+import { modOn } from './modgate.js';
+import { PACK } from './modlist.js';
 
 const { KINDS } = L;
 export const PET_KEYS = L.PET_KEYS;
@@ -182,7 +186,7 @@ function partsFor(rec) {
     case 'pet_dragon': return dragonParts();
     case 'boat': return boatParts();
     case 'magic_carpet': return carpetParts();
-    default: return robotParts();
+    default: return VEHICLE_PARTS[rec.kind] ? VEHICLE_PARTS[rec.kind]() : robotParts();
   }
 }
 
@@ -381,6 +385,23 @@ function waterTop(x, y, z) {
   return null;
 }
 
+// Trains: they only move along rails (any rail block, also powered ones), and stop where the rails end.
+const isRailId = id => id >= B.RAIL_NS && id <= B.POWERED_RAIL_EW_ON;
+function railStep(p, dt, wx, wz, speed) {
+  p.speedNow = 0;
+  p.vel.set(0, 0, 0);
+  const dx = Math.abs(wx) >= Math.abs(wz) ? Math.sign(wx) : 0, dz = dx ? 0 : Math.sign(wz);
+  if (!dx && !dz) return;
+  const nx = p.pos.x + dx * speed * dt, nz = p.pos.z + dz * speed * dt;
+  const y = Math.floor(p.pos.y + 0.2);
+  for (const dy of [0, -1, 1]) {
+    if (!isRailId(getBlock(Math.floor(nx), y + dy, Math.floor(nz)))) continue;
+    p.pos.set(dz ? Math.floor(nx) + 0.5 : nx, y + dy + 0.1, dx ? Math.floor(nz) + 0.5 : nz);
+    p.speedNow = speed;
+    return;
+  }
+}
+
 // Boats: fast on water, and they stop at the shore.
 function boatStep(p, dt, wx, wz, speed) {
   const nx = p.pos.x + wx * speed * dt, nz = p.pos.z + wz * speed * dt;
@@ -559,6 +580,8 @@ function rideStep(p, dt, input, ctx) {
     groundStep(p, dt, input.wx, input.wz, speed);
   } else if (def.ride === 'fly') {
     flyStep(p, dt, input.wx, input.wz, (input.jump ? 1 : 0) - (input.sneak ? 1 : 0), speed, def.vspeed);
+  } else if (def.ride === 'rail') {
+    railStep(p, dt, input.wx, input.wz, speed);
   } else {
     boatStep(p, dt, input.wx, input.wz, speed);
   }
@@ -628,6 +651,7 @@ function updateOne(p, dt, input, ctx) {
     rideStep(p, dt, input, ctx);
   } else if (def.group === 'vehicle') {
     if (def.ride === 'boat') boatStep(p, dt, 0, 0, 0);   // (carpets just hover)
+    else if (def.rest) groundStep(p, dt, 0, 0, 0);       // cars, planes...: settle on the ground when nobody drives
   } else if (rec.tamed && def.follows) {
     if (rec.kind === 'pet_dragon') updateDragonAge(p, dt, ctx);
     followAI(p, dt, player);
@@ -802,6 +826,16 @@ function interact(p, ctx) {
     said(ctx, 'Saddled!', `Right-click ${rec.name} again to ride.`);
     return true;
   }
+  if (id === STORE_I.PET_TREAT && modOn(PACK.PET_PACK) && def.group !== 'vehicle' && def.tame !== 'none') {   // Pet Pack: a treat
+    ctx.consume();
+    const wasTame = rec.tamed;
+    if (!rec.tamed) { rec.tameP = Math.min(1, rec.tameP + 0.5); if (rec.tameP >= 1) rec.tamed = true; }
+    rec.hp = def.hp;
+    syncLook(p);
+    puff({ x: p.pos.x, y: p.pos.y + p.height, z: p.pos.z }, 0xff7be8, 6, 0.8, 1.5);
+    said(ctx, wasTame ? `🦴 ${rec.name} feels great!` : rec.tamed ? `💖 ${rec.name} is tame!` : `🦴 ${def.name} likes the treat`, wasTame ? 'Full health.' : rec.tamed ? 'A treat does it!' : 'One more treat and it is yours.');
+    return true;
+  }
   if (id && def.tameItems[id] !== undefined) {
     if (!rec.tamed) {
       const r = L.feedTame(rec, id);
@@ -855,10 +889,24 @@ export function use(info, ctx) {
     ctx.toast('🥚 The egg wobbles!', `Stay close. It hatches in ${L.HATCH_TIME} seconds.`);
     return true;
   }
+  if (id === STORE_I.PET_WHISTLE && modOn(PACK.PET_PACK)) { callPets(ctx); return true; }
   if (id === I.BOAT) {
     const w = waterAlong(info.eye, info.dir, 6);
     if (!w) { ctx.toast('Boat', 'Aim at water to place the boat.'); return true; }
     ctx.consume(); spawnPet(ctx.scene, 'boat', w, { tamed: true });
+    return true;
+  }
+  if (VEHICLE_OF_ITEM[id] && info.hit) {                // cars, bus, truck, tractor, motorbike, train, plane, helicopter
+    const kind = VEHICLE_OF_ITEM[id];
+    const hx = info.hit.x, hy = info.hit.y, hz = info.hit.z;
+    if (KINDS[kind].ride === 'rail' && !isRailId(getBlock(hx, hy, hz)) && !isRailId(getBlock(hx + info.hit.nx, hy + info.hit.ny, hz + info.hit.nz))) {
+      ctx.toast('🚂 Train', 'Put the train on a rail. Lay rails first (see Redstone machines).');
+      return true;
+    }
+    const onRail = isRailId(getBlock(hx, hy, hz));
+    ctx.consume();
+    spawnPet(ctx.scene, kind, { x: hx + (onRail ? 0 : info.hit.nx) + 0.5, y: hy + (onRail ? 0.1 : info.hit.ny + (info.hit.ny > 0 ? 0 : 0.01)), z: hz + (onRail ? 0 : info.hit.nz) + 0.5 }, { tamed: true });
+    ctx.toast(`🚗 ${KINDS[kind].name}`, KINDS[kind].ride === 'fly' ? 'Right-click it to get in. Space = up, Shift = down.' : KINDS[kind].ride === 'rail' ? 'Right-click to get in. WASD drives along the rails.' : 'Right-click it to get in. WASD drives, Shift gets out.');
     return true;
   }
   if ((id === I.MAGIC_CARPET || id === I.ROBOT_MINER) && info.hit) {
@@ -870,6 +918,19 @@ export function use(info, ctx) {
     return true;
   }
   return false;
+}
+
+// Pet Whistle: every tamed pet that follows you (within 80 blocks, in the Overworld) comes to you.
+function callPets(ctx) {
+  const pos = ctx.player.body.pos;
+  let n = 0;
+  for (const p of pets) {
+    if (!p.rec.tamed || !p.def.follows || p.rec.sit || p.ridden) continue;
+    if (dist2(p.pos, pos) > 80) continue;
+    teleportNear(p, pos);
+    n++;
+  }
+  ctx.toast('📯 Pet Whistle', n ? `${n} pet${n === 1 ? '' : 's'} came running!` : 'No pets heard it. Pets that sit stay put.');
 }
 
 // Left-click on a boat, carpet or robot picks it up again. Returns true when it did.
