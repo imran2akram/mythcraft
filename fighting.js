@@ -4,6 +4,7 @@ import { B } from './blocks.js';
 import { I, toolOf, TOOLS } from './items.js';
 import { UNSTACKABLE } from './magic.js';
 import { BREWS } from './fightrecipes.js';
+import { TOOL_DURABILITY, TOOL_UNSTACKABLE } from './toolitems.js';
 
 // ---------- armour ----------
 // Slots: 0 helmet, 1 chestplate, 2 leggings, 3 boots. Points are Minecraft's; maxDur is how many hits it takes.
@@ -148,6 +149,7 @@ export function maxDurability(id) {
   if (ARMOR[id]) return ARMOR[id].maxDur;
   if (id === I.BOW) return 385;
   if (id === I.BATTLE_SHIELD) return 336;
+  if (TOOL_DURABILITY[id]) return TOOL_DURABILITY[id];
   return 0;
 }
 export const hasDurability = id => maxDurability(id) > 0;
@@ -241,6 +243,7 @@ export function canBreakUnbreakable(blockId, tool) {
 // Tools, armour, bows and shields never share a stack.
 export const FIGHT_UNSTACKABLE = [I.BOW, I.BATTLE_SHIELD, I.TOTEM, ...Object.keys(ARMOR).map(Number)];
 for (const id of FIGHT_UNSTACKABLE) UNSTACKABLE.add(id);
+for (const id of TOOL_UNSTACKABLE) UNSTACKABLE.add(id);
 for (const id of Object.keys(TOOLS)) UNSTACKABLE.add(Number(id));          // tools carry enchantments, so they never stack
 
 // Everything on a stack besides its id and count (Maps, durability, enchantments).
@@ -260,6 +263,8 @@ export function packStack(it) {
   const out = { id: it.id, count: it.count, left: it.left };
   if (it.mid) out.mid = it.mid;
   if (it.box) out.box = it.box;                       // a Shulker Box's contents
+  if (it.bundle) out.bundle = it.bundle;              // a Bundle's items
+  if (typeof it.name === 'string' && it.name) out.name = it.name.slice(0, 24);      // renamed at an Anvil
   if (Number.isFinite(it.dur)) out.dur = it.dur;
   const e = cleanEnch(it.ench);
   if (e) out.ench = e;
@@ -272,6 +277,8 @@ export function unpackStack(it, valid) {
   const e = cleanEnch(it.ench);
   if (e) out.ench = e; else delete out.ench;
   if (!Number.isFinite(it.dur)) delete out.dur;
+  if (out.bundle && !Array.isArray(out.bundle)) delete out.bundle;
+  if (typeof out.name !== 'string') delete out.name;
   if (out.box && !Array.isArray(out.box)) delete out.box;      // a Shulker Box's contents must be a list
   return out;
 }

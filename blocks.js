@@ -6,6 +6,7 @@ import { FB, FIGHT_BLOCKS, FIGHT_TILE_NAMES, FIGHT_COLORS, paintFightTile } from
 import { SB, STRUCT_BLOCKS, STRUCT_TILE_NAMES, STRUCT_COLORS, paintStructTile } from './structblocks.js';
 import { CREATURE_B, CREATURE_BLOCKS, CREATURE_TILE_NAMES, CREATURE_COLORS, paintCreatureTile } from './creatureblocks.js';
 import { BUILD_B, BUILD_BLOCKS, BUILD_TILE_NAMES, BUILD_COLORS, paintBuildTile } from './buildblocks.js';
+import { TOOL_B, TOOL_BLOCKS, TOOL_TILE_NAMES, TOOL_COLORS, paintToolTile } from './toolblocks.js';
 import { MB, MACHINE_BLOCKS, MACHINE_TILES, MACHINE_COLORS, paintMachineTile } from './machineblocks.js';
 
 // Ids: blocks are 1..ITEM_BASE-1 (chunks store them as Uint16), items start at ITEM_BASE (see items.js).
@@ -50,6 +51,8 @@ Object.assign(B, FB);         // netherite and fighting blocks (fightblocks.js) 
 Object.assign(B, SB);         // structure blocks (structblocks.js) follow on from those
 Object.assign(B, CREATURE_B);   // creatures blocks (creatureblocks.js) follow on from those
 Object.assign(B, BUILD_B);      // building blocks (buildblocks.js) come last
+Object.assign(B, CREATURE_B);   // creatures blocks (creatureblocks.js)
+Object.assign(B, TOOL_B);       // tools and workstations (toolblocks.js) come last
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.TREASURE_CHEST, B.END_GATEWAY]);
@@ -176,6 +179,7 @@ BLOCKS.push(...FIGHT_BLOCKS);
 BLOCKS.push(...STRUCT_BLOCKS);
 BLOCKS.push(...CREATURE_BLOCKS);
 BLOCKS.push(...BUILD_BLOCKS);
+BLOCKS.push(...TOOL_BLOCKS);
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
 // Blocks that hide the faces of their neighbours. Glass is solid but see-through, so it does not.
@@ -212,6 +216,7 @@ TILE_NAMES.push(...FIGHT_TILE_NAMES);
 TILE_NAMES.push(...STRUCT_TILE_NAMES);
 TILE_NAMES.push(...CREATURE_TILE_NAMES);
 TILE_NAMES.push(...BUILD_TILE_NAMES);
+TILE_NAMES.push(...TOOL_TILE_NAMES);
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
 const COLORS = {
@@ -256,6 +261,7 @@ Object.assign(COLORS, FIGHT_COLORS);
 Object.assign(COLORS, STRUCT_COLORS);
 Object.assign(COLORS, CREATURE_COLORS);
 Object.assign(COLORS, BUILD_COLORS);
+Object.assign(COLORS, TOOL_COLORS);
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
@@ -328,6 +334,7 @@ function paintTile(ctx, ox, oy, name, r) {
   if (paintStructTile(ctx, ox, oy, name, r)) return;
   if (paintCreatureTile(ctx, ox, oy, name, r)) return;
   if (paintBuildTile(ctx, ox, oy, name, r)) return;
+  if (paintToolTile(ctx, ox, oy, name, r)) return;
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);

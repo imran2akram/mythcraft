@@ -37,12 +37,18 @@ const FUEL_ITEMS = {
 };
 export const FUELS = Object.fromEntries(Object.entries(FUEL_ITEMS).map(([id, n]) => [id, n * SMELT_TIME]));
 
-export const newFurnace = () => ({ slots: [null, null, null], burn: 0, burnMax: 0, cook: 0, lit: false });
+// kind: 'furnace' (anything), 'smoker' (food only, twice as fast) or 'blast' (ores and metal only, twice as fast).
+export const FURNACE_SPEED = { furnace: 1, smoker: 2, blast: 2 };
+export const newFurnace = (kind = 'furnace') => ({ slots: [null, null, null], burn: 0, burnMax: 0, cook: 0, lit: false, kind });
+const isFood = id => !!FOODS[id];
+const isMetal = id => { const o = SMELTS[id] && SMELTS[id][0]; return !!o && !isFood(o) && o !== I.CHARCOAL && o !== B.STONE && o !== I.NETHER_BRICK; };
+// Can this kind of furnace smelt this input?
+export const kindAccepts = (kind, id) => !!SMELTS[id] && (kind === 'smoker' ? isFood(SMELTS[id][0]) : kind === 'blast' ? isMetal(id) : true);
 
 // Can the furnace smelt what is in its input slot right now (and is there room in the output)?
 export function canSmelt(f) {
   const inp = f.slots[0];
-  if (!inp || !SMELTS[inp.id]) return false;
+  if (!inp || !SMELTS[inp.id] || !kindAccepts(f.kind || 'furnace', inp.id)) return false;
   const [outId, n] = SMELTS[inp.id];
   const out = f.slots[2];
   return !out || (out.id === outId && out.count + n <= STACK);
@@ -73,12 +79,13 @@ export function tickFurnace(f, dt) {
         break;
       }
     }
-    const step = Math.min(t, f.burn, can ? SMELT_TIME - f.cook : t);
+    const speed = FURNACE_SPEED[f.kind] || 1;
+    const step = Math.min(t, f.burn, can ? (SMELT_TIME - f.cook) / speed : t);
     if (step <= 0) { f.cook = 0; continue; }
     f.burn -= step;
     t -= step;
     if (can) {
-      f.cook += step;
+      f.cook += step * speed;
       if (f.cook >= SMELT_TIME - 1e-9) { finishOne(f); f.cook = 0; }
     } else {
       f.cook = 0;
@@ -92,9 +99,9 @@ export function tickFurnace(f, dt) {
 const furnaces = new Map();
 const posKey = (dim, x, y, z) => `${dim}:${x},${y},${z}`;
 export const furnaceAt = (dim, x, y, z) => furnaces.get(posKey(dim, x, y, z)) || null;
-export function furnaceFor(dim, x, y, z) {
+export function furnaceFor(dim, x, y, z, kind = 'furnace') {
   const k = posKey(dim, x, y, z);
-  if (!furnaces.has(k)) furnaces.set(k, newFurnace());
+  if (!furnaces.has(k)) furnaces.set(k, newFurnace(kind));
   return furnaces.get(k);
 }
 export const removeFurnace = (dim, x, y, z) => furnaces.delete(posKey(dim, x, y, z));
@@ -119,7 +126,7 @@ export function exportFurnaces() {
   const used = f => f.slots.some(Boolean) || f.burn > 0;        // empty furnaces need no saving
   return [...furnaces].filter(([, f]) => used(f)).map(([k, f]) => {
     const [dim, pos] = k.split(':');
-    return [dim, ...pos.split(',').map(Number), { slots: f.slots.map(s => (s ? { id: s.id, count: s.count } : null)), burn: f.burn, burnMax: f.burnMax, cook: f.cook }];
+    return [dim, ...pos.split(',').map(Number), { slots: f.slots.map(s => (s ? { id: s.id, count: s.count } : null)), burn: f.burn, burnMax: f.burnMax, cook: f.cook, kind: f.kind || 'furnace' }];
   });
 }
 
@@ -127,7 +134,7 @@ export function importFurnaces(list) {
   if (!Array.isArray(list)) return;
   for (const e of list) {
     if (!Array.isArray(e) || e.length !== 5 || typeof e[0] !== 'string' || !e.slice(1, 4).every(Number.isInteger) || !e[4]) continue;
-    const f = newFurnace();
+    const f = newFurnace(FURNACE_SPEED[e[4].kind] ? e[4].kind : 'furnace');
     const slots = Array.isArray(e[4].slots) ? e[4].slots : [];
     f.slots = [0, 1, 2].map(i => cleanSlot(slots[i]));
     f.burn = Math.max(0, Number(e[4].burn) || 0);
