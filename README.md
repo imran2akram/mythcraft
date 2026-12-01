@@ -196,6 +196,55 @@ Captain and Deputy defeated, `rn` round over (Survive `{ w, t }`; Hide and Seek 
 the presence fields `tm` (team), `jt` (when they joined the team), `ot` (out), `sg` (growth stage), `su` (Stealth level),
 `hd` (name tag hidden), `qt` (half visible, Shadow armour), `em` (emote). **Capture the Flag** adds the `gm` kinds `fp` (picked up: `{ t }` the flag's team), `fd` (dropped: `{ t, x, y, z }`), `fr` (returned home: `{ t }`) and `fc` (captured: `{ t, f }`), and the presence field `cf` (the team whose flag I carry). **Hide and Seek (teams)** adds the kind `hg` (a hider was tagged: `{ b }` the seeker; sent by the hider). The world options carry `bt` (`survive`, `ctf` or `hs`), `gd`, `pd`, `hf` and `cm` (minutes, shared with the Building Contest).
 
+## Who Can You Trust? 💡😈😇 (multiplayer)
+
+The family's own game, brought into Mythcraft as a multiplayer Mode (rules, role names and numbers are from the
+`foes-and-allies` game: `src/sim.js`, `roles.js`, `ships.js`, `bots.js`). Everybody is a **lightbulb robot** on a spaceship. Roles are dealt at
+random and secret. **Allies** do jobs and vote out Foes; **Foes** walk up to robots and kill; the **Death Stalker** switches between Ally and
+Foe; the **Deafling** is on the Foe team and its "kill" turns a robot into a Foe. Allies win by finishing all the jobs or voting out every Foe;
+Foes win when they are as many as everyone else.
+
+**Play it:** Multiplayer screen, Mode: *Who Can You Trust?* (picking it sets Difficulty to Peaceful). The host picks the number of players (4 to 15;
+robot AIs fill the empty seats), the number of Foes (fewer than half) and whether the Death Stalker and Deafling roles are in (a Deafling needs 2 or
+more Foes; with 8 or more players there are 2 Death Stalkers). Friends type the same world name. **Anyone presses R in the lobby to start a round**
+and becomes the host: their window runs the rules and the robot AIs, the others send what they do. If the host leaves the round ends; a player who
+leaves is replaced by a robot AI after 5 seconds. Players who arrive during a round watch as ghosts.
+
+| Key | While the mode is on (the mode owns these keys; they are listed in the controls box) |
+| --- | --- |
+| Q | kill (Foes; 40 s cooldown). The Deafling's Q turns the robot into a Foe (60 s). |
+| R | report a body (stand close). In the lobby (or after a round) R starts a round. |
+| E or right-click | use: do a job at a station, or call an emergency meeting at the red table (once, after 20 s) |
+| T / Z / V / H | Death Stalker: **T** transform Ally/Foe, **Z** type a name to kill (2 times, as a Foe), **V** type a ghost's name to bring it back (your one save; the same save also lets you survive one kill), **H** half-dead: invisible, through walls, no jobs, ends by itself after 20 s |
+
+In the round there is **no free-text chat** (a typed message is refused, team chat is off) and names are limited to 10 letters and numbers. Meetings use
+**buttons only**: preset phrases, a "SUS" button per robot (2 per meeting), a vote for each robot or Skip. Most votes ejects a robot; a tie or more
+Skips ejects nobody. Ghosts fly (through walls) and are invisible to the living, can still do jobs (as in the original) and can watch meetings.
+
+**The spaceship** is built near spawn when the round starts (`trustworld.js`), the same in every window: the *Sparkplug* layout, seven rooms in colours
+(Bridge with the red meeting table in the middle, Snack Bay, Lab, Engine Room, Space Garden, Robot Repair, Charging Bunks), hallways, a ceiling with
+lights. A tile of the original is 2 x 2 blocks. The ground is levelled first. Blocks are not breakable while a round is on.
+**Jobs** (4 each; Foes have none) are at pillars with a coloured top: gold = hold right-click (or E) for 3 s, copper = flip four levers in the order
+shown, emerald = connect the wires (same colour to same colour).
+
+**Files:** `trustsim.js` (the rules, ported from `sim.js`/`roles.js`/`ships.js`, no DOM: `createGame`, `act`, `step`, `publicState`, `privateFor`,
+role dealing, the ship, the pure parts of the three jobs), `trustbots.js` (robot AIs ported in simplified form from `bots.js`: walk to jobs, Foes
+hunt robots that are alone, vote by suspicion), `trustworld.js` (the blocks), `trustui.js` (job overlays, name box, meeting and end screens, controls
+box lines), `trustgame.js` (one player's copy of the game and the host's referee loop), `modes.js` (wiring), `mp.js` (room options and the look),
+`playermodel.js` (the `bulb` look part), `main.js` (key and right-click hooks, ghost flying/noclip, chat off, menu rows), `test/trust.test.mjs`.
+The robot look is a look string for `playermodel.js`, e.g. `ff5a5a 8a8f99 5a5f6b hair:ff5a5a bulb:ff5a5a` (`robotLook(colour)`).
+
+**Room messages:** no new topic. It uses `gm` with the kind `wt`, sub-kind `t`: `go` (host: the roster, colours and settings), `pub` (public state: who is
+alive or a ghost, bodies, job progress, the meeting), `prv` (to one player: their role, jobs and cooldowns), `ev` (to one player: toasts and
+teleports), `bt` (positions of the robot AIs), `act` (a player's action, checked by the host), `q` (a late joiner asks). Secrets are only sent to the
+player they belong to; this is soft secrecy (a player who reads the raw room messages could see other players' public state, but roles are never
+broadcast). The world options carry `tn` (players), `tf` (Foes) and `tr` (`d` Death Stalker, `e` Deafling); the presence has `rb` (robot colour) and
+`ot` (a watcher). Real players move with Mythcraft's physics; the host reads their positions from the presence.
+
+**Tests:** `test/trust.test.mjs`: role dealing for 4 to 15 players, kill/report/meeting/vote, win checks, Death Stalker (type-kill, save, revive,
+half-dead), Deafling, ghosts doing jobs, what each player may know, robot AIs playing whole games on their own, and (with `THREE_MODULE`) three fake
+windows playing a round through the fake room.
+
 ## Game modes 2 🎲
 
 More modes on the Mode choice (Create New World for the single player ones, Multiplayer for all). Press **R** to start a round.
@@ -414,6 +463,8 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 - Aiming: the targeted block gets an outline. Options: Aim Assist (snaps to a block face within 4 degrees when you just miss), Big Crosshair (locked mouse), Camera Smoothing (default on), Mouse Sensitivity (default 60%). **[** and **]** lower and raise sensitivity by 10% with a toast.
 - 1-9 pick a hotbar slot
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
+- **O** opens the Overmon screen (your box, squad and powers; Esc or O closes it). On phones, the **Overmon** button in the top row.
+- **Who Can You Trust?** (multiplayer): while a round runs the mode owns **Q** (kill), **R** (report), **E** (use a job station), **T** (transform), **H** (play half dead), **Z** (Death Stalker: type-kill) and **V** (Death Stalker: revive); outside a round (lobby or after the round) they go back to their usual jobs, except R which starts the next round.
 - E, Q and R use your powers (gods also have a 4th power on Z; F opens the Recipe Book; V switches camera view). G waves, X dances. U upgrades, L loadout, B shop.
 - T or / opens the chat. You can start a command with `/` or with the word `command`, e.g. `command powers`. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
 - F1 hides the HUD, F2 photo mode, F3 shows the debug screen
@@ -424,7 +475,7 @@ The game spots a touch screen and shows touch controls:
 
 - Left stick: walk. Drag anywhere on the right side: look around. A quick tap there hits.
 - Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q (and R, Z for gods), Recipes
-- Top row: Pause, Items (inventory), View (third person), Chat (commands)
+- Top row: Pause, Items (inventory), View (third person), Chat (commands), Overmon
 - Tap a hotbar slot to pick it. Tap the inventory's Close button to go back.
 
 Turning the phone sideways gives the most room.
@@ -1386,6 +1437,34 @@ saved with the world; wild ones come and go, with a spawn cap for each kind and 
 In Peaceful, the Sand Worm, Lava Snake and Mimic never bite. `/summon rainbow_fish|giant_turtle|moon_dolphin|sand_worm|lava_snake|flower_fairy|ice_penguin|treasure_goblin|mimic|shadow_cat|sky_jellyfish|mushroom_person|honey_bear|crystal_golem|fire_fox|cloud_whale|mini_dragon|robot_dog|star_deer|baby_yeti`
 (fairies take `pink|yellow|blue|purple`, jellyfish `pink|blue|purple|mint`, mushroom people `red|brown`). **Saves:** the world save has a `myth` field
 (summoned creatures: kind, spot, colour, health, dimension). Pets use the existing `pets` field. Not done: you cannot stand on the turtle's island.
+## Overmon 🐾
+
+The family's own game **Overmon Win**, brought into Mythcraft (`overmon.js` the game side, `overmonlogic.js` the rules with no Three.js, `overmonui.js` the screens,
+`overmonmodel.js` the blocky models, `overmonplaces.js` Orb Stops and Arenas, `overmonitems.js` and `overmonrecipes.js` the Catch Orb).
+
+- **13 Overmon, 5 elements.** Ember > Bloom > Stone > Volt > Tide > Ember: a hit on the element it beats does x1.4, on the element that beats it x0.75. 5 common (Flarret, Puddlup,
+  Mossnib, Zaplet, Pebblor), 5 uncommon (Glimmoth, Frostusk, Thornox, Magmaw, Boulderam) and 3 rare (Solarynx, Aurorak, Tidalune). Each has HP, Atk, speed and a range (melee or ranged). A level adds 12% of the base
+  stats; a level needs 30 x level XP.
+- **First time:** press **O** (or right-click a wild Overmon, or walk into an Arena) and choose a starter: Flarret, Puddlup or Mossnib, at level 2. `/overmon open` does the same.
+- **Wild Overmon** spawn near you by place: Ember in desert, badlands, volcano and the Nether; Tide in oceans (floating on the sea), on beaches and in snowy or swampy places; Bloom in forest, jungle, cherry grove, meadow and plains;
+  Volt on mountains and jagged peaks and in thunderstorms; Stone in caves, deepslate and on mountains. Rarity 65% common, 28% uncommon, 7% rare. Their level is 1 up to one above your squad's top level. They are not saved and never hurt you.
+- **Catch Orbs** (item 1297): 2 from 4 Iron Ingots and a Magic Crystal (or an Amethyst Shard) in the crafting grid, or from **Orb Stops**. Right-click a wild Overmon holding an orb: a ring shrinks on screen; throw (click, Space or the button)
+  when it is small. The chance is 50% / 32% / 18% (common / uncommon / rare) + up to 40% for a small ring - 1.5% a level (8% to 96%). A broken-out Overmon runs off 30% of the time. Caught ones go in your **box** (up to 60) and join the squad
+  if there is room. If you are hurt in the world the catch or battle is called off.
+- **Squad of up to 3** follows you and fights monsters with you using its element moves (melee ones bite, ranged ones fire bolts). No Overmon hit does more than 10 damage (`HIT_CAP`, the same cap as powers in `balance.js`; a hit is 40% of its Atk).
+  Monsters next to an Overmon hurt it; at 0 health it faints for 25 seconds and comes back at half health. A resting squad heals slowly. Right-click your own Overmon to read its stats.
+- **Orb Stops** (`/locate orb_stop`): a small stone-brick platform with a quartz pillar and a Sea Lantern. Right-click the pillar for 3 Catch Orbs; it refills after 45 seconds (saved per stop).
+- **Overmon Arenas** (`/locate overmon_arena`): round stone-brick arenas with a lantern in the middle; the coloured ring shows the tier (1 green, 2 gold, 3 obsidian and glowstone). Walk onto the middle and confirm. It is a real-time auto-battle on a screen:
+  your squad against a foe squad (tier 1, 2 or 3 foes) plus a core each, two wisps a side every 8 seconds, 150 seconds, a knocked-out Overmon is back after 6 seconds. You tap to **Spark** and use **trainer powers** (Spark, Mend, Guard, Rush, Snare,
+  Second Wind, Starfall) from an energy bar (fills 1.2 a second). A win gives 30 x tier **star shards**, 25 x tier XP for each squad Overmon and 2 Catch Orbs (a loss 8 shards and 8 XP). Spend shards on the Overmon screen: learn a power for 40 / 80 / 130 / 160 / 220 shards
+  and upgrade it (50 x level + half the unlock) up to level 3 (+30% strength a level). Trainer level comes from trainer XP.
+- **Overmon screen (O):** the box with levels, stats, XP and squad buttons, and the powers. Keys 1-6 cast powers in a battle, Esc gives up.
+- **Multiplayer:** other players see your squad following you (presence field `ov`: `"flarret:4,puddlup:3"`, up to 3 species with levels, validated by `unpackSquad`). Battles and catching stay on your own screen. No new room topic.
+- **Save field:** `overmon: { started, shards, txp, wins, uid, powers: { id: level }, squad: [uids], team: [{ uid, sp, lvl, xp }], stops: { "x,z": readyAtSeconds } }` (validated on load by `importState`).
+- **Commands:** `/summon flarret` (any species), `/overmon open|list|orbs [n]|heal|give <species> [level]|shards [n]`, `/locate orb_stop|overmon_arena`.
+- **Ids:** item 1297 (Catch Orb); no new blocks (the places use stone bricks, quartz, Sea Lanterns, Emerald, Gold, Obsidian and Glowstone). Places are written first in a chunk, so villages and other structures win where they meet.
+- **Test:** `test/overmon.test.mjs` (element chart, catch chance, levelling, squad limit, arena rules and payouts, powers and upgrades, saves, presence, recipes, places).
+
 ## Mythcraft places and new dimensions 🚂🌱🙃
 
 Seventeen rare, walkable places (never a trap), each with a themed loot chest. Find them with `/locate <name>`
@@ -1516,9 +1595,10 @@ its ids (`BLOCKS[id]`):
 | Team Battle hunters (`hunteritems.js`, `FIRST_ITEM`) | none | 1224-1228 (Void Helmet, Void Chestplate, Void Leggings, Void Boots, Light-Speed Bow), 1277-1296 (Spear, Scythe, War Hammer, Twin Daggers, Triple-shot Bow, Explosive Crossbow, Ice Bow, Radar Compass, 4 Shadow, 4 Storm and 4 Frost armour pieces) |
 | Fun extras (`extrasblocks.js`, `extrasitems.js`, `FIRST_ID`, `FIRST_ITEM`) | 436-443 (Arcade Machine, Trampoline, Water Slide, Coaster Track, Zip Line Post, Firework Launcher, Mars Dust, Mars Rock) | 1229-1235 (Coaster Cart, Go-kart, Hot-air Balloon, Submarine, Zip Line Handle, Rocket Ship, Treehouse Kit) |
 | Balance (`balance.js`, `balancerecipes.js`, `FIRST_ITEM`) | none | 1269-1276 (Gold Sword, Gold Axe, 6 Battle Axes) |
+| Overmon (`overmonitems.js`) | none | 1297 (Catch Orb) |
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
 
-A new feature takes the next free ids (blocks 464 and up, items 1297 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 464 and up, items 1298 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1565,6 +1645,7 @@ stays under 4 KiB.
 - `endblocks.js`, `endgen.js`, `endextras.js`, `endmain.js`, `shulker.js`: the outer End. Its blocks, items and icons (no imports); the islands, cities, ships, chorus plants and gateways (the same every time, one 64 x 64 cell at a time, no Three.js); glide physics, Chorus Fruit, Shulker Box contents and loot (no Three.js); the game side (gateway, chests, spawning Shulkers, gliding); the Shulker and its bullets
 - `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
+- `overmon.js`, `overmonlogic.js`, `overmonui.js`, `overmonmodel.js`, `overmonplaces.js`, `overmonitems.js`, `overmonrecipes.js`: Overmon (see Overmon)
 - `balance.js`, `balancerecipes.js`: Minecraft damage numbers, the armour formula, power caps, Gold tools and Battle Axes; `peace.js`: Team Battle (Survive) peace time rules (hidden enemies, no following); `teamgames.js`, `flagmesh.js`: Team Battle Capture the Flag and Hide and Seek (teams); `recipebook.js`: the Recipe Book on F; `controls.js`, `aimfx.js`: Free Mouse maths and the aim outline
 - `teambattle.js`, `upgrades.js`, `hunterkit.js`, `hunteritems.js`: Team Battle (teams, rounds, Captain and Deputy, no Three.js), the Baby upgrades, the Hunter Loadout, and the hunter items (Void, Shadow, Storm and Frost Armour, the hunter bows, Spear, Scythe, War Hammer, Twin Daggers, Radar Compass); `minigames.js`: Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt and the Story; `social.js`: the Achievement Book, Friends list and Emotes
 - `fighting.js`: armour maths, durability, enchantments, bows, shields, potions, the totem and the bedrock rule (no Three.js beyond the item tables); `fightitems.js`, `fightblocks.js`, `fightrecipes.js`: their items, blocks and recipes; `arrows.js`: arrows in flight
@@ -1619,6 +1700,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
   cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
 - `creatures.test.mjs`: spawn tables and caps, tadpole growth, buckets, hives, trading, the Trident, saves, and the Mermaid Kingdom (same place and blocks for a seed; the world checks need `THREE_MODULE`).
 - `mythcreatures.test.mjs`: spawn tables per biome and dimension and caps, loot, mushroom trades, the worm's burrow cycle, the goblin's flight, the shadow cat's fade, saves, models, the myth pets (taming, riding, night and biome spawns) and ids (the id checks need `THREE_MODULE`).
+- `overmon.test.mjs`: Overmon (see Overmon; the recipe, id, biome and place checks need `THREE_MODULE`).
 - `extras.test.mjs`: the fun extras: ids and recipes, day length, skin strings, seasons, eggs and presents, coaster, slide, trampoline and zip line maths, fireworks, Mars (same every time, red blocks), the arcade games, tunes and the treehouse ghost.
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
   civilisations, and hunters and players stay separate.

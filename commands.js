@@ -14,6 +14,8 @@ import { KINDS, PET_KEYS } from './petlogic.js';
 import { ENCHANTS } from './fighting.js';
 import { KINDS as CREATURE_KINDS, CREATURE_KEYS } from './creaturelogic.js';
 import { KINDS as MYTH_KINDS, MYTH_KEYS } from './mythlogic.js';
+import { OV_KEYS, SP as OV_SPECIES } from './overmonlogic.js';
+import { PLACE_NAMES as OV_PLACE_NAMES } from './overmonplaces.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
@@ -41,6 +43,7 @@ export const HELP = [
   '/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner',
   '/summon goat|polar_bear|dolphin|turtle|parrot|rabbit|bat|squid|glow_squid|mooshroom|hoglin|endermite|silverfish|phantom|drowned|husk|stray|witch|creaking|fox|ocelot|strider',
   '/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen   (axolotl: add pink|blue|gold|cyan; frog: add temperate|cold|warm)',
+  '/overmon open|list|orbs|heal|give <species> [level]|shards   (Overmon: press O; /summon flarret|puddlup|mossnib|zaplet|pebblor|glimmoth|frostusk|thornox|magmaw|boulderam|solarynx|aurorak|tidalune)',
   '/myth list|clear   (the Mythcraft creatures: /summon fire_fox, cloud_whale, mini_dragon, robot_dog, star_deer, baby_yeti, rainbow_fish, giant_turtle, moon_dolphin, sand_worm, lava_snake, flower_fairy, ice_penguin, treasure_goblin, mimic, shadow_cat, sky_jellyfish, mushroom_person, honey_bear, crystal_golem)',
   '/creature grow|honey|list   (grow makes tadpoles and sniffer eggs grow up now; honey fills nearby beehives)',
   '/pet grow|tame|saddle|come|hatch|list   (the newest pet or ride within 15 blocks: grow the dragon, tame it, saddle it, call it over; hatch makes eggs hatch now)',
@@ -51,6 +54,7 @@ export const HELP = [
   '/locate village|outpost|monument|shipwreck|desert_temple|jungle_temple|mansion|mineshaft|buried_treasure   (Minecraft-style structures)',
   '/raid   or   /trader   (cheats: get a Bad Omen, or call the Wandering Trader)',
   '/locate <place>   (a super-rare mythical place: ' + PLACE_IDS.join(', ') + ')',
+  '/locate orb_stop|overmon_arena   (Overmon: Orb Stops give Catch Orbs, Arenas are for battles)',
   '/locate ice_dragon|pirate_ship|goblin_shop|haunted_house|slime_arena|moon_base   (the Legends places; moon_base needs /dimension moon)',
   '/locate ' + MYTH_IDS.join('|') + '   (Mythcraft places; space_station is on the Moon)',
   '/locate mermaid_kingdom   (the nearest sunken Mermaid Kingdom, in the deep ocean)',
@@ -145,9 +149,9 @@ export function runCommand(text, ctx) {
     }
     case 'summon': {
       const key = slug((parts[0] || '').replace(/^minecraft:/, ''));
-      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key) && !MYTH_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS].join(', ')}`];
+      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key) && !MYTH_KEYS.includes(key) && !OV_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS, ...OV_KEYS].join(', ')}`];
       ctx.summon(key, (parts[1] || '').toLowerCase());
-      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key] || MYTH_KINDS[key]).name}`];
+      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key] || MYTH_KINDS[key] || OV_SPECIES[key]).name}`];
     }
     case 'kill':
       if (parts[0] === '@e') { ctx.killAll(); return ['Removed every monster']; }
@@ -165,6 +169,8 @@ export function runCommand(text, ctx) {
       return ctx.creature((parts[0] || '').toLowerCase());
     case 'myth':
       return ctx.myth((parts[0] || '').toLowerCase());
+    case 'overmon':
+      return ctx.overmon((parts[0] || '').toLowerCase(), parts.slice(1));
     case 'heal':
       ctx.heal();
       return ['Healed to full health'];
@@ -206,6 +212,11 @@ export function runCommand(text, ctx) {
         const r = ctx.locatePlace(place);
         return r ? [`${cap(placeTitle(place))} is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`]
           : [`No ${placeTitle(place)} found nearby. They are super rare, and need Generate Structures (not Superflat).`];
+      }
+      if (what === 'orb_stop' || what === 'overmon_arena') {
+        const r = ctx.locateOvermon(what);
+        return r ? [`The nearest ${OV_PLACE_NAMES[what]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
+          : [`No ${OV_PLACE_NAMES[what]} found nearby. They need Generate Structures (not Superflat) and the Overworld.`];
       }
       const legend = legendId(what);
       if (legend) {

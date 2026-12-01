@@ -14,6 +14,7 @@ import { makeFlag } from './flagmesh.js';
 import { FI } from './fightitems.js';
 import * as UP from './upgrades.js';
 import * as MGL from './minigames.js';
+import * as TRG from './trustgame.js';
 import * as HK from './hunterkit.js';
 import { HIT_CAP, HI, SLOW_MUL, MAX_SLOW } from './hunteritems.js';
 import { BLOCKS } from './blocks.js';
@@ -31,6 +32,7 @@ export const PLAYS = [
   { id: 'team', name: 'Team Battle', mp: true, desc: 'Multiplayer: Red against Blue, any team sizes. Peace time first to build bases and traps, then fight. Most points wins.' },
 ];
 // Modes you can pick: the multiplayer-only ones are left out of Singleplayer.
+PLAYS.push({ id: 'trust', name: 'Who Can You Trust?', mp: true, desc: 'Multiplayer: lightbulb robots on a spaceship. Allies do jobs, Foes secretly kill, Death Stalkers and Deafling are hiding too. Report bodies, meet, vote! Robot AIs fill empty seats.' });
 PLAYS.push(...MGL.MINI);                       // Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt, Story (minigames.js)
 export const playsFor = multiplayer => PLAYS.filter(p => multiplayer || !p.mp);
 export const CONTEST_MINUTES = [5, 10, 15];
@@ -249,7 +251,7 @@ let st = null;               // this world's saved numbers (shop.js)
 let seed = 0, mp = false, worldId = '', spawn = null, meta = null;
 let dirty = false, saveT = 0;
 let popText = '', popT = 0;  // "+5" next to the coin counter
-let T = null, R = null, HS = null, BC = null, SB = null, TM = null, MG = null;
+let T = null, R = null, HS = null, BC = null, SB = null, TM = null, MG = null, TR = null;
 let LO = HK.defaultChoice(), loGiven = false;   // the Hunter Loadout picks, and whether this round's gear was handed out
 let U = UP.newUpgrades(), upDay = 0;       // Team Battle upgrades (players only) and the last day points were given for   // one per mode: only the one in use is set
 const projectiles = [], particles = [];
@@ -283,11 +285,12 @@ export function start(m, multiplayer) {
   spawn = (!mp && st.spawn) || ctx.spawn();
   if (!mp) st.spawn = { x: spawn.x, y: spawn.y, z: spawn.z };
   clearFlagFx();
-  T = R = HS = BC = SB = TM = MG = null;
+  if (TR) TR.destroy();
+  T = R = HS = BC = SB = TM = MG = TR = null;
   projectiles.length = 0; particles.length = 0;
   throwCd = 0;
   st.built = st.built || {};
-  ({ treasure: startTreasure, race: startRace, seek: startSeek, contest: startContest, snow: startSnow, team: startTeam }[play] || (MGL.MINI_IDS.includes(play) ? startMini : () => {}))();
+  ({ treasure: startTreasure, race: startRace, seek: startSeek, contest: startContest, snow: startSnow, team: startTeam, trust: startTrust }[play] || (MGL.MINI_IDS.includes(play) ? startMini : () => {}))();
   markDirty();
   save();
 }
@@ -299,7 +302,8 @@ export function stop() {
   projectiles.length = 0; particles.length = 0;
   if (BC && BC.prevMode) ctx.setMode(BC.prevMode);
   clearFlagFx();
-  T = R = HS = BC = SB = TM = MG = null;
+  if (TR) TR.destroy();
+  T = R = HS = BC = SB = TM = MG = TR = null;
   play = 'normal';
   for (const id of ['modeBig', 'modeDark']) { const e = el(id); if (e) e.hidden = true; }
   setText('hudMode', '');
@@ -345,6 +349,26 @@ function startMini() {
   MG.start();
   ctx.rebuild();
 }
+
+// ---------- Who Can You Trust? (trustgame.js, rules in trustsim.js) ----------
+function startTrust() {
+  TR = TRG.create({
+    scene: ctx.scene, me, name: () => ctx.name(), players: () => ctx.players(), send, toast: (a, b) => ctx.toast(a, b), chat: t => ctx.chat(t),
+    tp: (x, y, z) => ctx.tp(x, y, z), pos: () => ctx.pos(), spawn, put, flatten, rebuild: () => ctx.rebuild(), now,
+    rightHeld: () => ctx.rightHeld(), setSelfLook: l => ctx.setSelfLook(l), rng: Math.random,
+  }, { n: meta.tn, foes: meta.tf, roles: meta.tr });
+  TR.askHost();                                    // somebody may be playing already: ask them what is going on
+}
+export const trust = () => TR;
+// Keys, right-click and so on for main.js: true when this mode used them.
+export const trustKey = code => !!TR && TR.key(code);
+export const trustKeyUp = code => { if (TR) TR.keyUp(code); };
+export const trustRight = () => !!TR && TR.rightClick();
+export const trustFlies = () => !!TR && TR.flies();
+export const noclip = () => !!TR && TR.noclip();
+export const chatMuted = () => !!TR && TR.active();                  // no free-text chat during the round
+export const trustHides = peer => !!TR && TR.hides(peer);
+export const controlLines = () => (TR && TR.active() ? TRG.KEY_LINES : null);
 
 // ---------- Team Battle ----------
 // The rules are in teambattle.js; this wires them to the room and the game.
@@ -522,7 +546,7 @@ function renderLoadout() {
   show(null);
 }
 // ----- peace time rules (peace.js, Survive): enemies can't see or track each other, no following -----
-export const peaceHides = peer => !!TM && TM.peaceHides(peer);
+export const peaceHides = peer => (!!TM && TM.peaceHides(peer)) || trustHides(peer);
 export const peaceMove = (prev, now, dim) => (TM && dim === 'overworld' ? TM.peaceMove(prev, now, dim) : null);
 export const spectating = () => !!TM && TM.isOut();
 // Capture the Flag: after a defeat you are back at your team spawn after 5 seconds (not hardcore) with the basic kit.
@@ -548,6 +572,7 @@ export function teamLabel(row) {
 export function chatCommand(text) {
   const m = /^\/(captain|deputy|t|team)\b\s*(.*)$/i.exec(text);
   if (!m) return null;
+  if (TR) return ['Team chat is off in Who Can You Trust? Use the buttons in meetings.'];
   if (!TM) return ['Team commands only work in a Team Battle.'];
   const cmd = m[1].toLowerCase();
   if (cmd === 'captain' || cmd === 'deputy') return [TM.setRole(cmd, m[2])];
@@ -839,6 +864,7 @@ function beginContest(mins, t0) {
 const mine = () => (BC && BC.plots[BC.mineIdx]) || null;
 // While building you can only change blocks above the floor of your own plot.
 export function canEdit(x, y, z) {
+  if (TR) return TR.canEdit();                                  // the spaceship is not for breaking
   if (!BC || BC.state === 'idle') return true;
   if (BC.state !== 'build') return false;
   const p = mine();
@@ -1037,7 +1063,7 @@ export function digit(n) {
   return true;
 }
 
-export const needsStart = () => !!st && (play === 'race' || play === 'seek' || play === 'contest' || play === 'snow' || (play === 'team' && !!TM && !TM.started()) || (!!MG && MG.needsStart()));
+export const needsStart = () => !!st && ((!!TR && TR.needsStart()) || play === 'race' || play === 'seek' || play === 'contest' || play === 'snow' || (play === 'team' && !!TM && !TM.started()) || (!!MG && MG.needsStart()));
 export const modeName = () => PLAYS.find(p => p.id === play).name;
 
 // Start a round of the mode being played (for everyone in the room).
@@ -1048,6 +1074,7 @@ export function startRound() {
   else if (play === 'contest') { send({ k: 'bc', m: BC.mins, t }); beginContest(BC.mins, t); }
   else if (play === 'snow') { send({ k: 'sb', t }); beginSnow(); }
   else if (play === 'team' && TM) TM.startBattle();
+  else if (TR) TR.startRound();
   else if (MG) MG.startRound();
   else if (play === 'seek' && HS.state === 'lobby') {
     const ids = ctx.players().map(p => p.peer);
@@ -1066,7 +1093,7 @@ export function attackPlayer(target) {
     if (HS.state === 'seek' && HS.seekers.has(me()) && HS.hiders.has(target.peer)) ctx.sendHit(target.peer, 0.1);
     return true;
   }
-  if (play === 'snow') return true;                              // snowballs only, no fist fights
+  if (play === 'snow' || play === 'trust') return true;          // snowballs only, no fist fights; Who Can You Trust? has the Q key
   if (play === 'team' && gm() && gm().type === 'hs') {           // Hide and Seek (teams): a seeker's hit is a tag, nothing more
     if (TM.mayHit(target.peer)) ctx.sendHit(target.peer, 0.1);
     return true;
@@ -1096,6 +1123,7 @@ export function onPvpHit(dmg, from, name, peer) {
     }
     return true;
   }
+  if (play === 'trust') return true;                             // nobody hits anybody with fists
   if (play === 'snow') {
     if (SB && SB.state === 'play' && SB.teams[peer] && SB.teams[peer] !== SB.teams[me()]) ctx.softHit(from);   // 1 heart, never the last one
     return true;
@@ -1180,6 +1208,7 @@ export function onGame(d, peer) {
     case 'sl': if (play === 'team' && d.to === me() && Number.isFinite(d.t)) slowT = Math.max(slowT, Math.min(MAX_SLOW, d.t)); break;
     case 'kb': if (play === 'team' && d.to === me() && Number.isFinite(d.f)) ctx.knock(peer, Math.min(24, Math.max(0, d.f))); break;
     case 'mg': if (MG) MG.handle(d, peer); break;
+    case 'wt': if (TR) TR.handle(d, peer); break;
     case 'sb': if (play === 'snow') beginSnow(); break;
     case 'sh': if (SB && (d.t === 'r' || d.t === 'b')) snowScore(d.t); break;
     case 'st':
@@ -1196,6 +1225,7 @@ export function presenceExtra() {
   const out = {};
   if (SB && SB.state === 'play' && SB.teams[me()]) out.tm = SB.teams[me()];
   if (TM && TM.team()) { out.tm = TM.team(); out.jt = TM.joinedAt(); if (TM.isOut()) out.ot = 1; upgradePresence(out); }
+  if (TR) Object.assign(out, TR.presence());                              // a lightbulb robot in its colour
   if (HS && HS.state !== 'lobby' && HS.hiders.has(me())) out.hd = 1;
   if (gm() && gm().hiding && gm().hiding()) out.hd = 1;                   // Hide and Seek (teams): hiders have no name tag
   if (gm() && gm().carrying && gm().carrying()) out.cf = gm().carrying();   // Capture the Flag: the flag on my back
@@ -1212,6 +1242,7 @@ export function frozen() {
   if (HS && HS.state === 'hide' && HS.seekers.has(me())) return true;
   if (gm() && gm().frozen && gm().frozen()) return true;
   if (BC && BC.state === 'view') return true;
+  if (TR && TR.frozen()) return true;                      // a meeting
   return false;
 }
 
@@ -1227,6 +1258,7 @@ export function update(dt) {
   if (BC) updateContest(dt);
   if (TM) { TM.update(dt); updateUpgradeDays(); updateLoadout(); slowT = Math.max(0, slowT - dt); }
   if (MG) MG.update(dt);
+  if (TR) TR.update(dt);
   saveT += dt;
   if (dirty && saveT > 3) { saveT = 0; save(); }
   paintHud();
@@ -1251,6 +1283,7 @@ export function hudLines() {
     }
   }
   if (MG) lines.push(...MG.hud());
+  if (TR) lines.push(...TR.hud());
   if (TM) {
     lines.push(...TM.hud());
     const e = eff();
@@ -1288,6 +1321,7 @@ export function questRows() {
 }
 
 function paintHud() {
+  if (TR) TR.ui.paintControls(TR.active(), TRG.KEY_LINES);       // list the mode's keys in the controls box
   setText('hudMode', hudLines().join('\n'));
   // big text in the middle: the race countdown (set above), and the seeker's dark screen
   const dark = el('modeDark');

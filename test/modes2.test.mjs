@@ -358,5 +358,10 @@ const stepAll = async (wins, n = 3) => { for (let i = 0; i < n; i++) { for (cons
   check('Hide and Seek: when the time runs out the battle is over; 2 tags to 1: Red wins', all.every(w => T(w).state.over === 'r' && T(w).phase() === 'over'));
 }
 
+{
+  const MPJ = await import('../mp.js?plays'), MD = await import('../modes.js?plays');
+  check('mp.js PLAYS covers every mode in modes.js (joiners get the right mode)', MD.PLAY_IDS.every(id => MPJ.PLAYS.includes(id)) && MPJ.PLAYS.includes('trust') && MPJ.PLAYS.includes('spleef') && MPJ.PLAYS.includes('koth'));
+}
+
 console.log(failed ? `\n${failed} test(s) FAILED` : '\nall modes2 tests passed');
 process.exit(failed ? 1 : 0);

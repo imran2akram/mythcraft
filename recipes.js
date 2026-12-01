@@ -19,6 +19,7 @@ import { GADGET_RECIPES } from './gadgetrecipes.js';
 import { EXTRA_RECIPES } from './extrasrecipes.js';
 import { STORE_RECIPES } from './storerecipes.js';
 import { BALANCE_RECIPES } from './balancerecipes.js';
+import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
 
@@ -198,6 +199,8 @@ export const RECIPES = [
   ...STORE_RECIPES,
   // Gold Sword and Axe, the Battle Axes
   ...BALANCE_RECIPES,
+  // Catch Orbs
+  ...OVERMON_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.
