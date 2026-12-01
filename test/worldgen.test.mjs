@@ -38,13 +38,15 @@ check('raw copper smelts to an ingot', !!findRecipe([I.RAW_COPPER, I.COAL, 0, 0,
 
 // ---- every new biome turns up for some seed ----
 const found = new Set();
-for (let seed = 1; seed <= 12 && found.size < 14; seed++) {
+for (let seed = 1; seed <= 12 && found.size < W.BIOME.NETHER_WASTES; seed++) {
   W.generateWorld(seed);
-  for (let bi = 0; bi < W.BIOME_NAMES.length; bi++) if (!found.has(bi) && W.findBiome(0, 0, bi, 1500)) found.add(bi);
+  for (let bi = 0; bi < W.BIOME.NETHER_WASTES; bi++) if (!found.has(bi) && W.findBiome(0, 0, bi, 1500)) found.add(bi);
 }
+W.generateWorld(1);
+for (let bi = W.BIOME.NETHER_WASTES; bi < W.BIOME_NAMES.length; bi++) if (W.findNetherBiome(0, 0, bi)) found.add(bi);     // the Nether biomes (see mcplaces.test.mjs)
 const missing = W.BIOME_NAMES.filter((n, i) => !found.has(i));
 check('every biome is found for some seed', missing.length === 0, missing.join(', '));
-check('there are 14 biomes', W.BIOME_NAMES.length === 14 && W.BIOME.VOLCANO === 13);
+check('the first 14 biomes keep their numbers, more follow', W.BIOME_NAMES.length >= 14 && W.BIOME.VOLCANO === 13 && W.BIOME_NAMES[13] === 'Volcano');
 
 // ---- determinism and speed ----
 W.generateWorld(7);

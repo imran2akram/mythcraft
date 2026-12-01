@@ -395,6 +395,7 @@ function spawnNetherOne(scene, playerPos, opts) {
   let key = roll < 0.4 ? 'piglin' : 'magma_cube';
   if (roll > 0.7 && roll < 0.82 && mobs.filter(m => m.key === 'hoglin').length < 3) key = 'hoglin';
   if (opts.fortress && roll < 0.5) key = 'blaze';
+  else if (opts.bastion && roll < 0.8) key = 'piglin';                     // piglins gather at a bastion remnant
   else if (roll > 0.88 && mobs.filter(m => m.key === 'ghast').length < 2) key = 'ghast';
   const def = MOBS[key];
   for (let tries = 0; tries < 6; tries++) {
@@ -465,7 +466,7 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'moon') { spawnMoonOne(scene, playerPos, { scale: opts.scale }, night); return; }
   if (opts.dim === 'nether') {
-    if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress });
+    if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress, bastion: opts.bastion });
     return;
   }
   if (!night) return;                      // like Minecraft: monsters only spawn at night

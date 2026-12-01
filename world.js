@@ -9,6 +9,10 @@ import { KINGDOM, kingdomBlock } from './creaturelogic.js';
 import {
   resetFeatures, volcanoShape, findVolcano, placeCavePockets, placeSkyKingdoms, findSkyKingdom,
 } from './worldfeatures.js';
+import { placeMcpTree } from './mcplacestrees.js';
+import {
+  netherBiomeAt, netherFloorBlock, basaltPillarAt, fungus, placeBastions, findBastion, bastionWithin, clearBastions,
+} from './mcplacesnether.js';
 import { fillOuterEnd, findCities, gatewayBlocks, landingSpot, landingGateway, GATEWAY_BACK } from './endgen.js';
 
 // The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
@@ -21,13 +25,20 @@ export const W = 96, D = 96;
 export const BIOME = {
   PLAINS: 0, FOREST: 1, DESERT: 2, SNOW: 3, JUNGLE: 4, MOUNTAINS: 5, OCEAN: 6,
   CHERRY: 7, MUSHROOM: 8, ICE_SPIKES: 9, BADLANDS: 10, BAMBOO: 11, CANDY: 12, VOLCANO: 13,
+  // Minecraft places (mcplaces): overworld biomes, then the Nether ones. Deep Dark is under the ground, so no column has it as its biome.
+  MEADOW: 14, MANGROVE: 15, DARK_FOREST: 16, BIRCH: 17, TAIGA: 18, SAVANNA: 19, ICEBERGS: 20, CORAL: 21, PEAKS: 22,
+  PALE_GARDEN: 23, DEEP_DARK: 24, NETHER_WASTES: 25, CRIMSON: 26, WARPED: 27, SOUL_VALLEY: 28, BASALT_DELTAS: 29,
 };
 export const BIOME_NAMES = ['Plains', 'Forest', 'Desert', 'Snowy Tundra', 'Jungle', 'Mountains', 'Ocean',
-  'Cherry Grove', 'Mushroom Island', 'Ice Spikes', 'Badlands', 'Bamboo Jungle', 'Candy Land', 'Volcano'];
+  'Cherry Grove', 'Mushroom Island', 'Ice Spikes', 'Badlands', 'Bamboo Jungle', 'Candy Land', 'Volcano',
+  'Meadow', 'Mangrove Swamp', 'Dark Forest', 'Birch Forest', 'Taiga', 'Savanna', 'Frozen Ocean', 'Coral Reef', 'Jagged Peaks',
+  'Pale Garden', 'Deep Dark', 'Nether Wastes', 'Crimson Forest', 'Warped Forest', 'Soul Sand Valley', 'Basalt Deltas'];
 const GRASS_TINT = [0x8ac55a, 0x6aaa45, 0xc2b060, 0x9fc47a, 0x3fbf3a, 0x8aa070, 0x8ac55a,
-  0x9ccf6a, 0x8ac55a, 0x9fc47a, 0x9e814d, 0x5fbf3a, 0xff9ccc, 0x6a6a5a];
+  0x9ccf6a, 0x8ac55a, 0x9fc47a, 0x9e814d, 0x5fbf3a, 0xff9ccc, 0x6a6a5a,
+  0x7fd070, 0x6a8a3a, 0x4a7a35, 0x8cbf5a, 0x6a9a6a, 0xbfb25a, 0x8ac55a, 0x8ac55a, 0x8aa070, 0xa4b09c, 0x8ac55a, 0x8ac55a, 0x8ac55a, 0x8ac55a, 0x8ac55a, 0x8ac55a];
 const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0x6fb04a,
-  0xf4a6d0, 0x8ac55a, 0x2e5e4a, 0x9e814d, 0x4fb02f, 0xff9ccc, 0x6a6a5a];
+  0xf4a6d0, 0x8ac55a, 0x2e5e4a, 0x9e814d, 0x4fb02f, 0xff9ccc, 0x6a6a5a,
+  0x6fc055, 0x4a7a30, 0x2f5a25, 0x6fb04a, 0x2e6a4a, 0x9aa83a, 0x6fb04a, 0x6fb04a, 0x5f8f4a, 0xa4b09c, 0x6fb04a, 0x6fb04a, 0x6fb04a, 0x6fb04a, 0x6fb04a, 0x6fb04a];
 
 // Three dimensions share one set of chunks: only the current one is loaded, and each keeps its own edits.
 export const DIMENSIONS = ['overworld', 'nether', 'end', 'moon'];
@@ -101,12 +112,38 @@ export function editedBlocksOf(ids) {
   return out;
 }
 
+// ---------- the deep dark ----------
+// Big flat sculk caves low down (y 4 to 9) in some regions, never where an ancient city is. Floors are sculk with a few sensors.
+const deepDarkRegion = (x, z) => noise2(x / 80, z / 80, SEED + 110) > 0.6;
+const deepDarkCave = (x, y, z) => y >= 4 && y <= 9 && noise3(x / 9, y / 2.5, z / 9, SEED + 111) > 0.42;
+function deepDarkBlock(x, y, z, id) {
+  if (deepDarkCave(x, y, z)) return !deepDarkCave(x, y - 1, z) && hash3(x, y, z, SEED + 112) < 0.025 ? B.SCULK_SENSOR : B.AIR;
+  return deepDarkCave(x, y + 1, z) ? B.SCULK : id;
+}
+// A spot to stand in the nearest deep dark cave (on a sculk floor), or null.
+function findDeepDark(x, z, maxR) {
+  for (let ring = 0; ring * 16 <= maxR; ring++) {
+    const rad = ring * 16;
+    for (let dz = -rad; dz <= rad; dz += 16) for (let dx = -rad; dx <= rad; dx += 16) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== rad) continue;
+      const cx = x + dx, cz = z + dz;
+      if (!deepDarkRegion(cx, cz) || columnInfo(cx, cz).h <= 14 || citiesNear(cx, cz, 24).length) continue;
+      for (let ox = 0; ox < 16; ox += 3) for (let oz = 0; oz < 16; oz += 3) for (let y = 5; y <= 9; y++) {
+        const px = cx + ox, pz = cz + oz;
+        if (deepDarkCave(px, y, pz) && !deepDarkCave(px, y - 1, pz) && deepDarkRegion(px, pz) && columnInfo(px, pz).h > 14) return { x: px, y, z: pz };
+      }
+    }
+  }
+  return null;
+}
+
 // The biome of a column, worked out from the seed alone (no chunk is made).
 export const biomeOfColumn = (x, z) => columnInfo(x, z).biome;
 
 // The nearest biome of this kind to x, z, searched in rings out to `maxR` blocks. null if there is none.
 export function findBiome(x, z, biome, maxR = 2400) {
   if (TYPE === 'flat') return null;
+  if (biome === BIOME.DEEP_DARK) return findDeepDark(x, z, maxR);
   const step = 16;
   for (let ring = 0; ring * step <= maxR; ring++) {
     const rad = ring * step;
@@ -201,6 +238,7 @@ function placeTree(x, y, z, kind, put) {
     }
     return;
   }
+  if (placeMcpTree(kind, x, y, z, r, (px, py, pz, id) => put(px, py, pz, id), setAir)) return;
   if (placeSpecialTree(x, y, z, kind, r, setAir)) {
     if (kind === 'cherry') beeNest(x, y + 4 + Math.floor(r * 2) - 2, z, 0.18, put);
     return;
@@ -258,7 +296,7 @@ function placeSpecialTree(x, y, z, kind, r, put) {
 }
 
 // The rarer biomes grow out of the ordinary ones, wherever their own noise says so.
-function subBiome(x, z, h, biome, seed) {
+function subBiome(x, z, h, biome, seed, t) {
   const q = (s, k) => noise2(x / k, z / k, seed + s);
   if (biome === BIOME.SNOW && q(84, 60) > 0.62) return BIOME.ICE_SPIKES;
   if (biome === BIOME.DESERT && q(85, 70) > 0.45) return BIOME.BADLANDS;
@@ -266,8 +304,35 @@ function subBiome(x, z, h, biome, seed) {
   if (biome === BIOME.FOREST || biome === BIOME.PLAINS) {
     if (q(83, 80) > 0.72) return BIOME.CHERRY;
     if (h >= SEA + 2 && h < 34 && q(82, 70) > 0.83) return BIOME.CANDY;
+    return mcpLandBiome(x, z, h, biome, t, q);
+  }
+  if (h <= SEA + 1 && (biome === BIOME.JUNGLE) && q(94, 45) > 0.5) return BIOME.MANGROVE;
+  return biome;
+}
+
+// More land biomes (mcplaces): meadows, savannas, taigas, dark and birch forests, pale gardens, mangrove swamps.
+function mcpLandBiome(x, z, h, biome, t, q) {
+  if (h <= SEA + 1 && q(94, 45) > 0.66) return BIOME.MANGROVE;              // low, wet ground at the coast
+  if (biome === BIOME.FOREST) {
+    if (q(95, 70) > 0.68) return BIOME.PALE_GARDEN;
+    if (q(90, 60) > 0.62) return BIOME.DARK_FOREST;
+    if (q(91, 55) > 0.6) return BIOME.BIRCH;
+  }
+  if (t < 0.36) return BIOME.TAIGA;                                        // the cool band round the tundra
+  if (biome === BIOME.PLAINS) {
+    if (t > 0.63) return BIOME.SAVANNA;
+    if (q(92, 70) > 0.64) return BIOME.MEADOW;
   }
   return biome;
+}
+
+// Ground blocks of the mcplaces biomes: flowers in meadows, mud in mangrove swamps, pale moss in the pale garden, bare rock on the peaks.
+function mcpSurface(x, z, h, biome, top, sub, seed) {
+  if (biome === BIOME.MEADOW) return top !== B.GRASS ? { top, sub } : { top: hash2(x, z, seed + 96) < 0.22 ? (hash2(z, x, seed + 97) < 0.5 ? B.FLOWER_PINK : B.FLOWER_YELLOW) : top, sub };
+  if (biome === BIOME.MANGROVE) return { top: B.MUD, sub: B.MUD };
+  if (biome === BIOME.PALE_GARDEN) return { top: B.PALE_MOSS, sub: B.DIRT };
+  if (biome === BIOME.PEAKS) return { top: h >= 39 ? B.SNOW : B.STONE, sub: B.STONE };
+  return { top, sub };
 }
 
 // The top block of a volcano column: lava in the crater, obsidian round it, basalt on the slopes.
@@ -297,10 +362,16 @@ function columnInfo(x, z) {
   else if (t > 0.6 && m > 0.62) biome = BIOME.JUNGLE;
   else if (m > 0.6) biome = BIOME.FOREST;
   else biome = BIOME.PLAINS;
-  biome = subBiome(x, z, h, biome, seed);
+  biome = subBiome(x, z, h, biome, seed, t);
   if (biome === BIOME.OCEAN) {                    // rare mushroom islands rise out of the sea
     const mq = noise2(x / 55, z / 55, seed + 81);
     if (mq > 0.78) { h = SEA + 1 + Math.floor((mq - 0.78) * 25); biome = BIOME.MUSHROOM; }
+    else if (t < 0.4) biome = BIOME.ICEBERGS;                    // cold seas freeze over, warm ones grow coral
+    else if (t > 0.6) biome = BIOME.CORAL;
+  }
+  if (biome === BIOME.MOUNTAINS && h >= 36) {     // the highest mountains are jagged peaks
+    h = Math.min(H - 8, h + Math.floor(noise2(x / 3.5, z / 3.5, seed + 99) * 5) - 1);
+    if (h >= 38) biome = BIOME.PEAKS;
   }
   if (biome === BIOME.BADLANDS) {                 // flat-topped mesas in steps of 4
     const mesa = noise2(x / 26, z / 26, seed + 86);
@@ -310,10 +381,12 @@ function columnInfo(x, z) {
   const onVolcano = !!vol && (vol.cone > h || vol.d <= 5);
   if (onVolcano) { h = Math.min(H - 8, vol.cone); biome = BIOME.VOLCANO; }
   let top = B.GRASS, sub = B.DIRT;
-  if (biome === BIOME.OCEAN || h <= SEA + 1 || biome === BIOME.DESERT) { top = B.SAND; sub = B.SAND; }
+  const sea = biome === BIOME.OCEAN || biome === BIOME.ICEBERGS || biome === BIOME.CORAL;
+  if (sea || h <= SEA + 1 || biome === BIOME.DESERT) { top = B.SAND; sub = B.SAND; }
   else if (biome === BIOME.SNOW || biome === BIOME.ICE_SPIKES) top = B.SNOW;
   else if (biome === BIOME.MOUNTAINS) { top = h >= 40 ? B.SNOW : B.STONE; sub = B.STONE; }
   if (biome === BIOME.MUSHROOM) top = B.MYCELIUM;
+  else if (biome >= BIOME.MEADOW && biome <= BIOME.PALE_GARDEN) ({ top, sub } = mcpSurface(x, z, h, biome, top, sub, seed));
   else if (biome === BIOME.BADLANDS) { top = B.TERRA_ORANGE; sub = B.TERRA_RED; }
   else if (biome === BIOME.CANDY) { top = B.FROSTING; sub = B.CHOCOLATE; }
   else if (biome === BIOME.VOLCANO) { top = volcanoTop(x, z, vol, seed); sub = B.BASALT; }
@@ -334,6 +407,21 @@ function plantAt(x, z, info) {
   return newPlantAt(info, r);
 }
 
+// Trees and plants of the mcplaces biomes: [kind, chance]. Big oaks are spaced out by only growing where the spot's own roll is lowest.
+const MCP_PLANTS = {
+  [BIOME.MEADOW]: ['birch', 0.004], [BIOME.MANGROVE]: ['mangrove', 0.07], [BIOME.DARK_FOREST]: ['darkoak', 0.035],
+  [BIOME.BIRCH]: ['birch', 0.06], [BIOME.TAIGA]: ['spruce', 0.05], [BIOME.SAVANNA]: ['acacia', 0.012], [BIOME.PALE_GARDEN]: ['paleoak', 0.03],
+};
+function mcpPlantAt(info, r) {
+  const b = info.biome;
+  if (b === BIOME.ICEBERGS) return r < 0.004 ? 'iceberg' : null;
+  if (b === BIOME.CORAL) return r < 0.03 ? 'coral' : null;
+  const p = MCP_PLANTS[b];
+  if (!p || r >= p[1]) return null;
+  if (b === BIOME.MANGROVE) return info.h >= SEA - 1 ? p[0] : null;
+  return info.top === B.GRASS || info.top === B.PALE_MOSS || info.top === B.FLOWER_PINK || info.top === B.FLOWER_YELLOW ? p[0] : null;
+}
+
 // Trees and plants of the new biomes.
 function newPlantAt(info, r) {
   switch (info.biome) {
@@ -342,7 +430,7 @@ function newPlantAt(info, r) {
     case BIOME.MUSHROOM: return r < 0.012 ? (r < 0.006 ? 'redmush' : 'brownmush') : null;
     case BIOME.ICE_SPIKES: return info.top === B.SNOW && r < 0.006 ? 'spike' : r > 0.99 ? 'pine' : null;
     case BIOME.CANDY: return r < 0.02 ? 'lollipop' : null;
-    default: return null;
+    default: return mcpPlantAt(info, r);
   }
 }
 
@@ -541,6 +629,7 @@ function genChunk(cx, cz) {
 function fillOverworld(c, x0, z0, put) {
   const seed = SEED;
   const hs = new Uint8Array(CHUNK * CHUNK);             // ground height of every column, for the cave pockets
+  const noCity = TYPE !== 'flat' && citiesNear(x0 + CHUNK / 2, z0 + CHUNK / 2, CHUNK + 12).length === 0;   // deep dark caves keep out of ancient cities
   // ground, ores, caves and water
   for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
     const x = x0 + lx, z = z0 + lz;
@@ -552,6 +641,7 @@ function fillOverworld(c, x0, z0, put) {
     }
     const h = info.h;
     hs[lx + lz * CHUNK] = h;
+    const dark = noCity && h > 14 && deepDarkRegion(x, z);
     for (let y = 0; y <= h; y++) {
       let id = B.STONE;
       if (y === h) id = info.top;
@@ -571,10 +661,11 @@ function fillOverworld(c, x0, z0, put) {
       // gravel patches underground
       if ((id === B.STONE || id === B.DEEPSLATE) && y > 3 && noise3(x / 5, y / 4, z / 5, seed + 60) > 0.83) id = B.GRAVEL;
       if (y > 2 && y < h - 3 && noise3(x / 8, y / 6, z / 8, seed + 7) > 0.66) id = B.AIR;
+      if (dark && y >= 3 && y <= 9) id = deepDarkBlock(x, y, z, id);
       if (isBedrock(x, y, z)) id = B.BEDROCK;
       put(x, y, z, id);
     }
-    for (let y = h + 1; y <= SEA && h < SEA; y++) put(x, y, z, B.WATER);
+    for (let y = h + 1; y <= SEA && h < SEA; y++) put(x, y, z, y === SEA && info.biome === BIOME.ICEBERGS && noise2(x / 9, z / 9, seed + 98) > 0.3 ? B.ICE : B.WATER);   // frozen oceans have an ice sheet, with holes
   }
 
   // trees and cacti, including ones that grow in from the next chunk over
@@ -1335,17 +1426,71 @@ function fillNether(c, x0, z0, put) {
     }
   }
   netherSurface(c, x0, z0);
+  placeFungi(x0, z0, put);
   if (STRUCTURES) placeFortresses(x0, z0, put);
+  if (STRUCTURES) placeBastions(NETHER_ENV, x0, z0, CHUNK, put, H);     // bastion remnants (mcplacesnether.js)
 }
+
+// What the Nether biome code (mcplacesnether.js) may use from here.
+const NETHER_ENV = {
+  get seed() { return SEED; }, noise2, hash2, hash3,
+  fortressNear: (x, z, r) => fortressesNear(x, z, r + 30).some(f => Math.max(Math.abs(f.x - x), Math.abs(f.z - z)) < r),
+};
+const netherBiome = (x, z) => netherBiomeAt(NETHER_ENV, BIOME, x, z);
+// The height of the floor of a cave at x, z (a rock block with air above it, above the lava), or -1. Looks from y = 30 down.
+function netherFloorY(x, z) {
+  for (let y = 30; y > NETHER_LAVA; y--) if (netherSolid(x, y, z) && !netherSolid(x, y + 1, z)) return y;
+  return -1;
+}
+
+// Giant fungi grow on the nylium floors of the crimson and warped forests. Trees from the next chunk over are drawn too.
+function placeFungi(x0, z0, put) {
+  const soft = (x, y, z, id) => put(x, y, z, id, true);
+  for (let z = z0 - 3; z < z0 + CHUNK + 3; z++) for (let x = x0 - 3; x < x0 + CHUNK + 3; x++) {
+    if (hash2(x, z, SEED + 208) >= 0.012) continue;
+    const biome = netherBiome(x, z);
+    if (biome !== BIOME.CRIMSON && biome !== BIOME.WARPED) continue;
+    const y = netherFloorY(x, z);
+    if (y < 0) continue;
+    let room = true;
+    for (let k = 1; k <= 9 && room; k++) room = !netherSolid(x, y + k, z);
+    if (room) fungus(NETHER_ENV, biome === BIOME.CRIMSON ? 'crimson' : 'warped', x, y, z, soft);
+  }
+}
+
+// The nearest Nether biome of this kind to x, z (Nether coordinates), looking in rings out to maxR. null if none.
+export function findNetherBiome(x, z, biome, maxR = 1200) {
+  for (let ring = 0; ring * 16 <= maxR; ring++) {
+    const rad = ring * 16;
+    for (let dz = -rad; dz <= rad; dz += 16) for (let dx = -rad; dx <= rad; dx += 16) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== rad || netherBiome(x + dx, z + dz) !== biome) continue;
+      for (let ox = 0; ox < 16; ox += 4) for (let oz = 0; oz < 16; oz += 4) {     // a floor to stand on, in this biome
+        const px = x + dx + ox, pz = z + dz + oz, y = netherFloorY(px, pz);
+        if (y > 0 && netherBiome(px, pz) === biome) return { x: px, y: y + 1, z: pz };
+      }
+    }
+  }
+  return null;
+}
+export const findNetherBastion = (x, z) => (STRUCTURES ? findBastion(NETHER_ENV, x, z) : null);
+export const netherBastionWithin = (x, z, r) => (STRUCTURES ? bastionWithin(NETHER_ENV, x, z, r) : null);
 
 // Soul sand on floors in patches, and glowstone hanging from the roofs of caves.
 function netherSurface(c, x0, z0) {
   for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
     const x = x0 + lx, z = z0 + lz;
-    const sandy = noise2(x / 7, z / 7, SEED + 82) > 0.6;
+    const biome = netherBiome(x, z);
+    c.biome[lx + lz * CHUNK] = biome;
+    const sandy = noise2(x / 7, z / 7, SEED + 82) > 0.6 && (biome === BIOME.NETHER_WASTES || biome === BIOME.SOUL_VALLEY);
     for (let y = 2; y < H - 2; y++) {
       const i = lidx(lx, y, lz);
       if (c.data[i] !== B.NETHERRACK) continue;
+      const floor = y > NETHER_LAVA && c.data[lidx(lx, y + 1, lz)] === B.AIR ? netherFloorBlock(NETHER_ENV, BIOME, biome, x, y, z) : null;
+      if (floor !== null) {
+        c.data[i] = floor;
+        if (biome === BIOME.BASALT_DELTAS) for (let k = 1, n = basaltPillarAt(NETHER_ENV, x, y, z); k <= n && y + k < H - 2; k++) if (c.data[lidx(lx, y + k, lz)] === B.AIR) c.data[lidx(lx, y + k, lz)] = B.BASALT;
+        continue;
+      }
       if (sandy && y < 28 && c.data[lidx(lx, y + 1, lz)] === B.AIR) c.data[i] = B.SOUL_SAND;
       else if (y > 24 && c.data[lidx(lx, y - 1, lz)] === B.AIR && noise3(x / 3.2, y / 3.2, z / 3.2, SEED + 83) > 0.78) c.data[i] = B.GLOWSTONE;
     }
@@ -1596,6 +1741,7 @@ export function generateWorld(seed = 1, opts = {}) {
   ruinCache.clear();
   towerCache.clear();
   fortCache.clear();
+  clearBastions();
   strongCache.clear();
   places.clear();
   legends.clear();
@@ -1925,6 +2071,8 @@ export function updateChunks(px, pz, budget = 2) {
   }
 }
 
+// Leaves and treetops: new players do not start on top of a tree.
+const TREETOPS = new Set([B.LEAVES, B.BIRCH_LEAVES, B.ACACIA_LEAVES, B.MANGROVE_LEAVES, B.PALE_LEAVES, B.MANGROVE_ROOTS, B.ICE]);
 export function findSpawn() {
   const c = Math.floor(W / 2), cz = Math.floor(D / 2);
   for (let r = 0; r < 200; r += 2) {
@@ -1932,7 +2080,7 @@ export function findSpawn() {
       const x = Math.round(c + Math.cos(a / 16 * Math.PI * 2) * r);
       const z = Math.round(cz + Math.sin(a / 16 * Math.PI * 2) * r);
       const y = surfaceY(x, z);
-      if (y > SEA && getBlock(x, y, z) !== B.LEAVES) return { x, y: y + 1, z };
+      if (y > SEA && !TREETOPS.has(getBlock(x, y, z))) return { x, y: y + 1, z };
     }
   }
   return { x: c, y: surfaceY(c, cz) + 1, z: cz };
