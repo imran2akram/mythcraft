@@ -527,6 +527,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/tp <x> <y> <z>` | Teleport (`~` means where you are) |
 | `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither`, `/summon end_crystal`. Also the animals: `/summon cow`, `pig`, `sheep`, `chicken` |
 | `/summon cod`, `axolotl gold`, `frog warm`, `allay`, `sniffer`, `bee`, `mermaid` ... | The new creatures (see Creatures). `/creature list`, `grow`, `honey` help to try them out |
+| `/summon fire_fox`, `sand_worm`, `mimic`, `treasure_goblin` ... | The Mythcraft creatures (see Mythcraft creatures). `/myth list`, `clear` |
 | `/kill`, `/kill @e` | Kill yourself, or remove every monster |
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
@@ -1024,6 +1025,45 @@ It never leaves your inventory.
 honey in each hive and whether the Queen gave the Trident. Wild animals and the mermaids are not saved (they come back).
 Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 223 (the Sea Lantern is the Structures one).
 
+## Mythcraft creatures 🦊🐋🍄
+
+Twenty original, kid-friendly blocky creatures (ideas 201-220). `/summon <name>` works for every one (cheats). Summoned ones are
+saved with the world; wild ones come and go, with a spawn cap for each kind and 24 wild ones in all (`/myth list|clear`).
+
+**Pets and rides** (in the pet system, `mythpets.js`: they tame, follow, sit, ride and save like the other pets):
+
+| Pet | Where | How to get it | Notes |
+| --- | --- | --- | --- |
+| Fire Fox | Deserts, badlands, volcanoes | 3 meat | Follows you |
+| Cloud Whale | Rare, flying, plains, mountains, cherry groves | 3 Apples (or a Golden Apple), no saddle | Ride it: Space up, Shift down |
+| Mini Dragons (5 colours) | Rare, flying, mountains, badlands, volcanoes | 2 meat | Small, fly beside you |
+| Robot Dog | Craft it: 3 iron on top, then iron, redstone, bone (Crafting Table), place it | Yours at once | Follows you and fights monsters. Left-click picks it up |
+| Star Deer | Forests and cherry groves, only at night | 3 Apples or a Golden Apple, no saddle | Ride it; it leaves a trail of sparkles |
+| Baby Yeti | Snow and ice spikes | 2 fish (raw or cooked) | Follows you |
+
+**Other creatures** (`mythcreatures.js`, rules and spawn tables in `mythlogic.js`, models in `mythmodels.js`):
+
+| Creature | Where | What it does |
+| --- | --- | --- |
+| Rainbow Fish | Deep ocean | Swims about; hit one for Raw Fish |
+| Giant Turtle | Deep ocean (rare) | Paddles slowly at the surface with a little island (sand, grass, palm) on its shell: a picture on its back, not world blocks. Right-click for a Scute |
+| Moon Dolphin | The Moon (no water there, so they leap and glide over the grey ground) | Friendly |
+| Sand Worm | Deserts and badlands | A ripple of sand follows you, then it bursts out and bites (3 damage), then sinks again. Hit it while it is up. Drops sand, gold, rarely a diamond |
+| Lava Snake | Nether lava | Swims in lava, follows you along the shore and bites if you stand close. Drops Blaze Powder and Coal |
+| Flower Fairy | Forests and flower fields, by day | Flits about. Right-click for a flower |
+| Ice Penguin | Snow and ice spikes | Waddles and belly-slides. Give it a fish for feathers |
+| Treasure Goblin | Rare, anywhere on the surface, by day | Runs away in zig-zags, rests now and then, vanishes after 80 seconds. Catch it (hit it) for gold, emeralds, diamonds and crystals |
+| Mimic Chest | Rare, on the surface and in caves | Looks like a chest. Open it (right-click) and it bites (4 damage), then hops after you. Beat it for loot |
+| Shadow Cat | Only at night | Almost invisible, with glowing yellow eyes. Keeps its distance and fades away in the day |
+| Sky Jellyfish | Around Sky Kingdoms | Glowing, see-through, drifts and bobs |
+| Mushroom Person | Mushroom Islands | Friendly. Trades mushrooms: an Apple gives 3 Bouncy Mushrooms and 2 Mushroom Stems, Wheat or a Carrot gives Brown Mushroom Caps, Bread gives both, a Golden Apple gives a lot |
+| Honey Bear | Forests, cherry groves, jungles and bamboo, by day | Friendly. Give it an Apple for 2 Honeycomb |
+| Crystal Golem | Caves (rare) | Gentle. An Amethyst Shard gives a Crystal. Hit it and it chases you for 10 seconds. Drops Crystals and Amethyst |
+
+In Peaceful, the Sand Worm, Lava Snake and Mimic never bite. `/summon rainbow_fish|giant_turtle|moon_dolphin|sand_worm|lava_snake|flower_fairy|ice_penguin|treasure_goblin|mimic|shadow_cat|sky_jellyfish|mushroom_person|honey_bear|crystal_golem|fire_fox|cloud_whale|mini_dragon|robot_dog|star_deer|baby_yeti`
+(fairies take `pink|yellow|blue|purple`, jellyfish `pink|blue|purple|mint`, mushroom people `red|brown`). **Saves:** the world save has a `myth` field
+(summoned creatures: kind, spot, colour, health, dimension). Pets use the existing `pets` field. Not done: you cannot stand on the turtle's island.
+
 ## Not in it yet 🚧
 
 Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
@@ -1053,7 +1093,9 @@ its ids (`BLOCKS[id]`):
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
 
-A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+| Mythcraft creatures (`mythitems.js`) | | 1160 (Robot Dog) |
+
+A new feature takes the next free ids (blocks 224 and up, items 1161 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1093,6 +1135,7 @@ stays under 4 KiB.
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
 - `places.js`: the 14 mythical places (where they are and what they are built of)
+- `mythcreatures.js`, `mythlogic.js`, `mythmodels.js`, `mythpets.js`, `mythitems.js`: the Mythcraft creatures (the game side: AI, spawning, clicks, saves; rules, spawn tables, loot, trades and saves with no Three.js; blocky models; the six myth pets, merged into `petlogic.js`; the Robot Dog item)
 - `endblocks.js`, `endgen.js`, `endextras.js`, `endmain.js`, `shulker.js`: the outer End. Its blocks, items and icons (no imports); the islands, cities, ships, chorus plants and gateways (the same every time, one 64 x 64 cell at a time, no Three.js); glide physics, Chorus Fruit, Shulker Box contents and loot (no Three.js); the game side (gateway, chests, spawning Shulkers, gliding); the Shulker and its bullets
 - `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
@@ -1137,6 +1180,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `worldgen.test.mjs`: the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,
   cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
 - `creatures.test.mjs`: spawn tables and caps, tadpole growth, buckets, hives, trading, the Trident, saves, and the Mermaid Kingdom (same place and blocks for a seed; the world checks need `THREE_MODULE`).
+- `mythcreatures.test.mjs`: spawn tables per biome and dimension and caps, loot, mushroom trades, the worm's burrow cycle, the goblin's flight, the shadow cat's fade, saves, models, the myth pets (taming, riding, night and biome spawns) and ids (the id checks need `THREE_MODULE`).
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
   civilisations, and hunters and players stay separate.
 - `legends.test.mjs`: the five Legends places (same every time, built with their chests), slime splitting (1 + 2 + 4), the Moon (same every time, craters, cheese ore, a Moon Base, saves) and the Moon portal frame detection and recipes.

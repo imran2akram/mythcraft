@@ -1,6 +1,7 @@
 // Rules for rides and pets that need no Three.js: what each kind can do, taming, dragon growth,
 // drops and the save format. pets.js uses these; test/pets.test.mjs checks them.
 import { PET_I as P, MEAT } from './petitems.js';
+import { MYTH_PET_KINDS } from './mythpets.js';
 
 // tameItems entry for every kind of meat (the survival meats), all with the same chance
 const meat = n => Object.fromEntries(MEAT.map(id => [id, n]));
@@ -49,6 +50,7 @@ export const KINDS = {
   robot_miner: { name: 'Robot Miner', w: 0.6, h: 0.9, group: 'pet', speed: 4.5, jump: 8, follows: true, miner: true, tame: 'auto', tameItems: {}, hp: 30,
     item: P.ROBOT_MINER },
 };
+Object.assign(KINDS, MYTH_PET_KINDS);       // Mythcraft pets: Fire Fox, Cloud Whale, Mini Dragons, Robot Dog, Star Deer, Baby Yeti (mythpets.js)
 export const PET_KEYS = Object.keys(KINDS);
 export const COATS = [0x8b5a2b, 0x222222, 0xeeeeee, 0xa0522d, 0xd9b36a, 0x8c8c8c];    // horse colours
 const NAMES = ['Biscuit', 'Pip', 'Maple', 'Comet', 'Bean', 'Nova', 'Pebble', 'Sunny', 'Ziggy', 'Mochi', 'Dusty', 'Rocket'];
@@ -138,6 +140,7 @@ export function pickWild(biome, low, night, rnd = Math.random) {
   for (const [kind, def] of Object.entries(KINDS)) {
     if (!def.wild || !def.wild.biomes.includes(biome)) continue;
     if (def.wild.low && !low && !(night && rnd() < 0.3)) continue;      // pet slimes: low ground, or rarely at night
+    if (def.wild.night && !night) continue;                              // the Star Deer only comes out at night
     options.push([kind, def.wild.weight]);
   }
   const total = options.reduce((s, [, w]) => s + w, 0);
