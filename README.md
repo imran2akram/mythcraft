@@ -1143,3 +1143,5 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `fighting.test.mjs`: netherite and armour recipes, armour maths, durability, enchant offers and saves, bows, shields, brewing, the totem, the bedrock rule and where Ancient Debris generates.
 - `migrate.test.mjs`: a version 1 save (item 104) loads as 1004, including furnaces, containers, item frames and
   challenge stats, and unknown ids do not crash.
+
+Multiplayer message types (`world.emit('<topic>', ...)` / `world.on('<topic>', ...)` in `mp.js`) must be string literals and must be added to `room-topics.json`, mapping each topic to its access level (`"interact"` or `"admin"`). The game is published with that file as its room topics, and a topic missing from it is silently dropped for non-editor players. The smoke test fails if the code and the file disagree.
