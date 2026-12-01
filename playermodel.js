@@ -182,6 +182,12 @@ function addExtras(group, head, L, add) {
   if (L.cape) add(group, box(0.5, 0.95, 0.05), colour('cape'), 0, 1.0, -0.17);
   if (L.crown) add(head, box(0.54, 0.1, 0.54), colour('crown'), 0, 0.55, 0);
   if (L.halo) add(head, box(0.6, 0.04, 0.6), colour('halo'), 0, 0.85, 0);
+  if (L.bulb) {                                          // Who Can You Trust?: a lightbulb robot (a glowing bulb on the head, a metal screw base)
+    const glow = new THREE.MeshLambertMaterial({ color: L.bulb, emissive: L.bulb, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 });
+    add(head, box(0.62, 0.62, 0.62), glow, 0, 0.25, 0);
+    add(head, box(0.3, 0.14, 0.3), new THREE.MeshLambertMaterial({ color: 0x8a8f99 }), 0, 0.64, 0);
+    add(head, box(0.2, 0.1, 0.2), new THREE.MeshLambertMaterial({ color: 0x5a5f6b }), 0, 0.74, 0);
+  }
   if (L.helmet) add(head, box(0.56, 0.2, 0.56), colour('helmet'), 0, 0.5, 0);
   if (L.hat) add(head, box(0.64, 0.12, 0.64), colour('hat'), 0, 0.56, 0);
   return out;

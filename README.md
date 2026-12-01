@@ -196,6 +196,55 @@ Captain and Deputy defeated, `rn` round over (Survive `{ w, t }`; Hide and Seek 
 the presence fields `tm` (team), `jt` (when they joined the team), `ot` (out), `sg` (growth stage), `su` (Stealth level),
 `hd` (name tag hidden), `qt` (half visible, Shadow armour), `em` (emote). **Capture the Flag** adds the `gm` kinds `fp` (picked up: `{ t }` the flag's team), `fd` (dropped: `{ t, x, y, z }`), `fr` (returned home: `{ t }`) and `fc` (captured: `{ t, f }`), and the presence field `cf` (the team whose flag I carry). **Hide and Seek (teams)** adds the kind `hg` (a hider was tagged: `{ b }` the seeker; sent by the hider). The world options carry `bt` (`survive`, `ctf` or `hs`), `gd`, `pd`, `hf` and `cm` (minutes, shared with the Building Contest).
 
+## Who Can You Trust? 💡😈😇 (multiplayer)
+
+The family's own game, brought into Mythcraft as a multiplayer Mode (rules, role names and numbers are from the
+`foes-and-allies` game: `src/sim.js`, `roles.js`, `ships.js`, `bots.js`). Everybody is a **lightbulb robot** on a spaceship. Roles are dealt at
+random and secret. **Allies** do jobs and vote out Foes; **Foes** walk up to robots and kill; the **Death Stalker** switches between Ally and
+Foe; the **Deafling** is on the Foe team and its "kill" turns a robot into a Foe. Allies win by finishing all the jobs or voting out every Foe;
+Foes win when they are as many as everyone else.
+
+**Play it:** Multiplayer screen, Mode: *Who Can You Trust?* (picking it sets Difficulty to Peaceful). The host picks the number of players (4 to 15;
+robot AIs fill the empty seats), the number of Foes (fewer than half) and whether the Death Stalker and Deafling roles are in (a Deafling needs 2 or
+more Foes; with 8 or more players there are 2 Death Stalkers). Friends type the same world name. **Anyone presses R in the lobby to start a round**
+and becomes the host: their window runs the rules and the robot AIs, the others send what they do. If the host leaves the round ends; a player who
+leaves is replaced by a robot AI after 5 seconds. Players who arrive during a round watch as ghosts.
+
+| Key | While the mode is on (the mode owns these keys; they are listed in the controls box) |
+| --- | --- |
+| Q | kill (Foes; 40 s cooldown). The Deafling's Q turns the robot into a Foe (60 s). |
+| R | report a body (stand close). In the lobby (or after a round) R starts a round. |
+| E or right-click | use: do a job at a station, or call an emergency meeting at the red table (once, after 20 s) |
+| T / Z / V / H | Death Stalker: **T** transform Ally/Foe, **Z** type a name to kill (2 times, as a Foe), **V** type a ghost's name to bring it back (your one save; the same save also lets you survive one kill), **H** half-dead: invisible, through walls, no jobs, ends by itself after 20 s |
+
+In the round there is **no free-text chat** (a typed message is refused, team chat is off) and names are limited to 10 letters and numbers. Meetings use
+**buttons only**: preset phrases, a "SUS" button per robot (2 per meeting), a vote for each robot or Skip. Most votes ejects a robot; a tie or more
+Skips ejects nobody. Ghosts fly (through walls) and are invisible to the living, can still do jobs (as in the original) and can watch meetings.
+
+**The spaceship** is built near spawn when the round starts (`trustworld.js`), the same in every window: the *Sparkplug* layout, seven rooms in colours
+(Bridge with the red meeting table in the middle, Snack Bay, Lab, Engine Room, Space Garden, Robot Repair, Charging Bunks), hallways, a ceiling with
+lights. A tile of the original is 2 x 2 blocks. The ground is levelled first. Blocks are not breakable while a round is on.
+**Jobs** (4 each; Foes have none) are at pillars with a coloured top: gold = hold right-click (or E) for 3 s, copper = flip four levers in the order
+shown, emerald = connect the wires (same colour to same colour).
+
+**Files:** `trustsim.js` (the rules, ported from `sim.js`/`roles.js`/`ships.js`, no DOM: `createGame`, `act`, `step`, `publicState`, `privateFor`,
+role dealing, the ship, the pure parts of the three jobs), `trustbots.js` (robot AIs ported in simplified form from `bots.js`: walk to jobs, Foes
+hunt robots that are alone, vote by suspicion), `trustworld.js` (the blocks), `trustui.js` (job overlays, name box, meeting and end screens, controls
+box lines), `trustgame.js` (one player's copy of the game and the host's referee loop), `modes.js` (wiring), `mp.js` (room options and the look),
+`playermodel.js` (the `bulb` look part), `main.js` (key and right-click hooks, ghost flying/noclip, chat off, menu rows), `test/trust.test.mjs`.
+The robot look is a look string for `playermodel.js`, e.g. `ff5a5a 8a8f99 5a5f6b hair:ff5a5a bulb:ff5a5a` (`robotLook(colour)`).
+
+**Room messages:** no new topic. It uses `gm` with the kind `wt`, sub-kind `t`: `go` (host: the roster, colours and settings), `pub` (public state: who is
+alive or a ghost, bodies, job progress, the meeting), `prv` (to one player: their role, jobs and cooldowns), `ev` (to one player: toasts and
+teleports), `bt` (positions of the robot AIs), `act` (a player's action, checked by the host), `q` (a late joiner asks). Secrets are only sent to the
+player they belong to; this is soft secrecy (a player who reads the raw room messages could see other players' public state, but roles are never
+broadcast). The world options carry `tn` (players), `tf` (Foes) and `tr` (`d` Death Stalker, `e` Deafling); the presence has `rb` (robot colour) and
+`ot` (a watcher). Real players move with Mythcraft's physics; the host reads their positions from the presence.
+
+**Tests:** `test/trust.test.mjs`: role dealing for 4 to 15 players, kill/report/meeting/vote, win checks, Death Stalker (type-kill, save, revive,
+half-dead), Deafling, ghosts doing jobs, what each player may know, robot AIs playing whole games on their own, and (with `THREE_MODULE`) three fake
+windows playing a round through the fake room.
+
 ## Game modes 2 🎲
 
 More modes on the Mode choice (Create New World for the single player ones, Multiplayer for all). Press **R** to start a round.

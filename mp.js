@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import { buildPlayer } from './playermodel.js';
 import { decodeSkin, skinLook } from './extras.js';
-import { lookFor } from './characters.js';
+import { lookFor, parseLook } from './characters.js';
 import { sizeOfStage } from './upgrades.js';
 import { makeFlag } from './flagmesh.js';
 import { readPresence } from './customchars.js';
+import { robotLook } from './trustsim.js';        // Who Can You Trust?: everybody is a lightbulb robot
 
 let room = null;            // the room capability, or null when this view cannot connect
 let world = null;           // the named room for the world being played
@@ -64,7 +65,7 @@ export function markReady() {
 const MODES = ['survival', 'hardcore', 'creative'];
 const DIFFICULTIES = ['Peaceful', 'Easy', 'Normal', 'Hard'];
 const TYPES = ['default', 'flat', 'amplified', 'large'];
-const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team'];
+const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust'];
 const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];     // Team Battle length in days (same as the goal choices on the screens)
 // Settings from another player are checked before use.
 function cleanOpts(o) {
@@ -76,7 +77,10 @@ function cleanOpts(o) {
   const hf = o.hf === 'b' ? 'b' : 'r';                                        // Team Battle: the team that hunts first
   const pd = [0, 1, 2, 3].includes(o.pd) ? o.pd : 2;                          // Team Battle: peace days
   const bt = ['survive', 'ctf', 'hs'].includes(o.bt) ? o.bt : 'survive';        // Team Battle type: Survive, Capture the Flag, Hide and Seek
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt };
+  const tn = Number.isInteger(o.tn) && o.tn >= 4 && o.tn <= 15 ? o.tn : 8;                                  // Who Can You Trust?: players (robot AIs fill empty seats)
+  const tf = Number.isInteger(o.tf) && o.tf >= 1 && o.tf <= 7 ? o.tf : 1;                                    // ... Foes
+  const tr = typeof o.tr === 'string' ? [...new Set(o.tr.split(''))].filter(c => c === 'd' || c === 'e').join('') : 'de';   // ... special roles: d Death Stalker, e Deafling
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).
@@ -329,14 +333,15 @@ export function update(dt, me) {
     const cp = readPresence(pr);                            // a custom character sends its look (validated)
     const lookKey = cp ? pr.cl : '';
     const sk = !cp && charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
-    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.sk !== sk || r.lookKey !== lookKey) {
+    const rb = typeof pr.rb === 'string' && /^[0-9a-f]{6}$/.test(pr.rb) ? pr.rb : '';                  // Who Can You Trust?: a lightbulb robot in this colour
+    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.sk !== sk || r.lookKey !== lookKey || r.rb !== rb) {
       dropRemote(p.peer);
       const skin = decodeSkin(sk);
-      const model = buildPlayer(cp ? cp.look : skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
+      const model = buildPlayer(rb ? parseLook(robotLook(rb)) : cp ? cp.look : skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
       const tag = nameTag(label, tmNow === 'r' ? '#ff7070' : tmNow === 'b' ? '#70a8ff' : '#ffffff');   // team-coloured name tag
       model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: label, charId, tag, tm: tmNow, sk, lookKey, powers: cp ? cp.powers : [] };
+      r = { model, name: label, charId, tag, tm: tmNow, sk, rb, lookKey, powers: cp ? cp.powers : [] };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }
