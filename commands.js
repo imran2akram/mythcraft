@@ -59,7 +59,8 @@ export const HELP = [
   '/locate biome crimson|warped|soul_sand_valley|basalt_deltas   or   /locate bastion   (Nether biomes and Bastion Remnants; they are found in Nether coordinates)',
   '/locate ocean_ruins|igloo|trail_ruins|desert_well   (more Minecraft-style structures)',
   '/weather clear|rain|thunder|snow',
-  '/dimension overworld|nether|end|moon   (go there; you land at a portal or platform so you can get back)',
+  '/extras party|winter|season <name>|eggs|photo   (the fun extras: party mode, the winter event, a season, the golden egg count, photo mode)',
+  '/dimension overworld|nether|end|moon|mars|upside|dream|crystal   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/character <id>   (try another character, e.g. /character zeus)',
@@ -266,6 +267,7 @@ export function runCommand(text, ctx) {
       return ['You have a Bad Omen. Walk into a village to start a raid.'];
     case 'trader':
       return [ctx.summonTrader() ? 'A Wandering Trader appeared nearby.' : 'No room for a trader here. Try another spot.'];
+    case 'extras': return ctx.extras(parts[0], parts[1]);
     case 'weather': {
       const k = (parts[0] || '').toLowerCase();
       if (!ctx.setWeather(k)) return ['Usage: /weather clear|rain|thunder|snow'];
@@ -273,8 +275,8 @@ export function runCommand(text, ctx) {
     }
     case 'dimension': {
       const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '').replace(/^upside.*/, 'upside');
-      const names = { overworld: 'Overworld', nether: 'Nether', end: 'End', moon: 'Moon', ...MYTH_DIM_TITLES };
-      if (!names[d]) return ['Usage: /dimension overworld|nether|end|moon|' + MYTH_DIMS.join('|')];
+      const names = { overworld: 'Overworld', nether: 'Nether', end: 'End', moon: 'Moon', mars: 'Mars', ...MYTH_DIM_TITLES };
+      if (!names[d]) return ['Usage: /dimension overworld|nether|end|moon|mars|' + MYTH_DIMS.join('|')];
       if (ctx.dimension() === d) return [`You are already in the ${names[d]}`];
       ctx.setDimension(d);
       return [`Went to the ${names[d]}`];

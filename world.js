@@ -6,6 +6,7 @@ import { createLegends } from './legends.js';
 import { createMythPlaces } from './mythplaces.js';
 import { MYTH_DIMS, upsideChunk, dreamChunk, crystalChunk } from './mythdims.js';
 import { moonChunk, findMoonBase, moonHeight } from './moon.js';
+import { marsChunk, seasonTint } from './extras.js';
 import { createStructures } from './structures.js';
 import { KINGDOM, kingdomBlock } from './creaturelogic.js';
 import {
@@ -43,7 +44,7 @@ const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0
   0x6fc055, 0x4a7a30, 0x2f5a25, 0x6fb04a, 0x2e6a4a, 0x9aa83a, 0x6fb04a, 0x6fb04a, 0x5f8f4a, 0xa4b09c, 0x6fb04a, 0x6fb04a, 0x6fb04a, 0x6fb04a, 0x6fb04a, 0x6fb04a];
 
 // Three dimensions share one set of chunks: only the current one is loaded, and each keeps its own edits.
-export const DIMENSIONS = ['overworld', 'nether', 'end', 'moon', ...MYTH_DIMS];
+export const DIMENSIONS = ['overworld', 'nether', 'end', 'moon', 'mars', ...MYTH_DIMS];
 let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld';
 const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water, glow, portal }
 const editsByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
@@ -605,7 +606,7 @@ function placeCities(x0, z0, put) {
 
 // One generator per dimension. Each fills the chunk `c` through `put`.
 const GENERATORS = {
-  overworld: fillOverworld, nether: fillNether, end: fillEnd, moon: fillMoon,
+  overworld: fillOverworld, nether: fillNether, end: fillEnd, moon: fillMoon, mars: fillMars,
   upside: (c, x0, z0, put) => upsideChunk(SEED, x0, z0, CHUNK, put),        // the Upside-down, Dream and Crystal worlds (mythdims.js)
   dream: (c, x0, z0, put) => dreamChunk(SEED, x0, z0, CHUNK, put),
   crystal: (c, x0, z0, put) => crystalChunk(SEED, x0, z0, CHUNK, put),
@@ -615,6 +616,11 @@ const GENERATORS = {
 function fillMoon(c, x0, z0, put) {
   moonChunk(SEED, x0, z0, CHUNK, put);
   myth.writeChunk('moon', x0, z0, CHUNK, put);                // the space station
+}
+
+// Mars (extras.js): red dust and rock, mesas and canyons.
+function fillMars(c, x0, z0, put) {
+  marsChunk(SEED, x0, z0, CHUNK, put, { DUST: B.MARS_DUST, ROCK: B.MARS_ROCK, IRON: B.IRON, DIAMOND: B.DIAMOND, BEDROCK: B.BEDROCK });
 }
 
 function genChunk(cx, cz) {
@@ -1929,6 +1935,7 @@ function addFace(bk, x, y, z, f, id, biome) {
   let tint = 0xffffff;
   if (def.tintTop && f.n[1] === 1) tint = GRASS_TINT[biome];
   if (def.tintAll) tint = LEAF_TINT[biome];
+  if (seasonName !== 'summer' && (def.tintTop || def.tintAll) && (def.tintAll || f.n[1] === 1)) tint = seasonTint(seasonName, tint, !!def.tintAll);
   const r = ((tint >> 16) & 255) / 255 * f.shade;
   const g = ((tint >> 8) & 255) / 255 * f.shade;
   const b = (tint & 255) / 255 * f.shade;
@@ -2012,6 +2019,14 @@ export function setViewRadius(r) { viewRadius = r; }
 function disposeChunk(c) {
   for (const m of [c.solid, c.water, c.glow, c.portal]) if (m) { m.geometry.dispose(); if (scene) scene.remove(m); }
   c.solid = c.water = c.glow = c.portal = null;
+}
+
+// The season (extrasfx.js) tints grass and leaves. Changing it redraws every loaded chunk.
+let seasonName = 'summer';
+export function setSeasonName(name) {
+  if (name === seasonName) return;
+  seasonName = name;
+  for (const c of chunks.values()) c.dirty = true;
 }
 
 // A flat face pressed against the wall behind a ladder (n is the way the ladder faces).

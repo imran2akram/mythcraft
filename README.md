@@ -601,7 +601,7 @@ combine with the built-in mods.
 Press **Settings** in the menu, or on the pause screen. The options are saved in this browser:
 Field of View, Mouse Sensitivity, Invert Mouse, Render Distance, Brightness, Difficulty
 (Peaceful, Easy, Normal, Hard), GUI Scale, View Bobbing, Auto-Jump, Show Coordinates,
-Debug Screen (F3) and Allow Cheats.
+Day Length, Music, Music Volume (see Fun extras) and Allow Cheats.
 
 With **Allow Cheats** on, press T or / in the game to type a command:
 
@@ -628,7 +628,8 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/locate end_city` | The nearest End City on the outer End islands (then `/dimension end` and `/tp`) |
 | `/locate ice_dragon`, `pirate_ship`, `goblin_shop`, `haunted_house`, `slime_arena`, `moon_base` | The nearest Legends place (see Legends; `moon_base` works on the Moon) |
 | `/locate mermaid_kingdom` | The nearest sunken Mermaid Kingdom (deep ocean) |
-| `/dimension overworld`, `nether`, `end` or `moon` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
+| `/dimension overworld`, `nether`, `end`, `moon` or `mars` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
+| `/extras party`, `winter`, `season <name>`, `eggs`, `photo` | Try the Fun extras (see Fun extras) |
 | `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
 | `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
@@ -1207,10 +1208,33 @@ one per place, so these places never overlap each other. Highlights:
   dimension in `dimBlocks` like the other dimensions, and multiplayer sends `dm: 'upside' | 'dream' | 'crystal'`.
 - Code: `mythplaces.js` (the sites and builders, no Three.js), `mythloot.js` (chests), `mythdims.js` (the three dimension generators, look and
   gravity), `mythblocks.js` (13 blocks), `mythrecipes.js`.
+## Fun extras 🎢🎈🚀
+
+New in this update (ideas 281-300). Everything has a Crafting Table recipe (see the list below); nothing needs the cheats except the `/extras` command.
+
+- **Day length (Options):** a slider from 1 to 20 minutes for a whole day and night. 4 minutes is the normal game.
+- **Skin and Cape (pause screen):** paint the Minecraft Player: skin, hair, shirt, pants, a shirt pattern (stripes, dots, checks, stars, zigzag) and a cape with its own colour and pattern. Saved in this browser (`mythcraft.skin`) and sent to other players in multiplayer as a 33 character string (`sk` in the presence message). Only the plain Minecraft Player wears it; myths and gods keep their own look. Press V to see yourself.
+- **Photo mode (F2):** hides the HUD and pauses the game; WASD, Space and Shift fly a free camera, Ctrl is faster, **P** saves a PNG picture, F2 goes back.
+- **Music (Options):** little made-up tunes played with WebAudio (nothing copied): Meadow Walk by day, Starry Night at night and on the Moon and Mars, Sleepy Cave in the Nether and End. Music on/off and Music Volume are in Options (on, 30% to begin with).
+- **Arcade Machine:** glass, redstone and planks. Right click it to play Snake or Block Breaker on a small screen (arrow keys or WASD, or tap the board on a phone). A finished game pays up to 10 coins.
+- **Seasons:** every 6 in-game days the season changes (spring, summer, autumn, winter; a year is 24 days). It follows the day count, so a world is always in the same season on the same day. Grass and leaves change colour (pink-green spring, orange autumn, white winter), petals and leaves drift down in spring and autumn, and snow falls in winter (not in caves). The season shows in the top right. `/extras season <name>` tries one.
+- **Birthday party:** on the pause screen press **Party Mode**. Balloons float round you, confetti falls and you get a Birthday Cake. Saved with the world.
+- **Winter holiday event:** from December 1 to 31 (by your computer's date) it snows, trees near you hang coloured lights, and presents lie about (about 1 in 5 chunks, the same every time). Walk up to one to open it: a few apples, snowballs, bread, coal, honeycomb or coins. `/extras winter` switches it on or off to try it.
+- **Firework Launcher:** craft it from cobblestone, a Firework Rocket and redstone. Right click it to pick a colour, a wait (0 to 5 seconds), a height and a shape (ball, ring, fan). Power it with redstone (lever, button, wire) and it fires after the wait. Put a row of them with different waits for a show. Settings are saved with the world.
+- **Roller coaster:** Coaster Track (8 gold ingots and a stick make 8) is a flat track you can lay up and down hills: each track can sit at the same height or one block higher or lower than the one before it. A **Coaster Cart** (Minecart + gold ingot) right clicked on a track takes you for a ride: a chain lift pulls it up, gravity rushes it down. S slows down, Shift gets off. No loops. (The ordinary Rail and Minecart are unchanged and stay flat.)
+- **Water slide:** Water Slide blocks (glass over planks). Build a staircase going down and stand on top: it pushes you along, down the steps, with splashes. No end block is needed.
+- **Trampoline:** bounces you back up (the harder you fall, the higher, up to about 8 blocks; hold Space for a bit more) and you take no fall damage.
+- **Zip line:** two Zip Line Posts in a straight row up to 40 blocks apart get a rope between them. Right click a post with the **Zip Line Handle** to slide to the other one. It speeds up downhill.
+- **Go-kart, Hot-air Balloon, Submarine:** right click the item on the ground (kart, balloon) or on water (submarine). Kart: W, S, A, D. Balloon: Space up, S down, W A D drift, and Shift to get off once you are close to the ground. Submarine: W goes where you look, S backs up, Space rises, Ctrl dives, it stays in the water and you can breathe inside. Shift gets off and the item comes back. The vehicles are not saved: they come back to your bag when you leave.
+- **Rocket ship and Mars:** craft the Rocket Ship (iron, a diamond and a Firework Rocket), right click, 3 2 1 and blast off to the next planet: Earth, the Moon, **Mars**, Earth again. The rocket stays in your bag. Mars is a new dimension (`/dimension mars`) with red dust and rock, mesas, canyons, iron, an orange sky, stars at night and low gravity (0.38). It is a plain red world with no portals.
+- **Treehouse Kit:** right click the ground by a tree for a ghost treehouse (a ladder, four stilts, a floor 3 up, walls, a door and a roof), drawn with the same blue ghost as the House Blueprint. Build it yourself. Shift + right click puts it away.
+- **Golden Easter Eggs:** 10 hidden golden eggs, in the same places for a seed, between 20 and 290 blocks from the middle. They glow and sparkle when you are near. Touch one for 2 coins and a hint where the next is. Finding all 10 gives 25 coins, fireworks and a trophy (Easter Egg Hunt in the Trophies screen). A counter shows at the top right. `/extras eggs` says how many and where the nearest one is.
+
+Recipes: Arcade Machine (glass row, then planks-redstone-planks, then a planks row), Trampoline x2 (3 wool over iron, empty, iron), Water Slide x4 (3 glass over 3 planks), Coaster Track x8 (gold ingots round a stick, like a Rail), Coaster Cart (Minecart + gold ingot), Zip Line Post x2 (log, log, iron ingot in a column), Zip Line Handle (iron, empty, iron over a stick), Firework Launcher (cobblestone ring with a Firework Rocket and redstone), Go-kart (3 planks over iron, redstone, iron), Hot-air Balloon (6 wool over a plank), Submarine (glass on top, 6 iron ingots under), Rocket Ship (iron, then iron-diamond-iron, then iron-rocket-iron), Treehouse Kit (3 leaves, 3 planks, a stick). `/extras party|winter|season <name>|eggs|photo` (cheats) tries the party, the winter event, a season, the egg count and photo mode.
 
 ## Not in it yet 🚧
 
-Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
+Breeding, shearing, bone meal and watering farmland, key rebinding and shared monsters in multiplayer.
 
 ## Tools and workstations 🧭
 
@@ -1290,8 +1314,9 @@ its ids (`BLOCKS[id]`):
 | Mythcraft places (`mythblocks.js`, `FIRST_ID`) | 423-435: Upside-down, Dream and Crystal portal frames and portals (6), Dream Pink, Blue and Mint Rock, Glowing Ground, Beanstalk, Beanstalk Vine, Upside-down Grass | |
 | Gadgets (`gadgetitems.js`, `FIRST_ITEM_ID`) | none | 1199-1223 (Magic Paintbrush, Shrink Ray, Grow Ray, Gravity Boots, Invisibility Cloak, Time-Stop Clock, Pet Whistle, Magic Mirror, Portal Gun, Rocket Boots, Bubble Wand, Candy-Rain Wand, Builder Wand, X-Ray Goggles, Item Magnet, Cooking Pot, Ice Skates, Umbrella, Megaphone, Camera, Photo Album, Veggie Soup, Fish Chowder, Meat Stew, Apple Pie) |
 | Team Battle hunters (`hunteritems.js`, `FIRST_ITEM`) | none | 1224-1228 (Void Helmet, Void Chestplate, Void Leggings, Void Boots, Light-Speed Bow) |
+| Fun extras (`extrasblocks.js`, `extrasitems.js`, `FIRST_ID`, `FIRST_ITEM`) | 436-443 (Arcade Machine, Trampoline, Water Slide, Coaster Track, Zip Line Post, Firework Launcher, Mars Dust, Mars Rock) | 1229-1235 (Coaster Cart, Go-kart, Hot-air Balloon, Submarine, Zip Line Handle, Rocket Ship, Treehouse Kit) |
 
-A new feature takes the next free ids (blocks 436 and up, items 1229 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 444 and up, items 1236 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1303,6 +1328,8 @@ in `saves.js` and to `test/migrate.test.mjs`.
 **Structure saves:** a world save has `struct: { omen, hero, vaults, cleared, won }` (Bad Omen, the day Hero of the Village ends, opened vault
 positions as "x,y,z", outposts and monuments whose defenders were beaten, raids won). A Treasure Map is an inventory slot with `mid: "t<x>,<z>"`
 (where the X is). Villagers, golems and raiders are not saved: they come back when you walk near (villagers and their trades are the same every time).
+
+**Fun extras saves:** a world save has `extras: { eggs: [found egg numbers], presents: ["year:cx,cz"], party, launchers: { "x,y,z": { c, delay, h, shape } } }`; the skin is in `localStorage` (`mythcraft.skin`). The presence message carries an optional `sk` (skin string) and `dm` can be `mars`.
 
 **Multiplayer topics** (the room `emit` names, see `mp.js`): `opts`, `block`, `hello`, `sync`, `hit`, `died`, `chat`,
 `gm` (game mode messages) and `emp` (a hunter's EMP). No feature since added a topic (Team Battle and the Game modes 2 use `gm`, `chat` with a `tc` field, and presence fields; see Team Battle) (Legends, Structures, Creatures and fighting all use these; the Moon is `dm: 'moon'` in `block`). A `sync` message carries at most 50 block changes, so each one
@@ -1349,6 +1376,7 @@ stays under 4 KiB.
 - `creatures.js`, `creaturelogic.js`, `creatureitems.js`, `creatureblocks.js`, `creaturerecipes.js`: fish, axolotls, frogs, allays, sniffers, bees, mermaids, buckets and the Trident (models, AI, clicks and saves; rules, spawn tables and the kingdom's layout with no Three.js; the items; the blocks; the recipes)
 - `buildblocks.js`, `buildlogic.js`, `buildrecipes.js`: building blocks (the block list and shapes with no Three.js, placing and using them, the recipes)
 - `mythplaces.js`, `mythloot.js`, `mythdims.js`, `mythblocks.js`, `mythrecipes.js`: the Mythcraft places and the Upside-down, Dream and Crystal dimensions (see above)
+- `extras.js`, `extrasblocks.js`, `extrasitems.js`, `extrasrecipes.js`, `extrasfx.js`, `extrasrides.js`, `extrasui.js`, `extrasaudio.js`: the fun extras. The rules (day length, skins, seasons, eggs, presents, coaster and slide maths, mini-games, Mars, tunes; no Three.js); the blocks, items and recipes; seasons, party, winter event, eggs, fireworks and photo mode; the rides, trampolines and slides; the skin, arcade and launcher screens; the music
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
 
 ## Tests
@@ -1383,6 +1411,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
   cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
 - `creatures.test.mjs`: spawn tables and caps, tadpole growth, buckets, hives, trading, the Trident, saves, and the Mermaid Kingdom (same place and blocks for a seed; the world checks need `THREE_MODULE`).
 - `mythcreatures.test.mjs`: spawn tables per biome and dimension and caps, loot, mushroom trades, the worm's burrow cycle, the goblin's flight, the shadow cat's fade, saves, models, the myth pets (taming, riding, night and biome spawns) and ids (the id checks need `THREE_MODULE`).
+- `extras.test.mjs`: the fun extras: ids and recipes, day length, skin strings, seasons, eggs and presents, coaster, slide, trampoline and zip line maths, fireworks, Mars (same every time, red blocks), the arcade games, tunes and the treehouse ghost.
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
   civilisations, and hunters and players stay separate.
 - `mythplaces.test.mjs`: each of the 17 places is found for a seed, whole, with its chest, the same every time, inside H = 48 and walkable to the chest; the three dimensions are deterministic; portal frames of each kind are detected and do not match each other.

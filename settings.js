@@ -14,6 +14,10 @@ export const SETTINGS = [
   { id: 'autoJump',       name: 'Auto-Jump',         type: 'toggle', def: false },
   { id: 'showCoords',     name: 'Show Coordinates',  type: 'toggle', def: false },
   { id: 'debug',          name: 'Debug Screen (F3)', type: 'toggle', def: false },
+  { id: 'dayLength',      name: 'Day Length',        type: 'range',  min: 1, max: 20, step: 1, def: 4,
+    show: v => (v === 4 ? '4 minutes (normal)' : v === 1 ? '1 minute' : `${v} minutes`) },
+  { id: 'music',          name: 'Music',             type: 'toggle', def: true },
+  { id: 'musicVolume',    name: 'Music Volume',      type: 'range',  min: 0, max: 100, step: 5, def: 30, show: v => `${v}%` },
   { id: 'showControls',   name: 'Show Controls (C)', type: 'toggle', def: true },
 ];
 

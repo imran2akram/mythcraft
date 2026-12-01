@@ -4,6 +4,7 @@
 // lasts while people are in it; someone joining later gets the changes from the players already there.
 import * as THREE from 'three';
 import { buildPlayer } from './playermodel.js';
+import { decodeSkin, skinLook } from './extras.js';
 import { lookFor } from './characters.js';
 import { sizeOfStage } from './upgrades.js';
 
@@ -39,7 +40,7 @@ export function roomName(worldName) {
 }
 
 const isInt = v => Number.isInteger(v);
-const DIMS = ['overworld', 'nether', 'end', 'moon', 'upside', 'dream', 'crystal'];
+const DIMS = ['overworld', 'nether', 'end', 'moon', 'mars', 'upside', 'dream', 'crystal'];
 // A dimension name from another player. Pages from before the Nether don't send one: that means the Overworld.
 const cleanDim = d => (DIMS.includes(d) ? d : 'overworld');
 
@@ -322,13 +323,15 @@ export function update(dt, me) {
     if (pr.ot === 1) { dropRemote(p.peer); continue; }                              // a spectator (out of a Team Battle): not shown
     const tmNow = pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '';
     const label = `${hooks.tagPrefix ? hooks.tagPrefix(p.peer) : ''}${nameOf(p)}`;       // 👑 Captain, ⭐ Deputy
-    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow) {
+    const sk = charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
+    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.sk !== sk) {
       dropRemote(p.peer);
-      const model = buildPlayer(lookFor(charId));
+      const skin = decodeSkin(sk);
+      const model = buildPlayer(skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
       const tag = nameTag(label, tmNow === 'r' ? '#ff7070' : tmNow === 'b' ? '#70a8ff' : '#ffffff');   // team-coloured name tag
       model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: label, charId, tag, tm: tmNow };
+      r = { model, name: label, charId, tag, tm: tmNow, sk };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }

@@ -133,6 +133,7 @@ export const TROPHY_WINS = [
   ['seek', 'Hide and Seek: survived a round'], ['snow', 'Snowball Fight: team win'], ['team', 'Team Battle: won'],
   ['parkour', 'Parkour: finished'], ['tntrun', 'TNT Run: 1 minute'], ['spleef', 'Spleef: last one standing'], ['koth', 'King of the Hill: won'],
   ['waves', 'Zombie Waves: 5 waves'], ['bossrush', 'Boss Rush: all five'], ['scavenger', 'Scavenger Hunt: found all'], ['story', 'Story Mode: finished'],
+  ['easter', 'Easter Egg Hunt: found all 10 golden eggs'],
 ];
 
 export const loadTrophies = () => {

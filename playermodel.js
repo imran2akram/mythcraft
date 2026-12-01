@@ -1,5 +1,6 @@
 // A blocky player character in the Minecraft style. The skin is painted here, not copied from the game.
 import * as THREE from 'three';
+import { patternOn } from './extras.js';
 
 const css = n => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -21,6 +22,27 @@ function paintFace(skin = 0xd9a477, hair = 0x4a2f1d) {
   return tex;
 }
 
+// A small black-and-white pattern for shirts and capes (skin editor). It multiplies the colour of the material.
+// 1 stripes, 2 dots, 3 checks, 4 stars, 5 zigzag. Returns null for 0 (plain).
+const patCache = new Map();
+function patternTex(p) {
+  if (!p) return null;
+  if (patCache.has(p)) return patCache.get(p);
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 16;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16);
+  g.fillStyle = '#5a5a5a';
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const on = patternOn(p, x, y);
+    if (on) g.fillRect(x, y, 1, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+  patCache.set(p, tex);
+  return tex;
+}
+
 // Build the player. `look` (from characters.js) sets colours and extras like wings, horns or a tail.
 // Returns { group, update(walkedDistance) }.
 export function buildPlayer(look = null) {
@@ -30,6 +52,7 @@ export function buildPlayer(look = null) {
   const faceMat = new THREE.MeshLambertMaterial({ map: paintFace(L.skin, L.hair) });
   const hairMat = mat(L.hair ?? 0x4a2f1d);
   const shirt = mat(L.shirt ?? 0x3cb4c8);
+  if (L.shirtPattern) shirt.map = patternTex(L.shirtPattern);        // skin editor (extras.js)
   const pants = mat(L.pants ?? 0x3a3a8a);
   const shoes = new THREE.MeshLambertMaterial({ color: 0x2b2b2b });
 
@@ -133,7 +156,11 @@ export function buildPlayer(look = null) {
 function addExtras(group, head, L, add) {
   const out = {};
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  const colour = key => new THREE.MeshLambertMaterial({ color: typeof L[key] === 'number' ? L[key] : 0xcccccc });
+  const colour = key => {
+    const m = new THREE.MeshLambertMaterial({ color: typeof L[key] === 'number' ? L[key] : 0xcccccc });
+    if (key === 'cape' && L.capePattern) m.map = patternTex(L.capePattern);
+    return m;
+  };
   if (L.wings) {
     const m = colour('wings');
     out.wings = [1, -1].map(side => {

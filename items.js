@@ -8,6 +8,7 @@ import { HI, HUNTER_ITEMS } from './hunteritems.js';
 import { FI, FIGHT_ITEMS, NETHERITE_TOOLS, drawFightItem } from './fightitems.js';
 import { SI, STRUCT_ITEMS, drawStructItem } from './structblocks.js';
 import { RI, RS_ITEMS, drawRsItem } from './redstoneblocks.js';
+import { EXTRA_I, EXTRA_ITEMS } from './extrasitems.js';
 import { CI, CREATURE_ITEMS, drawCreatureItem } from './creatureitems.js';
 import { BI, BUILD_ITEMS } from './buildblocks.js';
 import { TI, TOOL_ITEMS } from './toolitems.js';
@@ -47,6 +48,7 @@ Object.assign(I, FI);             // netherite, armour, bows, shields, potions a
 Object.assign(I, SI);             // structure items: Emerald, Treasure Map, Trial Key... (structblocks.js)
 Object.assign(I, RI);             // Redstone 2 items: hopper and TNT minecarts (redstoneblocks.js)
 Object.assign(I, GI);             // magic gadgets: paintbrush, rays, boots, portal gun, camera... (gadgetitems.js)
+Object.assign(I, EXTRA_I);        // fun extras items: vehicles and kits (extrasitems.js)
 Object.assign(I, CI);             // creatures items: buckets, honey, pearls, trident (creatureitems.js)
 Object.assign(I, BI);             // the 16 dyes (buildblocks.js)
 Object.assign(I, TI);             // tools: compass, clock, crossbow, mace, brush, music discs... (toolitems.js)
@@ -141,6 +143,7 @@ Object.assign(ITEMS, RS_ITEMS);
 Object.assign(ITEMS, MYTH_ITEMS);
 Object.assign(ITEMS, GADGET_ITEMS);
 Object.assign(ITEMS, HUNTER_ITEMS);
+Object.assign(ITEMS, EXTRA_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
