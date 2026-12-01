@@ -23,7 +23,7 @@ the game: crafting, the 2x2 hand grid, smithing upgrades, brewing, stonecutter, 
 campfire, cooking pot and anvil repairs. Each card has the result, the station, and the exact grid with ingredient icons
 (shapeless recipes are a list). A **green** card means you have everything and the station is within 5 blocks (the
 hand grid needs none; the Cooking Pot must be in your pack): **click** crafts one, hover and press **Y** to craft as many
-as possible. Other cards show missing items in red with have/need counts. Esc or F closes it (F while typing in the
+as possible. **Smelting cards (furnace, smoker, blast furnace, campfire) are information only:** never green, they never craft; you still need a real furnace and fuel. Cooking Pot cards craft only while the pot is in your pack. Other cards show missing items in red with have/need counts. Esc or F closes it (F while typing in the
 search box just types). The 4th god power moved from F to **Z** (V was already third person view).
 
 ## Manhunt and levels 🏃⭐
@@ -1202,7 +1202,7 @@ All damage uses Minecraft (Java) numbers. The numbers live in `balance.js` (no T
   axe with more material: `MMM / MSM / .S.` (planks, cobblestone, iron, gold or diamond, and sticks). The Netherite one comes from the Smithing Table
   (Diamond Battle Axe + Netherite Ingot). The Hunter Loadout's "Netherite Axe" is now the Netherite Battle Axe.
 - **Armour** works like Minecraft: damage x (1 - min(20, max(points / 5, points - damage / (2 + toughness / 4))) / 25). Toughness is added up per piece:
-  diamond 2, netherite 3, Void 3. **Protection** takes 4% a level more, and armour plus Protection never block more than 80%
+  diamond 2, netherite 3, Void 3, Shadow, Storm and Frost 3. **Protection** takes 4% a level more, and armour plus Protection never block more than 80%
   (Void Armour, a Team Battle hunter item, 85%). Falls and drowning ignore armour. Example, 10 damage: full diamond 3, full netherite 2.8.
 - **Mobs** hit like Minecraft on Normal (zombie 3, spider 2, skeleton arrow 3, and so on); the bosses keep their numbers.
 - **Powers** (characters, hunters, wands) are capped: no single hit over 10 damage (players over 8), damaging powers wait at least 3 seconds,
@@ -1541,6 +1541,7 @@ stays under 4 KiB.
 - `endblocks.js`, `endgen.js`, `endextras.js`, `endmain.js`, `shulker.js`: the outer End. Its blocks, items and icons (no imports); the islands, cities, ships, chorus plants and gateways (the same every time, one 64 x 64 cell at a time, no Three.js); glide physics, Chorus Fruit, Shulker Box contents and loot (no Three.js); the game side (gateway, chests, spawning Shulkers, gliding); the Shulker and its bullets
 - `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
+- `balance.js`, `balancerecipes.js`: Minecraft damage numbers, the armour formula, power caps, Gold tools and Battle Axes; `peace.js`: Team Battle peace time (Base Flag, base zones, no following); `recipebook.js`: the Recipe Book on F; `controls.js`, `aimfx.js`: Free Mouse maths and the aim outline
 - `teambattle.js`, `upgrades.js`, `hunterkit.js`, `hunteritems.js`: Team Battle (teams, rounds, Captain and Deputy, no Three.js), the Baby upgrades, the Hunter Loadout, and the hunter items (Void, Shadow, Storm and Frost Armour, the hunter bows, Spear, Scythe, War Hammer, Twin Daggers, Radar Compass); `minigames.js`: Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt and the Story; `social.js`: the Achievement Book, Friends list and Emotes
 - `fighting.js`: armour maths, durability, enchantments, bows, shields, potions, the totem and the bedrock rule (no Three.js beyond the item tables); `fightitems.js`, `fightblocks.js`, `fightrecipes.js`: their items, blocks and recipes; `arrows.js`: arrows in flight
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
@@ -1584,9 +1585,9 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `places.test.mjs`: the 14 mythical places. `magic.test.mjs`: magic recipes, the Wizard Tower (same every time, a walkable
   route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,
   cap of 7) and where the lairs go.
+- `loadout.test.mjs`: the Hunter Loadout (options, kits, weapon numbers that match `balance.js`, sweeps, radar arrows, armour specials, ids). `peace.test.mjs`: the Base Flag and the peace time rules. `recipebook.test.mjs`: every recipe source, search, can-craft, craft-max, and smelting cards being info only. `controls.test.mjs`: sensitivity keys, the right button, cursor rays, turning, aim assist and the Free Mouse wrapper (all need `THREE_MODULE` except controls).
 - `balance.test.mjs`: the weapon table (axe < sword < Battle Axe), crits, bow and crossbow, the armour formula, Protection and Void caps, power caps over every character, the Legend exception (needs `THREE_MODULE`).
 - `modes2.test.mjs`: Team Battle (a fake room with five windows: teams, no friendly fire, peace time, the Captain rule, the role swap after round 1), upgrades, the Hunter Loadout and the new game modes. `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
-- `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
 - `store.test.mjs`: exactly 100 mods and their prices, unlocks saved in `blockRealms.unlockedMods`, buying, Gold, the daily item, chests, pack rules, recipes (furniture and vehicles need no mod, packs do), furniture and vehicle stats. Needs `THREE_MODULE` like the other block tests.
 - `decor.test.mjs`: decoration recipes, block details (banner, sign, glow paint) and their save round-trip, and weather.
   `redstone.test.mjs`: dust power, pistons, rails, hoppers, pads, doors, and the `blockData` save round-trip.

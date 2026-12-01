@@ -48,4 +48,16 @@ check('assist finds a near miss', C.assistedHit(d => { calls++; return d[0] > 0.
 check('assist gives up on a big miss', C.assistedHit(d => (d[0] > 0.5 ? 'far' : null), dir) === null);
 check('assist can be off', C.assistedHit(() => null, dir, 0) === null);
 
+// Free Mouse and every screen: all screens (balance, loadout, peace, recipe book, modes, legends, structures) call
+// document.exitPointerLock() at run time, and main.js wraps it so Free Mouse pauses instead. Nobody may keep a copy of the real one.
+{
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const files = readdirSync(new URL('..', import.meta.url)).filter(f => f.endsWith('.js'));
+  const src = Object.fromEntries(files.map(f => [f, readFileSync(new URL('../' + f, import.meta.url), 'utf8')]));
+  check('main.js wraps document.exitPointerLock for Free Mouse', /document\.exitPointerLock = \(\) =>/.test(src['main.js']) && /freeMode\(\) && freePlaying/.test(src['main.js']));
+  const copies = files.filter(f => f !== 'main.js' && /exitPointerLock\.bind|=\s*document\.exitPointerLock\b(?!\()|\{\s*exitPointerLock\s*\}|requestPointerLock/.test(src[f]));
+  check('no other file caches the real exitPointerLock or locks the pointer itself', copies.length === 0, copies.join());
+  const users = files.filter(f => /exitPointerLock\(\)/.test(src[f]));
+  check('recipe book, modes, legends and structure screens use the wrapper', ['modes.js', 'legendgame.js', 'structui.js'].every(f => users.includes(f)) && /bookKey|RB\.open/.test(src['main.js']));
+}
 process.exit(failed ? 1 : 0);

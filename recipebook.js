@@ -65,7 +65,8 @@ export function collectRecipes() {
   // furnace (anything), smoker (food) and blast furnace (metal), plus the campfire (food) -- each smelts 1 input
   for (const [inp, [outId, n]] of Object.entries(SMELTS)) {
     const id = Number(inp);
-    const base = { out: [outId, n], rows: [[id]], needs: [{ ids: [id], n: 1 }] };
+    // INFO ONLY: smelting needs a real furnace, smoker, blast furnace or campfire and fuel, so these cards never craft
+    const base = { out: [outId, n], rows: [[id]], needs: [{ ids: [id], n: 1 }], info: true };
     all.push(entry({ ...base, station: 'furnace' }));
     if (kindAccepts('smoker', id)) all.push(entry({ ...base, station: 'smoker' }), entry({ ...base, station: 'campfire' }));
     if (kindAccepts('blast', id)) all.push(entry({ ...base, station: 'blast' }));
@@ -249,7 +250,7 @@ function build(ctx) {
   root = document.createElement('div');
   root.id = 'recipeBook';
   root.innerHTML = `<div class="rbBox"><h2>📖 Recipe Book</h2><input id="rbSearch" type="text" placeholder="Type an item name..." autocomplete="off" spellcheck="false">
-    <div class="rbHint">Green = you can craft it: click for one, press Y over it for as many as possible. Esc or F closes.</div><div id="rbList"></div></div>`;
+    <div class="rbHint">Green = you can craft it: click for one, press Y over it for as many as possible. Smelting cards are info only (use a real furnace and fuel). Esc or F closes.</div><div id="rbList"></div></div>`;
   document.body.appendChild(root);
   listEl = root.querySelector('#rbList');
   input = root.querySelector('#rbSearch');
@@ -279,7 +280,7 @@ function card(ctx, e, have) {
   el.appendChild(head);
   const st = document.createElement('div');
   st.className = 'rbStation';
-  st.textContent = e.info ? 'Anvil: repair with the material' : `At: ${stationLabel(e.station)}${e.stationItem ? ' (carry it)' : ''}`;
+  st.textContent = e.station === 'anvil' ? 'Anvil: repair with the material' : e.info ? `At: ${stationLabel(e.station)} (with fuel)` : `At: ${stationLabel(e.station)}${e.stationItem ? ' (carry it)' : ''}`;
   el.appendChild(st);
   const grid = document.createElement('div');
   grid.className = 'rbGrid';
@@ -299,7 +300,7 @@ function card(ctx, e, have) {
     m.textContent = miss.map(x => `${x.label} ${x.have}/${x.need}`).join(', ');
     el.appendChild(m);
   } else if (e.info) {
-    const m = document.createElement('div'); m.className = 'rbFar'; m.textContent = 'Use an Anvil to repair'; el.appendChild(m);
+    const m = document.createElement('div'); m.className = 'rbFar'; m.textContent = e.station === 'anvil' ? 'Use an Anvil to repair' : `Info only: use a real ${stationLabel(e.station)} and fuel`; el.appendChild(m);
   } else if (!ready) {
     const m = document.createElement('div');
     m.className = 'rbFar';

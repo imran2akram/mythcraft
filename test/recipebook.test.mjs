@@ -80,7 +80,17 @@ check('a full inventory changes nothing', (() => {
   const before = JSON.stringify(b);
   return !R.craftOnce(chestR, b, () => false) && JSON.stringify(b) === before;
 })());
-check('smelting takes one input and gives the output', (() => { const b = new Array(36).fill(null); b[3] = { id: I.RAW_IRON, count: 2 }; const e = by('furnace').find(x => x.needs[0].ids[0] === I.RAW_IRON); return R.craftOnce(e, b, add(b)) && R.countItems(b)[I.RAW_IRON] === 1 && R.countItems(b)[I.IRON_INGOT] === 1; })());
+check('smelting cards are info only: never green, never craft, never take ingredients', (() => {
+  const b = new Array(36).fill(null); b[3] = { id: I.RAW_IRON, count: 2 };
+  const es = ['furnace', 'smoker', 'blast', 'campfire'].flatMap(by);
+  const e = by('furnace').find(x => x.needs[0].ids[0] === I.RAW_IRON), h = R.countItems(b), near2 = () => true;
+  return es.length > 0 && es.every(x => x.info && !R.canCraft(x, { ...h, [x.needs[0].ids[0]]: 9 }, near2) && R.craftMax(x, { [x.needs[0].ids[0]]: 9 }) === 0)
+    && !R.craftOnce(e, b, add(b)) && R.craftAll(e, b, add(b)) === 0 && R.countItems(b)[I.RAW_IRON] === 2 && !R.countItems(b)[I.IRON_INGOT];
+})());
+check('the Cooking Pot cards stay craftable only with the pot in your pack', (() => {
+  const e = by('cooking')[0], g = {}; for (const n of e.needs) g[n.ids[0]] = n.n + 1;
+  return R.canCraft(e, { ...g, [e.stationItem]: 1 }, () => false) && !R.canCraft(e, g, () => true);
+})());
 check('cooking pot dish uses any food of the group', (() => {
   const e = by('cooking').find(x => x.name === 'Veggie Soup');
   const b = new Array(36).fill(null); b[0] = { id: I.POTATO, count: 1 }; b[1] = { id: I.CARROT, count: 1 };
