@@ -1,0 +1,9 @@
+{
+  "block": "interact",
+  "chat": "interact",
+  "hello": "interact",
+  "sync": "interact",
+  "hit": "interact",
+  "died": "interact",
+  "opts": "interact"
+}
