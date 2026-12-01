@@ -3,7 +3,7 @@
 //
 // A character row is r(id, name, kind, powers, look, blurb, lore):
 //   kind    'creature' | 'god' | 'hero'  (gods only come from ancient religions nobody practises today)
-//   powers  power keys, space separated. Normal characters have 2; gods can have up to 4 (E, Q, R, F).
+//   powers  power keys, space separated. Normal characters have 2; gods can have up to 4 (E, Q, R, Z).
 //   look    "skin shirt pants" as hex colours, then extras: wings:hex horns:hex tail:hex snout:hex ears:hex
 //           beak:hex antlers:hex fin:hex antenna:hex cape:hex crown:hex halo:hex hair:hex scale:1.2
 //   lore    gods only: their other known abilities, which are not game powers.
