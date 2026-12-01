@@ -4,14 +4,16 @@
 // lasts while people are in it; someone joining later gets the changes from the players already there.
 import * as THREE from 'three';
 import { buildPlayer } from './playermodel.js';
+import { lookFor } from './characters.js';
 
 let room = null;            // the room capability, or null when this view cannot connect
 let world = null;           // the named room for the world being played
 let hooks = null;           // { scene, applyBlock(x, y, z, id), chat(text), notice(text), maxBlockId }
-const edits = new Map();    // "x,y,z" -> block id, every change made in this world (for late joiners)
+const edits = new Map();    // "dimension x,y,z" -> block id, every change made in this world (for late joiners)
 const remotes = new Map();  // peer -> { model, tag, last }
 let presenceT = 0;
 let worldOpts = null;       // the world's settings (game mode, seed, ...), shared with anyone who joins later
+let myDim = 'overworld';    // the dimension this player is in; other players' changes elsewhere don't show here
 let ready = false;          // false while the world is still being made: block changes wait in `pending`
 const pending = [];
 
@@ -35,36 +37,48 @@ export function roomName(worldName) {
 }
 
 const isInt = v => Number.isInteger(v);
+const DIMS = ['overworld', 'nether', 'end', 'moon'];
+// A dimension name from another player. Pages from before the Nether don't send one: that means the Overworld.
+const cleanDim = d => (DIMS.includes(d) ? d : 'overworld');
 
 function applyRemote(d) {
   if (!d || !isInt(d.x) || !isInt(d.y) || !isInt(d.z) || !isInt(d.id)) return;
   if (d.id < 0 || d.id > hooks.maxBlockId) return;
-  edits.set(`${d.x},${d.y},${d.z}`, d.id);
-  if (ready) hooks.applyBlock(d.x, d.y, d.z, d.id); else pending.push(d);
+  const dim = cleanDim(d.dm);
+  edits.set(`${dim} ${d.x},${d.y},${d.z}`, d.id);
+  if (ready) hooks.applyBlock(d.x, d.y, d.z, d.id, dim, d.d); else pending.push({ ...d, dm: dim });
 }
 
 // The world has been made: apply the block changes that arrived while it was being made.
 export function markReady() {
   ready = true;
-  for (const d of pending) hooks.applyBlock(d.x, d.y, d.z, d.id);
+  for (const d of pending) hooks.applyBlock(d.x, d.y, d.z, d.id, d.dm, d.d);
   pending.length = 0;
 }
 
 const MODES = ['survival', 'hardcore', 'creative'];
 const DIFFICULTIES = ['Peaceful', 'Easy', 'Normal', 'Hard'];
 const TYPES = ['default', 'flat', 'amplified', 'large'];
+const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow'];
 // Settings from another player are checked before use.
 function cleanOpts(o) {
   if (!o || !MODES.includes(o.mode) || !DIFFICULTIES.includes(o.difficulty) || !TYPES.includes(o.type)) return null;
   if (!Number.isInteger(o.seed)) return null;
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false };
+  const play = PLAYS.includes(o.play) ? o.play : 'normal';                  // game mode: Treasure Hunt, Race, ...
+  const cm = [5, 10, 15].includes(o.cm) ? o.cm : 10;                         // Building Contest minutes
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).
+// An entry is [x, y, z, id], plus the dimension's name when it is not the Overworld.
 function sendSync() {
-  const all = [...edits].map(([k, id]) => [...k.split(',').map(Number), id]);
-  for (let i = 0; i < all.length; i += 150) {
-    world.emit('sync', { e: all.slice(i, i + 150) }).catch(() => {});
+  const all = [...edits].map(([k, id]) => {
+    const [dim, pos] = k.split(' ');
+    const e = [...pos.split(',').map(Number), id];
+    return dim === 'overworld' ? e : [...e, dim];
+  });
+  for (let i = 0; i < all.length; i += 50) {
+    world.emit('sync', { e: all.slice(i, i + 50) }).catch(() => {});
   }
 }
 
@@ -83,6 +97,7 @@ export async function join(worldName, gameHooks, myOpts) {
   ready = false;
   pending.length = 0;
   worldOpts = null;
+  myDim = 'overworld';
   world = await room.join(roomName(worldName));
   let gotOpts;
   const optsArrived = new Promise(resolve => { gotOpts = resolve; });
@@ -99,7 +114,7 @@ export async function join(worldName, gameHooks, myOpts) {
   });
   world.on('sync', msg => {
     if (msg.sameTab || !msg.data || !Array.isArray(msg.data.e)) return;
-    for (const e of msg.data.e) if (Array.isArray(e)) applyRemote({ x: e[0], y: e[1], z: e[2], id: e[3] });
+    for (const e of msg.data.e) if (Array.isArray(e)) applyRemote({ x: e[0], y: e[1], z: e[2], id: e[3], dm: e[4] });
   });
   // another player hit someone; only the player who was hit takes the damage
   world.on('hit', msg => {
@@ -108,13 +123,27 @@ export async function join(worldName, gameHooks, myOpts) {
     if (!(dmg > 0 && dmg <= 10)) return;
     const from = world.peers().find(p => p.peer === msg.peer);
     const pr = (from && from.presence) || {};
-    hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from));
+    if (cleanDim(pr.dm) !== myDim) return;                  // can't be hit from another dimension
+    hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from), msg.peer);
+  });
+  // game mode messages (topic "gm"): small { k: kind, ... } objects, handled in modes.js
+  world.on('gm', msg => {
+    if (msg.sameTab || !msg.data || typeof msg.data !== 'object' || !hooks.game) return;
+    hooks.game(msg.data, msg.peer);
   });
   world.on('died', msg => {
     if (msg.sameTab || !msg.data) return;
     const who = nameOf(world.peers().find(p => p.peer === msg.peer));
     const by = typeof msg.data.by === 'string' ? msg.data.by.slice(0, 16) : '';
     hooks.chat(by ? `${who} was defeated by ${by}` : `${who} was defeated`);
+    if (hooks.onDied) hooks.onDied(by);
+  });
+  // a hunter's EMP: switches off powers for a few seconds (only if the sender is a hunter)
+  world.on('emp', msg => {
+    if (msg.sameTab || !msg.data) return;
+    const from = world.peers().find(p => p.peer === msg.peer);
+    const secs = Number(msg.data.secs);
+    if (from && from.presence && from.presence.r === 'hunter' && secs > 0 && secs <= 10 && hooks.onEmp) hooks.onEmp(secs);
   });
   world.on('chat', msg => {
     if (msg.sameTab || !msg.data || typeof msg.data.t !== 'string') return;
@@ -149,10 +178,16 @@ export async function leave() {
 }
 
 // A block this player changed: share it.
-export function sendBlock(x, y, z, id) {
+// `data` is the block's details (banner colour, sign text...), if it has any. Late joiners get the blocks but not the details.
+export function sendBlock(x, y, z, id, dim = 'overworld', data = null) {
   if (!world) return;
-  edits.set(`${x},${y},${z}`, id);
-  world.emit('block', { x, y, z, id }).catch(() => {});
+  edits.set(`${dim} ${x},${y},${z}`, id);
+  world.emit('block', data ? { x, y, z, id, dm: dim, d: data } : { x, y, z, id, dm: dim }).catch(() => {});
+}
+
+// A hunter's EMP pulse: tell everyone to switch their powers off for `secs` seconds.
+export function sendEmp(secs) {
+  if (world) world.emit('emp', { secs }).catch(() => {});
 }
 
 // This page's own peer label in the world, once the room has answered.
@@ -171,7 +206,8 @@ export function players() {
       peer: p.peer, name: nameOf(p), isMe: p.isMe && p.sameTab,
       role: pr.r === 'hunter' ? 'hunter' : 'player',
       hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(20, pr.hp)) : 20,
-      x: Number(pr.x), y: Number(pr.y), z: Number(pr.z),
+      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1,        // snowball team, name tag hidden (Hide and Seek)
+      x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm), sleeping: pr.sl === 1,
     };
   });
 }
@@ -183,7 +219,7 @@ export const humanHunterHere = () => players().some(p => !p.isMe && p.role === '
 export function raycastPlayers(o, d, maxD) {
   let best = null;
   for (const p of players()) {
-    if (p.isMe || ![p.x, p.y, p.z].every(Number.isFinite)) continue;
+    if (p.isMe || p.dim !== myDim || ![p.x, p.y, p.z].every(Number.isFinite)) continue;
     const min = [p.x - 0.35, p.y, p.z - 0.35], max = [p.x + 0.35, p.y + 1.85, p.z + 0.35];
     const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z];
     let t0 = 0, t1 = maxD, ok = true;
@@ -208,6 +244,13 @@ export function sendHit(peer, dmg) {
 
 export function sendDied(byName) {
   if (world) world.emit('died', { by: byName || '' }).catch(() => {});
+}
+
+// A game mode message to everyone (kept small: each message must stay under 4 KiB).
+export function sendGame(obj) {
+  if (!world) return;
+  if (JSON.stringify(obj).length > 1000) return;
+  world.emit('gm', obj).catch(() => {});
 }
 
 export function sendChat(text) {
@@ -241,16 +284,17 @@ function dropRemote(peer) {
 }
 
 // Every frame: send where we are (a few times a second) and move the other players.
-// `me`: { name, charId, role, hp, x, y, z, yaw }
+// `me`: { name, charId, role, sleeping, hp, x, y, z, yaw, dim }
 export function update(dt, me) {
   if (!world) return;
+  myDim = cleanDim(me.dim);
   presenceT -= dt;
   if (presenceT <= 0) {
     presenceT = 0.1;
     world.presence({
       n: me.name.slice(0, 16), c: me.charId, r: me.role || 'player', hp: Math.round(me.hp ?? 20),
       x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, z: Math.round(me.z * 100) / 100,
-      yw: Math.round(me.yaw * 100) / 100,
+      yw: Math.round(me.yaw * 100) / 100, dm: myDim, sl: me.sleeping ? 1 : 0, ...(me.extra || {}),
     }).catch(() => {});
   }
   const seen = new Set();
@@ -258,14 +302,17 @@ export function update(dt, me) {
     if (p.isMe && p.sameTab) continue;
     const pr = p.presence || {};
     if (![pr.x, pr.y, pr.z].every(v => typeof v === 'number' && Number.isFinite(v))) continue;
+    if (cleanDim(pr.dm) !== myDim) continue;                // in another dimension: hidden (dropped below)
     seen.add(p.peer);
     let r = remotes.get(p.peer);
-    if (!r || r.name !== nameOf(p)) {
+    const charId = typeof pr.c === 'string' ? pr.c.slice(0, 24) : '';
+    if (!r || r.name !== nameOf(p) || r.charId !== charId) {
       dropRemote(p.peer);
-      const model = buildPlayer();
-      model.group.add(nameTag(nameOf(p)));
+      const model = buildPlayer(lookFor(charId));
+      const tag = nameTag(nameOf(p));
+      model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: nameOf(p) };
+      r = { model, name: nameOf(p), charId, tag };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }
@@ -273,9 +320,11 @@ export function update(dt, me) {
     // flash red when hit
     r.flashT = Math.max(0, (r.flashT || 0) - dt);
     const red = r.flashT > 0;
-    if (red !== r.red) {
-      r.red = red;
-      g.traverse(o => { if (o.material && o.material.emissive) o.material.emissive.setHex(red ? 0xaa0000 : 0x000000); });
+    r.tag.visible = pr.hd !== 1;                            // hiders in Hide and Seek have no name tag
+    const glow = red ? 0xaa0000 : pr.tm === 'r' ? 0x771111 : pr.tm === 'b' ? 0x112288 : 0x000000;   // flash red, or tint by team
+    if (glow !== r.glow) {
+      r.glow = glow;
+      g.traverse(o => { if (o.material && o.material.emissive) o.material.emissive.setHex(glow); });
     }
     const before = g.position.clone();
     g.position.lerp(new THREE.Vector3(pr.x, pr.y, pr.z), Math.min(1, dt * 10));

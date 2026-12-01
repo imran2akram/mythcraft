@@ -5,5 +5,7 @@
   "sync": "interact",
   "hit": "interact",
   "died": "interact",
-  "opts": "interact"
+  "opts": "interact",
+  "gm": "interact",
+  "emp": "interact"
 }
