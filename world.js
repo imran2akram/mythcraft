@@ -754,6 +754,7 @@ function placeRuin(r, put) {
   }
   const [cx, cy, cz] = ruinChestSpot(r);
   put(cx, cy, cz, B.RUINED_CHEST);
+  for (const [dx, dz] of [[3, 3], [-3, 3], [3, -3]]) put(r.x + dx, r.h, r.z + dz, B.SUSPICIOUS_GRAVEL);     // an old trail: brush it (tools.js)
 }
 
 // The nearest ruined portal to x, z, looking a few areas out. null if there is none.

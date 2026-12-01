@@ -7,6 +7,7 @@ import { LEGEND_I, LEGEND_ITEMS } from './legenditems.js';
 import { FI, FIGHT_ITEMS, NETHERITE_TOOLS, drawFightItem } from './fightitems.js';
 import { SI, STRUCT_ITEMS, drawStructItem } from './structblocks.js';
 import { CI, CREATURE_ITEMS, drawCreatureItem } from './creatureitems.js';
+import { TI, TOOL_ITEMS } from './toolitems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -40,6 +41,7 @@ Object.assign(I, LEGEND_I);       // Legends items (legenditems.js)
 Object.assign(I, FI);             // netherite, armour, bows, shields, potions and the totem (fightitems.js)
 Object.assign(I, SI);             // structure items: Emerald, Treasure Map, Trial Key... (structblocks.js)
 Object.assign(I, CI);             // creatures items: buckets, honey, pearls, trident (creatureitems.js)
+Object.assign(I, TI);             // tools: compass, clock, crossbow, mace, brush, music discs... (toolitems.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -123,10 +125,12 @@ Object.assign(ITEMS, LEGEND_ITEMS);
 Object.assign(ITEMS, FIGHT_ITEMS);
 Object.assign(ITEMS, STRUCT_ITEMS);
 Object.assign(ITEMS, CREATURE_ITEMS);
+Object.assign(ITEMS, TOOL_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
 
+TOOLS[TI.MACE] = { kind: 'sword', tier: 4 };         // the Mace hits like a diamond sword (and smashes after a fall: tools.js)
 TOOLS[CI.TRIDENT] = { kind: 'sword', tier: 4 };      // the Trident hits like a diamond sword
 
 // False for ids this version does not know (e.g. from a newer save): they are dropped instead of crashing.

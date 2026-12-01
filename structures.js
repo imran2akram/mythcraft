@@ -596,6 +596,7 @@ function buildShipwreck(p, b) {
   for (let u = -2; u <= 2; u++) for (let y = Y + 2; y <= Y + 4; y++) if (!(u === 0 && y <= Y + 3)) t.set(u, y, 3, B.PLANKS);
   for (let u = -2; u <= 2; u++) for (let v = 3; v <= 7; v++) if (Math.abs(u) <= half(v) + 1 && !(rnd() < 0.15)) t.set(u, Y + 5, v, B.PLANKS);
   for (let u = -1; u <= 1; u++) for (let y = Y + 2; y <= Y + 4; y++) if (!broken()) t.set(u, y, 7, B.PLANKS);
+  for (const v of [-3, 2]) for (const side of [-1, 1]) t.set(side * (half(v) + 1), Y, v, B.SUSPICIOUS_GRAVEL);    // buried finds for the Brush (tools.js)
   // the mast
   const mast = 3 + Math.floor(rnd() * 5);
   t.fill(0, Y + 2, -1, 0, Y + 1 + mast, -1, B.WOOD);
@@ -632,6 +633,7 @@ function buildDesertTemple(p, b) {
   for (const [u, v] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) t.fill(u, Y + 1, v, u, Y + 5, v, HG);
   for (const v of [-4, 4]) for (const u of [-2, 0, 2]) t.set(u, Y + 3, v, HG);
   t.set(0, Y + 5, 0, B.GLOWSTONE);
+  for (const [u, v] of [[-2, -2], [2, 2], [-2, 2], [2, -2]]) t.set(u, Y, v, B.SUSPICIOUS_SAND);       // hidden treasure for the Brush (tools.js)
   for (const u of [-4, 4]) for (const v of [-1, 1]) t.set(u, Y + 2, v, B.GOLD_BLOCK);
   // the secret room below: floor, walls, air; 3 x 3 TNT under the middle; a pressure plate on top
   t.fill(-5, Y - 6, -5, 5, Y - 5, 5, S);

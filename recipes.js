@@ -12,12 +12,13 @@ import { LEGEND_RECIPES } from './legendrecipes.js';
 import { FIGHT_RECIPES } from './fightrecipes.js';
 import { STRUCT_RECIPES } from './structrecipes.js';
 import { CREATURE_RECIPES } from './creaturerecipes.js';
+import { TOOL_RECIPES2 } from './toolrecipes.js';
 
-export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3, brewing: 3 };
+export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3, brewing: 3, stonecutter: 3, loom: 3 };
 export const STATION_NAME = {
   hand: 'Inventory', crafting: 'Crafting Table', cartography: 'Cartography Table',
   fletching: 'Fletching Table', smithing: 'Smithing Table',
-  brewing: 'Brewing Stand', enchant: 'Enchanting Table',
+  brewing: 'Brewing Stand', enchant: 'Enchanting Table', stonecutter: 'Stonecutter', loom: 'Loom',
   chest: 'Chest',                    // chests, hoppers and droppers open this screen (it renames itself)
 };
 // Which recipe stations each open screen can use.
@@ -28,6 +29,8 @@ export const SCREEN_STATIONS = {
   fletching: ['fletching'],
   smithing: ['smithing'],
   brewing: ['brewing'],
+  stonecutter: ['stonecutter'],
+  loom: ['loom'],
   enchant: [],                       // the Enchanting Table has its own screen (no recipes)
   chest: [],
 };
@@ -38,6 +41,8 @@ export const TABLE_SCREEN = {
   [B.FLETCHING]: 'fletching',
   [B.SMITHING]: 'smithing',
   [B.BREWING_STAND]: 'brewing',
+  [B.STONECUTTER]: 'stonecutter',
+  [B.LOOM]: 'loom',
 };
 export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL];
 
@@ -156,6 +161,8 @@ export const RECIPES = [
   ...STRUCT_RECIPES,
   // Buckets, glass bottles and beehives
   ...CREATURE_RECIPES,
+  // Compass, clock, crossbow, mace, brush, discs, anvil, stonecutter, loom...
+  ...TOOL_RECIPES2,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

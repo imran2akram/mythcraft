@@ -149,17 +149,18 @@ export function pickWild(biome, low, night, rnd = Math.random) {
 
 // ---- saving ----
 // Only tamed animals, pets and vehicles are saved (wild ones come and go).
-export const saveWorthy = rec => rec.tamed || KINDS[rec.kind].group === 'vehicle';
+export const saveWorthy = rec => rec.tamed || rec.named || KINDS[rec.kind].group === 'vehicle';
 const r2 = n => Math.round(n * 100) / 100;
 export function packPet(rec, pos, yaw = 0) {
   return { k: rec.kind, x: r2(pos.x), y: r2(pos.y), z: r2(pos.z), yw: r2(yaw), n: rec.name, t: rec.tamed ? 1 : 0,
     s: rec.saddled ? 1 : 0, ar: rec.armor ? 1 : 0, sit: rec.sit ? 1 : 0, m: rec.mine ? 1 : 0,
-    a: Math.round(rec.age), me: rec.meat, c: rec.coat, h: Math.round(rec.hp) };
+    nm: rec.named ? 1 : 0, a: Math.round(rec.age), me: rec.meat, c: rec.coat, h: Math.round(rec.hp) };
 }
 // Read a saved pet back. Returns { rec, pos, yaw } or null when it is not valid.
 export function unpackPet(o) {
   if (!o || !KINDS[o.k] || ![o.x, o.y, o.z].every(Number.isFinite)) return null;
   const rec = newPet(o.k, { tamed: !!o.t || KINDS[o.k].tame === 'auto', name: typeof o.n === 'string' ? o.n.slice(0, 16) : undefined });
+  rec.named = !!o.nm;
   rec.saddled = !!o.s; rec.armor = !!o.ar; rec.sit = !!o.sit; rec.mine = !!o.m;
   rec.age = Number(o.a) || 0; rec.meat = Number(o.me) || 0;
   rec.coat = Number.isInteger(o.c) && o.c >= 0 && o.c < COATS.length ? o.c : 0;

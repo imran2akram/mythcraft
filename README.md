@@ -1028,6 +1028,23 @@ Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 22
 
 Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
 
+## Tools and workstations 🧭
+
+Rules and numbers are in `tools.js`, the clicking in `toolgame.js`; blocks and items in `toolblocks.js` and `toolitems.js`, recipes in `toolrecipes.js`.
+
+- **Compass** (hold it: a line on the screen shows an arrow to spawn and how far) and **Recovery Compass** (points to where you last died). **Clock** shows the time.
+- **Spyglass:** hold right click to zoom in. **Goat Horn:** right-click for a loud horn.
+- **Lead:** right-click an animal or pet and it follows you; again lets go. **Name Tag:** right-click an animal to name it (pets keep the name when saved); at an **Anvil** it renames the item in the next slot.
+- **Shears:** right-click a sheep for wool (90 seconds to regrow); breaking leaves, cobwebs and wool with them keeps the block.
+- **Crossbow:** hold right click about a second to load one arrow, then right-click to shoot (strong and fast). **Mace:** a hit while falling adds 2 damage a block fallen and cancels the fall.
+- **Brush and archaeology:** Suspicious Sand and Gravel sit in desert temple halls, beside shipwrecks and around ruined portals. Hold right click on one with a Brush for 2 seconds: pottery sherds, emeralds, gold, and rarely a Sniffer Egg.
+- **Jukebox and Music Discs:** a ring of coal around redstone, quartz, an amethyst shard or a gold ingot makes one of four original tunes (made with WebAudio). The disc is stored in the block's details, so it saves with the world.
+- **Anvil:** hold a damaged item and right-click: it uses a repair material from your inventory or joins a second copy (enchantments merge). 1 level. **Grindstone:** takes enchantments off the held item for experience.
+- **Smoker and Blast Furnace:** furnaces at twice the speed; the smoker only cooks food, the blast furnace only ores and metal. A furnace save entry has a `kind`.
+- **Stonecutter** (stone and cobble to stone bricks and more) and **Loom** (wool to banners) are crafting stations. **Lectern:** put a book on it and right-click to read (tips, jokes); Shift + right-click takes it back.
+- **Ender Chest:** every Ender Chest opens the same 27 slots. **Bundle:** right-click holds the item in the next slot (up to 64 in all) or gives the last kind back.
+- Save fields: `tools: { death: [x, y, z, dimension], ender: [stacks] }`; stacks may have `name`, `bundle` and `loaded`.
+
 ## Ids (for developers) 🔢
 
 Every block and item has a number. **Blocks are 1 to 999** and **items start at `ITEM_BASE`, 1000**
@@ -1052,8 +1069,9 @@ its ids (`BLOCKS[id]`):
 | Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
+| Tools and workstations (`toolblocks.js`, `toolitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 224-234 (Jukebox, Anvil, Grindstone, Smoker, Blast Furnace, Stonecutter, Loom, Lectern, Ender Chest, Suspicious Sand, Suspicious Gravel) | 1160-1179 (Compass, Clock, Spyglass, Lead, Name Tag, Shears, Crossbow, Mace, Brush, Goat Horn, Recovery Compass, Bundle, 4 Music Discs, 4 Pottery Sherds) |
 
-A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 235 and up, items 1180 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every

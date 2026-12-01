@@ -218,7 +218,7 @@ function buildModel(rec) {
 }
 
 // A name above a tamed pet.
-function nameSprite(text) {
+export function nameSprite(text) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 256; c.height = 48;
@@ -262,7 +262,7 @@ function syncLook(p) {
   show('collar', rec.tamed);
   show('nrm', !p.rollT);
   show('ball', p.rollT > 0);
-  const named = rec.tamed && def.group !== 'vehicle';
+  const named = (rec.tamed || rec.named) && def.group !== 'vehicle';
   if (named && !p.tag) { p.tag = nameSprite(rec.name); if (p.tag) p.group.add(p.tag); }
   if (p.tag) p.tag.position.y = (def.h + 0.6) ;     // (the group is scaled, so this scales too)
   const eyes = tg.eyes || [];
@@ -628,7 +628,7 @@ function updateOne(p, dt, input, ctx) {
     rideStep(p, dt, input, ctx);
   } else if (def.group === 'vehicle') {
     if (def.ride === 'boat') boatStep(p, dt, 0, 0, 0);   // (carpets just hover)
-  } else if (rec.tamed && def.follows) {
+  } else if ((rec.tamed && def.follows) || rec.led) {
     if (rec.kind === 'pet_dragon') updateDragonAge(p, dt, ctx);
     followAI(p, dt, player);
     if (def.scaresCreepers) catAura(p, dt);
@@ -867,6 +867,31 @@ export function use(info, ctx) {
     const p = spawnPet(ctx.scene, kind, { x: info.hit.x + info.hit.nx + 0.5, y: info.hit.y + info.hit.ny + (info.hit.ny > 0 ? 0 : 0.01), z: info.hit.z + info.hit.nz + 0.5 }, { tamed: true });
     if (kind === 'robot_miner') ctx.toast('🤖 Robot Miner ready', 'Right-click it to say Mine! It follows you.');
     else ctx.toast('✨ Magic Carpet', 'Right-click it to hop on. It flies slowly.');
+    return true;
+  }
+  return false;
+}
+
+// Right-click with a Name Tag (`text` is the new name) or a Lead on the animal you look at. Returns true when it did.
+// A tagged animal keeps its name and shows it; an animal on a Lead follows you (right-click again to let go).
+export function useTool(info, kind, text, ctx) {
+  sceneRef = ctx.scene;
+  const hit = raycastPets(info.eye, info.dir, REACH);
+  if (!hit || hit.t > info.blockT || hit.pet.def.group === 'vehicle') return false;
+  const p = hit.pet, rec = p.rec;
+  if (kind === 'nametag') {
+    rec.name = String(text || '').slice(0, 16) || rec.name;
+    rec.named = true;
+    if (p.tag) { p.group.remove(p.tag); p.tag = null; }
+    syncLook(p);
+    ctx.consume();
+    said(ctx, '🏷️ Named!', `It is called ${rec.name} now.`);
+    return true;
+  }
+  if (kind === 'lead') {
+    rec.led = !rec.led;
+    if (rec.led) rec.sit = false;
+    said(ctx, rec.led ? '🪢 On a lead' : '🪢 Let go', rec.led ? `${rec.name} follows you now. Right-click again to let go.` : `${rec.name} can wander again.`);
     return true;
   }
   return false;

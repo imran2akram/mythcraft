@@ -40,6 +40,10 @@ import {
   getData, setData, exportBlockData, importBlockData,
 } from './world.js';
 import * as Pets from './pets.js';
+import { createTools } from './toolgame.js';      // compass, crossbow, brush, anvil, jukebox... (toolgame.js, tools.js)
+import * as TL from './tools.js';
+import { TOOL_NEEDS } from './toolblocks.js';
+import { TI } from './toolitems.js';
 import * as SX from './structfx.js';          // villages, raids, outposts, monuments... (structfx.js)
 import { findStructure } from './world.js';
 import * as Creatures from './creatures.js';
@@ -367,7 +371,8 @@ const NEEDS_PICKAXE = {
   [B.NETHERRACK]: 1, [B.NETHER_BRICKS]: 1, [B.NETHER_QUARTZ_ORE]: 1,
   [B.STONE_BRICKS]: 1, [B.END_STONE]: 1, [B.PRISMARINE]: 1, [B.MOSSY_BRICKS]: 1,
   [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
-  ...SX.NEEDS,                         // emerald ore, prismarine bricks, iron and emerald blocks...
+  ...SX.NEEDS,
+  ...TOOL_NEEDS,                       // anvil, grindstone, smoker, blast furnace, stonecutter, ender chest                         // emerald ore, prismarine bricks, iron and emerald blocks...
   [B.COPPER_ORE]: 2,
   [B.ANCIENT_DEBRIS]: 4,               // a diamond pickaxe or better
   [B.BEDROCK]: 5,                      // only a Netherite Pickaxe (see fighting.js, canBreakUnbreakable)
@@ -432,6 +437,8 @@ function dropOf(id) {
     case B.GLASS: return 0;                                  // glass breaks
     case B.FARMLAND: return B.DIRT;
     case B.FURNACE_LIT: return B.FURNACE;
+    case B.SUSPICIOUS_SAND: return B.SAND;                   // (brush it first to find the treasure)
+    case B.SUSPICIOUS_GRAVEL: return B.GRAVEL;
     case B.REDSTONE_ORE: return I.REDSTONE;
     case B.COPPER_ORE: return I.RAW_COPPER;
     case B.AMETHYST_CLUSTER: case B.BUDDING_AMETHYST: return I.AMETHYST_SHARD;
@@ -450,7 +457,8 @@ function dropOf(id) {
 // harvest from a crop, and whatever was left inside a furnace (you always get that back).
 function blockDrops(id, x, y, z, gives) {
   const out = [];
-  if (id === B.FURNACE || id === B.FURNACE_LIT) {
+  out.push(...Tg.brokenDrops(id, x, y, z));                       // the disc in a jukebox, the book on a lectern
+  if (TL.isAnyFurnace(id)) {
     const f = S.furnaceAt(dimension(), x, y, z);
     if (f) for (const s of f.slots) if (s) for (let n = 0; n < s.count; n++) out.push(s.id);
     S.removeFurnace(dimension(), x, y, z);
@@ -616,7 +624,7 @@ function setSlot(el, item) {
     if (img.dataset.src !== url) { img.src = url; img.dataset.src = url; }
     img.hidden = false;
     em.textContent = item.count > 1 ? item.count : WANDS[item.id] ? (item.left ?? WAND_USES) : '';
-    el.title = [itemName(item.id), ...F.enchantLines(item), F.hasDurability(item.id) ? `Durability ${F.durOf(item)}/${F.maxDurability(item.id)}` : ''].filter(Boolean).join('\n');   // the name shows when the mouse rests on the slot
+    el.title = [item.name || itemName(item.id), ...F.enchantLines(item), item.bundle ? `Bundle: ${TL.bundleCount(item)}/${TL.BUNDLE_MAX}` : '', F.hasDurability(item.id) ? `Durability ${F.durOf(item)}/${F.maxDurability(item.id)}` : ''].filter(Boolean).join('\n');   // the name shows when the mouse rests on the slot
     el.classList.toggle('ench', !!item.ench);         // enchanted: a purple shimmer
     setDurBar(el, item);
   } else {
@@ -1001,6 +1009,7 @@ function totemSave() {
 function die(reason, force) {
   if (!force && (totemSave() || Pets.phoenixSave(petCtx))) return;       // a Totem of Undying or a Phoenix Feather brings you back
   Pets.dropRider();
+  Tg.died(player.body.pos.x, player.body.pos.y, player.body.pos.z, dimension());
   player.dead = true;
   nightAlive = false;
   stopFishing();
@@ -1460,6 +1469,7 @@ function useBlock() {
   if (held === I.WEATHER_WAND) { useWand(); return; }
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = raycast(eyePos(), lookDir(), REACH);
+  if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
   if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
   if (Legends.useMob(eyePos(), lookDir(), hit ? hit.t : Infinity)) return;      // the goblin's shop and friendly ghosts
   if (SX.useEntity(eyePos(), lookDir(), hit ? hit.t : Infinity)) return true;      // a villager or the Wandering Trader: trade
@@ -1473,9 +1483,9 @@ function useBlock() {
     if (id === B.ENCHANTING_TABLE) { openEnchant(); return true; }
     if (SX.useBlock(hit)) return true;             // loot chests of the structures, vaults, the village bell
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
-    if (id === B.FURNACE || id === B.FURNACE_LIT) {
+    if (TL.isAnyFurnace(id)) {
       openFurnace = [hit.x, hit.y, hit.z];
-      S.furnaceFor(dimension(), hit.x, hit.y, hit.z);
+      S.furnaceFor(dimension(), hit.x, hit.y, hit.z, TL.FURNACE_KIND[id]);
       openScreen('furnace');
       return true;
     }
@@ -1939,6 +1949,36 @@ function openWizardChest(x, y, z) {
 const spells = { levitate: 0, night: 0, speed: 0 };    // seconds left on each spell book's effect
 let levitateTail = 0;                                  // gentle landing after Levitate, until you touch down
 const nextJoke = makeJokeBag();
+
+// Tools and workstations: what toolgame.js needs from the game.
+let toolSpawn = null;
+const toolCtx = {
+  inv: () => inv, slot: () => slot, gamemode: () => gamemode, screen: () => screen, active: () => active(), mouseRight: () => mouseRight,
+  toast: (a, b) => toast(a, b), addItem: id => addItem(id), consume: () => { if (gamemode !== 'creative') consumeSelected(); },
+  level: () => levelInfo(player.xp).level, spendLevels: n => spendLevels(n), addXp: n => addXp(n),
+  pos: () => player.body.pos, yaw: () => player.yaw, dimension: () => dimension(), dayTime: () => dayTime, day: () => dayCount,
+  spawn: () => (toolSpawn = toolSpawn || findSpawn()), sneak: () => !!(keys.ShiftLeft || keys.ShiftRight), joke: () => nextJoke(),
+  getBlock: (x, y, z) => getBlock(x, y, z), changeBlock: (x, y, z, id) => changeBlock(x, y, z, id),
+  getData: (x, y, z) => getData(x, y, z), setData: (x, y, z, d) => { setData(x, y, z, d); MP.sendBlock(x, y, z, getBlock(x, y, z), dimension(), d); },
+  raycast: () => raycast(eyePos(), lookDir(), REACH), raycastMob: () => raycastMobs(eyePos(), lookDir(), REACH - 1),
+  rebuild: () => rebuildMesh(), puff: (x, y, z) => burst(x, y, z), setLook: t => { lookTarget = t; },
+  openContainer: (slots, title) => openContainer(slots, title),
+  shoot: (speed, dmg) => { const d = lookDir(); shootArrow(scene, eyePos().addScaledVector(d, 0.6), d, { speed, dmg: dmg * strengthMul() }); record('shoot'); },
+  petTool: (kind, text) => Pets.useTool({ eye: eyePos(), dir: lookDir(), blockT: Infinity }, kind, text, petCtx),
+  tagMob: (m, text) => { const sp = Pets.nameSprite(text); if (sp) { sp.position.y = m.height + 0.6; m.group.add(sp); } },
+};
+const Tg = createTools(toolCtx);
+
+// Spyglass: hold right click to zoom in (the view narrows to a quarter).
+let zoomK = 1;
+function updateZoom(dt) {
+  const want = Tg.zooming() ? 0.25 : 1;
+  if (Math.abs(zoomK - want) < 0.002 && camera.fov === settings.fov * want) return;
+  zoomK += (want - zoomK) * Math.min(1, dt * 12);
+  if (Math.abs(zoomK - want) < 0.01) zoomK = want;
+  camera.fov = settings.fov * zoomK;
+  camera.updateProjectionMatrix();
+}
 let ghost = null;                                      // the blueprint ghost (a picture only, never in the world)
 let blueprint = null;                                  // { design, door: [x, z], y, face, dim } while a house is shown
 const SPELL_HUD = [['levitate', 'Levitate'], ['night', 'Night Vision'], ['speed', 'Speed']];
@@ -2954,7 +2994,10 @@ function update(dt) {
       Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
       const sword = heldTool();
       const sharp = sword && (sword.kind === 'sword' || sword.kind === 'axe') ? F.sharpnessBonus(inv[slot]) : 0;
-      hitMob(mobHit.mob, ((sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5) + sharp) * fx.strMul() * strengthMul(), eye);   // swords hit harder
+      const smash = inv[slot] && inv[slot].id === TI.MACE && !p.body.onGround ? TL.maceBonus(p.fallPeak - p.body.pos.y) : 0;      // Mace: smash after a fall
+      hitMob(mobHit.mob, ((sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5) + sharp + smash) * fx.strMul() * strengthMul(), eye);   // swords hit harder
+      if (smash) { p.fallPeak = p.body.pos.y; toast('💥 Smash!', `+${smash} damage from the fall.`); }
+      if (inv[slot] && inv[slot].id === TI.MACE && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Mace broke!', 'Craft a new one.'); }
       if (sword && sword.kind === 'sword' && F.fireAspectSeconds(inv[slot]) > 0) igniteMob(mobHit.mob, F.fireAspectSeconds(inv[slot]));   // Fire Aspect
       attackCd = 0.4;
     }
@@ -2987,8 +3030,10 @@ function update(dt) {
       Modes.onMined(id);
       if (mi.drops) addXp({ [B.COAL]: 1, [B.COPPER_ORE]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3, [B.ANCIENT_DEBRIS]: 10 }[id] || SX.xpFor(id));
       const fortune = mi.drops && isOre(id) ? F.fortuneCopies(F.enchLevel(inv[slot], 'fortune'), Math.random()) : 1;      // Fortune
+      const shear = inv[slot] && inv[slot].id === TI.SHEARS && TL.SHEARABLE.has(id);      // Shears keep leaves, cobwebs and wool
+      if (shear && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Shears broke!', 'Craft new ones.'); }
       const copies = (isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1) * fortune;       // Double Ores
-      for (let n = 0; n < copies; n++) for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : undefined);
+      for (let n = 0; n < copies; n++) for (const drop of shear ? [id] : blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : undefined);
       rebuildMesh();
       mineProgress = 0;
       p.lastMineKey = null;
@@ -3016,6 +3061,8 @@ function update(dt) {
   }
   updateFishing(dt);
   updateFighting(dt, eye);
+  Tg.update(dt);
+  updateZoom(dt);
   if (bedRest > 0) {                       // multiplayer: waiting for everyone else to get into bed
     bedRest -= dt;
     if (S.allSleeping(sleepers())) startSleep();
@@ -3202,6 +3249,7 @@ function updateHud() {
   $('xpLevel').textContent = lv.level > 0 ? String(lv.level) : '';
   renderPlayerList();
   $('hudMagic').textContent = magicLines();
+  $('hudTools').textContent = Tg.hud();
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
   $('ink').style.opacity = String(Math.min(1, inkT) * 0.95);
@@ -3739,6 +3787,8 @@ function startWorld(meta, save) {
   gamemode = (save && save.gamemode) || (meta.mode === 'creative' ? 'creative' : 'survival');
   if (!save || !save.pos) dayCount = 0;
   importMaps(save && save.maps);
+  Tg.importState(save && save.tools, isValidId);
+  toolSpawn = null;
   resetWeather();
   weatherQuiet = 2;
   eruption = null;
@@ -3806,6 +3856,7 @@ function saveWorld() {
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
     pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
+    tools: Tg.exportState(),                                                      // ender chest and last death
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
@@ -3836,6 +3887,7 @@ function quitToTitle() {
   clearArrows(scene);
   Pets.clearPets(scene);
   Creatures.clear(scene);
+  Tg.stopAll();
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
