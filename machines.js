@@ -7,6 +7,9 @@ import { I } from './items.js';
 import { getBlock, moveBody, dimension } from './world.js';
 import { blastMobs } from './mobs.js';
 import * as R from './redstone.js';
+import * as R2 from './redstone2.js';
+import { BLOCKS } from './blocks.js';
+import { shootArrow } from './arrows.js';
 
 export const HIDDEN_BLOCKS = R.HIDDEN_BLOCKS;
 export const afterLoad = R.afterLoad;       // after world.js loads the saved block data (shared with decorations)
@@ -308,17 +311,19 @@ function fireCannon(x, y, z, f) {
 const carts = [];
 let riding = null;
 let cartBody = null;
-function buildCartMesh() {
+function buildCartMesh(kind = '') {
   const g = new THREE.Group();
   const grey = new THREE.MeshLambertMaterial({ color: 0x8a8a94 }), dark = new THREE.MeshLambertMaterial({ color: 0x4a4a52 });
   const part = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(boxGeo, m); b.scale.set(w, h, d); b.position.set(x, y, z); g.add(b); };
   part(0.9, 0.08, 0.7, 0, 0.18, 0, dark);
   part(0.9, 0.35, 0.06, 0, 0.36, 0.32, grey); part(0.9, 0.35, 0.06, 0, 0.36, -0.32, grey);
   part(0.06, 0.35, 0.7, 0.42, 0.36, 0, grey); part(0.06, 0.35, 0.7, -0.42, 0.36, 0, grey);
+  if (kind === 'tnt') part(0.7, 0.4, 0.5, 0, 0.4, 0, new THREE.MeshLambertMaterial({ color: 0xc0392b }));
+  if (kind === 'hopper') part(0.7, 0.3, 0.5, 0, 0.38, 0, dark);
   return g;
 }
-export function spawnCart(cx, cy, cz) {
-  const cart = { cx, cy, cz, hd: 0, hasNext: false, t: 0, speed: 0, mesh: buildCartMesh() };
+export function spawnCart(cx, cy, cz, kind = '') {
+  const cart = { cx, cy, cz, hd: 0, hasNext: false, t: 0, speed: 0, kind, peak: 0, slots: kind === 'hopper' ? new Array(5).fill(null) : null, hopT: 0, mesh: buildCartMesh(kind) };
   ctx.scene.add(cart.mesh);
   carts.push(cart);
   placeCartMesh(cart);
@@ -405,7 +410,28 @@ function updateCart(c, dt) {
   }
   if (c.speed > 0.05) moveCart(c, c.speed * dt); else if (c.speed <= 0.05) c.speed = 0;
   placeCartMesh(c);
+  cartKinds(c, dt);
 }
+
+// Hopper minecarts pick up items and what is in a container above the rail; TNT minecarts blow up when they crash.
+function cartKinds(c, dt) {
+  c.peak = Math.max(c.peak, c.speed);
+  if (c.kind === 'tnt' && c.speed === 0 && c.peak >= 5) { removeCart(c); boom(c.cx + 0.5, c.cy + 0.5, c.cz + 0.5); return; }
+  if (c.kind !== 'hopper' || (c.hopT += dt) < 0.4) return;
+  c.hopT = 0;
+  const above = R.containerAt(c.cx, c.cy + 1, c.cz);
+  const s = above && above.slots.find(Boolean);
+  if (s && c.slots.some(o => !o || o.id === s.id && o.count < 64)) { R.insertItem(c.slots, R.takeItem(above.slots)); return; }
+  const lying = takeItemAt(c.cx, c.cy, c.cz) || takeItemAt(c.cx, c.cy + 1, c.cz);
+  if (lying && !R.insertItem(c.slots, lying)) spawnItem(lying, 1, c.cx + 0.5, c.cy + 1, c.cz + 0.5);
+}
+function removeCart(c) {
+  if (riding === c) dismount();
+  ctx.scene.remove(c.mesh);
+  carts.splice(carts.indexOf(c), 1);
+  if (c.slots) for (const s of c.slots) if (s) spawnItem(s.id, s.count, c.cx + 0.5, c.cy + 0.5, c.cz + 0.5);
+}
+const cartItem = c => (c.kind === 'tnt' ? I.TNT_MINECART : c.kind === 'hopper' ? I.HOPPER_MINECART : I.MINECART);
 
 function updateCarts(dt) {
   for (const c of carts) updateCart(c, dt);
@@ -542,6 +568,20 @@ function installHooks() {
     spill: (x, y, z, slots) => { for (const s of slots) if (s) spawnItem(s.id, s.count, x + 0.5, y + 0.5, z + 0.5); },
     prompt: (title, hint, initial, done) => promptBox(title, hint, initial, done),
   });
+  R2.setHooks2({
+    shootArrow: (x, y, z, f) => {
+      const d = R.DIRS[f];
+      shootArrow(ctx.scene, { x: x + 0.5 + d[0] * 0.7, y: y + 0.5 + d[1] * 0.7, z: z + 0.5 + d[2] * 0.7 }, { x: d[0], y: d[1] + 0.05, z: d[2] }, { speed: 22, dmg: 4, by: 'a dispenser' });
+    },
+    daylight: () => (ctx.daylight ? ctx.daylight() : 0),
+    entities: () => {
+      const p = feet();
+      const list = [{ x: p.x, y: p.y, z: p.z }];
+      for (const it of items) list.push(it.body.pos);
+      for (const c of carts) list.push({ x: c.cx + 0.5, y: c.cy, z: c.cz + 0.5 });
+      return list;
+    },
+  });
 }
 
 // ---------- what main.js calls ----------
@@ -581,6 +621,7 @@ export function update(dt) {
     riding = null;
   }
   R.tick(dt);
+  R2.update(dt);
   R.updateHoppers(dt);
   updatePrimed(dt);
   updateItems(dt);
@@ -605,10 +646,8 @@ export function placed(x, y, z, id) {
 export function punch(hit) {
   const c = cartInSight();
   if (c) {
-    if (riding === c) dismount();
-    ctx.scene.remove(c.mesh);
-    carts.splice(carts.indexOf(c), 1);
-    if (ctx.gamemode() !== 'creative') ctx.addItem(I.MINECART);
+    removeCart(c);
+    if (ctx.gamemode() !== 'creative') ctx.addItem(cartItem(c));
     return true;
   }
   if (hit && getBlock(hit.x, hit.y, hit.z) === B.NOTE_BLOCK) R.playNoteBlock(hit.x, hit.y, hit.z);
@@ -636,9 +675,20 @@ export function use(hit) {
   if (id === B.NOTE_BLOCK) { R.tuneNoteBlock(x, y, z); return true; }
   if (id === B.BUTTON) { R.pressButton(x, y, z); thump(); return true; }
   if (id === B.TNT && held === I.FLINT_STEEL) { ignite(x, y, z); return true; }
+  if (id === B.REPEATER || id === B.REPEATER_ON) { ctx.toast('Repeater', `Delay ${R2.cycleRepeater(x, y, z)} (1 to 4 ticks).`); thump(); return true; }
+  if (id === B.COMPARATOR || id === B.COMPARATOR_ON) { ctx.toast('Comparator', R2.toggleComparator(x, y, z) ? 'Subtract mode.' : 'Compare mode.'); thump(); return true; }
+  if (id === B.CLOCK || id === B.CLOCK_ON) { ctx.toast('Redstone Clock', `Ticks every ${R2.cycleClock(x, y, z).toFixed(1)} seconds.`); thump(); return true; }
+  if (id === B.ARMOR_STAND) {
+    const r = R2.standInteract(x, y, z, held);
+    if (r && r.put !== undefined) { ctx.consumeSelected(); ctx.toast('Armour Stand', 'Armour put on.'); }
+    else if (r && r.take) { ctx.addItem(r.take); ctx.toast('Armour Stand', 'Took the armour back.'); }
+    else ctx.toast('Armour Stand', 'Hold armour and right click to dress it.');
+    return true;
+  }
   if (R.isContainer(id)) {
     const d = R.ensureData(x, y, z);
-    const title = { [B.CHEST]: 'Chest', [B.BARREL]: 'Barrel', [B.SHULKER_BOX]: 'Shulker Box', [B.HOPPER]: 'Hopper', [B.DROPPER]: 'Dropper' }[id];
+    const title = { [B.CHEST]: 'Chest', [B.BARREL]: 'Barrel', [B.SHULKER_BOX]: 'Shulker Box', [B.HOPPER]: 'Hopper', [B.DROPPER]: 'Dropper' }[id] || BLOCKS[id].name;
+    R2.opened(x, y, z, id);
     ctx.openContainer(d.slots, title);
     return true;
   }
@@ -650,10 +700,11 @@ export function use(hit) {
     ctx.toast('Redstone Dust', 'Dust goes on the ground. Point at the floor and right click.');
     return true;
   }
-  if (held === I.MINECART) {
+  const cartKind = held === I.MINECART ? '' : held === I.TNT_MINECART ? 'tnt' : held === I.HOPPER_MINECART ? 'hopper' : null;
+  if (cartKind !== null) {
     for (const [rx, ry, rz] of [[x, y, z], [x + hit.nx, y + hit.ny, z + hit.nz]]) {
       if (R.isRail(getBlock(rx, ry, rz))) {
-        spawnCart(rx, ry, rz);
+        spawnCart(rx, ry, rz, cartKind);
         ctx.consumeSelected();
         return true;
       }
@@ -670,8 +721,13 @@ export function hear(text, pos) {
 }
 
 // Carts are saved too, so a minecart stays where you left it.
-export function exportCarts() { return carts.map(c => [c.cx, c.cy, c.cz]); }
+export function exportCarts() { return carts.map(c => (c.kind ? [c.cx, c.cy, c.cz, c.kind] : [c.cx, c.cy, c.cz])); }
 export function importCarts(list) {
-  for (const e of list || []) if (Array.isArray(e) && e.length === 3 && R.isRail(getBlock(e[0], e[1], e[2]))) spawnCart(e[0], e[1], e[2]);
+  for (const e of list || []) if (Array.isArray(e) && e.length >= 3 && R.isRail(getBlock(e[0], e[1], e[2]))) spawnCart(e[0], e[1], e[2], e[3] === 'tnt' || e[3] === 'hopper' ? e[3] : '');
 }
 export const ridingCart = () => !!riding;
+
+// Redstone 2 helpers for main.js: arrows landing in a block (target blocks), bubble columns, honey.
+export const arrowHit = R2.arrowHit;
+export const bubbleAt = R2.bubbleAt;
+export function moveMul() { const p = feet(); return R2.honeyMul(Math.floor(p.x), Math.floor(p.y + 0.05), Math.floor(p.z)); }

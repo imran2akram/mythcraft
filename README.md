@@ -1024,6 +1024,29 @@ It never leaves your inventory.
 honey in each hive and whether the Queen gave the Trident. Wild animals and the mermaids are not saved (they come back).
 Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 223 (the Sea Lantern is the Structures one).
 
+## Redstone 2 🔴
+
+More machines in `redstone2.js` (the blocks are in `redstoneblocks.js`; they plug into `redstone.js` through its registries). Power now has a
+strength 0 to 15 (`R.signalFrom`, `R.wireLevels`); delays use the small tick queue (`schedule`, one redstone tick is 0.1 s).
+
+- **Observer** watches the block it faces and gives a 1 tick pulse out of its back when that block changes.
+- **Repeater** delays a signal 1 to 4 ticks (right click to change) and restores it to 15. **Comparator** reads a chest, hopper, crafter or
+  dispenser behind it (0 to 15 by how full) or a wire's strength, and outputs it; right click for subtract mode (side signal is taken away).
+- **Daylight Sensor** (strength follows the sun), **Target Block** (an arrow landing in it gives 1 s), **Stone Pressure Plate** (the player,
+  items and minecarts), **Tripwire Hook** (two hooks facing each other with Tripwire between them: anything crossing the line lights both),
+  **Trapped Chest** (opening it gives 1 s), **Redstone Clock** (blinks by itself; right click for 0.2/0.5/1/2 s; a signal locks it off).
+- **Sticky blocks:** a piston moves the **Slime Block** or **Honey Block** it pushes and every block stuck to it (all six sides; slime and honey
+  do not stick to each other; the push limit is 12). That includes the ground, so flying machines have to be in the air. A sticky piston
+  pulls them back. Honey slows you down.
+- **Bubble columns:** water above **Soul Sand** lifts you; water above **Magma Block** drags you down.
+- **Crafter:** a 3x3 grid in its screen; each pulse makes what the Crafting Table would (using one of each ingredient) and puts it in the
+  container in front, or drops it. **Dispenser:** shoots arrows, places and picks up water (buckets), lights TNT with flint and steel,
+  and drops anything else. (Bone meal and crop feeding are not in the game yet, so the Dispenser does not do that.)
+- **Armour Stand:** right click with armour to dress it (one piece for each slot), with anything else to take pieces back.
+- **Hopper Minecart** picks up items and the contents of a container above its rail; **TNT Minecart** blows up when it crashes at speed.
+- Item sorters (a hopper locks while powered, and a comparator reads it) and doorbells (Note Block + Button) work with the older blocks.
+- Recipes: see `recipes.js`, "Redstone 2". Test: `test/redstone2.test.mjs`.
+
 ## Not in it yet 🚧
 
 Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
@@ -1052,8 +1075,9 @@ its ids (`BLOCKS[id]`):
 | Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
+| Redstone 2 (`redstoneblocks.js`, `redstone2.js`) | 224-246 (Observer, Repeater, Comparator, Daylight Sensor, Target Block each with an (on) state; Honey Block, Magma Block, Crafter, Dispenser, Trapped Chest (+open), Armour Stand, Redstone Clock (+on), Tripwire Hook (+on), Stone Pressure Plate (+on)) | 1160-1161 (Hopper Minecart, TNT Minecart) |
 
-A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 247 and up, items 1162 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1074,6 +1098,7 @@ stays under 4 KiB.
 
 - `index.html`: the menu, hotbar, inventory and page styles
 - `main.js`: player, powers (the older ones), mining, inventory, crafting screens, wireless redstone, achievements and the menu
+- `redstone2.js`, `redstoneblocks.js`: Redstone 2 (observers, repeaters, comparators, crafter, dispenser, slime pushing...)
 - `redstone.js`: machine rules (dust power, pistons, rails, hoppers, pads, doors) and the saved `blockData`; `machines.js`: what you see and hear (TNT, minecarts, items, jetpack, sounds); `machineblocks.js`: their blocks and textures
 - `playermodel.js`: the blocky player model, drawn from a look (colours, wings, horns, tail...)
 - `characters.js`: the myth, god, hero and hunter characters, civilisations and the newer powers with their challenges

@@ -22,6 +22,19 @@ export const hooks = {
 };
 export function setHooks(h) { Object.assign(hooks, h); }
 
+// Registries that redstone2.js fills in (observers, repeaters, crafters...), so this file stays small.
+export const extraPower = [];          // fn(id, sx, sy, sz, tx, ty, tz) -> signal 0..15 that block gives to the neighbour (tx, ty, tz)
+export const machineHandlers = new Map();   // id -> fn(x, y, z, id), run when the block or a neighbour changed
+export const changeListeners = [];     // fn(x, y, z, old, id) for every block change (observers watch with this)
+export const placedListeners = [];     // fn(x, y, z, id) after the player placed a block
+export const loadListeners = [];       // fn() after a world was loaded; clearListeners: fn() when a world is forgotten
+export const clearListeners = [];
+export const extraSizes = new Map();   // id -> container size
+export const extraDefaults = new Map(); // id -> fn(id) giving the starting block data
+export const flipFamily = new Map();   // id -> family: blocks of one family keep their data when they flip on and off
+export const extraDrops = new Map();   // id -> what it drops
+export const wireLevels = new Map();   // "x,y,z" -> power level (1..15) of a lit wire
+
 // ---------- per-block data (facing, passwords, contents, links), saved with the world ----------
 const keyOf = (x, y, z) => `${x},${y},${z}`;
 // The data itself lives in world.js (one store shared with decorations, saved as `blockData`); these are thin
@@ -34,7 +47,8 @@ export function dataEntries() { return blockDataEntries(); }
 
 // Forget the running parts (a new world is starting). The block data is cleared by world.js with the world.
 export function clearAll() {
-  dirty.clear(); evalOnly.clear(); timers.length = 0; pendingPad = null; dataVersion++;
+  dirty.clear(); evalOnly.clear(); timers.length = 0; pendingPad = null; dataVersion++; wireLevels.clear();
+  for (const f of clearListeners) f();
 }
 
 // Call after world.js has loaded the saved block data: work out pairing and give back the timed things that
@@ -48,6 +62,7 @@ export function afterLoad() {
     if (id === B.BUTTON_ON) schedule(BUTTON_TIME, () => releaseButton(x, y, z));
   }
   dataVersion++;
+  for (const f of loadListeners) f();
 }
 
 // ---------- timers ----------
@@ -65,8 +80,8 @@ export const isRail = id => (id >= B.RAIL_NS && id <= B.POWERED_RAIL_EW_ON);
 export const isPoweredRail = id => RAILS_POWERED.includes(id);
 const isPiston = id => id === B.PISTON || id === B.STICKY_PISTON;
 const isDoor = id => id === B.PASSWORD_DOOR || id === B.PASSWORD_DOOR_OPEN;
-export const containerSize = id => (id === B.CHEST || id === B.BARREL || id === B.SHULKER_BOX ? 27 : id === B.DROPPER ? 9 : id === B.HOPPER ? 5 : 0);
-const FACING = new Set([B.PISTON, B.STICKY_PISTON, B.PISTON_HEAD, B.CANNON, B.HOPPER, B.DROPPER]);
+export const containerSize = id => extraSizes.get(id) || (id === B.CHEST || id === B.BARREL || id === B.SHULKER_BOX ? 27 : id === B.DROPPER ? 9 : id === B.HOPPER ? 5 : 0);
+export const FACING = new Set([B.PISTON, B.STICKY_PISTON, B.PISTON_HEAD, B.CANNON, B.HOPPER, B.DROPPER]);
 export const hasFacing = id => FACING.has(id);
 
 // Blocks that open a screen or do something when right clicked: chest and barrel too.
@@ -85,9 +100,29 @@ export function facingFromLook(lx, ly, lz) {
 export function directPower(x, y, z) {
   for (const [dx, dy, dz] of DIRS) {
     const id = getBlock(x + dx, y + dy, z + dz);
-    if (isSource(id) || id === B.REDSTONE_WIRE_ON) return true;
+    if (id === B.REDSTONE_WIRE_ON || sourceLevel(id, x + dx, y + dy, z + dz, x, y, z) > 0) return true;
   }
   return false;
+}
+
+// How strongly the block at (sx, sy, sz) powers its neighbour (tx, ty, tz), 0 to 15 (not for dust: see signalFrom).
+export function sourceLevel(id, sx, sy, sz, tx, ty, tz) {
+  if (isSource(id)) return 15;
+  for (const f of extraPower) { const v = f(id, sx, sy, sz, tx, ty, tz); if (v) return v; }
+  return 0;
+}
+
+// The signal arriving at (x, y, z) from the cell (fx, fy, fz): a lit wire, a source, a repeater...
+export function signalFrom(fx, fy, fz, x, y, z) {
+  const id = getBlock(fx, fy, fz);
+  if (id === B.REDSTONE_WIRE_ON) return wireLevels.get(keyOf(fx, fy, fz)) || 1;
+  return sourceLevel(id, fx, fy, fz, x, y, z);
+}
+// The strongest signal arriving at (x, y, z) from any side.
+export function signalAt(x, y, z) {
+  let best = 0;
+  for (const [dx, dy, dz] of DIRS) best = Math.max(best, signalFrom(x + dx, y + dy, z + dz, x, y, z));
+  return best;
 }
 
 // Wires connect to wires beside them, one step up, one step down, and straight above and below.
@@ -118,7 +153,12 @@ export function updateWires(x, y, z) {
     const level = new Map();
     const queue = [];
     for (const c of cells) {
-      if (DIRS.some(([dx, dy, dz]) => isSource(getBlock(c[0] + dx, c[1] + dy, c[2] + dz)))) { level.set(keyOf(...c), WIRE_RANGE); queue.push(c); }
+      let best = 0;
+      for (const [dx, dy, dz] of DIRS) {
+        const sx = c[0] + dx, sy = c[1] + dy, sz = c[2] + dz;
+        best = Math.max(best, sourceLevel(getBlock(sx, sy, sz), sx, sy, sz, c[0], c[1], c[2]));
+      }
+      if (best) { level.set(keyOf(...c), Math.min(WIRE_RANGE, best)); queue.push(c); }
     }
     for (let i = 0; i < queue.length; i++) {
       const [cx, cy, cz] = queue[i];
@@ -126,10 +166,12 @@ export function updateWires(x, y, z) {
       if (lv <= 1) continue;
       for (const [dx, dy, dz] of WIRE_STEPS) {
         const nx = cx + dx, ny = cy + dy, nz = cz + dz, k = keyOf(nx, ny, nz);
-        if (!level.has(k) && isWire(getBlock(nx, ny, nz))) { level.set(k, lv - 1); queue.push([nx, ny, nz]); }
+        if ((level.get(k) || 0) < lv - 1 && isWire(getBlock(nx, ny, nz))) { level.set(k, lv - 1); queue.push([nx, ny, nz]); }
       }
     }
     for (const c of cells) {
+      const k = keyOf(...c);
+      if (level.has(k)) wireLevels.set(k, level.get(k)); else wireLevels.delete(k);
       const want = level.has(keyOf(...c)) ? B.REDSTONE_WIRE_ON : B.REDSTONE_WIRE;
       if (getBlock(c[0], c[1], c[2]) !== want) { hooks.set(c[0], c[1], c[2], want); changed.push(c); }
     }
@@ -179,19 +221,23 @@ export function flush(max = 60) {
 export function blockChanged(x, y, z, old, id) {
   const wireFlip = isWire(old) && isWire(id);
   const railFlip = isPoweredRail(old) && isPoweredRail(id);
+  const famFlip = old !== id && flipFamily.has(old) && flipFamily.get(old) === flipFamily.get(id);
+  const keep = wireFlip || railFlip || famFlip;
   if (!(old === id)) {
-    if (!wireFlip && !railFlip) cleanup(x, y, z, old, id);
+    if (!keep) cleanup(x, y, z, old, id);
     const doorTop = id === B.PASSWORD_DOOR && isDoor(getBlock(x, y - 1, z));
-    if (!wireFlip && !railFlip && hasDefaults(id) && !doorTop) setData(x, y, z, defaultData(id));
+    if (!keep && hasDefaults(id) && !doorTop) setData(x, y, z, defaultData(id));
   }
+  if (old !== id) for (const f of changeListeners) f(x, y, z, old, id);
   if (railFlip) return;
   if (wireFlip) { for (const [dx, dy, dz] of DIRS) evalOnly.add(keyOf(x + dx, y + dy, z + dz)); return; }
   touch(x, y, z);
   for (const [dx, dy, dz] of DIRS) touch(x + dx, y + dy, z + dz);
 }
 
-const hasDefaults = id => containerSize(id) > 0 || FACING.has(id) || id === B.NOTE_BLOCK || id === B.TELEPAD || id === B.PASSWORD_DOOR;
+const hasDefaults = id => extraDefaults.has(id) || containerSize(id) > 0 || FACING.has(id) || id === B.NOTE_BLOCK || id === B.TELEPAD || id === B.PASSWORD_DOOR;
 function defaultData(id) {
+  if (extraDefaults.has(id)) return extraDefaults.get(id)(id);
   const n = containerSize(id);
   if (n) {
     const d = { slots: new Array(n).fill(null) };
@@ -232,6 +278,7 @@ function cleanup(x, y, z, old, id) {
 
 // What a block gives you when broken, or undefined when main.js should decide.
 export function dropOf(id) {
+  if (extraDrops.has(id)) return extraDrops.get(id);
   if (isWire(id)) return I.REDSTONE;
   if (id === B.BUTTON_ON) return B.BUTTON;
   if (id === B.PISTON_HEAD) return 0;
@@ -289,6 +336,7 @@ function evalMachine(x, y, z) {
       break;
     }
     default:
+      if (machineHandlers.has(id)) { machineHandlers.get(id)(x, y, z, id); break; }
       if (isPoweredRail(id)) {
         const on = railPowered(x, y, z, id);
         const want = railWithPower(id, on);
@@ -306,18 +354,43 @@ export function pushable(id, x, y, z) {
 }
 
 // The blocks a piston at (x, y, z) facing f would push: [[x, y, z, id], ...], or null if it cannot.
+// Slime and honey are sticky: they carry the blocks stuck to them. Honey and slime do not stick to each other.
+export const stickyKind = id => (id === B.SLIME_BLOCK ? 1 : id === B.HONEY_BLOCK ? 2 : 0);
 export function pushChain(x, y, z, f) {
   const [dx, dy, dz] = DIRS[f];
-  const chain = [];
-  let cx = x + dx, cy = y + dy, cz = z + dz;
-  for (;;) {
-    if (!inBounds(cx, cy, cz)) return null;
-    const id = getBlock(cx, cy, cz);
-    if (freeCell(id)) return chain;
-    if (!pushable(id, cx, cy, cz) || chain.length >= MAX_PUSH) return null;
-    chain.push([cx, cy, cz, id]);
-    cx += dx; cy += dy; cz += dz;
+  return moveSet([[x + dx, y + dy, z + dz]], f, [x, y, z]);
+}
+
+// The blocks that move when `starts` are pushed one step along direction f (at most MAX_PUSH), as [[x, y, z, id], ...]
+// with the front ones last, or null if something blocks. `origin` is the piston, which never moves with its own push.
+export function moveSet(starts, f, origin) {
+  const [dx, dy, dz] = DIRS[f];
+  const seen = new Map();
+  const queue = [];
+  const take = (cx, cy, cz) => { const k = keyOf(cx, cy, cz); if (!seen.has(k)) { seen.set(k, 1); queue.push([cx, cy, cz, getBlock(cx, cy, cz)]); } };
+  for (const s of starts) if (!freeCell(getBlock(s[0], s[1], s[2]))) take(...s);
+  for (let i = 0; i < queue.length; i++) {
+    const [cx, cy, cz, id] = queue[i];
+    if (!inBounds(cx, cy, cz) || !pushable(id, cx, cy, cz) || queue.length > MAX_PUSH) return null;
+    const ax = cx + dx, ay = cy + dy, az = cz + dz;
+    if (!inBounds(ax, ay, az)) return null;
+    if (!freeCell(getBlock(ax, ay, az))) take(ax, ay, az);
+    const kind = stickyKind(id);
+    if (!kind) continue;
+    for (const [sx, sy, sz] of DIRS) {
+      if (sx === dx && sy === dy && sz === dz) continue;
+      const nx = cx + sx, ny = cy + sy, nz = cz + sz;
+      if (origin && nx === origin[0] && ny === origin[1] && nz === origin[2]) continue;
+      const nid = getBlock(nx, ny, nz);
+      if (freeCell(nid) || nid === B.PISTON_HEAD) continue;
+      const nk = stickyKind(nid);
+      if (nk && nk !== kind) continue;
+      take(nx, ny, nz);
+    }
   }
+  if (queue.length > MAX_PUSH) return null;
+  const along = c => c[0] * dx + c[1] * dy + c[2] * dz;
+  return queue.sort((a, b) => along(a) - along(b));
 }
 
 // Move one block (and what it remembers) to the next cell.
@@ -356,7 +429,10 @@ export function retractPiston(x, y, z) {
   if (getBlock(x, y, z) === B.STICKY_PISTON) {                 // sticky: pull the block in front of the arm back
     const bx = hx + dx, by = hy + dy, bz = hz + dz;
     const id = getBlock(bx, by, bz);
-    if (id !== 0 && !freeCell(id) && pushable(id, bx, by, bz)) moveBlock(bx, by, bz, -dx, -dy, -dz);
+    if (id !== 0 && !freeCell(id) && pushable(id, bx, by, bz)) {
+      const pull = moveSet([[bx, by, bz]], d.f ^ 1, [x, y, z]);        // f ^ 1 is the opposite direction
+      if (pull) for (let i = pull.length - 1; i >= 0; i--) moveBlock(pull[i][0], pull[i][1], pull[i][2], -dx, -dy, -dz);
+    }
   }
   hooks.boop(x, y, z);
 }
@@ -423,7 +499,7 @@ export function containerAt(x, y, z) {
   return d && d.slots ? d : null;
 }
 
-function dropFrom(x, y, z) {
+export function dropFrom(x, y, z) {
   const d = getData(x, y, z);
   const idx = d.slots.findIndex(Boolean);
   if (idx < 0) { hooks.toast('Dropper', 'The dropper is empty.'); return; }
@@ -672,6 +748,7 @@ export function placed(x, y, z, id, look) {
     hooks.prompt('🔑 Secret password', 'Type a password for this door. Say it in chat near the door, or type it on the keypad.',
       'sesame', text => { const d = getData(x, y, z); if (d && text) d.pw = text.slice(0, 24); });
   }
+  for (const f of placedListeners) f(x, y, z, id);
   touch(x, y, z);
 }
 
