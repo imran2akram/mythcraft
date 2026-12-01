@@ -200,6 +200,40 @@ else {
   }
 }
 
+// 5. Multiplayer room topics: every topic used via world.emit/world.on must be declared in
+// room-topics.json (the game is published with that file; undeclared topics are silently dropped).
+{
+  const used = new Map(); // topic -> first "file:line"
+  for (const f of jsFiles) {
+    const raw = read(f), code = info[f].code;
+    // Only calls on the room object (`world` or `room`); other .on()/.emit() users are ignored.
+    const callRe = /(?<![\w$.])(?:world|room)\s*\.\s*(?:emit|on)\s*\(\s*/g;
+    let m;
+    while ((m = callRe.exec(code))) {
+      const line = code.slice(0, m.index).split('\n').length;
+      const lit = /^(['"])([^'"\\\n]*)\1\s*[,)]/.exec(raw.slice(callRe.lastIndex, callRe.lastIndex + 200));
+      if (!lit) { fail(`${f}:${line}: room topics must be string literals so they can be checked against room-topics.json`); continue; }
+      if (!used.has(lit[2])) used.set(lit[2], `${f}:${line}`);
+    }
+  }
+  let declared = null;
+  if (!files.includes('room-topics.json')) fail('room-topics.json is missing (declare every multiplayer topic and its level there)');
+  else {
+    try { declared = JSON.parse(read('room-topics.json')); }
+    catch (e) { fail(`room-topics.json: not valid JSON: ${e.message}`); }
+  }
+  if (declared !== null) {
+    if (typeof declared !== 'object' || Array.isArray(declared)) fail('room-topics.json: must be a flat object mapping topic to level');
+    else {
+      for (const [t, level] of Object.entries(declared)) {
+        if (level !== 'interact' && level !== 'admin') fail(`room-topics.json: topic '${t}' has level ${JSON.stringify(level)}; must be "interact" or "admin"`);
+        if (!used.has(t)) fail(`room-topics.json: lists topic '${t}' but no code uses it; remove it from room-topics.json`);
+      }
+      for (const [t, where] of used) if (!Object.hasOwn(declared, t)) fail(`${where}: topic '${t}' is used in code but missing from room-topics.json; add it to room-topics.json`);
+    }
+  }
+}
+
 if (failures.length) {
   console.error(`SMOKE TEST FAILED (${failures.length} problem${failures.length > 1 ? 's' : ''}):`);
   for (const f of failures) console.error('  - ' + f);

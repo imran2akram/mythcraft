@@ -236,3 +236,5 @@ A zero-dependency smoke test catches bad merges (conflict markers, syntax errors
 ```
 node test/smoke.mjs
 ```
+
+Multiplayer message types (`world.emit('<topic>', ...)` / `world.on('<topic>', ...)` in `mp.js`) must be string literals and must be added to `room-topics.json`, mapping each topic to its access level (`"interact"` or `"admin"`). The game is published with that file as its room topics, and a topic missing from it is silently dropped for non-editor players. The smoke test fails if the code and the file disagree.
