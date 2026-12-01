@@ -106,8 +106,12 @@ function write(key, value) {
 export const loadUnlocked = () => new Set(read(POWERS_KEY, []));
 export const saveUnlocked = set => write(POWERS_KEY, [...set]);
 // Stats keyed by an item id (`item:104`, `craft:105`) from before item ids moved up by 900 (ITEM_BASE) are renamed.
+// The blob carries `_v: 2` once migrated, so this runs once: block ids now reach past 100, and shifting
+// their counters again on every launch would add them to unrelated items.
 export function migrateStats(stats) {
-  if (!stats || typeof stats !== 'object') return {};
+  if (!stats || typeof stats !== 'object') return { _v: 2 };
+  if (stats._v >= 2) return stats;
+  stats._v = 2;
   for (const k of Object.keys(stats)) {
     const m = /^(item|craft):(\d+)$/.exec(k);
     if (m && Number(m[2]) >= 100 && Number(m[2]) <= 999) {
@@ -119,4 +123,4 @@ export function migrateStats(stats) {
   return stats;
 }
 export const loadStats = () => migrateStats(read(STATS_KEY, {}));
-export const saveStats = stats => write(STATS_KEY, stats);
+export const saveStats = stats => write(STATS_KEY, { ...stats, _v: 2 });
