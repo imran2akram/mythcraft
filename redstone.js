@@ -4,6 +4,7 @@
 // small tick (10 times a second) works through those positions. Nothing scans the whole world.
 import { B, BLOCKS, UNBREAKABLE, BLASTPROOF } from './blocks.js';
 import { I } from './items.js';
+import { noteHeard } from './mobs2.js';
 import { getBlock, setBlock, dimension, inBounds, isSolid, getData as getBlockData, setData as setBlockData, dataEntries as blockDataEntries } from './world.js';
 
 // The six directions a machine can face: +x, -x, +y, -y, +z, -z.
@@ -380,6 +381,7 @@ export function playNoteBlock(x, y, z) {
   const d = getData(x, y, z);
   if (!d) return;
   hooks.note(d.n, instrumentFor(getBlock(x, y - 1, z)), x, y, z);
+  noteHeard(x, y, z);                       // parrots dance to it
 }
 export function tuneNoteBlock(x, y, z) {
   const d = getData(x, y, z);

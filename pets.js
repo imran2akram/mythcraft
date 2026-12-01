@@ -84,6 +84,22 @@ const wolfParts = (tamed) => {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([0.15, 0.4, 0.15, sx * 0.17, 0.2, sz * 0.3, g, 'leg']);
   return parts;
 };
+const foxParts = () => {
+  const o = 0xe07a2a, w = 0xf4ecdc, parts = [
+    [0.4, 0.35, 0.8, 0, 0.45, 0, o], [0.38, 0.32, 0.36, 0, 0.55, 0.55, o], [0.2, 0.15, 0.25, 0, 0.5, 0.8, w], [0.08, 0.14, 0.06, -0.12, 0.8, 0.55, o],
+    [0.08, 0.14, 0.06, 0.12, 0.8, 0.55, o], [0.06, 0.06, 0.03, 0, 0.56, 0.95, 0x222222], [0.2, 0.22, 0.6, 0, 0.5, -0.65, o, 'tail'], [0.18, 0.2, 0.15, 0, 0.5, -0.98, w, 'tail'],
+  ];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([0.1, 0.3, 0.1, sx * 0.12, 0.15, sz * 0.25, 0x3a2a22, 'leg']);
+  return parts;
+};
+const striderParts = () => {
+  const r = 0xa02a2a, d = 0x6a1a1a, parts = [
+    [0.9, 0.9, 0.9, 0, 1.1, 0, r], [0.7, 0.5, 0.15, 0, 1.0, 0.5, d], [0.12, 0.5, 0.5, -0.5, 1.2, 0, d], [0.12, 0.5, 0.5, 0.5, 1.2, 0, d],
+    [0.2, 0.2, 0.05, -0.2, 1.4, 0.47, 0xf0e0a0], [0.2, 0.2, 0.05, 0.2, 1.4, 0.47, 0xf0e0a0], [0.8, 0.12, 0.7, 0, 1.58, 0, 0x7a4a24, 'saddle'],
+  ];
+  for (const sx of [-1, 1]) parts.push([0.2, 0.85, 0.2, sx * 0.28, 0.42, 0, 0x8a2020, 'leg']);
+  return parts;
+};
 const catParts = (coat) => {
   const parts = [
     [0.3, 0.3, 0.7, 0, 0.4, 0, coat], [0.3, 0.28, 0.28, 0, 0.58, 0.45, coat], [0.08, 0.1, 0.06, -0.1, 0.78, 0.45, coat],
@@ -173,6 +189,9 @@ function partsFor(rec) {
     case 'camel': return camelParts();
     case 'llama': return llamaParts([0xe8dcc0, 0xc8a878, 0x8a6a4a, 0xf4f0e8][rec.coat % 4]);
     case 'wolf': return wolfParts();
+    case 'fox': return foxParts();
+    case 'ocelot': return catParts(0xe8c050);
+    case 'strider': return striderParts();
     case 'cat': return catParts(CAT_COATS[rec.coat % CAT_COATS.length]);
     case 'armadillo': return armadilloParts();
     case 'pet_slime': return slimeParts();
@@ -357,6 +376,10 @@ function groundStep(p, dt, wx, wz, speed) {
   p.vel.y = Math.max(p.vel.y - GRAVITY * dt, -30);
   if (waterAt(p.pos.x, p.pos.y + p.height * 0.5, p.pos.z)) p.vel.y = Math.max(p.vel.y, 2.2);   // swim at the top
   moveBody(p, dt);
+  if (def.lava) {                                // striders stand on top of lava
+    const bx = Math.floor(p.pos.x), bz = Math.floor(p.pos.z), fy = Math.floor(p.pos.y - 0.05);
+    if (getBlock(bx, fy, bz) === B.LAVA && getBlock(bx, fy + 1, bz) !== B.LAVA && p.vel.y <= 0) { p.pos.y = fy + 1; p.vel.y = 0; p.onGround = true; }
+  }
   if (p.onGround && p.vel.y < 0) p.vel.y = 0;
   if (p.onGround && (p.bumpX || p.bumpZ) && (wx || wz) && !def.hop) p.vel.y = Math.min(8.5, def.jump || 8);   // hop up steps
   p.speedNow = Math.hypot(p.vel.x, p.vel.z);
@@ -597,7 +620,7 @@ export function update(dt, input, ctx) {
   prevSneak = snk;
   for (let i = pets.length - 1; i >= 0; i--) {
     const p = pets[i];
-    if (!p.rec.tamed && dim !== 'overworld' && p.def.group !== 'vehicle') { removePet(p); continue; }
+    if (!p.rec.tamed && dim !== 'overworld' && p.def.group !== 'vehicle' && !p.def.lava) { removePet(p); continue; }
     if (!p.rec.tamed && p.def.group !== 'vehicle' && dist2(p.pos, pl.body.pos) > 90) { removePet(p); continue; }
     p.group.visible = p.def.group !== 'vehicle' || dim === 'overworld';     // boats and carpets stay in the Overworld
     updateOne(p, dt, input, ctx);
@@ -681,6 +704,7 @@ function spawnTick(dt, ppos, ctx) {
   spawnT -= dt;
   if (spawnT > 0) return;
   spawnT = 2;
+  if (ctx.dim() === 'nether') { spawnStrider(ctx, ppos); return; }
   if (ctx.dim() !== 'overworld') return;
   if (pets.filter(p => !p.rec.tamed && p.def.group !== 'vehicle').length >= WILD_CAP) return;
   const a = rnd() * 6.28, d = 24 + rnd() * 14;
@@ -695,6 +719,15 @@ function spawnTick(dt, ppos, ctx) {
   const p = spawnPet(ctx.scene, kind, { x: x + 0.5, y, z: z + 0.5 });
   if (kind === 'horse' || kind === 'unicorn') p.rec.coat = kind === 'horse' ? Math.floor(rnd() * L.COATS.length) : 0;
   syncLook(rebuild(p));
+}
+// Striders live on the Nether's lava: find a lava top a little way off and put one there (never more than 3).
+function spawnStrider(ctx, ppos) {
+  if (pets.filter(p => p.rec.kind === 'strider' && !p.rec.tamed).length >= 3 || rnd() > 0.4) return;
+  const a = rnd() * 6.28, d = 14 + rnd() * 16;
+  const x = Math.floor(ppos.x + Math.cos(a) * d), z = Math.floor(ppos.z + Math.sin(a) * d);
+  for (let y = 40; y >= 4; y--) {
+    if (getBlock(x, y, z) === B.LAVA && getBlock(x, y + 1, z) === B.AIR) { syncLook(spawnPet(ctx.scene, 'strider', { x: x + 0.5, y: y + 1, z: z + 0.5 })); return; }
+  }
 }
 // Rebuild the model after the coat changed.
 function rebuild(p) {
