@@ -131,6 +131,7 @@ export const TROPHY_BOSSES = [
 export const TROPHY_WINS = [
   ['treasure', 'Treasure Hunt: found all 5'], ['race', 'Race: finished 3 laps'], ['contest', 'Building Contest'],
   ['seek', 'Hide and Seek: survived a round'], ['snow', 'Snowball Fight: team win'],
+  ['easter', 'Easter Egg Hunt: found all 10 golden eggs'],
 ];
 
 export const loadTrophies = () => {

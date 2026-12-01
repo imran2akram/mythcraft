@@ -4,6 +4,7 @@
 // lasts while people are in it; someone joining later gets the changes from the players already there.
 import * as THREE from 'three';
 import { buildPlayer } from './playermodel.js';
+import { decodeSkin, skinLook } from './extras.js';
 import { lookFor } from './characters.js';
 
 let room = null;            // the room capability, or null when this view cannot connect
@@ -37,7 +38,7 @@ export function roomName(worldName) {
 }
 
 const isInt = v => Number.isInteger(v);
-const DIMS = ['overworld', 'nether', 'end', 'moon'];
+const DIMS = ['overworld', 'nether', 'end', 'moon', 'mars'];
 // A dimension name from another player. Pages from before the Nether don't send one: that means the Overworld.
 const cleanDim = d => (DIMS.includes(d) ? d : 'overworld');
 
@@ -306,13 +307,15 @@ export function update(dt, me) {
     seen.add(p.peer);
     let r = remotes.get(p.peer);
     const charId = typeof pr.c === 'string' ? pr.c.slice(0, 24) : '';
-    if (!r || r.name !== nameOf(p) || r.charId !== charId) {
+    const sk = charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
+    if (!r || r.name !== nameOf(p) || r.charId !== charId || r.sk !== sk) {
       dropRemote(p.peer);
-      const model = buildPlayer(lookFor(charId));
+      const skin = decodeSkin(sk);
+      const model = buildPlayer(skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
       const tag = nameTag(nameOf(p));
       model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: nameOf(p), charId, tag };
+      r = { model, name: nameOf(p), charId, tag, sk };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }

@@ -19,6 +19,9 @@ import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_
   loadCustomMods, saveCustomMods, cleanCustomMod, newCustomId } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
 import { buildPlayer } from './playermodel.js';
+import * as XF from './extrasfx.js';
+import { awardTrophy } from './shop.js';
+import { dayLengthSeconds, planetGravity, nextPlanet } from './extras.js';
 import * as F from './fighting.js';
 import { shootArrow, updateArrows, clearArrows } from './arrows.js';
 import {
@@ -63,7 +66,8 @@ import {
 
 // ---------- config ----------
 let REACH = 5;                       // (the Mods can change REACH and the player's size)
-const DAY_LENGTH = 240;              // seconds for a full day and night
+const DAY_LENGTH = 240;              // seconds for a full day and night at the normal setting
+const dayLen = () => dayLengthSeconds(settings.dayLength);       // the Day Length slider in Options (extras.js)
 const MINE_BASE = 0.6;               // seconds per hardness point
 const GRAVITY = 28;
 const BOUNCE = 19.8;                 // bouncy mushroom launch speed: about 7 blocks high
@@ -92,7 +96,7 @@ let sleep = null;                    // going to bed: { t, done } while the scre
 let bedRest = 0;                     // multiplayer: seconds left that this player counts as asleep
 let fishing = null;                  // a cast line: { x, y, z, t, wait, bite, biteT, bobber, line }
 const splashes = [];                 // little water drops from a bite
-let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel;
+let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel, rendererRef = null;
 let char = null, builtSeed = null;
 let world = null;                    // the world being played: its saved details (name, mode, cheats, ...)
 let saveT = 0;                       // autosave timer
@@ -888,6 +892,7 @@ const inWater = () => {
 
 function respawn(announce = true) {
   Pets.dropRider();
+  XF.Rides.dismount(true);
   End.stop();
   endHook(); endBoard(false);
   if (dimension() !== 'overworld') { setDimension('overworld'); clearMobs(scene); portalT = 0; portalLocked = true; }   // you wake up at home
@@ -1001,6 +1006,7 @@ function totemSave() {
 function die(reason, force) {
   if (!force && (totemSave() || Pets.phoenixSave(petCtx))) return;       // a Totem of Undying or a Phoenix Feather brings you back
   Pets.dropRider();
+  XF.Rides.dismount(true);
   player.dead = true;
   nightAlive = false;
   stopFishing();
@@ -1402,6 +1408,7 @@ function changeBlock(x, y, z, id, data) {
   if (data) setData(x, y, z, data);
   redstoneDirty = true;
   M.blockChanged(x, y, z, old, id);          // redstone machines: wires, pistons, rails and so on
+  XF.blockChanged(x, y, z, old, id);         // firework launchers and zip line ropes (extrasfx.js)
   MP.sendBlock(x, y, z, id, dimension(), data);
   if (old === B.OBSIDIAN && id !== B.OBSIDIAN) unlightPortal(x, y, z);   // breaking the frame puts the portal out
   if (old === B.MOON_PORTAL_FRAME && id !== old) unlightPortal(x, y, z, B.MOON_PORTAL);
@@ -1460,6 +1467,8 @@ function useBlock() {
   if (held === I.WEATHER_WAND) { useWand(); return; }
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = raycast(eyePos(), lookDir(), REACH);
+  if (held === I.TREEHOUSE_KIT) { useTreehouse(hit); return true; }
+  if (XF.useItem(held, hit, lookDir())) return true;                // go-kart, balloon, submarine, coaster cart, zip handle, rocket
   if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
   if (Legends.useMob(eyePos(), lookDir(), hit ? hit.t : Infinity)) return;      // the goblin's shop and friendly ghosts
   if (SX.useEntity(eyePos(), lookDir(), hit ? hit.t : Infinity)) return true;      // a villager or the Wandering Trader: trade
@@ -1468,6 +1477,7 @@ function useBlock() {
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (useDecor(hit, id, held)) return;
+    if (XF.useBlock(hit, id)) return true;         // arcade machines and firework launchers
     if (Modes.useBlock(hit)) return;               // a treasure chest
     if (Legends.useBlock(hit, id)) return;         // chests of the Ice Dragon, pirate ships, haunted houses, slime arenas, moon bases
     if (id === B.ENCHANTING_TABLE) { openEnchant(); return true; }
@@ -2103,8 +2113,22 @@ function useBlueprint() {
   announceBlueprint(true);
 }
 
+// Right click with the Treehouse Kit: the same blue ghost as the House Blueprint, but a treehouse on stilts.
+function useTreehouse(hit) {
+  if (keys.ShiftLeft || keys.ShiftRight) {
+    if (blueprint) { clearBlueprint(); toast('🌳 Treehouse put away', 'The ghost treehouse is gone.'); }
+    return;
+  }
+  if (!hit || hit.ny !== 1) { toast('🌳 Treehouse Kit', 'Aim at the ground next to a big tree and right click to see a treehouse.'); return; }
+  blueprint = { design: 'treehouse', door: [hit.x, hit.z], y: hit.y + 1, face: facingFromYaw(player.yaw), dim: dimension() };
+  showBlueprint();
+  toast('🌳 Treehouse', `${ghost.status().total} blocks. Build the ladder, the stilts, the floor, the walls and the roof yourself. Shift + right click puts it away.`);
+}
+const bpName = () => (blueprint.design === 'treehouse' ? 'Treehouse' : DESIGNS[blueprint.design].name);
+
 function cycleBlueprint() {
   if (!blueprint) return;
+  if (blueprint.design === 'treehouse') { toast('🌳 Treehouse', 'The treehouse has only one design. Shift + right click puts it away.'); return; }
   blueprint.design = (blueprint.design + 1) % DESIGN_COUNT;
   showBlueprint();
   announceBlueprint(false);
@@ -2113,7 +2137,7 @@ function cycleBlueprint() {
 function announceBlueprint(first) {
   const text = first ? 'The blue ghost is only a picture: build it yourself with blocks. Right click again (or press B) for another house. Shift + right click puts it away.'
     : 'Right click again for the next house.';
-  toast(`📐 ${DESIGNS[blueprint.design].name}`, `${ghost.status().total} blocks. ${text}`);
+  toast(`📐 ${bpName()}`, `${ghost.status().total} blocks. ${text}`);
 }
 
 // Every frame: hide the ghost blocks that are built, and celebrate when the house is done.
@@ -2123,7 +2147,7 @@ function updateBlueprint() {
   ghost.update();
   const st = ghost.status();
   if (st.total > 0 && st.filled >= st.total) {
-    toast('🏠 House finished!', `You built the whole ${DESIGNS[blueprint.design].name} yourself. Amazing!`);
+    toast('🏠 House finished!', `You built the whole ${bpName()} yourself. Amazing!`);
     clearBlueprint();
   }
 }
@@ -2138,8 +2162,9 @@ function openLairChest(x, y, z) {
 }
 
 // ---------- the Nether ----------
+let rocketTrip = false;                      // true while a Rocket Ship takes you to the next planet
 let portalT = 0, portalLocked = false;       // seconds standing in a portal; locked after arriving until you step out
-const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End', moon: 'the Moon' };
+const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End', moon: 'the Moon', mars: 'Mars' };
 
 // Right click obsidian with Flint and Steel: if it is part of a valid frame, fill the inside with portal.
 // kit says which blocks make the frame and the portal: obsidian for the Nether, Moon Portal Frames for the Moon.
@@ -2217,6 +2242,7 @@ function arrivalSpot(dim, tx, tz, from = 'overworld') {
 // Go to another dimension (Nether coordinates are the Overworld's divided by 8).
 function travel(dim) {
   const from = dimension();
+  const landing = dim === 'mars' || from === 'mars' || rocketTrip;       // rockets and Mars: land on the ground, no portal (extras.js)
   if (dim === from) return;
   stopFishing();
   End.stop();
@@ -2228,7 +2254,12 @@ function travel(dim) {
   if (trial) { clearTrial(scene); trial = null; }
   clearMobs(scene);
   Pets.dropRider();
-  const spot = dim === 'end' ? endArrival() : from === 'end' ? homeSpot() : arrivalSpot(dim, tx, tz, from);
+  XF.Rides.dismount(true);
+  let spot;
+  if (landing && dim !== 'end' && from !== 'end') {
+    const lx = Math.floor(p.x), lz = Math.floor(p.z), ly = surfaceY(lx, lz) + 1;
+    spot = { x: lx + 0.5, y: dim === 'overworld' ? Math.max(ly, SEA + 1) : ly, z: lz + 0.5 };
+  } else spot = dim === 'end' ? endArrival() : from === 'end' ? homeSpot() : arrivalSpot(dim, tx, tz, from);
   p.set(spot.x, spot.y, spot.z);
   player.body.vel.set(0, 0, 0);
   player.fallPeak = spot.y;
@@ -2240,7 +2271,8 @@ function travel(dim) {
   rebuildMesh();
   Legends.resetSession();
   if (dim === 'end') startEndFight();
-  else if (dim === 'moon') toast('🌙 The Moon', 'Low gravity: jump high! Look up to see the Earth. Step back into the portal to go home.');
+  else if (dim === 'moon') toast('🌙 The Moon', rocketTrip ? 'Low gravity: jump high! Use your Rocket Ship again to fly on to Mars or home.' : 'Low gravity: jump high! Look up to see the Earth. Step back into the portal to go home.');
+  else if (dim === 'mars') toast('🔴 Mars', 'Red dust, mesas and canyons, and low gravity. Use your Rocket Ship to fly on or go home.');
   else toast(dim === 'nether' ? '🔥 The Nether' : '🌍 The Overworld', dim === 'nether'
     ? 'Dark, hot and full of lava. Step back into the portal to go home.' : 'Welcome back.');
   saveWorld();
@@ -2544,11 +2576,29 @@ function updateMoonLight() {
   return L;
 }
 
+// Mars: a dusty orange sky by day, black and starry at night. Same sun as the Moon.
+const MARS_DAY = new THREE.Color(0xc98a62), MARS_NIGHT = new THREE.Color(0x120a0c);
+function updateMarsLight() {
+  const sunH = Math.sin(dayTime * Math.PI * 2);
+  const L = Math.max(0, Math.min(1, (sunH + 0.15) / 0.4));
+  scene.background = MARS_NIGHT.clone().lerp(MARS_DAY, L);
+  scene.fog.color.copy(scene.background);
+  scene.fog.near = fogFar * 0.5;
+  scene.fog.far = fogFar * 1.1;
+  ambient.color.setHex(0xffe0cc);
+  ambient.intensity = 0.3 + 0.4 * L + (settings.brightness - 50) / 250;
+  sun.intensity = 0.1 + 0.6 * L;
+  const a = dayTime * Math.PI * 2;
+  sun.position.set(Math.cos(a) * 100, Math.sin(a) * 100, 30);
+  return L;
+}
+
 function updateLight() {
-  stars.visible = dimension() === 'end' || dimension() === 'moon';
+  stars.visible = dimension() === 'end' || dimension() === 'moon' || dimension() === 'mars';
   if (stars.visible) { stars.position.copy(camera.position); stars.scale.setScalar(camera.far * 0.9); }
   if (dimension() === 'end') return updateEndLight();
   if (dimension() === 'moon') return updateMoonLight();
+  if (dimension() === 'mars') return updateMarsLight();
   if (dimension() === 'nether') return updateNetherLight();
   ambient.color.setHex(0xffffff);
   scene.fog.near = fogFar * 0.45;
@@ -2570,7 +2620,7 @@ function updateLight() {
 function nextDayTime(t, dt) {
   if (mods.alwaysDay) return 0.25;
   if (mods.alwaysNight) return 0.75;
-  return (t + dt * mods.dayMul / DAY_LENGTH) % 1;
+  return (t + dt * mods.dayMul / dayLen()) % 1;
 }
 
 // Rainbow World: tint all blocks with a slowly turning colour.
@@ -2710,6 +2760,7 @@ function update(dt) {
   const p = player;
   const body = p.body;
   if (sleep) { updateSleep(dt); updateHud(); return; }
+  if (XF.photoActive()) { XF.photoUpdate(dt); return; }        // photo mode: the game is paused, the camera flies
   const prevTime = dayTime;
   dayTime = nextDayTime(dayTime, dt);
   if (dayTime < prevTime) { dayCount++; Modes.onNewDay(); if (manhunt) newDay(); }
@@ -2767,7 +2818,7 @@ function update(dt) {
   // Breath: runs out while your head is underwater, then you lose a heart every second.
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
   if (headUnder && Creatures.breathing() && !p.kingToast) { p.kingToast = true; toast('🫧 Air bubbles!', 'You can breathe in the Mermaid Kingdom.'); }
-  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0 && !Creatures.breathing()) {
+  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0 && !Creatures.breathing() && !XF.Rides.inSub()) {
     p.air = Math.max(0, p.air - dt);
     if (p.air === 0) {
       p.drownT += dt;
@@ -2792,14 +2843,17 @@ function update(dt) {
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
-  const gravity = GRAVITY * mods.gravityMul * (dimension() === 'moon' ? Legends.MOON_GRAVITY : 1);        // the Moon pulls 0.3 times as hard
+  const gravity = GRAVITY * mods.gravityMul * planetGravity(dimension());        // the Moon pulls 0.3 times as hard, Mars 0.38 (extras.js)
   const sneak = !!(keys.ShiftLeft || keys.ShiftRight);
   const climb = p.flying || p.dashT > 0 || hook || board ? 0 : climbing();
   const prevX = body.pos.x, prevZ = body.pos.z;
 
   End.update(dt);                              // gateway, End City Shulkers, starting and stopping a glide (endmain.js)
   // riding: the mount moves (and carries the player); see pets.js
-  const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx);
+  const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touchMove.y;
+  const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchMove.x;
+  const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx)
+    || XF.Rides.update(dt, { thr: Math.max(-1, Math.min(1, thr)), steer: Math.max(-1, Math.min(1, steer)), wx, wz, sneak });   // karts, balloons, coasters... (extrasrides.js)
   Creatures.update(dt, crCtx);
   if (riding) {
     body.vel.set(0, 0, 0);
@@ -2850,6 +2904,7 @@ function update(dt) {
     }
   }
 
+  if (!riding) XF.Rides.slide(dt, body);       // water slides push you along
   M.jetpackThrust(dt);
   const vyBefore = body.vel.y;
   const leap = fx.lungeVel();
@@ -2863,6 +2918,11 @@ function update(dt) {
     body.onGround = false;
     p.fallPeak = body.pos.y;
     fxBurst(body.pos.x, body.pos.y + 0.2, body.pos.z, 8, 0xf4f0e6, 2, 0.5);
+  }
+  const bounceV = XF.Rides.bounce(under, vyBefore, !!keys.Space && !frz);     // trampolines
+  if (bounceV) {
+    body.vel.y = bounceV; body.onGround = false; p.fallPeak = body.pos.y;
+    fxBurst(body.pos.x, body.pos.y + 0.2, body.pos.z, 10, 0x3a6ad0, 3, 0.5);
   }
   M.update(dt);                              // redstone machines, TNT, minecarts, pads (the rider's position too)
   if (board) keepOnLiquid(prevX, prevZ);
@@ -2898,7 +2958,7 @@ function update(dt) {
   if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
-    const fall = (p.fallPeak - body.pos.y) * (dimension() === 'moon' ? Legends.MOON_GRAVITY : 1);
+    const fall = (p.fallPeak - body.pos.y) * planetGravity(dimension());
     if (mods.bouncy && fall > 1.5 && !keys.ShiftLeft && !keys.ShiftRight) body.vel.y = Math.min(16, Math.sqrt(2 * gravity * fall) * 0.8);   // bounce
     else if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2), 'fall'); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
     else if (fall > 3.5 && !mods.noFall && !fx.noFall()) damage(Math.floor(fall - 3), 'fall');   // same as Minecraft: a heart for every 2 blocks past 3
@@ -3026,7 +3086,7 @@ function update(dt) {
   updateRedstone(dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
-    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: Modes.presenceExtra() });
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra(Modes.presenceExtra(), world ? world.charId : 'player') });
   Modes.update(dt);
   updateTrial(dt);
   updateWarden(dt);
@@ -3041,7 +3101,7 @@ function update(dt) {
   const dim = dimension();
   animalTick(scene, dt, body.pos, { day: light >= 0.4, dim });
   spawnTick(scene, dt, body.pos, light < 0.4,
-    { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim,
+    { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim: dim === 'mars' ? 'moon' : dim,
       fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48),
       biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1 });
   SX.tick(dt, { day: dayCount, dayTime, light });
@@ -3079,6 +3139,7 @@ function update(dt) {
   }, { invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
   if (endVictory) { endVictory = false; finishDragon(); }
   Legends.update(dt);
+  XF.update(dt, { dim, night: dayTime > 0.5, day: dayCount, seed: builtSeed || 1 });    // seasons, party, eggs, fireworks, music (extrasfx.js)
   Legends.updateSky(camera, dt);
   updateArrows(scene, dt, {
     player: { x: body.pos.x, y: body.pos.y, z: body.pos.z },
@@ -3121,6 +3182,7 @@ function placeName() {
   if (d === 'nether') return 'The Nether';
   if (d === 'end') return 'The End';
   if (d === 'moon') return 'The Moon';
+  if (d === 'mars') return 'Mars';
   return BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
 }
 
@@ -3252,6 +3314,7 @@ function setupInput() {
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
     if (e.code === 'Tab') { e.preventDefault(); listOpen = true; return; }
+    if (XF.keyDown(e)) return;                       // F2 photo mode, P saves a photo
     if (e.code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
     if (e.code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
     if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
@@ -3476,7 +3539,7 @@ const commandCtx = {
   summonTrader: () => SX.spawnTrader(player.body.pos.x, player.body.pos.z),
   setTime: t => { dayTime = t; },
   setHunger: n => { player.hunger.food = n; },
-  skipTime: sec => { dayTime = (dayTime + sec / DAY_LENGTH) % 1; stepSurvival(sec, true); },
+  skipTime: sec => { dayTime = (dayTime + sec / dayLen()) % 1; stepSurvival(sec, true); },
   playerPos: () => player.body.pos,
   tp: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
   summon: (key, word) => {
@@ -3529,6 +3592,7 @@ const commandCtx = {
   },
   dimension: () => dimension(),
   setWeather: k => setWeather(k),
+  extras: (sub, arg) => XF.command(sub, arg, { seed: builtSeed || 1 }),
   locateSky: () => {
     const p = player.body.pos;
     return dimension() === 'overworld' ? locateSkyKingdom(p.x, p.z) : null;
@@ -3620,6 +3684,7 @@ function applySettings() {
   const gui = { Small: 0.8, Normal: 1, Large: 1.25 }[settings.guiScale];
   for (const id of ['hud', 'hotbar', 'hearts', 'bossbar', 'debugInfo', 'chat']) $(id).style.zoom = gui;
   if (settings.difficulty === 'Peaceful') clearHostiles(scene);
+  XF.applySettings(settings);
 }
 
 function openSettings() {
@@ -3637,14 +3702,21 @@ function seedFrom(text) {
   return h;
 }
 
-// Become a character: its powers, its look, and the touch buttons for its R and F powers.
-function applyCharacter(c, playerName) {
-  char = { name: playerName || c.name, powers: c.powers };
+let lookId = 'player';
+// Make the player model again (a new character, or a new skin from the skin editor).
+function rebuildPlayerModel() {
   scene.remove(playerModel.group);
-  playerModel = buildPlayer(lookFor(c.id));
+  playerModel = buildPlayer(XF.lookWithSkin(lookId, lookFor(lookId)));
   armorKey = '';                                        // show the armour on the new model
   playerModel.group.visible = false;
   scene.add(playerModel.group);
+}
+
+// Become a character: its powers, its look, and the touch buttons for its R and F powers.
+function applyCharacter(c, playerName) {
+  char = { name: playerName || c.name, powers: c.powers };
+  lookId = c.id;
+  rebuildPlayerModel();
   fx.reset();
   $('tR').hidden = char.powers.length < 3;
   $('tF').hidden = char.powers.length < 4;
@@ -3764,6 +3836,7 @@ function startWorld(meta, save) {
     giveBonusChest();
   }
   SX.importState(save && save.struct);                                    // villages: Bad Omen, Hero of the Village, opened vaults
+  XF.importState(save && save.extras);                                    // eggs found, presents, party, firework launchers
   if (save && save.creatures) Creatures.importState(scene, save.creatures);        // kept fish, frogs, allays, sniffers, hives and the Queen
   if (save && save.pets) Pets.importPets(scene, save.pets, petCtx);      // tamed animals, pets, boats and what you were riding
   // draw everything around the player before play starts; later chunks load a few per frame
@@ -3804,7 +3877,7 @@ function saveWorld() {
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(),
+    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
   });
@@ -3836,6 +3909,7 @@ function quitToTitle() {
   clearArrows(scene);
   Pets.clearPets(scene);
   Creatures.clear(scene);
+  XF.reset();
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
@@ -3858,6 +3932,7 @@ function quitToTitle() {
 function initThree() {
   const canvas = $('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  rendererRef = renderer;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   scene = new THREE.Scene();
@@ -4616,6 +4691,26 @@ SX.init({
     if (d > 0 && gamemode !== 'creative') damage(d);
   },
   shake: v => { shake = Math.max(shake, v); },
+});
+// The fun extras (extrasfx.js, extrasrides.js): seasons, party, eggs, fireworks, photo mode, skins, karts, rockets...
+XF.init({
+  get scene() { return scene; }, get camera() { return camera; }, player, keys,
+  toast, addItem: id => addItem(id), takeItem: petCtx.takeItem, changed: () => renderHotbar(),
+  gamemode: () => gamemode, dimension: () => dimension(), look: lookDir, itemName,
+  coins: (n, why) => Modes.giveCoins(n, why), trophy: key => awardTrophy('wins', key),
+  shake: v => { shake = Math.max(shake, v); },
+  playerModel: () => playerModel, refreshModel: () => { if (char) rebuildPlayerModel(); },
+  snapshot: () => { rendererRef.render(scene, camera); try { return rendererRef.domElement.toDataURL('image/png'); } catch (e) { return null; } },
+  travel: dim => { rocketTrip = true; try { travel(dim); } finally { rocketTrip = false; } },
+  pause: on => {                                  // the same as the redstone password prompt: stop the game while a screen is open
+    if (on) {
+      chatOpen = true;
+      for (const k of Object.keys(keys)) keys[k] = false;
+      mouseLeft = false;
+      document.exitPointerLock();
+      $('clickHint').style.display = 'none';
+    } else { chatOpen = false; resume(); }
+  },
 });
 setupSlots();
 setupInput();
