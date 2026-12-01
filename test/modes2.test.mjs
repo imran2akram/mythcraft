@@ -81,7 +81,7 @@ const F = await import('../fighting.js');
     k0.items.some(([id]) => id === I.NETHERITE_SWORD) && k0.items.some(([id, n]) => id === I.ARROW && n === 64) &&
     k0.items.some(([id, n]) => id === I.GOLDEN_APPLE && n === 8) && !k0.fireImmune);
   check('netherite tools are always included', [I.NETHERITE_PICKAXE, I.NETHERITE_AXE, I.NETHERITE_SHOVEL].every(t => kit({ ranged: 'light', toy: 'totem', weapon: 'trident' }).items.some(([id]) => id === t)));
-  const kv = kit({ armor: 'void', ranged: 'light', weapon: 'axe', toy: 'hook' });
+  const kv = kit({ armor: 'void', ranged: 'light', weapon: 'battleaxe', toy: 'hook' });
   check('Void Armour has 4 new pieces and the Light-Speed Bow replaces the bow (no arrows)',
     kv.armor.every(a => F.ARMOR[a.id].tier === 'void') && kv.items.some(([id]) => id === I.LIGHT_BOW) && !kv.items.some(([id]) => id === I.BOW || id === I.ARROW) && kv.items.some(([id]) => id === I.GRAPPLING_HOOK));
   check('Dragon Scale is a bit weaker armour with fire immunity', kit({ armor: 'dragon' }).fireImmune && F.armorPoints(kit({ armor: 'dragon' }).armor) === 20 && kit({ armor: 'dragon' }).armor[0].ench.protection === 3);
@@ -90,7 +90,7 @@ const F = await import('../fighting.js');
     kit({ weapon: 'mace' }).items[0][0] === TI.MACE && kit({ ranged: 'crossbow' }).items.some(([id]) => id === TI.CROSSBOW) && kit({ ranged: 'crossbow' }).items.some(([id, n]) => id === I.ARROW && n === 64) && !kit({ ranged: 'crossbow' }).items.some(([id]) => id === I.BOW)
     && HK.cleanChoice({ weapon: 'mace', ranged: 'crossbow' }).weapon === 'mace' && HK.cleanChoice({ weapon: 'mace', ranged: 'crossbow' }).ranged === 'crossbow');
   check('bad choices fall back to the default', HK.cleanChoice({ armor: 'nope', toy: 'totem' }).armor === 'netherite' && HK.cleanChoice({ toy: 'totem' }).toy === 'totem' && HK.cleanChoice(null).ranged === 'bow');
-  check('new ids are 1224-1228 and are items', Object.values(HIT.HI).join() === '1224,1225,1226,1227,1228' && Object.values(HIT.HI).every(id => id >= 1000));
+  check('new ids are 1224-1228 then 1277-1296, all items', Object.values(HIT.HI).slice(0, 5).join() === '1224,1225,1226,1227,1228' && Object.values(HIT.HI).slice(5).join() === Array.from({ length: 20 }, (_, i) => 1277 + i).join() && Object.values(HIT.HI).every(id => id >= 1000));
   const voidSet = kv.armor;
   check('Void Armour is 22 points and better than netherite (20)', F.armorPoints(voidSet) === 22 && F.armorPoints(voidSet) > F.armorPoints(k0.armor) && F.knockResist(voidSet) > F.knockResist(k0.armor));
   const legendVsVoid = F.reduceDamage(20 / 2, { points: F.armorPoints(voidSet) * 0.15, protection: 0, src: 'pvp' });
@@ -179,7 +179,7 @@ async function openWindow(label, want, opts) {
   Modes.init({
     scene: { add() {}, remove() {} }, toast: (a, b) => log.toasts.push(a), chat: t => log.chats.push(t), name: () => label,
     myPeer: () => MP.myPeer(), players: () => MP.players(), send: m => MP.sendGame(m), sendHit: (p, d) => MP.sendHit(p, d),
-    pvpDamage: () => 4, clearItems: () => { log.cleared++; }, eliminate: () => { log.out++; }, resetMe: () => { log.resets++; },
+    pvpDamage: () => 4, pvpMul: () => 1, heldId: () => 0, smashBonus: () => 0, knock: () => {}, clearItems: () => { log.cleared++; }, eliminate: () => { log.out++; }, resetMe: () => { log.resets++; },
     setRole: r => log.roles.push(r), roleSetup: () => { log.kits++; }, ids: () => ({}), giveKit: k => { log.kit = k; }, teamChat: t => MP.sendChat(t, true),
     spawn: () => ({ x: 0, y: 30, z: 0 }), gamemode: () => 'survival', rebuild() {}, active: () => true, yaw: () => 0,
   });

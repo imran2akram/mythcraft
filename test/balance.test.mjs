@@ -50,8 +50,9 @@ const { B } = await import('../blocks.js');
 check('Battle Axe recipe: an axe with extra material', r([[B.PLANKS, B.PLANKS, B.PLANKS], [B.PLANKS, I.STICK, B.PLANKS], [0, I.STICK, 0]]) === B_.BATTLE_AXE_WOOD
   && r([[I.DIAMOND, I.DIAMOND, I.DIAMOND], [I.DIAMOND, I.STICK, I.DIAMOND], [0, I.STICK, 0]]) === B_.BATTLE_AXE_DIAMOND);
 check('Gold Sword and Axe recipes', r([[I.GOLD_INGOT, 0, 0], [I.GOLD_INGOT, 0, 0], [I.STICK, 0, 0]]) === B_.GOLD_SWORD);
-check('the hunter loadout axe is the Netherite Battle Axe', K.optionOf('weapon', 'axe').name === 'Netherite Battle Axe'
-  && K.kitFor({ weapon: 'axe' }, I).items[0][0] === B_.BATTLE_AXE_NETHERITE);
+check('the hunter loadout axe is the Netherite Battle Axe', K.optionOf('weapon', 'battleaxe').name === 'Netherite Battle Axe'
+  && K.kitFor({ weapon: 'battleaxe' }, I).items[0][0] === B_.BATTLE_AXE_NETHERITE && K.cleanChoice({ weapon: 'axe' }).weapon === 'battleaxe'
+  && K.WEAPON_STATS[B_.BATTLE_AXE_NETHERITE].dmg === BAL.BATTLE_DMG.netherite);
 
 // ---- armour ----
 // Minecraft: dmg * (1 - min(20, max(def/5, def - dmg/(2 + tough/4))) / 25)

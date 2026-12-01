@@ -15,6 +15,9 @@ const TIERS = {
   iron:      { first: I.IRON_HELMET,      points: [2, 6, 5, 2], dur: [165, 240, 225, 195],  color: 0xd8d8d8, knock: 0 },
   diamond:   { first: I.DIAMOND_HELMET,   points: [3, 8, 6, 3], dur: [363, 528, 495, 429],  color: 0x4fe3e3, knock: 0 },
   netherite: { first: I.NETHERITE_HELMET, points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0x4a3f4a, knock: 0.1 },
+  shadow:    { first: I.SHADOW_HELMET,    points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0x1a1a26, knock: 0.1 },       // Hunter Loadout sets (specials in hunteritems.js)
+  storm:     { first: I.STORM_HELMET,     points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0x4aa3ff, knock: 0.1 },
+  frost:     { first: I.FROST_HELMET,     points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0xbfe9ff, knock: 0.1 },
   void:      { first: I.VOID_HELMET,      points: VOID_POINTS, dur: [450, 650, 610, 530],   color: 0x3b1659, knock: 0.12 },       // Team Battle hunters
 };
 export const ARMOR = {};

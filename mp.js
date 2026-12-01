@@ -343,6 +343,10 @@ export function update(dt, me) {
     r.flashT = Math.max(0, (r.flashT || 0) - dt);
     const red = r.flashT > 0;
     r.tag.visible = pr.hd !== 1;                            // hiders in Hide and Seek have no name tag
+    if ((pr.qt === 1) !== !!r.faded) {                      // Shadow armour: half as easy to see
+      r.faded = pr.qt === 1;
+      g.traverse(o => { if (o.material && o.material !== r.tag.material) { o.material.transparent = r.faded; o.material.opacity = r.faded ? 0.5 : 1; o.material.needsUpdate = true; } });
+    }
     const glow = red ? 0xaa0000 : pr.tm === 'r' ? 0x771111 : pr.tm === 'b' ? 0x112288 : 0x000000;   // flash red, or tint by team
     if (glow !== r.glow) {
       r.glow = glow;

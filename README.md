@@ -114,12 +114,23 @@ The Create New World screen has the same goal choices.
   hard. During peace time each hunter opens the **Hunter Loadout** (key **L**, or the pause button) and picks one option for
   each slot; the gear arrives when peace time ends (and again in round 2 for the new hunters). Netherite tools are always
   included, and so are 16 steaks.
-  - Armour: **Netherite** (Protection IV), **Void Armour** (new top tier, black and purple: 22 points, a bit more knockback
-    resistance, blocks at most 85% even with Protection) or **Dragon Scale** (diamond with Protection III, and you can't burn).
-  - Main weapon: Netherite Sword, **Netherite Battle Axe** (option id `axe`), Trident or the **Mace** (from the tools feature).
-  - Ranged: Bow + 64 arrows, **Crossbow** + 64 arrows (from the tools feature), or the **Light-Speed Bow**: right-click and the arrow hits at once along your aim (up to 64
-    blocks) with a bright streak; 1.5 seconds between shots.
-  - Gadget (one): 16 Ender Pearls, 8 Golden Apples, a Totem of Undying or a Grappling Hook.
+  - The Loadout screen (4 columns, mouse or keyboard; hover an option to read about it) has 6 armour sets, 8 weapons, 6 ranged
+    weapons and 10 gadgets (pick one of each column):
+  - Armour: **Netherite** (Protection IV), **Void** (new top tier, black and purple: 22 points, a bit more knockback
+    resistance, blocks at most 85% even with Protection), **Dragon Scale** (diamond with Protection III, you can't burn),
+    **Shadow** (20 points; name tag hidden and other players see you at half strength), **Storm** (20 points; +15% speed, half
+    the knockback) and **Frost** (20 points; players who hit you are slowed for 2 seconds).
+  - Weapon (Minecraft numbers; swing times too): Netherite Sword 8, **Netherite Battle Axe** 9 (slow swing), **Mace** 6 (+2
+    after a fall), Trident 9, **Spear** 8 with 1 block more reach, **Scythe** 6 to every enemy in a 90 degree arc up to 3.5 blocks
+    in front (even if you aim past them), **War Hammer** 8 with a huge push and a slow swing, **Twin Daggers** 4 with a very fast swing.
+    The numbers are `WEAPON_STATS` in `hunterkit.js` (sword, Battle Axe, Mace and Trident take theirs from `balance.js`; Strength and the falling crit count too).
+  - Ranged: Bow + 64 arrows, **Crossbow** + 64 arrows (tools feature), and four that hit at once along your aim and use no arrows
+    (`HUNTER_BOWS` in `hunteritems.js`): **Light-Speed Bow** (7 damage, 64 blocks, 1.5 s), **Triple-shot Bow** (3 rays of 4, a
+    little fan), **Explosive Crossbow** (6 damage plus a 3-block blast that hurts players near the hit and never changes blocks)
+    and **Ice Bow** (5 damage, slows the player it hits for 3 s).
+  - Gadget (one): 16 Ender Pearls, 8 Golden Apples, a Totem of Undying, a Grappling Hook, **Rocket Boots**, an **Invisibility Cloak**
+    (both from the gadgets feature), the **Radar Compass** (hold it: an arrow, a name and a distance for the nearest other
+    player), a **Trap Kit** (5 TNT and 5 pressure plates), 3 **Speed Potions** or the **Portal Gun**.
   - No normal hit in Team Battle does more than 18 damage (`HIT_CAP`; weapon numbers are in "Damage and balance"), except a Legend's fist (below).
 - **Players start every round as a Baby:** 5 hearts at most, slow, small, can't sprint, no armour, hits only half as hard,
   pushed further and taking more damage (a 🍼 on the name tag and a Baby line on the HUD). They grow with **Upgrades**:
@@ -134,10 +145,10 @@ The Create New World screen has the same goal choices.
   armour: it defeats an unarmoured player in one hit and an Ultra Hunter in Void armour in about 3. Everything resets at the start of each round. Hunters can't use upgrades.
 - Size (and the Baby badge) are shown to other players; the Baby model is only drawn smaller (your hit box stays normal).
 
-**Multiplayer messages:** no new room topic. Team Battle uses `gm` (kinds `tb` start, `tk` defeat point, `tr` roles, `cd` and `dd`
+**Multiplayer messages:** no new room topic. Team Battle uses `gm` (kinds `sl` slowed and `kb` pushed (Loadout effects, `to` is the peer), `tb` start, `tk` defeat point, `tr` roles, `cd` and `dd`
 Captain and Deputy defeated, `rn` round over, `tq`/`ts` catch-up for late joiners), `chat` (field `tc: 1` for team chat) and
 the presence fields `tm` (team), `jt` (when they joined the team), `ot` (out), `sg` (growth stage), `su` (Stealth level),
-`hd` (name tag hidden), `em` (emote). The world options carry `gd`, `pd` and `hf`.
+`hd` (name tag hidden), `qt` (half visible, Shadow armour), `em` (emote). The world options carry `gd`, `pd` and `hf`.
 
 ## Game modes 2 🎲
 
@@ -1455,7 +1466,7 @@ its ids (`BLOCKS[id]`):
 | Mythcraft creatures (`mythitems.js`) | | 1198 (Robot Dog) |
 | Mythcraft places (`mythblocks.js`, `FIRST_ID`) | 423-435: Upside-down, Dream and Crystal portal frames and portals (6), Dream Pink, Blue and Mint Rock, Glowing Ground, Beanstalk, Beanstalk Vine, Upside-down Grass | |
 | Gadgets (`gadgetitems.js`, `FIRST_ITEM_ID`) | none | 1199-1223 (Magic Paintbrush, Shrink Ray, Grow Ray, Gravity Boots, Invisibility Cloak, Time-Stop Clock, Pet Whistle, Magic Mirror, Portal Gun, Rocket Boots, Bubble Wand, Candy-Rain Wand, Builder Wand, X-Ray Goggles, Item Magnet, Cooking Pot, Ice Skates, Umbrella, Megaphone, Camera, Photo Album, Veggie Soup, Fish Chowder, Meat Stew, Apple Pie) |
-| Team Battle hunters (`hunteritems.js`, `FIRST_ITEM`) | none | 1224-1228 (Void Helmet, Void Chestplate, Void Leggings, Void Boots, Light-Speed Bow) |
+| Team Battle hunters (`hunteritems.js`, `FIRST_ITEM`) | none | 1224-1228 (Void Helmet, Void Chestplate, Void Leggings, Void Boots, Light-Speed Bow), 1277-1296 (Spear, Scythe, War Hammer, Twin Daggers, Triple-shot Bow, Explosive Crossbow, Ice Bow, Radar Compass, 4 Shadow, 4 Storm and 4 Frost armour pieces) |
 | Fun extras (`extrasblocks.js`, `extrasitems.js`, `FIRST_ID`, `FIRST_ITEM`) | 436-443 (Arcade Machine, Trampoline, Water Slide, Coaster Track, Zip Line Post, Firework Launcher, Mars Dust, Mars Rock) | 1229-1235 (Coaster Cart, Go-kart, Hot-air Balloon, Submarine, Zip Line Handle, Rocket Ship, Treehouse Kit) |
 | Balance (`balance.js`, `balancerecipes.js`, `FIRST_ITEM`) | none | 1269-1276 (Gold Sword, Gold Axe, 6 Battle Axes) |
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
@@ -1507,7 +1518,7 @@ stays under 4 KiB.
 - `endblocks.js`, `endgen.js`, `endextras.js`, `endmain.js`, `shulker.js`: the outer End. Its blocks, items and icons (no imports); the islands, cities, ships, chorus plants and gateways (the same every time, one 64 x 64 cell at a time, no Three.js); glide physics, Chorus Fruit, Shulker Box contents and loot (no Three.js); the game side (gateway, chests, spawning Shulkers, gliding); the Shulker and its bullets
 - `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
-- `teambattle.js`, `upgrades.js`, `hunterkit.js`, `hunteritems.js`: Team Battle (teams, rounds, Captain and Deputy, no Three.js), the Baby upgrades, the Hunter Loadout, and the Void Armour and Light-Speed Bow items; `minigames.js`: Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt and the Story; `social.js`: the Achievement Book, Friends list and Emotes
+- `teambattle.js`, `upgrades.js`, `hunterkit.js`, `hunteritems.js`: Team Battle (teams, rounds, Captain and Deputy, no Three.js), the Baby upgrades, the Hunter Loadout, and the hunter items (Void, Shadow, Storm and Frost Armour, the hunter bows, Spear, Scythe, War Hammer, Twin Daggers, Radar Compass); `minigames.js`: Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt and the Story; `social.js`: the Achievement Book, Friends list and Emotes
 - `fighting.js`: armour maths, durability, enchantments, bows, shields, potions, the totem and the bedrock rule (no Three.js beyond the item tables); `fightitems.js`, `fightblocks.js`, `fightrecipes.js`: their items, blocks and recipes; `arrows.js`: arrows in flight
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
 - `magic.js`: wands, spell books and the joke book
