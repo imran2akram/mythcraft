@@ -456,6 +456,7 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   if (opts.dim === 'overworld' && opts.biome === BIOME.BAMBOO) spawnPandaOne(scene, playerPos, { scale: opts.scale });
   if (opts.dim === 'moon' && !opts.peaceful) spawnBunnyOne(scene, playerPos, { scale: opts.scale });
   if (opts.peaceful) return;
+  if (opts.dim === 'upside' || opts.dim === 'dream' || opts.dim === 'crystal') return;     // the Mythcraft dimensions are quiet
   const hostiles = mobs.filter(m => !m.ally && !m.def.animal && !m.def.passive && !m.def.friendly).length;
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'moon') { spawnMoonOne(scene, playerPos, { scale: opts.scale }, night); return; }

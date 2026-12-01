@@ -6,6 +6,8 @@ import { MOB_IDS, MOBS } from './mobs.js';
 import { POWERS } from './powers.js';
 import { PLACE_IDS, placeTitle } from './places.js';
 import { LEGEND_IDS, LEGEND_NAMES } from './legends.js';
+import { MYTH_NAMES, MYTH_IDS, mythId } from './mythplaces.js';
+import { MYTH_DIMS, MYTH_DIM_TITLES } from './mythdims.js';
 import { LOCATE_NAMES, STRUCT_NAMES } from './structures.js';
 import { BIOME_NAMES } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
@@ -47,6 +49,7 @@ export const HELP = [
   '/raid   or   /trader   (cheats: get a Bad Omen, or call the Wandering Trader)',
   '/locate <place>   (a super-rare mythical place: ' + PLACE_IDS.join(', ') + ')',
   '/locate ice_dragon|pirate_ship|goblin_shop|haunted_house|slime_arena|moon_base   (the Legends places; moon_base needs /dimension moon)',
+  '/locate ' + MYTH_IDS.join('|') + '   (Mythcraft places; space_station is on the Moon)',
   '/locate mermaid_kingdom   (the nearest sunken Mermaid Kingdom, in the deep ocean)',
   '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
   '/weather clear|rain|thunder|snow',
@@ -196,6 +199,14 @@ export function runCommand(text, ctx) {
         return r ? [`The nearest ${LEGEND_NAMES[legend]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
           : [`No ${LEGEND_NAMES[legend]} found nearby. They are rare, and need Generate Structures (not Superflat).`];
       }
+      const myth = mythId(what);
+      if (myth) {
+        const onMoon = myth === 'space_station', here = ctx.dimension();
+        if (onMoon !== (here === 'moon')) return [onMoon ? 'The Space Station floats over the Moon. Use /dimension moon first.' : `${MYTH_NAMES[myth]} is in the Overworld. Use /dimension overworld first.`];
+        const r = ctx.locateMyth(myth);
+        return r ? [`The nearest ${MYTH_NAMES[myth]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
+          : [`No ${MYTH_NAMES[myth]} found nearby. They are rare, and need Generate Structures (not Superflat).`];
+      }
       if (what.match(/^(wizard_?)?tower$/)) {
         const w = ctx.locateWizardTower();
         return w ? [`The nearest Wizard Tower is at ${w.x}, ${w.y}, ${w.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Wizard Tower found nearby.'];
@@ -244,9 +255,9 @@ export function runCommand(text, ctx) {
       return [`Set the weather to ${k}`];
     }
     case 'dimension': {
-      const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '');
-      const names = { overworld: 'Overworld', nether: 'Nether', end: 'End', moon: 'Moon' };
-      if (!names[d]) return ['Usage: /dimension overworld|nether|end|moon'];
+      const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '').replace(/^upside.*/, 'upside');
+      const names = { overworld: 'Overworld', nether: 'Nether', end: 'End', moon: 'Moon', ...MYTH_DIM_TITLES };
+      if (!names[d]) return ['Usage: /dimension overworld|nether|end|moon|' + MYTH_DIMS.join('|')];
       if (ctx.dimension() === d) return [`You are already in the ${names[d]}`];
       ctx.setDimension(d);
       return [`Went to the ${names[d]}`];

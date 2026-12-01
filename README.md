@@ -1024,6 +1024,29 @@ It never leaves your inventory.
 honey in each hive and whether the Queen gave the Trident. Wild animals and the mermaids are not saved (they come back).
 Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 223 (the Sea Lantern is the Structures one).
 
+## Mythcraft places and new dimensions 🚂🌱🙃
+
+Seventeen rare, walkable places (never a trap), each with a themed loot chest. Find them with `/locate <name>`
+(`underwater_train`, `candy_castle`, `toy_land`, `lava_falls`, `dino_island`, `tree_village`, `pirate_airship`, `ice_palace`,
+`desert_oasis`, `beanstalk`, `ninja_dojo`, `wizard_school`, `space_station`, `dwarf_city`, `volcano_lair`, `rainbow_island`,
+`hedge_maze`; short words like `train`, `candy`, `maze` work too). They need Generate Structures. Each 800 x 800 area has a 5 x 5 grid of slots,
+one per place, so these places never overlap each other. Highlights:
+
+- **Underwater train:** a glass tunnel with rails in a trench under the sea, a station at each end with a Minecart in the chest, and a
+  scaffolding shaft up to a kiosk above the waves. **Giant beanstalk:** climb the vine (jump or walk forward) up to a cloud castle at the top
+  of the world. **Space station:** floats over the Moon (`/dimension moon` first); climb the spiral stair. The pirate airship and the
+  rainbow island float too, with a spiral stair up from the ground. **Lava waterfall caves** and the **dwarf city** are under a hill
+  (a stair down from a small hut); the lava stays behind glass. The **dinosaur** and **volcano** can be walked into.
+- **Three new dimensions** (`mythdims.js`, `/dimension upside|dream|crystal`): the **Upside-down World** (the land hangs from the sky, a
+  sea of cloud below to walk on, normal gravity), the **Dream World** (pastel floating islands joined by cloud stepping stones, you fall
+  slowly with no damage and the clouds carry you back to an island if you fall out) and the **Crystal World** (caverns of glowing ground
+  and crystals). They are quiet: no monsters. Each has its own craftable portal frame block; build a rectangle (2 x 3 inside or bigger,
+  corners not needed) and right-click it with Flint and Steel, like the Moon portal. Recipes (4 frames each): Upside-down = 6 iron, 2 Ender
+  Pearls, 1 redstone; Dream = 6 gold ingots, 2 quartz, 1 Magic Crystal; Crystal = 6 iron, 2 Magic Crystals, 1 diamond. Edits are saved per
+  dimension in `dimBlocks` like the other dimensions, and multiplayer sends `dm: 'upside' | 'dream' | 'crystal'`.
+- Code: `mythplaces.js` (the sites and builders, no Three.js), `mythloot.js` (chests), `mythdims.js` (the three dimension generators, look and
+  gravity), `mythblocks.js` (13 blocks), `mythrecipes.js`.
+
 ## Not in it yet 🚧
 
 Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
@@ -1052,8 +1075,9 @@ its ids (`BLOCKS[id]`):
 | Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
+| Mythcraft places (`mythblocks.js`, `FIRST_ID`) | 224-236: Upside-down, Dream and Crystal portal frames and portals (6), Dream Pink, Blue and Mint Rock, Glowing Ground, Beanstalk, Beanstalk Vine, Upside-down Grass | |
 
-A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 237 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1105,6 +1129,7 @@ stays under 4 KiB.
 - `worldfeatures.js`: volcanoes, cave pockets and the Sky Kingdom
 - `legends.js`: the five Legends places (where they are and what they are built of); `moon.js`: the Moon's ground, craters and Moon Bases; `legendmobs.js`: the new mobs, slime splitting, ghost jokes, gem prices and the Ice Dragon's moves (no Three.js); `legendgame.js`: waking things up, cannons, the frost breath, the goblin shop and the Moon's sky; `legendblocks.js`, `legenditems.js`, `legendrecipes.js`: their blocks, items and recipes
 - `creatures.js`, `creaturelogic.js`, `creatureitems.js`, `creatureblocks.js`, `creaturerecipes.js`: fish, axolotls, frogs, allays, sniffers, bees, mermaids, buckets and the Trident (models, AI, clicks and saves; rules, spawn tables and the kingdom's layout with no Three.js; the items; the blocks; the recipes)
+- `mythplaces.js`, `mythloot.js`, `mythdims.js`, `mythblocks.js`, `mythrecipes.js`: the Mythcraft places and the Upside-down, Dream and Crystal dimensions (see above)
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
 
 ## Tests
@@ -1139,6 +1164,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `creatures.test.mjs`: spawn tables and caps, tadpole growth, buckets, hives, trading, the Trident, saves, and the Mermaid Kingdom (same place and blocks for a seed; the world checks need `THREE_MODULE`).
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
   civilisations, and hunters and players stay separate.
+- `mythplaces.test.mjs`: each of the 17 places is found for a seed, whole, with its chest, the same every time, inside H = 48 and walkable to the chest; the three dimensions are deterministic; portal frames of each kind are detected and do not match each other.
 - `legends.test.mjs`: the five Legends places (same every time, built with their chests), slime splitting (1 + 2 + 4), the Moon (same every time, craters, cheese ore, a Moon Base, saves) and the Moon portal frame detection and recipes.
 - `fighting.test.mjs`: netherite and armour recipes, armour maths, durability, enchant offers and saves, bows, shields, brewing, the totem, the bedrock rule and where Ancient Debris generates.
 - `migrate.test.mjs`: a version 1 save (item 104) loads as 1004, including furnaces, containers, item frames and
