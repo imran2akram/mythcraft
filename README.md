@@ -463,6 +463,8 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 - Aiming: the targeted block gets an outline. Options: Aim Assist (snaps to a block face within 4 degrees when you just miss), Big Crosshair (locked mouse), Camera Smoothing (default on), Mouse Sensitivity (default 60%). **[** and **]** lower and raise sensitivity by 10% with a toast.
 - 1-9 pick a hotbar slot
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
+- **O** opens the Overmon screen (your box, squad and powers; Esc or O closes it). On phones, the **Overmon** button in the top row.
+- **Who Can You Trust?** (multiplayer): while a round runs the mode owns **Q** (kill), **R** (report), **E** (use a job station), **T** (transform), **H** (play half dead), **Z** (Death Stalker: type-kill) and **V** (Death Stalker: revive); outside a round (lobby or after the round) they go back to their usual jobs, except R which starts the next round.
 - E, Q and R use your powers (gods also have a 4th power on Z; F opens the Recipe Book; V switches camera view). G waves, X dances. U upgrades, L loadout, B shop.
 - T or / opens the chat. You can start a command with `/` or with the word `command`, e.g. `command powers`. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
 - F1 hides the HUD, F2 photo mode, F3 shows the debug screen
@@ -473,7 +475,7 @@ The game spots a touch screen and shows touch controls:
 
 - Left stick: walk. Drag anywhere on the right side: look around. A quick tap there hits.
 - Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q (and R, Z for gods), Recipes
-- Top row: Pause, Items (inventory), View (third person), Chat (commands)
+- Top row: Pause, Items (inventory), View (third person), Chat (commands), Overmon
 - Tap a hotbar slot to pick it. Tap the inventory's Close button to go back.
 
 Turning the phone sideways gives the most room.

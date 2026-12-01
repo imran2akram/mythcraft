@@ -3989,6 +3989,7 @@ function setupTouch() {
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
   tap('tBook', () => { if (!screen && !player.dead) openScreen('book'); });
+  tap('tOv', () => { if (!screen && !player.dead && !Modes.spectating()) Overmon.openScreen(ovCtx); });
   tap('tRun', () => { sprinting = !sprinting; });
   tap('tList', () => { listOpen = !listOpen; });
   tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
