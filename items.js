@@ -10,6 +10,7 @@ import { RI, RS_ITEMS, drawRsItem } from './redstoneblocks.js';
 import { CI, CREATURE_ITEMS, drawCreatureItem } from './creatureitems.js';
 import { BI, BUILD_ITEMS } from './buildblocks.js';
 import { TI, TOOL_ITEMS } from './toolitems.js';
+import { MYTH_I, MYTH_ITEMS } from './mythitems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -46,6 +47,7 @@ Object.assign(I, RI);             // Redstone 2 items: hopper and TNT minecarts 
 Object.assign(I, CI);             // creatures items: buckets, honey, pearls, trident (creatureitems.js)
 Object.assign(I, BI);             // the 16 dyes (buildblocks.js)
 Object.assign(I, TI);             // tools: compass, clock, crossbow, mace, brush, music discs... (toolitems.js)
+Object.assign(I, MYTH_I);         // Mythcraft creatures: the Robot Dog (mythitems.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -132,6 +134,7 @@ Object.assign(ITEMS, CREATURE_ITEMS);
 Object.assign(ITEMS, BUILD_ITEMS);
 Object.assign(ITEMS, TOOL_ITEMS);
 Object.assign(ITEMS, RS_ITEMS);
+Object.assign(ITEMS, MYTH_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }

@@ -52,6 +52,7 @@ import { findStructure } from './world.js';
 import * as Creatures from './creatures.js';
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
 import { cleanShape } from './buildblocks.js';
+import * as Myth from './mythcreatures.js';
 import { PET_KEYS } from './petlogic.js';
 import {
   initDecor, clearDecor, updateDecor, decorCount, updateBursts, burst, initData, cleanData, hasData, cycleBanner, cyclePainting, openSignEditor,
@@ -558,6 +559,7 @@ const crCtx = {
   hurt: (n, from) => { damage(n); knockPlayer(from, 4); },
   dim: () => dimension(),
   night: () => dayTime > 0.5,
+  peaceful: () => settings.difficulty === 'Peaceful',
   setBlock: (x, y, z, id) => { changeBlock(x, y, z, id); rebuildMesh(); },
   attackDamage: () => { const t = heldTool(); return (t && t.kind === 'sword' ? 5 + t.tier * 1.5 : 5) * fx.strMul(); },
 };
@@ -1499,6 +1501,7 @@ function useBlock() {
   if (Legends.useMob(eyePos(), lookDir(), hit ? hit.t : Infinity)) return;      // the goblin's shop and friendly ghosts
   if (SX.useEntity(eyePos(), lookDir(), hit ? hit.t : Infinity)) return true;      // a villager or the Wandering Trader: trade
   if (Creatures.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;   // buckets, hives, seeds, allays, mermaids, the trident
+  if (Myth.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;         // mushroom people, fairies, the mimic chest...
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
@@ -2878,6 +2881,7 @@ function update(dt) {
   // riding: the mount moves (and carries the player); see pets.js
   const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx);
   Creatures.update(dt, crCtx);
+  Myth.update(dt, crCtx);                      // Mythcraft creatures (mythcreatures.js)
   if (riding) {
     body.vel.set(0, 0, 0);
   } else if (hook) {
@@ -3011,6 +3015,7 @@ function update(dt) {
   const dir = lookDir();
   if (attackQueued && (Pets.fire(eye, dir) || Pets.leftClick({ eye, dir, blockT: Infinity }, petCtx))) attackQueued = false;   // dragon fireball, or pick up a boat
   if (attackQueued && Creatures.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;   // hit a fish or a frog
+  if (attackQueued && Myth.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;         // hit a goblin, a mimic, a worm...
   const blockHit = raycast(eye, dir, REACH);
   const mobHit = raycastMobs(eye, dir, REACH - 1);
   const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
@@ -3579,14 +3584,20 @@ const commandCtx = {
       Creatures.summon(scene, key, { x: cx + 0.5, y: ['cod', 'salmon', 'tropical', 'axolotl', 'tadpole', 'mermaid', 'mermaid_queen'].includes(key) ? swim : fly ? p.y + 2 : ground, z: cz + 0.5 }, word);
       return;
     }
+    if (Myth.KEYS.includes(key)) {                    // Mythcraft creatures (mythcreatures.js)
+      const mx = Math.floor(p.x + d.x * 4), mz = Math.floor(p.z + d.z * 4);
+      Myth.summon(scene, key, { x: mx + 0.5, y: Myth.summonSpot(key, mx, mz, spawnY(mx, mz, p.y + 3), p.y), z: mz + 0.5 }, word, dimension());
+      return;
+    }
     const x = Math.floor(p.x + d.x * 6), z = Math.floor(p.z + d.z * 6);
     const seaSpot = MOBS[key] && MOBS[key].water && getBlock(x, SEA - 1, z) === B.WATER;          // water monsters go in the sea
     const y = seaSpot ? SEA - 2 : MOBS[key] && MOBS[key].fly ? p.y + 5 : spawnY(x, z, p.y + 3);
-    if (PET_KEYS.includes(key)) Pets.summon(scene, key, { x: x + 0.5, y: Math.max(y, spawnY(x, z, p.y + 3)) + (['royal_griffin', 'pet_dragon', 'magic_carpet'].includes(key) ? 2 : 0), z: z + 0.5 });
+    if (PET_KEYS.includes(key)) Pets.summon(scene, key, { x: x + 0.5, y: Math.max(y, spawnY(x, z, p.y + 3)) + (['royal_griffin', 'pet_dragon', 'magic_carpet', 'cloud_whale', 'mini_dragon'].includes(key) ? 2 : 0), z: z + 0.5 });
     else spawnMob(scene, key, { x: x + 0.5, y, z: z + 0.5 });
   },
   pet: sub => Pets.petCommand(sub, petCtx),
   creature: sub => Creatures.command(sub, crCtx),
+  myth: sub => Myth.command(sub, crCtx),
   locateKingdom: () => { const p = player.body.pos; return findMermaidKingdom(p.x, p.z); },
   killSelf: () => { player.health = 0; die(undefined, true); },
   killAll: () => clearHostiles(scene),
@@ -3848,6 +3859,7 @@ function startWorld(meta, save) {
   clearMobs(scene);
   Pets.clearPets(scene);
   Creatures.clear(scene);
+  Myth.clear(scene);
   respawn(false);
   if (save && save.pos) {
     player.body.pos.set(save.pos[0], save.pos[1], save.pos[2]);
@@ -3866,6 +3878,7 @@ function startWorld(meta, save) {
     giveBonusChest();
   }
   SX.importState(save && save.struct);                                    // villages: Bad Omen, Hero of the Village, opened vaults
+  if (save && save.myth) Myth.importState(scene, save.myth);                     // summoned Mythcraft creatures
   if (save && save.creatures) Creatures.importState(scene, save.creatures);        // kept fish, frogs, allays, sniffers, hives and the Queen
   if (save && save.pets) Pets.importPets(scene, save.pets, petCtx);      // tamed animals, pets, boats and what you were riding
   // draw everything around the player before play starts; later chunks load a few per frame
@@ -3906,7 +3919,7 @@ function saveWorld() {
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(),
+    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     tools: Tg.exportState(),                                                      // ender chest and last death
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
@@ -3940,6 +3953,7 @@ function quitToTitle() {
   Pets.clearPets(scene);
   Creatures.clear(scene);
   Tg.stopAll();
+  Myth.clear(scene);
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;

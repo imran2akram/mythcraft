@@ -9,6 +9,7 @@ import { I, itemName } from './items.js';
 import { hitMob, hostilesWithin, nearestHostile } from './mobs.js';
 import * as L from './petlogic.js';
 import { MEAT } from './petitems.js';
+import { mythPetParts } from './mythpets.js';
 
 const { KINDS } = L;
 export const PET_KEYS = L.PET_KEYS;
@@ -201,7 +202,8 @@ function partsFor(rec) {
     case 'pet_dragon': return dragonParts();
     case 'boat': return boatParts();
     case 'magic_carpet': return carpetParts();
-    default: return robotParts();
+    case 'robot_miner': return robotParts();
+    default: return mythPetParts(rec) || robotParts();      // Mythcraft pets (mythpets.js)
   }
 }
 
@@ -894,11 +896,12 @@ export function use(info, ctx) {
     ctx.consume(); spawnPet(ctx.scene, 'boat', w, { tamed: true });
     return true;
   }
-  if ((id === I.MAGIC_CARPET || id === I.ROBOT_MINER) && info.hit) {
-    const kind = id === I.MAGIC_CARPET ? 'magic_carpet' : 'robot_miner';
+  if ((id === I.MAGIC_CARPET || id === I.ROBOT_MINER || id === I.ROBOT_DOG) && info.hit) {
+    const kind = id === I.MAGIC_CARPET ? 'magic_carpet' : id === I.ROBOT_DOG ? 'robot_dog' : 'robot_miner';
     ctx.consume();
     const p = spawnPet(ctx.scene, kind, { x: info.hit.x + info.hit.nx + 0.5, y: info.hit.y + info.hit.ny + (info.hit.ny > 0 ? 0 : 0.01), z: info.hit.z + info.hit.nz + 0.5 }, { tamed: true });
     if (kind === 'robot_miner') ctx.toast('🤖 Robot Miner ready', 'Right-click it to say Mine! It follows you.');
+    else if (kind === 'robot_dog') ctx.toast('🐕 Robot Dog ready', 'It follows you and fights monsters. Right-click to sit.');
     else ctx.toast('✨ Magic Carpet', 'Right-click it to hop on. It flies slowly.');
     return true;
   }

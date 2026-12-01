@@ -11,6 +11,7 @@ import { BIOME_NAMES, BIOME as BIOME_INDEX } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
 import { ENCHANTS } from './fighting.js';
 import { KINDS as CREATURE_KINDS, CREATURE_KEYS } from './creaturelogic.js';
+import { KINDS as MYTH_KINDS, MYTH_KEYS } from './mythlogic.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
@@ -38,6 +39,7 @@ export const HELP = [
   '/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner',
   '/summon goat|polar_bear|dolphin|turtle|parrot|rabbit|bat|squid|glow_squid|mooshroom|hoglin|endermite|silverfish|phantom|drowned|husk|stray|witch|creaking|fox|ocelot|strider',
   '/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen   (axolotl: add pink|blue|gold|cyan; frog: add temperate|cold|warm)',
+  '/myth list|clear   (the Mythcraft creatures: /summon fire_fox, cloud_whale, mini_dragon, robot_dog, star_deer, baby_yeti, rainbow_fish, giant_turtle, moon_dolphin, sand_worm, lava_snake, flower_fairy, ice_penguin, treasure_goblin, mimic, shadow_cat, sky_jellyfish, mushroom_person, honey_bear, crystal_golem)',
   '/creature grow|honey|list   (grow makes tadpoles and sniffer eggs grow up now; honey fills nearby beehives)',
   '/pet grow|tame|saddle|come|hatch|list   (the newest pet or ride within 15 blocks: grow the dragon, tame it, saddle it, call it over; hatch makes eggs hatch now)',
   '/kill   or   /kill @e (all monsters)',
@@ -139,9 +141,9 @@ export function runCommand(text, ctx) {
     }
     case 'summon': {
       const key = slug((parts[0] || '').replace(/^minecraft:/, ''));
-      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS].join(', ')}`];
+      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key) && !MYTH_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS].join(', ')}`];
       ctx.summon(key, (parts[1] || '').toLowerCase());
-      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key]).name}`];
+      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key] || MYTH_KINDS[key]).name}`];
     }
     case 'kill':
       if (parts[0] === '@e') { ctx.killAll(); return ['Removed every monster']; }
@@ -157,6 +159,8 @@ export function runCommand(text, ctx) {
       return ctx.pet((parts[0] || '').toLowerCase());
     case 'creature':
       return ctx.creature((parts[0] || '').toLowerCase());
+    case 'myth':
+      return ctx.myth((parts[0] || '').toLowerCase());
     case 'heal':
       ctx.heal();
       return ['Healed to full health'];
