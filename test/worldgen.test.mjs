@@ -93,5 +93,7 @@ check('the schedule has clear, rain and thunder', kinds.has('clear') && kinds.ha
 check('weather changes only every few days', (() => { let changes = 0, prev = Wx.scheduledWeather(5, 0); for (let d = 0; d < 60; d += 0.1) { const w = Wx.scheduledWeather(5, d); if (w !== prev) changes++; prev = w; } return changes < 40; })());
 check('setWeather takes the four kinds and nothing else', ['clear', 'rain', 'thunder', 'snow'].every(Wx.setWeather) && !Wx.setWeather('hail'));
 
+check('surfaceY works with the decimal position of a mob (bats and parrots ask it every frame)', (() => { const r = [[10.5, 20.25], [-7.9, 3.1], [0.5, 0.5]]; return r.every(([x, z]) => W.surfaceY(x, z) === W.surfaceY(Math.floor(x), Math.floor(z)) && Number.isInteger(W.surfaceY(x, z))); })());
+
 console.log(failed ? `${failed} FAILED` : 'all worldgen tests passed');
 process.exit(failed ? 1 : 0);

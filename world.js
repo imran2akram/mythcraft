@@ -1803,6 +1803,7 @@ export function setDimension(dim) {
 }
 
 export function surfaceY(x, z) {
+  x = Math.floor(x); z = Math.floor(z);           // (a mob's position has decimals; the chunk lookup needs whole blocks)
   for (let y = H - 1; y >= 0; y--) {
     const id = getBlock(x, y, z);
     if (isSolidId(id)) return y;
