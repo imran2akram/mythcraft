@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { B } from './blocks.js';
 import { I, itemIcon, itemName } from './items.js';
-import { findLegend, legendsWithin, legendChestAt, findMoonBaseNear, dimension, getBlock } from './world.js';
+import { findLegend, legendsWithin, legendChestAt, findMoonBaseNear, dimension, getBlock, mythChestAt } from './world.js';
+import { mythLoot, MYTH_CHEST_TITLE } from './mythloot.js';
 import { LEGEND_NAMES } from './legends.js';
 import { MOON_GRAVITY } from './moon.js';
 export { MOON_GRAVITY };
@@ -64,12 +65,13 @@ export function useBlock(hit, id) {
   let kind = null;
   if (dimension() === 'overworld') { const f = legendChestAt(x, y, z); kind = f && f.kind; }
   else if (moonChestAt(x, y, z)) kind = 'moon_base';
-  if (!kind) return false;
-  const loot = chestLoot(kind, x, y, z);
+  const myth = kind ? null : mythChestAt(x, y, z);         // a Mythcraft place (mythplaces.js): its own loot and title
+  if (!kind && !myth) return false;
+  const loot = myth ? mythLoot(myth.kind, x, y, z) : chestLoot(kind, x, y, z);
   for (const [item, n] of loot) for (let i = 0; i < n * Math.round(ctx.lootMul()); i++) ctx.addItem(item);
   ctx.changeBlock(x, y, z, B.CHEST);
   ctx.rebuild();
-  ctx.toast(CHEST_TITLE[kind], 'Found ' + loot.map(([item, n]) => `${n} ${itemName(item)}`).join(', ') + '.');
+  ctx.toast(myth ? MYTH_CHEST_TITLE[myth.kind] : CHEST_TITLE[kind], 'Found ' + loot.map(([item, n]) => `${n} ${itemName(item)}`).join(', ') + '.');
   return true;
 }
 

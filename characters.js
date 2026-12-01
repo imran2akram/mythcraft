@@ -3,12 +3,13 @@
 //
 // A character row is r(id, name, kind, powers, look, blurb, lore):
 //   kind    'creature' | 'god' | 'hero'  (gods only come from ancient religions nobody practises today)
-//   powers  power keys, space separated. Normal characters have 2; gods can have up to 4 (E, Q, R, F).
+//   powers  power keys, space separated. Normal characters have 2; gods can have up to 4 (E, Q, R, Z).
 //   look    "skin shirt pants" as hex colours, then extras: wings:hex horns:hex tail:hex snout:hex ears:hex
 //           beak:hex antlers:hex fin:hex antenna:hex cape:hex crown:hex halo:hex hair:hex scale:1.2
 //   lore    gods only: their other known abilities, which are not game powers.
 import { B } from './blocks.js';
 import { I } from './items.js';
+import { NEW_POWERS2, LEGEND, MYTHCRAFT, HUNTERS2 } from './chars2.js';
 
 // ---------- civilisations ----------
 // gods: true means gods from this tradition may be played (ancient religions not widely practised today).
@@ -34,7 +35,10 @@ export const CIVS = [
   { id: 'native',        name: 'Native American',   icon: '🦅', gods: false },
   { id: 'slavic',        name: 'Slavic',            icon: '🪆', gods: true },
   { id: 'arabian',       name: 'Arabian',           icon: '🐪', gods: false },
+  { id: 'legend',        name: 'Legends and Folk Tales', icon: '📖', gods: false },
+  { id: 'mythcraft',     name: 'Mythcraft Originals', icon: '✨', gods: false },
   { id: 'hunter',        name: 'Hunters',           icon: '🎯', gods: false },
+  { id: 'custom',        name: 'My Characters',     icon: '🎨', gods: false },   // made in the Character Maker (customchars.js)
 ];
 export const GOD_CIVS = new Set(CIVS.filter(c => c.gods).map(c => c.id));
 
@@ -54,43 +58,43 @@ export const NEW_POWERS = {
     ch('count', 'height', 60, 'Cloud Hopper', 'Climb to height 60', 'Birds say hello. 🐦')),
   cloudStep: P('Cloud Somersault', 'Leap far on a cloud and land softly.', 5, [{ kind: 'lunge', speed: 14, up: 14, secs: 0.9, float: 3 }],
     ch('count', 'height', 70, 'Above the Clouds', 'Climb to height 70', 'Do not look down. Okay, look down a little. ☁️')),
-  swiftSandals: P('Winged Sandals', 'Run much faster for 12 seconds.', 20, [{ kind: 'buff', speed: 1.8, secs: 12 }],
+  swiftSandals: P('Winged Sandals', 'Run much faster for 12 seconds.', 20, [{ kind: 'buff', speed: 1.5, secs: 12 }],
     ch('count', 'walk', 12000, 'Long Walk', 'Walk 12000 blocks', 'Your sandals need a nap. 👟')),
-  stoneGaze: P('Stone Gaze', 'Turn monsters in front of you to stone for a few seconds.', 10, [{ kind: 'area', cone: true, r: 10, slow: [5, 0] }],
+  stoneGaze: P('Stone Gaze', 'Turn monsters in front of you to stone for a few seconds.', 10, [{ kind: 'area', cone: true, r: 6, slow: [4, 0] }],
     ch('count', 'kill:basilisk', 8, 'Eye Contact', 'Defeat 8 basilisks', 'Staring contest: won. 👀')),
-  divineShield: P('Divine Shield', 'Take much less damage for 8 seconds.', 20, [{ kind: 'buff', shield: 0.3, secs: 8 }],
+  divineShield: P('Divine Shield', 'Take much less damage for 8 seconds.', 20, [{ kind: 'buff', shield: 0.5, secs: 8 }],
     ch('count', 'kill:*', 150, 'Monster Hunter', 'Defeat 150 monsters', 'Shields up! Snacks down. 🛡️')),
-  hammerThrow: P('Heavy Throw', 'Hurl a heavy hammer or boulder. Hits hard.', 4, [{ kind: 'proj', color: 0x9aa0a8, size: 0.45, speed: 26, dmg: 14, life: 1.3 }],
+  hammerThrow: P('Heavy Throw', 'Hurl a heavy hammer or boulder. Hits hard.', 4, [{ kind: 'proj', color: 0x9aa0a8, size: 0.45, speed: 26, dmg: 10, life: 1.3 }],
     ch('count', `mine:${B.STONE}`, 600, 'Heavy Hitter', 'Mine 600 stone', 'Arm day, every day. 🔨')),
-  solarBlast: P('Sun Blast', 'Fire a ball of sunlight that burns monsters.', 5, [{ kind: 'proj', color: 0xffd23a, size: 0.55, speed: 30, dmg: 16, life: 1.5 }],
+  solarBlast: P('Sun Blast', 'Fire a ball of sunlight that burns monsters.', 5, [{ kind: 'proj', color: 0xffd23a, size: 0.55, speed: 30, dmg: 10, life: 1.5 }],
     ch('count', 'kill:phoenix', 6, 'Brighter Than Fire', 'Defeat 6 phoenixes', 'Wear sunglasses. ☀️')),
   trident: P('Trident Bolt', 'Throw a watery trident that slows what it hits.', 4, [{ kind: 'proj', color: 0x3ad0d0, size: 0.3, speed: 30, dmg: 10, slow: [3, 0.4], life: 1.4 }],
     ch('count', 'kill:kraken', 6, 'Kraken Catcher', 'Defeat 6 krakens', 'Calamari for everyone. 🔱')),
-  arrowShot: P('Arrow Shot', 'Shoot a fast arrow.', 1.2, [{ kind: 'proj', color: 0xd8c090, size: 0.15, speed: 40, dmg: 7, life: 1.5 }],
+  arrowShot: P('Arrow Shot', 'Shoot a fast arrow.', 3, [{ kind: 'proj', color: 0xd8c090, size: 0.15, speed: 40, dmg: 7, life: 1.5 }],
     ch('count', `craft:${I.ARROW}`, 16, 'Fletcher', 'Craft arrows 16 times at the Fletching Table', 'Pointy things. Handle with care. 🏹')),
   spearThrow: P('Spear Throw', 'Throw a spear that pierces through monsters.', 3, [{ kind: 'proj', color: 0xc9b27a, size: 0.2, speed: 32, dmg: 9, pierce: true, life: 1.4 }],
     ch('count', `craft:${I.DIAMOND_SWORD}`, 3, 'Weaponsmith', 'Craft 3 diamond swords', 'Sharp idea. 🗡️')),
-  mightyStrength: P('Mighty Strength', 'Hit twice as hard for 10 seconds.', 20, [{ kind: 'buff', str: 2, secs: 10 }],
+  mightyStrength: P('Mighty Strength', 'Hit 50% harder for 10 seconds.', 20, [{ kind: 'buff', str: 1.5, secs: 10 }],
     ch('count', 'kill:*', 300, 'Strongest Around', 'Defeat 300 monsters', 'Flex. Do not break the furniture. 💪')),
   venomSpit: P('Venom Spit', 'Spit venom that hurts and slows.', 3, [{ kind: 'proj', color: 0x7bd32a, size: 0.25, speed: 24, dmg: 6, slow: [4, 0.5], life: 1.2 }],
     ch('count', 'kill:spider', 40, 'Web Cleaner', 'Defeat 40 spiders', 'Eight legs, zero chance. 🕷️')),
-  hex: P('Hex', 'Curse the nearest monster: it slows down and takes damage.', 8, [{ kind: 'area', nearest: true, r: 14, dmg: 5, slow: [8, 0.3] }],
+  hex: P('Hex', 'Curse the nearest monster: it slows down and takes damage.', 8, [{ kind: 'area', nearest: true, r: 6, dmg: 5, slow: [4, 0.3] }],
     ch('count', 'kill:skeleton', 60, 'Bone Collector', 'Defeat 60 skeletons', 'Rattle rattle, you win. 🦴')),
-  thunderstorm: P('Thunderstorm', 'Call lightning on up to four monsters nearby.', 12, [{ kind: 'area', r: 12, max: 4, dmg: 14 }],
+  thunderstorm: P('Thunderstorm', 'Call lightning on up to four monsters nearby.', 12, [{ kind: 'area', r: 6, max: 4, dmg: 10 }],
     ch('count', 'trial', 8, 'Storm Chaser', 'Complete 8 Trials', 'Umbrella not included. ⛈️')),
   wildGrowth: P('Wild Growth', 'Heal slowly over 10 seconds.', 25, [{ kind: 'heal', amount: 2 }, { kind: 'buff', regen: 1, secs: 10 }],
     ch('count', `mine:${B.WOOD}`, 300, 'Lumberjack', 'Chop 300 logs', 'Timber! Sorry, tree. 🌳')),
-  warCry: P('War Cry', 'Scare monsters and hit harder for 6 seconds.', 18, [{ kind: 'buff', str: 1.6, secs: 6 }, { kind: 'area', r: 10, fear: 5, always: true }],
+  warCry: P('War Cry', 'Scare monsters and hit harder for 6 seconds.', 18, [{ kind: 'buff', str: 1.5, secs: 6 }, { kind: 'area', r: 6, fear: 4, always: true }],
     ch('window', 'kill:*', 25, 'Battle Frenzy', 'Trial: defeat 25 monsters within 60 seconds', 'Loud and proud. 📣', { secs: 60 })),
-  sandstorm: P('Sandstorm', 'A swirl of sand slows and pushes monsters.', 10, [{ kind: 'area', r: 8, slow: [5, 0.4], push: 6, dmg: 2 }],
+  sandstorm: P('Sandstorm', 'A swirl of sand slows and pushes monsters.', 10, [{ kind: 'area', r: 6, slow: [4, 0.4], push: 6, dmg: 2 }],
     ch('count', `mine:${B.SAND}`, 300, 'Desert Digger', 'Mine 300 sand', 'Sand in your shoes forever. 🏜️')),
   callPack: P('Call the Pack', 'Summon three animal friends to fight beside you.', 25, [{ kind: 'summon', count: 3 }],
     ch('count', 'kill:enderman', 15, 'Pack Leader', 'Defeat 15 endermen', 'Who let the dogs out? 🐺')),
   inferno: P('Inferno', 'A ring of fire hurts monsters all around you.', 8, [{ kind: 'area', r: 6, dmg: 10 }],
     ch('count', 'kill:blaze', 15, 'Fire Fighter', 'Defeat 15 blazes', 'Hot hot hot! 🔥')),
-  whirlpool: P('Whirlpool', 'Pull monsters toward you and bump them.', 10, [{ kind: 'area', r: 9, pull: 8, dmg: 3 }],
+  whirlpool: P('Whirlpool', 'Pull monsters toward you and bump them.', 10, [{ kind: 'area', r: 6, pull: 8, dmg: 3 }],
     ch('count', 'kill:magma_cube', 25, 'Cool Down', 'Defeat 25 magma cubes', 'Round and round they go. 🌀')),
-  lullaby: P('Lullaby', 'Put nearby monsters to sleep for a few seconds.', 15, [{ kind: 'area', r: 9, slow: [5, 0], always: true }],
+  lullaby: P('Lullaby', 'Put nearby monsters to sleep for a few seconds.', 15, [{ kind: 'area', r: 6, slow: [4, 0], always: true }],
     ch('count', 'kill:ghast', 5, 'Sweet Dreams', 'Defeat 5 ghasts', 'Shhh. They are sleeping. 😴')),
   farSight: P('Far Sight', 'Arrows show the monsters and players nearby for 20 seconds.', 25, [{ kind: 'radar', mobs: true, range: 50, max: 4, secs: 20, label: 'Far Sight' }],
     ch('count', `mine:${B.OBSIDIAN}`, 12, 'Obsidian Miner', 'Mine 12 obsidian with a diamond pickaxe', 'Hard as a rock. Harder, actually. 🔮')),
@@ -102,7 +106,7 @@ export const NEW_POWERS = {
     ch('count', `mine:${B.COBBLE}`, 400, 'Cobble Maker', 'Mine 400 cobblestone', 'Stuck like glue. 🕸️')),
   rallySong: P('Rally Song', 'A song makes you faster, stronger and slowly healed for 10 seconds.', 25, [{ kind: 'buff', speed: 1.3, str: 1.3, regen: 0.5, secs: 10 }],
     ch('count', `item:${I.REDSTONE}`, 60, 'Good Vibrations', 'Collect 60 redstone', 'Tra-la-la! 🎶')),
-  faeMist: P('Fairy Mist', 'A mist hides you for 5 seconds and slows monsters nearby.', 15, [{ kind: 'status', what: 'invis', secs: 5 }, { kind: 'area', r: 7, slow: [4, 0.5], always: true }],
+  faeMist: P('Fairy Mist', 'A mist hides you for 5 seconds and slows monsters nearby.', 15, [{ kind: 'status', what: 'invis', secs: 5 }, { kind: 'area', r: 6, slow: [4, 0.5], always: true }],
     ch('count', 'walk', 25000, 'Wanderer', 'Walk 25000 blocks', 'Lost in the mist. Found again. 🌫️')),
   luckyFind: P('Lucky Find', 'Pull a lucky treasure from nowhere: iron, coal, arrows or redstone.', 30, [{ kind: 'loot' }],
     ch('count', `item:${I.IRON_INGOT}`, 64, 'Pot of Gold', 'Collect 64 iron ingots', 'Rainbow not included. 🍀')),
@@ -120,7 +124,7 @@ export const NEW_POWERS = {
     ch('count', 'hunt:hit', 60, 'Top Predator', 'Hit players 60 times as a hunter', 'Whoooosh! 🪂'), true),
   frenzy: P('Frenzy', 'Move and hit faster for 8 seconds.', 20, [{ kind: 'buff', speed: 1.4, str: 1.5, secs: 8 }],
     ch('window', 'hunt:hit', 10, 'Feeding Frenzy', 'Trial: hit players 10 times within 30 seconds', 'Chomp chomp chomp! 🦈', { secs: 30 }), true),
-  sprintBurst: P('Sprint Burst', 'Sprint at top speed for 5 seconds.', 14, [{ kind: 'buff', speed: 2.2, secs: 5 }],
+  sprintBurst: P('Sprint Burst', 'Sprint at top speed for 5 seconds.', 14, [{ kind: 'buff', speed: 1.5, secs: 5 }],
     ch('window', 'hunt:catch', 2, 'Double Catch', 'Trial: catch 2 players within 2 minutes', 'Gotta go fast! 💨', { secs: 120 }), true),
   laser: P('Laser Beam', 'A very fast beam hits the first player or monster.', 3, [{ kind: 'proj', color: 0xff2a2a, size: 0.12, speed: 60, dmg: 5, pdmg: 5, life: 1 }],
     ch('count', 'hunt:catch', 10, 'Target Locked', 'Catch 10 players as a hunter', 'Pew pew pew! 🔴'), true),
@@ -135,6 +139,7 @@ export const NEW_POWERS = {
   overclock: P('Overclock', 'Run faster and heal slowly for 10 seconds.', 25, [{ kind: 'buff', speed: 1.3, regen: 0.5, secs: 10 }],
     ch('count', 'hunt:catch', 30, 'Full Upgrade', 'Catch 30 players as a hunter', 'Beep boop, level up. ⚙️'), true),
 };
+Object.assign(NEW_POWERS, NEW_POWERS2);          // section K: 10 more powers (see chars2.js)
 
 // ---------- look ----------
 const HEX = /^[0-9a-f]{6}$/i;
@@ -495,11 +500,12 @@ const HUNTERS = [
 
 const BY_CIV = { greek: GREEK, roman: ROMAN, egyptian: EGYPTIAN, norse: NORSE, celtic: CELTIC, mesopotamian: MESOPOTAMIAN,
   persian: PERSIAN, hindu: HINDU, chinese: CHINESE, japanese: JAPANESE, korean: KOREAN, maya: MAYA, aztec: AZTEC, inca: INCA,
-  african: AFRICAN, polynesian: POLYNESIAN, aboriginal: ABORIGINAL, native: NATIVE, slavic: SLAVIC, arabian: ARABIAN };
+  african: AFRICAN, polynesian: POLYNESIAN, aboriginal: ABORIGINAL, native: NATIVE, slavic: SLAVIC, arabian: ARABIAN,
+  legend: LEGEND, mythcraft: MYTHCRAFT };
 
 const make = civ => c => ({ ...c, civ, hunter: civ === 'hunter', parsedLook: parseLook(c.look) });
 export const MYTHS = Object.entries(BY_CIV).flatMap(([civ, list]) => list.map(make(civ)));
-export const HUNTER_CHARACTERS = HUNTERS.map(make('hunter'));
+export const HUNTER_CHARACTERS = [...HUNTERS, ...HUNTERS2].map(make('hunter'));
 
 // The look for any character id, or a plain player look if it is unknown (another player may send anything).
 const CLASSIC_LOOKS = {
@@ -529,3 +535,5 @@ const CLASSIC_LOOKS = {
 const LOOKS = new Map([...MYTHS, ...HUNTER_CHARACTERS].map(c => [c.id, c.parsedLook]));
 for (const [id, text] of Object.entries(CLASSIC_LOOKS)) LOOKS.set(id, parseLook(text));
 export const lookFor = id => LOOKS.get(id) || null;
+// Custom characters (customchars.js) add their looks here, so lookFor works for them too.
+export const registerLook = (id, look) => { LOOKS.set(id, look); };

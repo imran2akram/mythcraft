@@ -677,7 +677,7 @@ function spawnTick(dt, ppos, ctx) {
   if (wild >= 40) return;
   const s = sampleSpot(ppos, ctx);
   if (!s) return;
-  if (!s.c.inWater && !s.c.cave && s.c.biome !== BIOME.OCEAN && s.c.day) {        // is a bee nest around? bees like those
+  if (!s.c.inWater && !s.c.cave && ![BIOME.OCEAN, BIOME.ICEBERGS, BIOME.CORAL].includes(s.c.biome) && s.c.day) {        // is a bee nest around? bees like those
     const home = findHome(s.x, s.y, s.z, 14, 12);
     if (home) { s.c.nearNest = true; s.home = home; }
   }

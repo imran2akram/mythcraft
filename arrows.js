@@ -66,6 +66,7 @@ export function updateArrows(scene, dt, ctx) {
       a.vel.y -= GRAVITY * dt / 2;
       a.pos.addScaledVector(a.vel, dt / 2);
       if (isSolid(Math.floor(a.pos.x), Math.floor(a.pos.y), Math.floor(a.pos.z))) {
+        if (ctx.stuckAt) ctx.stuckAt(Math.floor(a.pos.x), Math.floor(a.pos.y), Math.floor(a.pos.z));
         a.stuck = true;
         a.pos.addScaledVector(a.vel, -dt / 2 * 0.5);          // sit just in front of the block
         done = true;

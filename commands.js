@@ -6,11 +6,14 @@ import { MOB_IDS, MOBS } from './mobs.js';
 import { POWERS } from './powers.js';
 import { PLACE_IDS, placeTitle } from './places.js';
 import { LEGEND_IDS, LEGEND_NAMES } from './legends.js';
+import { MYTH_NAMES, MYTH_IDS, mythId } from './mythplaces.js';
+import { MYTH_DIMS, MYTH_DIM_TITLES } from './mythdims.js';
 import { LOCATE_NAMES, STRUCT_NAMES } from './structures.js';
-import { BIOME_NAMES } from './world.js';
+import { BIOME_NAMES, BIOME as BIOME_INDEX } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
 import { ENCHANTS } from './fighting.js';
 import { KINDS as CREATURE_KINDS, CREATURE_KEYS } from './creaturelogic.js';
+import { KINDS as MYTH_KINDS, MYTH_KEYS } from './mythlogic.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
@@ -36,7 +39,9 @@ export const HELP = [
   '/setblock <x> <y> <z> <block>   e.g. /setblock ~ ~1 ~ obsidian  (air removes a block)',
   '/summon <monster or animal>   e.g. /summon ender_dragon, /summon shulker, /summon cow, pig, sheep, chicken',
   '/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner',
+  '/summon goat|polar_bear|dolphin|turtle|parrot|rabbit|bat|squid|glow_squid|mooshroom|hoglin|endermite|silverfish|phantom|drowned|husk|stray|witch|creaking|fox|ocelot|strider',
   '/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen   (axolotl: add pink|blue|gold|cyan; frog: add temperate|cold|warm)',
+  '/myth list|clear   (the Mythcraft creatures: /summon fire_fox, cloud_whale, mini_dragon, robot_dog, star_deer, baby_yeti, rainbow_fish, giant_turtle, moon_dolphin, sand_worm, lava_snake, flower_fairy, ice_penguin, treasure_goblin, mimic, shadow_cat, sky_jellyfish, mushroom_person, honey_bear, crystal_golem)',
   '/creature grow|honey|list   (grow makes tadpoles and sniffer eggs grow up now; honey fills nearby beehives)',
   '/pet grow|tame|saddle|come|hatch|list   (the newest pet or ride within 15 blocks: grow the dragon, tame it, saddle it, call it over; hatch makes eggs hatch now)',
   '/kill   or   /kill @e (all monsters)',
@@ -47,10 +52,15 @@ export const HELP = [
   '/raid   or   /trader   (cheats: get a Bad Omen, or call the Wandering Trader)',
   '/locate <place>   (a super-rare mythical place: ' + PLACE_IDS.join(', ') + ')',
   '/locate ice_dragon|pirate_ship|goblin_shop|haunted_house|slime_arena|moon_base   (the Legends places; moon_base needs /dimension moon)',
+  '/locate ' + MYTH_IDS.join('|') + '   (Mythcraft places; space_station is on the Moon)',
   '/locate mermaid_kingdom   (the nearest sunken Mermaid Kingdom, in the deep ocean)',
   '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
+  '/locate biome meadow|mangrove|dark_forest|birch|taiga|savanna|frozen_ocean|coral|peaks|pale_garden|deep_dark   (more Overworld biomes)',
+  '/locate biome crimson|warped|soul_sand_valley|basalt_deltas   or   /locate bastion   (Nether biomes and Bastion Remnants; they are found in Nether coordinates)',
+  '/locate ocean_ruins|igloo|trail_ruins|desert_well   (more Minecraft-style structures)',
   '/weather clear|rain|thunder|snow',
-  '/dimension overworld|nether|end|moon   (go there; you land at a portal or platform so you can get back)',
+  '/extras party|winter|season <name>|eggs|photo   (the fun extras: party mode, the winter event, a season, the golden egg count, photo mode)',
+  '/dimension overworld|nether|end|moon|mars|upside|dream|crystal   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/character <id>   (try another character, e.g. /character zeus)',
@@ -62,7 +72,10 @@ export const HELP = [
 function biomeIndex(word) {
   const w = slug(word).replace(/^minecraft:/, '');
   if (!w) return -1;
-  return BIOME_NAMES.findIndex(n => slug(n).startsWith(w) || slug(n).split('_').includes(w));
+  const alias = { iceberg: 'frozen_ocean', icebergs: 'frozen_ocean', reef: 'coral_reef', swamp: 'mangrove_swamp', peaks: 'jagged_peaks', jagged: 'jagged_peaks', delta: 'basalt_deltas', deltas: 'basalt_deltas', sculk: 'deep_dark', soul_valley: 'soul_sand_valley', wastes: 'nether_wastes' };
+  const v = alias[w] || w;
+  const i = BIOME_NAMES.findIndex(n => slug(n).startsWith(v) || slug(n).split('_').includes(v));
+  return i >= 0 ? i : BIOME_NAMES.findIndex(n => slug(n).includes(v));
 }
 
 // The Legends place a word means (ice_dragon, pirate, goblin, haunted, slime, moon...), or null.
@@ -132,9 +145,9 @@ export function runCommand(text, ctx) {
     }
     case 'summon': {
       const key = slug((parts[0] || '').replace(/^minecraft:/, ''));
-      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS].join(', ')}`];
+      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key) && !MYTH_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS].join(', ')}`];
       ctx.summon(key, (parts[1] || '').toLowerCase());
-      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key]).name}`];
+      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key] || MYTH_KINDS[key]).name}`];
     }
     case 'kill':
       if (parts[0] === '@e') { ctx.killAll(); return ['Removed every monster']; }
@@ -150,6 +163,8 @@ export function runCommand(text, ctx) {
       return ctx.pet((parts[0] || '').toLowerCase());
     case 'creature':
       return ctx.creature((parts[0] || '').toLowerCase());
+    case 'myth':
+      return ctx.myth((parts[0] || '').toLowerCase());
     case 'heal':
       ctx.heal();
       return ['Healed to full health'];
@@ -175,6 +190,10 @@ export function runCommand(text, ctx) {
         const r = ctx.locateRuinedPortal();
         return r ? [`The nearest Ruined Portal is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Ruined Portal found nearby.'];
       }
+      if (what.match(/^(nether_?)?bastion(_?remnant)?s?$/)) {
+        const r = ctx.locateBastion();
+        return r ? [`The nearest Bastion Remnant is at ${r.x}, ${r.y}, ${r.z} in the Nether. Piglins live there, with gold!${ctx.dimension() === 'nether' ? ' Use /tp to go there.' : ' Use /dimension nether first.'}`] : ['No Bastion Remnant found nearby.'];
+      }
       const sk = LOCATE_NAMES[what.replace(/-/g, '_')];
       if (sk) {
         const r = ctx.locateStructure(sk);
@@ -195,6 +214,14 @@ export function runCommand(text, ctx) {
         const r = ctx.locateLegend(legend);
         return r ? [`The nearest ${LEGEND_NAMES[legend]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
           : [`No ${LEGEND_NAMES[legend]} found nearby. They are rare, and need Generate Structures (not Superflat).`];
+      }
+      const myth = mythId(what);
+      if (myth) {
+        const onMoon = myth === 'space_station', here = ctx.dimension();
+        if (onMoon !== (here === 'moon')) return [onMoon ? 'The Space Station floats over the Moon. Use /dimension moon first.' : `${MYTH_NAMES[myth]} is in the Overworld. Use /dimension overworld first.`];
+        const r = ctx.locateMyth(myth);
+        return r ? [`The nearest ${MYTH_NAMES[myth]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
+          : [`No ${MYTH_NAMES[myth]} found nearby. They are rare, and need Generate Structures (not Superflat).`];
       }
       if (what.match(/^(wizard_?)?tower$/)) {
         const w = ctx.locateWizardTower();
@@ -226,9 +253,11 @@ export function runCommand(text, ctx) {
       }
       const bi = biomeIndex(what === 'biome' ? parts[1] || '' : what);
       if (what === 'biome' || bi >= 0) {
-        if (bi < 0) return [`Usage: /locate biome <name>, like cherry, mushroom, ice, badlands, bamboo, candy, volcano`];
+        if (bi < 0) return [`Usage: /locate biome <name>, like cherry, mushroom, ice, badlands, bamboo, candy, volcano, meadow, taiga, savanna, pale_garden, crimson, warped, deep_dark`];
         const b = ctx.locateBiome(bi);
-        return b ? [`The nearest ${BIOME_NAMES[bi]} is at ${b.x}, ${b.y}, ${b.z}. Use /tp to go there.`] : [`No ${BIOME_NAMES[bi]} found nearby.`];
+        if (!b) return [`No ${BIOME_NAMES[bi]} found nearby.`];
+        if (bi >= BIOME_INDEX.NETHER_WASTES) return [`The nearest ${BIOME_NAMES[bi]} is at ${b.x}, ${b.y}, ${b.z} in the Nether.${ctx.dimension() === 'nether' ? ' Use /tp to go there.' : ' Use /dimension nether first.'}`];
+        return [`The nearest ${BIOME_NAMES[bi]} is at ${b.x}, ${b.y}, ${b.z}. Use /tp to go there.${bi === BIOME_INDEX.DEEP_DARK ? ' It is a sculk cave deep underground: be quiet!' : ''}`];
       }
       const p = ctx.locateTrial();
       return p ? [`The nearest Trial Spawner is at ${p.join(', ')}`] : ['No Trial Spawner in this world. Craft one!'];
@@ -238,15 +267,16 @@ export function runCommand(text, ctx) {
       return ['You have a Bad Omen. Walk into a village to start a raid.'];
     case 'trader':
       return [ctx.summonTrader() ? 'A Wandering Trader appeared nearby.' : 'No room for a trader here. Try another spot.'];
+    case 'extras': return ctx.extras(parts[0], parts[1]);
     case 'weather': {
       const k = (parts[0] || '').toLowerCase();
       if (!ctx.setWeather(k)) return ['Usage: /weather clear|rain|thunder|snow'];
       return [`Set the weather to ${k}`];
     }
     case 'dimension': {
-      const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '');
-      const names = { overworld: 'Overworld', nether: 'Nether', end: 'End', moon: 'Moon' };
-      if (!names[d]) return ['Usage: /dimension overworld|nether|end|moon'];
+      const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '').replace(/^upside.*/, 'upside');
+      const names = { overworld: 'Overworld', nether: 'Nether', end: 'End', moon: 'Moon', mars: 'Mars', ...MYTH_DIM_TITLES };
+      if (!names[d]) return ['Usage: /dimension overworld|nether|end|moon|mars|' + MYTH_DIMS.join('|')];
       if (ctx.dimension() === d) return [`You are already in the ${names[d]}`];
       ctx.setDimension(d);
       return [`Went to the ${names[d]}`];

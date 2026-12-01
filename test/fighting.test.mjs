@@ -74,7 +74,7 @@ check('armour points: leather 7, iron 15, diamond 20, netherite 20',
 check('each point blocks 4%', near(F.armorReduction(1), 0.04) && near(F.armorReduction(10), 0.4));
 check('the cap is 80%', near(F.armorReduction(20), 0.8) && near(F.armorReduction(40), 0.8));
 check('empty slots and unknown stacks count 0', F.armorPoints([null, { id: I.STICK }, null, null]) === 0);
-check('10 damage with full diamond is 2', near(F.reduceDamage(10, { points: 20 }), 2));
+check('10 damage with full diamond (toughness 8) is 3, like Minecraft', near(F.reduceDamage(10, { points: 20, toughness: 8 }), 3));
 check('fall and drowning ignore armour', F.reduceDamage(6, { points: 20, src: 'fall' }) === 6 && F.reduceDamage(2, { points: 20, src: 'drown' }) === 2);
 check('Protection takes off 4% a level more', near(F.reduceDamage(10, { points: 0, protection: 4 }), 8.4));
 check('Feather Falling: 12% a level', F.featherFall(10, 0) === 10 && F.featherFall(10, 4) === 5);
@@ -108,7 +108,7 @@ check('a higher cost gives a level that is as high or higher', offers[2].level >
 check('no offers for a stick', F.enchantOffers(I.STICK, 1).length === 0);
 const sword = { id: I.DIAMOND_SWORD, count: 1 };
 F.applyEnchant(sword, 'sharpness', 3);
-check('applying stores {ench:{...}} on the stack', sword.ench.sharpness === 3 && F.sharpnessBonus(sword) === 3);
+check('applying stores {ench:{...}} on the stack', sword.ench.sharpness === 3 && F.sharpnessBonus(sword) === 2);
 F.applyEnchant(sword, 'sharpness', 1);
 check('a lower level does not replace a higher one', sword.ench.sharpness === 3);
 F.applyEnchant(sword, 'fire_aspect', 9);

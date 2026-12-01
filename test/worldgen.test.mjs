@@ -38,13 +38,15 @@ check('raw copper smelts to an ingot', !!findRecipe([I.RAW_COPPER, I.COAL, 0, 0,
 
 // ---- every new biome turns up for some seed ----
 const found = new Set();
-for (let seed = 1; seed <= 12 && found.size < 14; seed++) {
+for (let seed = 1; seed <= 12 && found.size < W.BIOME.NETHER_WASTES; seed++) {
   W.generateWorld(seed);
-  for (let bi = 0; bi < W.BIOME_NAMES.length; bi++) if (!found.has(bi) && W.findBiome(0, 0, bi, 1500)) found.add(bi);
+  for (let bi = 0; bi < W.BIOME.NETHER_WASTES; bi++) if (!found.has(bi) && W.findBiome(0, 0, bi, 1500)) found.add(bi);
 }
+W.generateWorld(1);
+for (let bi = W.BIOME.NETHER_WASTES; bi < W.BIOME_NAMES.length; bi++) if (W.findNetherBiome(0, 0, bi)) found.add(bi);     // the Nether biomes (see mcplaces.test.mjs)
 const missing = W.BIOME_NAMES.filter((n, i) => !found.has(i));
 check('every biome is found for some seed', missing.length === 0, missing.join(', '));
-check('there are 14 biomes', W.BIOME_NAMES.length === 14 && W.BIOME.VOLCANO === 13);
+check('the first 14 biomes keep their numbers, more follow', W.BIOME_NAMES.length >= 14 && W.BIOME.VOLCANO === 13 && W.BIOME_NAMES[13] === 'Volcano');
 
 // ---- determinism and speed ----
 W.generateWorld(7);
@@ -90,6 +92,8 @@ check('weather schedule is deterministic', same && differs);
 check('the schedule has clear, rain and thunder', kinds.has('clear') && kinds.has('rain') && kinds.has('thunder'), [...kinds].join(','));
 check('weather changes only every few days', (() => { let changes = 0, prev = Wx.scheduledWeather(5, 0); for (let d = 0; d < 60; d += 0.1) { const w = Wx.scheduledWeather(5, d); if (w !== prev) changes++; prev = w; } return changes < 40; })());
 check('setWeather takes the four kinds and nothing else', ['clear', 'rain', 'thunder', 'snow'].every(Wx.setWeather) && !Wx.setWeather('hail'));
+
+check('surfaceY works with the decimal position of a mob (bats and parrots ask it every frame)', (() => { const r = [[10.5, 20.25], [-7.9, 3.1], [0.5, 0.5]]; return r.every(([x, z]) => W.surfaceY(x, z) === W.surfaceY(Math.floor(x), Math.floor(z)) && Number.isInteger(W.surfaceY(x, z))); })());
 
 console.log(failed ? `${failed} FAILED` : 'all worldgen tests passed');
 process.exit(failed ? 1 : 0);

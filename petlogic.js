@@ -1,6 +1,8 @@
 // Rules for rides and pets that need no Three.js: what each kind can do, taming, dragon growth,
 // drops and the save format. pets.js uses these; test/pets.test.mjs checks them.
 import { PET_I as P, MEAT } from './petitems.js';
+import { MYTH_PET_KINDS } from './mythpets.js';
+import { VEHICLE_KINDS } from './vehicles.js';
 
 // tameItems entry for every kind of meat (the survival meats), all with the same chance
 const meat = n => Object.fromEntries(MEAT.map(id => [id, n]));
@@ -36,6 +38,13 @@ export const KINDS = {
     tame: 'item', tameItems: { [P.BONE]: 0.4 }, hp: 20, wild: { biomes: [1, 3], weight: 0.4, cap: 4 } },
   cat: { name: 'Cat', w: 0.5, h: 0.7, group: 'pet', speed: 5, jump: 8, follows: true, scaresCreepers: true,
     tame: 'item', tameItems: { ...meat(0.4) }, hp: 10, wild: { biomes: [0], weight: 0.2, cap: 3 } },
+  // Minecraft mobs part 2: foxes and ocelots trust you when you feed them (that is taming); the strider walks on lava when ridden.
+  fox: { name: 'Fox', w: 0.6, h: 0.7, group: 'pet', speed: 6, jump: 8, follows: true, tame: 'item', tameItems: { ...meat(0.5) }, hp: 10,
+    wild: { biomes: [1, 3], weight: 0.3, cap: 3 } },
+  ocelot: { name: 'Ocelot', w: 0.5, h: 0.7, group: 'pet', speed: 5.5, jump: 8, follows: true, scaresCreepers: true, tame: 'item', tameItems: { ...meat(0.4), 1051: 0.5, 1052: 0.5 }, hp: 10,
+    wild: { biomes: [4, 11], weight: 0.35, cap: 3 } },
+  strider: { name: 'Strider', w: 0.9, h: 1.7, group: 'ride', ride: 'ground', speed: 5, jump: 6, seat: 1.7, saddle: true, lava: true,
+    tame: 'mount', tameItems: {}, hp: 20 },
   pet_slime: { name: 'Pet Slime', w: 0.7, h: 0.7, group: 'pet', speed: 4, jump: 9, follows: true, hop: true,
     tame: 'item', tameItems: { [P.SLIMEBALL]: 1, [P.APPLE]: 1, ...meat(1) }, hp: 10,
     wild: { biomes: [0, 1, 4], weight: 0.15, cap: 2, low: true } },
@@ -49,6 +58,8 @@ export const KINDS = {
   robot_miner: { name: 'Robot Miner', w: 0.6, h: 0.9, group: 'pet', speed: 4.5, jump: 8, follows: true, miner: true, tame: 'auto', tameItems: {}, hp: 30,
     item: P.ROBOT_MINER },
 };
+Object.assign(KINDS, MYTH_PET_KINDS);       // Mythcraft pets: Fire Fox, Cloud Whale, Mini Dragons, Robot Dog, Star Deer, Baby Yeti (mythpets.js)
+Object.assign(KINDS, VEHICLE_KINDS);       // cars, bus, truck, tractor, motorbike, train, plane, helicopter (vehicles.js)
 export const PET_KEYS = Object.keys(KINDS);
 export const COATS = [0x8b5a2b, 0x222222, 0xeeeeee, 0xa0522d, 0xd9b36a, 0x8c8c8c];    // horse colours
 const NAMES = ['Biscuit', 'Pip', 'Maple', 'Comet', 'Bean', 'Nova', 'Pebble', 'Sunny', 'Ziggy', 'Mochi', 'Dusty', 'Rocket'];
@@ -138,6 +149,7 @@ export function pickWild(biome, low, night, rnd = Math.random) {
   for (const [kind, def] of Object.entries(KINDS)) {
     if (!def.wild || !def.wild.biomes.includes(biome)) continue;
     if (def.wild.low && !low && !(night && rnd() < 0.3)) continue;      // pet slimes: low ground, or rarely at night
+    if (def.wild.night && !night) continue;                              // the Star Deer only comes out at night
     options.push([kind, def.wild.weight]);
   }
   const total = options.reduce((s, [, w]) => s + w, 0);
@@ -149,17 +161,18 @@ export function pickWild(biome, low, night, rnd = Math.random) {
 
 // ---- saving ----
 // Only tamed animals, pets and vehicles are saved (wild ones come and go).
-export const saveWorthy = rec => rec.tamed || KINDS[rec.kind].group === 'vehicle';
+export const saveWorthy = rec => rec.tamed || rec.named || KINDS[rec.kind].group === 'vehicle';
 const r2 = n => Math.round(n * 100) / 100;
 export function packPet(rec, pos, yaw = 0) {
   return { k: rec.kind, x: r2(pos.x), y: r2(pos.y), z: r2(pos.z), yw: r2(yaw), n: rec.name, t: rec.tamed ? 1 : 0,
     s: rec.saddled ? 1 : 0, ar: rec.armor ? 1 : 0, sit: rec.sit ? 1 : 0, m: rec.mine ? 1 : 0,
-    a: Math.round(rec.age), me: rec.meat, c: rec.coat, h: Math.round(rec.hp) };
+    nm: rec.named ? 1 : 0, a: Math.round(rec.age), me: rec.meat, c: rec.coat, h: Math.round(rec.hp) };
 }
 // Read a saved pet back. Returns { rec, pos, yaw } or null when it is not valid.
 export function unpackPet(o) {
   if (!o || !KINDS[o.k] || ![o.x, o.y, o.z].every(Number.isFinite)) return null;
   const rec = newPet(o.k, { tamed: !!o.t || KINDS[o.k].tame === 'auto', name: typeof o.n === 'string' ? o.n.slice(0, 16) : undefined });
+  rec.named = !!o.nm;
   rec.saddled = !!o.s; rec.armor = !!o.ar; rec.sit = !!o.sit; rec.mine = !!o.m;
   rec.age = Number(o.a) || 0; rec.meat = Number(o.me) || 0;
   rec.coat = Number.isInteger(o.c) && o.c >= 0 && o.c < COATS.length ? o.c : 0;

@@ -4,6 +4,9 @@ import { B } from './blocks.js';
 import { I, toolOf, TOOLS } from './items.js';
 import { UNSTACKABLE } from './magic.js';
 import { BREWS } from './fightrecipes.js';
+import { TOOL_DURABILITY, TOOL_UNSTACKABLE } from './toolitems.js';
+import { VOID_POINTS, VOID_MAX_REDUCTION } from './hunteritems.js';
+import { armourFactor, TOUGHNESS, PROTECTION_PER_LEVEL, TOTAL_CAP, bowDamage, BOW_MAX } from './balance.js';
 
 // ---------- armour ----------
 // Slots: 0 helmet, 1 chestplate, 2 leggings, 3 boots. Points are Minecraft's; maxDur is how many hits it takes.
@@ -12,10 +15,14 @@ const TIERS = {
   iron:      { first: I.IRON_HELMET,      points: [2, 6, 5, 2], dur: [165, 240, 225, 195],  color: 0xd8d8d8, knock: 0 },
   diamond:   { first: I.DIAMOND_HELMET,   points: [3, 8, 6, 3], dur: [363, 528, 495, 429],  color: 0x4fe3e3, knock: 0 },
   netherite: { first: I.NETHERITE_HELMET, points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0x4a3f4a, knock: 0.1 },
+  shadow:    { first: I.SHADOW_HELMET,    points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0x1a1a26, knock: 0.1 },       // Hunter Loadout sets (specials in hunteritems.js)
+  storm:     { first: I.STORM_HELMET,     points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0x4aa3ff, knock: 0.1 },
+  frost:     { first: I.FROST_HELMET,     points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0xbfe9ff, knock: 0.1 },
+  void:      { first: I.VOID_HELMET,      points: VOID_POINTS, dur: [450, 650, 610, 530],   color: 0x3b1659, knock: 0.12 },       // Team Battle hunters
 };
 export const ARMOR = {};
 for (const [tier, t] of Object.entries(TIERS)) {
-  for (let slot = 0; slot < 4; slot++) ARMOR[t.first + slot] = { tier, slot, points: t.points[slot], maxDur: t.dur[slot], color: t.color, knock: t.knock };
+  for (let slot = 0; slot < 4; slot++) ARMOR[t.first + slot] = { tier, slot, points: t.points[slot], maxDur: t.dur[slot], color: t.color, knock: t.knock, tough: TOUGHNESS[tier] };
 }
 export const armorOf = id => ARMOR[id] || null;
 export const ARMOR_SLOT_NAMES = ['Helmet', 'Chestplate', 'Leggings', 'Boots'];
@@ -29,13 +36,19 @@ export function armorPoints(worn) {
   for (const s of worn) if (s && ARMOR[s.id]) n += ARMOR[s.id].points;
   return n;
 }
-export const armorReduction = points => Math.min(MAX_REDUCTION, Math.max(0, points) * REDUCTION_PER_POINT);
+export const armorReduction = points => Math.min(MAX_REDUCTION, Math.max(0, points) * REDUCTION_PER_POINT);   // the old flat rule (kept for the Legend's armour-piercing maths)
+// Toughness of the four worn pieces added up (diamond 2 a piece, netherite and void 3).
+export function armorToughness(worn) {
+  let n = 0;
+  for (const s of worn) if (s && ARMOR[s.id]) n += ARMOR[s.id].tough;
+  return n;
+}
 
 // How much knockback you resist from netherite (10% a piece).
 export function knockResist(worn) {
   let k = 0;
   for (const s of worn) if (s && ARMOR[s.id]) k += ARMOR[s.id].knock;
-  return Math.min(0.4, k);
+  return Math.min(0.5, k);
 }
 
 // ---------- enchantments ----------
@@ -118,7 +131,7 @@ export const enchLevel = (stack, key) => (stack && stack.ench && stack.ench[key]
 export const enchantLines = stack => (stack && stack.ench ? Object.entries(stack.ench).map(([k, l]) => enchantName(k, l)) : []);
 
 // ---- what each enchantment does ----
-export const sharpnessBonus = stack => enchLevel(stack, 'sharpness') * 1;                 // +1 damage a level
+export const sharpnessBonus = stack => { const l = enchLevel(stack, 'sharpness'); return l > 0 ? 0.5 * l + 0.5 : 0; };      // Minecraft: +1, +1.5, +2 ... damage
 export const efficiencyMul = stack => 1 + enchLevel(stack, 'efficiency') * 0.35;          // mining speed
 export const fireAspectSeconds = stack => enchLevel(stack, 'fire_aspect') * 4;
 export const powerMul = stack => 1 + enchLevel(stack, 'power') * 0.25;                    // arrow damage
@@ -131,11 +144,13 @@ export function fortuneCopies(level, r) {
 export const featherFall = (dmg, level) => Math.max(0, Math.round(dmg * (1 - 0.12 * Math.max(0, level))));
 
 // Damage after armour and Protection. `src` 'fall' and 'drown' ignore armour (Feather Falling handles falls).
-export function reduceDamage(n, { points = 0, protection = 0, src = '' }) {
+// Like Minecraft: armour points and toughness (see balance.js), then Protection (4% a level); together at most 80% off.
+export function reduceDamage(n, { points = 0, protection = 0, toughness = 0, src = '' }) {
   if (src === 'fall' || src === 'drown') return n;
-  const armor = 1 - armorReduction(points);
-  const prot = 1 - Math.min(MAX_REDUCTION, Math.max(0, protection) * 0.04);
-  return n * armor * prot;
+  const armor = armourFactor(n, points, toughness);
+  const prot = 1 - Math.max(0, protection) * PROTECTION_PER_LEVEL;
+  const cap = points > 21 ? VOID_MAX_REDUCTION : TOTAL_CAP;                // 22+ points is Void Armour: 85% at most
+  return Math.max(n * armor * prot, n * (1 - cap));
 }
 export function protectionLevels(worn) {
   let n = 0;
@@ -148,6 +163,7 @@ export function maxDurability(id) {
   if (ARMOR[id]) return ARMOR[id].maxDur;
   if (id === I.BOW) return 385;
   if (id === I.BATTLE_SHIELD) return 336;
+  if (TOOL_DURABILITY[id]) return TOOL_DURABILITY[id];
   return 0;
 }
 export const hasDurability = id => maxDurability(id) > 0;
@@ -179,8 +195,8 @@ export const DRAW_TIME = 1;                           // seconds to draw fully
 export const MIN_DRAW = 0.15;                         // a quick tap does not shoot
 export const drawPower = t => Math.max(0, Math.min(1, t / DRAW_TIME));
 export const arrowSpeed = power => 8 + 22 * power;                       // blocks a second
-export const arrowDamage = (power, bowStack) => (2 + 7 * power * power) * powerMul(bowStack);
-export const ARROW_PVP_CAP = 8;                       // like the 8 a hunter's hit does
+export const arrowDamage = (power, bowStack) => bowDamage(power) * powerMul(bowStack);       // 1 to 9, more with Power
+export const ARROW_PVP_CAP = BOW_MAX;                 // between players an arrow does 9 at most
 
 // ---------- shields ----------
 // Does a shield facing `facing` ({x, z}, flat) block a hit that comes from the direction of `from` (relative to the player)?
@@ -241,6 +257,7 @@ export function canBreakUnbreakable(blockId, tool) {
 // Tools, armour, bows and shields never share a stack.
 export const FIGHT_UNSTACKABLE = [I.BOW, I.BATTLE_SHIELD, I.TOTEM, ...Object.keys(ARMOR).map(Number)];
 for (const id of FIGHT_UNSTACKABLE) UNSTACKABLE.add(id);
+for (const id of TOOL_UNSTACKABLE) UNSTACKABLE.add(id);
 for (const id of Object.keys(TOOLS)) UNSTACKABLE.add(Number(id));          // tools carry enchantments, so they never stack
 
 // Everything on a stack besides its id and count (Maps, durability, enchantments).
@@ -260,6 +277,8 @@ export function packStack(it) {
   const out = { id: it.id, count: it.count, left: it.left };
   if (it.mid) out.mid = it.mid;
   if (it.box) out.box = it.box;                       // a Shulker Box's contents
+  if (it.bundle) out.bundle = it.bundle;              // a Bundle's items
+  if (typeof it.name === 'string' && it.name) out.name = it.name.slice(0, 24);      // renamed at an Anvil
   if (Number.isFinite(it.dur)) out.dur = it.dur;
   const e = cleanEnch(it.ench);
   if (e) out.ench = e;
@@ -272,6 +291,8 @@ export function unpackStack(it, valid) {
   const e = cleanEnch(it.ench);
   if (e) out.ench = e; else delete out.ench;
   if (!Number.isFinite(it.dur)) delete out.dur;
+  if (out.bundle && !Array.isArray(out.bundle)) delete out.bundle;
+  if (typeof out.name !== 'string') delete out.name;
   if (out.box && !Array.isArray(out.box)) delete out.box;      // a Shulker Box's contents must be a list
   return out;
 }

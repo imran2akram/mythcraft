@@ -4,7 +4,11 @@
 // lasts while people are in it; someone joining later gets the changes from the players already there.
 import * as THREE from 'three';
 import { buildPlayer } from './playermodel.js';
+import { decodeSkin, skinLook } from './extras.js';
 import { lookFor } from './characters.js';
+import { sizeOfStage } from './upgrades.js';
+import { makeFlag } from './flagmesh.js';
+import { readPresence } from './customchars.js';
 
 let room = null;            // the room capability, or null when this view cannot connect
 let world = null;           // the named room for the world being played
@@ -14,6 +18,7 @@ const remotes = new Map();  // peer -> { model, tag, last }
 let presenceT = 0;
 let worldOpts = null;       // the world's settings (game mode, seed, ...), shared with anyone who joins later
 let myDim = 'overworld';    // the dimension this player is in; other players' changes elsewhere don't show here
+let myTeam = '';            // this player's Team Battle team ('r' or 'b'), from the presence we send
 let ready = false;          // false while the world is still being made: block changes wait in `pending`
 const pending = [];
 
@@ -37,7 +42,7 @@ export function roomName(worldName) {
 }
 
 const isInt = v => Number.isInteger(v);
-const DIMS = ['overworld', 'nether', 'end', 'moon'];
+const DIMS = ['overworld', 'nether', 'end', 'moon', 'mars', 'upside', 'dream', 'crystal'];
 // A dimension name from another player. Pages from before the Nether don't send one: that means the Overworld.
 const cleanDim = d => (DIMS.includes(d) ? d : 'overworld');
 
@@ -59,14 +64,19 @@ export function markReady() {
 const MODES = ['survival', 'hardcore', 'creative'];
 const DIFFICULTIES = ['Peaceful', 'Easy', 'Normal', 'Hard'];
 const TYPES = ['default', 'flat', 'amplified', 'large'];
-const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow'];
+const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team'];
+const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];     // Team Battle length in days (same as the goal choices on the screens)
 // Settings from another player are checked before use.
 function cleanOpts(o) {
   if (!o || !MODES.includes(o.mode) || !DIFFICULTIES.includes(o.difficulty) || !TYPES.includes(o.type)) return null;
   if (!Number.isInteger(o.seed)) return null;
   const play = PLAYS.includes(o.play) ? o.play : 'normal';                  // game mode: Treasure Hunt, Race, ...
   const cm = [5, 10, 15].includes(o.cm) ? o.cm : 10;                         // Building Contest minutes
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm };
+  const gd = GOALS.includes(o.gd) ? o.gd : 10;                                // Team Battle: days to play
+  const hf = o.hf === 'b' ? 'b' : 'r';                                        // Team Battle: the team that hunts first
+  const pd = [0, 1, 2, 3].includes(o.pd) ? o.pd : 2;                          // Team Battle: peace days
+  const bt = ['survive', 'ctf', 'hs'].includes(o.bt) ? o.bt : 'survive';        // Team Battle type: Survive, Capture the Flag, Hide and Seek
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).
@@ -120,7 +130,7 @@ export async function join(worldName, gameHooks, myOpts) {
   world.on('hit', msg => {
     if (msg.sameTab || !msg.data || msg.data.target !== myPeer()) return;
     const dmg = Number(msg.data.dmg);
-    if (!(dmg > 0 && dmg <= 10)) return;
+    if (!(dmg > 0 && dmg <= 25)) return;
     const from = world.peers().find(p => p.peer === msg.peer);
     const pr = (from && from.presence) || {};
     if (cleanDim(pr.dm) !== myDim) return;                  // can't be hit from another dimension
@@ -136,7 +146,7 @@ export async function join(worldName, gameHooks, myOpts) {
     const who = nameOf(world.peers().find(p => p.peer === msg.peer));
     const by = typeof msg.data.by === 'string' ? msg.data.by.slice(0, 16) : '';
     hooks.chat(by ? `${who} was defeated by ${by}` : `${who} was defeated`);
-    if (hooks.onDied) hooks.onDied(by);
+    if (hooks.onDied) hooks.onDied(by, msg.peer);
   });
   // a hunter's EMP: switches off powers for a few seconds (only if the sender is a hunter)
   world.on('emp', msg => {
@@ -148,6 +158,12 @@ export async function join(worldName, gameHooks, myOpts) {
   world.on('chat', msg => {
     if (msg.sameTab || !msg.data || typeof msg.data.t !== 'string') return;
     const peer = world.peers().find(p => p.peer === msg.peer);
+    if (msg.data.tc === 1) {                                 // team chat: only the sender's team sees it (never from spectators)
+      const pr = (peer && peer.presence) || {};
+      if (!myTeam || pr.tm !== myTeam || pr.ot === 1) return;
+      hooks.chat(`<${nameOf(peer)}> [team] ${msg.data.t.slice(0, 120)}`);
+      return;
+    }
     hooks.chat(`<${nameOf(peer)}> ${msg.data.t.slice(0, 120)}`);
   });
   // people already here when we arrive show up as "joined" for a moment; only announce later arrivals
@@ -205,8 +221,8 @@ export function players() {
     return {
       peer: p.peer, name: nameOf(p), isMe: p.isMe && p.sameTab,
       role: pr.r === 'hunter' ? 'hunter' : 'player',
-      hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(20, pr.hp)) : 20,
-      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1,        // snowball team, name tag hidden (Hide and Seek)
+      hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(100, pr.hp)) : 20,
+      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1, su: Number(pr.su) || 0, sg: Number.isInteger(pr.sg) ? pr.sg : -1, jt: Number(pr.jt) || 0, ot: pr.ot === 1, cf: pr.cf === 'r' || pr.cf === 'b' ? pr.cf : '',        // snowball team, name tag hidden (Hide and Seek)
       x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm), sleeping: pr.sl === 1,
     };
   });
@@ -219,7 +235,7 @@ export const humanHunterHere = () => players().some(p => !p.isMe && p.role === '
 export function raycastPlayers(o, d, maxD) {
   let best = null;
   for (const p of players()) {
-    if (p.isMe || p.dim !== myDim || ![p.x, p.y, p.z].every(Number.isFinite)) continue;
+    if (p.isMe || p.ot || p.dim !== myDim || (hooks.peaceHides && hooks.peaceHides(p.peer)) || ![p.x, p.y, p.z].every(Number.isFinite)) continue;
     const min = [p.x - 0.35, p.y, p.z - 0.35], max = [p.x + 0.35, p.y + 1.85, p.z + 0.35];
     const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z];
     let t0 = 0, t1 = maxD, ok = true;
@@ -253,19 +269,19 @@ export function sendGame(obj) {
   world.emit('gm', obj).catch(() => {});
 }
 
-export function sendChat(text) {
-  if (world) world.emit('chat', { t: text.slice(0, 120) }).catch(() => {});
+export function sendChat(text, team = false) {
+  if (world) world.emit('chat', team ? { t: text.slice(0, 120), tc: 1 } : { t: text.slice(0, 120) }).catch(() => {});
 }
 
 export const playerCount = () => (world ? world.peers().length : 0);
 
-function nameTag(text) {
+function nameTag(text, color = '#ffffff') {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 48;
   const g = c.getContext('2d');
   g.fillStyle = 'rgba(0,0,0,0.45)';
   g.fillRect(0, 0, 256, 48);
-  g.fillStyle = '#ffffff';
+  g.fillStyle = color;
   g.font = '28px monospace';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -284,17 +300,18 @@ function dropRemote(peer) {
 }
 
 // Every frame: send where we are (a few times a second) and move the other players.
-// `me`: { name, charId, role, sleeping, hp, x, y, z, yaw, dim }
+// `me`: { name, charId, custom (look and powers of a custom character), role, sleeping, hp, x, y, z, yaw, dim }
 export function update(dt, me) {
   if (!world) return;
   myDim = cleanDim(me.dim);
+  myTeam = me.extra && (me.extra.tm === 'r' || me.extra.tm === 'b') ? me.extra.tm : '';
   presenceT -= dt;
   if (presenceT <= 0) {
     presenceT = 0.1;
     world.presence({
       n: me.name.slice(0, 16), c: me.charId, r: me.role || 'player', hp: Math.round(me.hp ?? 20),
       x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, z: Math.round(me.z * 100) / 100,
-      yw: Math.round(me.yaw * 100) / 100, dm: myDim, sl: me.sleeping ? 1 : 0, ...(me.extra || {}),
+      yw: Math.round(me.yaw * 100) / 100, dm: myDim, sl: me.sleeping ? 1 : 0, ...(me.custom || {}), ...(me.extra || {}),
     }).catch(() => {});
   }
   const seen = new Set();
@@ -306,13 +323,20 @@ export function update(dt, me) {
     seen.add(p.peer);
     let r = remotes.get(p.peer);
     const charId = typeof pr.c === 'string' ? pr.c.slice(0, 24) : '';
-    if (!r || r.name !== nameOf(p) || r.charId !== charId) {
+    if (pr.ot === 1) { dropRemote(p.peer); continue; }                              // a spectator (out of a Team Battle): not shown
+    const tmNow = pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '';
+    const label = `${hooks.tagPrefix ? hooks.tagPrefix(p.peer) : ''}${nameOf(p)}`;       // 👑 Captain, ⭐ Deputy
+    const cp = readPresence(pr);                            // a custom character sends its look (validated)
+    const lookKey = cp ? pr.cl : '';
+    const sk = !cp && charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
+    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.sk !== sk || r.lookKey !== lookKey) {
       dropRemote(p.peer);
-      const model = buildPlayer(lookFor(charId));
-      const tag = nameTag(nameOf(p));
+      const skin = decodeSkin(sk);
+      const model = buildPlayer(cp ? cp.look : skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
+      const tag = nameTag(label, tmNow === 'r' ? '#ff7070' : tmNow === 'b' ? '#70a8ff' : '#ffffff');   // team-coloured name tag
       model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: nameOf(p), charId, tag };
+      r = { model, name: label, charId, tag, tm: tmNow, sk, lookKey, powers: cp ? cp.powers : [] };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }
@@ -320,12 +344,28 @@ export function update(dt, me) {
     // flash red when hit
     r.flashT = Math.max(0, (r.flashT || 0) - dt);
     const red = r.flashT > 0;
-    r.tag.visible = pr.hd !== 1;                            // hiders in Hide and Seek have no name tag
+    const hid = !!(hooks.peaceHides && hooks.peaceHides(p.peer));       // Team Battle peace time: enemies can't see each other
+    g.visible = !hid;
+    r.tag.visible = pr.hd !== 1 && !hid;                    // hiders in Hide and Seek have no name tag
+    if ((pr.qt === 1) !== !!r.faded) {                      // Shadow armour: half as easy to see
+      r.faded = pr.qt === 1;
+      g.traverse(o => { if (o.material && o.material !== r.tag.material) { o.material.transparent = r.faded; o.material.opacity = r.faded ? 0.5 : 1; o.material.needsUpdate = true; } });
+    }
     const glow = red ? 0xaa0000 : pr.tm === 'r' ? 0x771111 : pr.tm === 'b' ? 0x112288 : 0x000000;   // flash red, or tint by team
     if (glow !== r.glow) {
       r.glow = glow;
       g.traverse(o => { if (o.material && o.material.emissive) o.material.emissive.setHex(glow); });
     }
+    if (r.base === undefined) r.base = g.scale.x;                 // Team Battle: Babies are small, Legends big
+    const sz = r.base * sizeOfStage(Number.isInteger(pr.sg) ? pr.sg : 3);
+    if (Math.abs(g.scale.x - sz) > 0.001) g.scale.setScalar(sz);
+    const cf = pr.cf === 'r' || pr.cf === 'b' ? pr.cf : '';              // Capture the Flag: the flag on a carrier's back
+    if (cf !== (r.cf || '')) {
+      if (r.flag) { g.remove(r.flag); r.flag = null; }
+      if (cf) { r.flag = makeFlag(cf, 0.5); r.flag.position.set(0, 0.7, -0.3); g.add(r.flag); }
+      r.cf = cf;
+    }
+    r.model.setEmote(pr.em === 'w' || pr.em === 'd' ? pr.em : null);
     const before = g.position.clone();
     g.position.lerp(new THREE.Vector3(pr.x, pr.y, pr.z), Math.min(1, dt * 10));
     if (typeof pr.yw === 'number') g.rotation.y = pr.yw + Math.PI;
