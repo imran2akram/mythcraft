@@ -16,6 +16,7 @@ import { MYTH_I, MYTH_ITEMS } from './mythitems.js';
 import { GI, GADGET_ITEMS, drawGadgetItem } from './gadgetitems.js';
 import { STORE_I, STORE_ITEMS, STORE_TOOLS } from './storeblocks.js';
 import { BAL_I } from './balance.js';
+import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -58,6 +59,7 @@ Object.assign(I, MYTH_I);         // Mythcraft creatures: the Robot Dog (mythite
 Object.assign(I, HI);             // Team Battle hunter items: Void Armour, Light-Speed Bow (hunteritems.js)
 Object.assign(I, STORE_I);        // vehicles and store-mod items (storeblocks.js)
 Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (balance.js)
+Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -149,6 +151,7 @@ Object.assign(ITEMS, GADGET_ITEMS);
 Object.assign(ITEMS, HUNTER_ITEMS);
 Object.assign(ITEMS, EXTRA_ITEMS);
 Object.assign(ITEMS, STORE_ITEMS);
+Object.assign(ITEMS, OVERMON_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }

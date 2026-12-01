@@ -9,6 +9,8 @@ import { lookFor } from './characters.js';
 import { sizeOfStage } from './upgrades.js';
 import { makeFlag } from './flagmesh.js';
 import { readPresence } from './customchars.js';
+import { unpackSquad } from './overmonlogic.js';
+import { makeFollowers, updateFollowers } from './overmonmodel.js';
 
 let room = null;            // the room capability, or null when this view cannot connect
 let world = null;           // the named room for the world being played
@@ -296,6 +298,7 @@ function dropRemote(peer) {
   const r = remotes.get(peer);
   if (!r) return;
   hooks.scene.remove(r.model.group);
+  if (r.ov) hooks.scene.remove(r.ov.group);          // their Overmon squad
   remotes.delete(peer);
 }
 
@@ -365,11 +368,19 @@ export function update(dt, me) {
       if (cf) { r.flag = makeFlag(cf, 0.5); r.flag.position.set(0, 0.7, -0.3); g.add(r.flag); }
       r.cf = cf;
     }
+    const ovKey = typeof pr.ov === 'string' ? pr.ov.slice(0, 80) : '';             // their Overmon squad (overmon.js): up to 3 followers
+    if (ovKey !== (r.ovKey || '')) {
+      if (r.ov) { hooks.scene.remove(r.ov.group); r.ov = null; }
+      const list = unpackSquad(ovKey);
+      if (list.length) { r.ov = makeFollowers(list); hooks.scene.add(r.ov.group); }
+      r.ovKey = ovKey;
+    }
     r.model.setEmote(pr.em === 'w' || pr.em === 'd' ? pr.em : null);
     const before = g.position.clone();
     g.position.lerp(new THREE.Vector3(pr.x, pr.y, pr.z), Math.min(1, dt * 10));
     if (typeof pr.yw === 'number') g.rotation.y = pr.yw + Math.PI;
     r.model.update(Math.hypot(g.position.x - before.x, g.position.z - before.z));
+    if (r.ov) updateFollowers(r.ov, g.position.x, g.position.y, g.position.z, typeof pr.yw === 'number' ? pr.yw : 0, dt);
   }
   for (const peer of [...remotes.keys()]) if (!seen.has(peer)) dropRemote(peer);
 }

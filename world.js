@@ -4,6 +4,7 @@ import { shapeBoxes, boxesHit } from './buildblocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
 import { createLegends } from './legends.js';
 import { createMythPlaces } from './mythplaces.js';
+import { createOvermonPlaces } from './overmonplaces.js';
 import { MYTH_DIMS, upsideChunk, dreamChunk, crystalChunk } from './mythdims.js';
 import { moonChunk, findMoonBase, moonHeight } from './moon.js';
 import { marsChunk, seasonTint } from './extras.js';
@@ -713,6 +714,7 @@ function fillOverworld(c, x0, z0, put) {
     }
   }
 
+  ovPlaces.writeChunk(x0, z0, CHUNK, put);     // Overmon Orb Stops and Arenas (overmonplaces.js); first, so every other structure wins where they meet
   if (STRUCTURES) placeCities(x0, z0, put);
   if (STRUCTURES) placeRuinedPortals(x0, z0, put);
   if (STRUCTURES) placeStrongholds(x0, z0, put);
@@ -754,6 +756,12 @@ export const findLegend = (kind, x, z) => legends.find(kind, x, z);
 export const legendsWithin = (kind, x, z, r) => legends.within(kind, x, z, r);
 export const legendChestAt = (x, y, z) => legends.chestAt(x, y, z);
 export const legendSiteIn = (kind, rx, rz) => legends.siteIn(kind, rx, rz);
+
+// ---------- Overmon places (overmonplaces.js) ----------
+// Orb Stops and Overmon Arenas: made of ordinary blocks, the same every time for a seed.
+const ovPlaces = createOvermonPlaces({ seed: () => SEED, col: columnInfo, hash: hash2, enabled: () => STRUCTURES && TYPE !== 'flat', biome: BIOME });
+export const findOvermonPlace = (kind, x, z) => ovPlaces.find(kind, x, z);
+export const overmonPlacesWithin = (kind, x, z, r) => ovPlaces.within(kind, x, z, r);
 
 // ---------- Mythcraft places (mythplaces.js) ----------
 // Seventeen rare places. The space station is on the Moon; the others are in the Overworld.
@@ -1783,6 +1791,7 @@ export function generateWorld(seed = 1, opts = {}) {
   places.clear();
   legends.clear();
   myth.clear();
+  ovPlaces.clear();
   structs.clear();
   lairCache.clear();
   pillarCache = null;

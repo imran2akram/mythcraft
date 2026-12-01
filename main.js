@@ -71,6 +71,7 @@ import * as RB from './recipebook.js';             // the Recipe Book on F (reci
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
 import { cleanShape } from './buildblocks.js';
 import * as Myth from './mythcreatures.js';
+import * as Overmon from './overmon.js';          // Overmon: wild ones, catching, your squad, Orb Stops and Arenas (overmon.js)
 import * as Gadgets from './gadgetfx.js';          // magic gadgets: paintbrush, rays, portal gun, camera... (gadgetfx.js)
 import { PET_KEYS } from './petlogic.js';
 import {
@@ -668,6 +669,23 @@ const crCtx = {
   peaceful: () => settings.difficulty === 'Peaceful',
   setBlock: (x, y, z, id) => { changeBlock(x, y, z, id); rebuildMesh(); },
   attackDamage: () => meleeBase() * fx.strMul(),
+};
+
+// What Overmon (overmon.js) can use from the game.
+const ovCtx = {
+  get scene() { return scene; },
+  player,
+  held: () => inv[slot],
+  addItem: id => addItem(id),
+  takeItem: id => crCtx.takeItem(id),
+  countItem: id => crCtx.countItem(id),
+  toast: (t, x) => toast(t, x),
+  dim: () => dimension(),
+  storm: () => getWeather().kind === 'thunder',
+  health: () => player.health,
+  dead: () => !!player.dead,
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  pause: () => gadgetCtx.pauseFor(),
 };
 
 // Click a slot in any grid (inventory or crafting). Picks up, puts down, merges or swaps.
@@ -1725,6 +1743,7 @@ function useBlock() {
   if (SX.useEntity(eyePos(), lookDir(), hit ? hit.t : Infinity)) return true;      // a villager or the Wandering Trader: trade
   if (Creatures.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;   // buckets, hives, seeds, allays, mermaids, the trident
   if (Myth.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;         // mushroom people, fairies, the mimic chest...
+  if (Overmon.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, ovCtx)) return;       // catch an Overmon with an orb, Orb Stops
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
@@ -3279,6 +3298,7 @@ function update(dt) {
   Store.update(dt, { x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   Creatures.update(dt, crCtx);
   Myth.update(dt, crCtx);                      // Mythcraft creatures (mythcreatures.js)
+  Overmon.update(dt, ovCtx);                   // wild Overmon, your squad, arenas (overmon.js)
   if (riding || seated) {
     body.vel.set(0, 0, 0);
   } else if (hook) {
@@ -3537,7 +3557,7 @@ function update(dt) {
   Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: presenceFields(characterById(world ? world.charId : 'player')), role: manhunt ? manhunt.role : 'player',
-    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...(emote ? { em: emote.kind } : {}) }, world ? world.charId : 'player') });
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...(emote ? { em: emote.kind } : {}) }, world ? world.charId : 'player') });
   friendsT -= dt;
   if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); }       // the Friends list
   Modes.update(dt);
@@ -3812,6 +3832,7 @@ function setupInput() {
     }
     if (freeMode() && e.code.startsWith('Arrow')) { arrowKeys[e.code] = true; e.preventDefault(); return; }   // arrows turn the camera
     if (!e.repeat && (e.code === 'KeyR' || e.code === 'KeyB' || e.code === 'KeyU' || e.code === 'KeyL') && Modes.key(e.code)) return;     // start a round / the shop
+    if (!e.repeat && e.code === 'KeyO' && !player.dead && !Modes.spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && Social.emoteByKey(e.code) && !player.dead && !Modes.spectating()) { const em = Social.emoteByKey(e.code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
     if (!e.repeat && e.code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
@@ -4055,6 +4076,11 @@ const commandCtx = {
       Creatures.summon(scene, key, { x: cx + 0.5, y: ['cod', 'salmon', 'tropical', 'axolotl', 'tadpole', 'mermaid', 'mermaid_queen'].includes(key) ? swim : fly ? p.y + 2 : ground, z: cz + 0.5 }, word);
       return;
     }
+    if (Overmon.KEYS.includes(key)) {                 // Overmon (overmon.js)
+      const ox = Math.floor(p.x + d.x * 4), oz = Math.floor(p.z + d.z * 4);
+      Overmon.summon(scene, key, { x: ox + 0.5, y: spawnY(ox, oz, p.y + 3), z: oz + 0.5 });
+      return;
+    }
     if (Myth.KEYS.includes(key)) {                    // Mythcraft creatures (mythcreatures.js)
       const mx = Math.floor(p.x + d.x * 4), mz = Math.floor(p.z + d.z * 4);
       Myth.summon(scene, key, { x: mx + 0.5, y: Myth.summonSpot(key, mx, mz, spawnY(mx, mz, p.y + 3), p.y), z: mz + 0.5 }, word, dimension());
@@ -4069,6 +4095,8 @@ const commandCtx = {
   pet: sub => Pets.petCommand(sub, petCtx),
   creature: sub => Creatures.command(sub, crCtx),
   myth: sub => Myth.command(sub, crCtx),
+  overmon: (sub, rest) => Overmon.command(sub, ovCtx, rest),
+  locateOvermon: kind => { const p = player.body.pos; return Overmon.locate(kind, p.x, p.z); },
   locateKingdom: () => { const p = player.body.pos; return findMermaidKingdom(p.x, p.z); },
   killSelf: () => { player.health = 0; die(undefined, true); },
   killAll: () => clearHostiles(scene),
@@ -4349,6 +4377,7 @@ function startWorld(meta, save) {
   Pets.clearPets(scene);
   Creatures.clear(scene);
   Myth.clear(scene);
+  Overmon.clear(scene);
   respawn(false);
   if (save && save.pos) {
     player.body.pos.set(save.pos[0], save.pos[1], save.pos[2]);
@@ -4368,6 +4397,7 @@ function startWorld(meta, save) {
   }
   SX.importState(save && save.struct);                                    // villages: Bad Omen, Hero of the Village, opened vaults
   if (save && save.myth) Myth.importState(scene, save.myth);                     // summoned Mythcraft creatures
+  Overmon.importState(scene, save && save.overmon);                              // your Overmon box, squad, powers and Orb Stops
   Gadgets.importState(save && save.gadgets);                                         // painted blocks
   XF.importState(save && save.extras);                                    // eggs found, presents, party, firework launchers
   if (save && save.creatures) Creatures.importState(scene, save.creatures);        // kept fish, frogs, allays, sniffers, hives and the Queen
@@ -4413,7 +4443,7 @@ function saveWorld() {
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     custom: defOf(characterById(world.charId)) || undefined,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
+    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     tools: Tg.exportState(),                                                      // ender chest and last death
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
@@ -4449,6 +4479,7 @@ function quitToTitle() {
   Creatures.clear(scene);
   Tg.stopAll();
   Myth.clear(scene);
+  Overmon.clear(scene);
   Gadgets.clear();
   XF.reset();
   document.exitPointerLock();
