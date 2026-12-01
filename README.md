@@ -85,15 +85,21 @@ In modes with rounds, press **R** (or the Start Round button on the pause screen
 
 ## Team Battle ⚔️ (multiplayer)
 
-The big one: two teams, **Red** and **Blue**, of any size (like 7 against 14), fight in a Manhunt-style battle with
-**two rounds and swapped roles**. Pick the mode "Team Battle" on the Multiplayer screen (it is multiplayer only). The
-first player in a world sets it up: **Battle lasts** (the goal days: 1, 3, 5, 7, 10, 15, 20 or 100 days *per round*),
-**Peace time** (0 to 3 days), and **Hunters in round 1** (Red or Blue). Everyone picks **My team**: Red, Blue, or Auto
-(joins the smaller team). A day is 4 minutes. Press **R** (or Start Round on the pause screen) to start the battle.
-The Create New World screen has the same goal choices.
+Two teams, **Red** and **Blue**, of any size (like 7 against 14). Pick the mode "Team Battle" on the Multiplayer screen (it
+is multiplayer only). The first player in a world picks the **Battle type** (next to Mode); everyone who joins plays that
+type. Everyone picks **My team**: Red, Blue, or Auto (joins the smaller team). Press **R** (or Start Round on the pause
+screen) to start. **Team chat** (`/t <message>`, only your team, never from spectators), **team colours** (name tags, models,
+the player list), **no friendly fire** and the **scoreboard** (Tab) work the same in all three types. Multiplayer worlds are
+not saved, so play a whole battle in one sitting. Files: `teambattle.js` (teams and Survive), `teamgames.js` (Capture the
+Flag and Hide and Seek, pure rules plus one player's game), `flagmesh.js` (the flag model), `peace.js`, `hunterkit.js`,
+`upgrades.js`, `modes.js` (wiring), `mp.js` (room options and presence), `main.js` (menu, respawn).
 
-**Recommended:** 7 days a round with 2 days of peace is about 28 minutes a round and about 1 hour for both rounds
-(10 days is about 40 minutes a round). Multiplayer worlds are not saved, so play the whole battle in one sitting.
+### Battle type 1: Survive
+Hunters against Players, in **two rounds with swapped roles**. **Battle lasts** 1, 3, 5, 7, 10, 15, 20 or 100 days *per
+round* (a day is 4 minutes), so "survive 10 days" and "survive 100 days" are just this type with that goal. Also **Peace
+time** (0 to 3 days) and **Hunters in round 1** (Red or Blue). **Recommended:** 7 days a round with 2 days of peace is about
+28 minutes a round and about 1 hour for both rounds. Peace time, Captain and Deputy, Babies and Upgrades, and the Hunter
+Loadout below only exist in Survive.
 
 - **Hunters and Players.** One team hunts and the other plays; name tags, models and the player list (Tab) are in team
   colours with 🎯 for hunters. The Manhunt rules apply: Hunters pick hunter characters (with hunter powers), Players pick
@@ -102,16 +108,12 @@ The Create New World screen has the same goal choices.
 - **Peace time** at the start of each round: no fighting, so teams can build secret bases and traps. Traps (TNT,
   pressure plates, tripwires, arrow dispensers, pistons, password doors, trapped chests, observers) are the normal ones
   and work on everyone, your own team too. Direct hits never hurt your own team (no friendly fire).
-- **Peace time rules** (`peace.js`, wired in `teambattle.js`, `modes.js`, `mp.js` and `main.js`). They apply only in peace
-  time (every round) and never to spectators; they switch off when peace time ends and return in round 2's peace time.
-  - **Base Flag** (block 464; every player gets one at the start of each round that has peace time; it can only be placed
-    in a Team Battle, in the Overworld, during peace time). One flag per team: placing it again moves it (the old block is
-    removed). It marks a **24-block base zone** (flat distance). A player from the *other* team who walks into the zone is pushed
-    straight back out with "No entering during peace time!". No flag, no zone. Flag positions go to everybody (`gm` kind
-    `fl`, and the `ts` catch-up carries them). At the end of round 1 the flags (and blocks) are cleared and new ones are given.
-  - **No following.** Enemies are invisible to each other (model and name tag hidden), the tracking powers (Scent Tracking,
-    Sonar, Eagle Eye, Far Sight, Blood Scent: the radar) and the Hunter's nearest-player arrow show nothing, and an enemy who
-    comes within 16 blocks of you by moving closer is gently pushed away (small nudge each frame).
+- **Peace time rules: no following** (`peace.js`, wired in `teambattle.js`, `modes.js`, `mp.js` and `main.js`). They apply only
+  in peace time (every round) and never to spectators; they switch off when peace time ends and return in round 2's peace time.
+  Enemies are invisible to each other (model and name tag hidden), the tracking powers (Scent Tracking, Sonar, Eagle Eye,
+  Far Sight, Blood Scent: the radar) and the Hunter's nearest-player arrow show nothing, and an enemy who comes within 16
+  blocks of you by moving closer is gently pushed away (small nudge each frame). (There used to be a Base Flag with a
+  24-block zone; it was removed, and block id 464 is free again.)
 - **Hardcore.** Once the battle has started, a defeated player is **out for the round**: they lose everything they
   carried (nothing drops; chests in the base keep their things) and become a **spectator** ("You're out!"): they fly around
   and watch, are invisible and can't touch blocks, hit or use team chat (normal chat still works). Before the battle
@@ -129,7 +131,30 @@ The Create New World screen has the same goal choices.
 - **Chat:** `/t <message>` is team chat (only your team sees it, never from spectators).
 - **Scoreboard (Tab):** each team with its role, players alive, defeats, Captain and Deputy, the round, rounds won and days left.
 
-### Ultra Hunters and Baby Players
+### Battle type 2: Capture the Flag (`teamgames.js`)
+No hunters and players, no peace time, no Captains, no Babies: two teams and two flags. **Time limit** 5, 10 or 15 minutes.
+- Each team's **flag stands on a small pedestal (stone bricks, a Red or Blue block in the middle) at its team spawn**. The two
+  spawns are 120 to 160 blocks apart, on opposite sides of the world spawn, picked from the world seed (`pickSites`: the
+  first flat, dry pair out of 12 tries, else the least bumpy) and the ground is levelled, so every window builds the same.
+- **Walk into the enemy flag** (within 2.4 blocks) to carry it: it is shown on your back (other players see a small flag, `cf`
+  in presence) and you are **10% slower**. **Bring it to your own flag, which must be at home**, to score a capture; the
+  enemy flag goes home. A carrier who is **defeated drops the flag** where they fell; a teammate (or the carrier) who
+  **touches your own dropped flag sends it home**, and the enemy can pick a dropped flag up again. If a carrier leaves the
+  game the flag goes home.
+- **First to 3 captures wins**, or the most captures when the time is up (equal: a draw). The winners get coins and a trophy.
+- **Not hardcore:** after a defeat you respawn after **5 seconds at your team spawn** (`Modes.respawnSeconds`, `teamSpawn`).
+  Everyone gets a **basic kit** at the start and after each respawn (topped up): an iron sword, a bow, 32 arrows and 8 steaks
+  (`basicKit`). Normal hits and arrows work between teams (capped like every Team Battle hit), never inside a team.
+
+### Battle type 3: Hide and Seek (teams)
+One team hides and the other seeks. **Seek time** per round: 5, 10 or 15 minutes; **Seekers in round 1**: Red or Blue.
+- The hiders have **60 seconds** to hide (name tag hidden). The seekers are frozen with a dark screen and a countdown for
+  those 60 seconds (like the single Hide and Seek mode). Then a seeker **tags a hider by hitting them** (no damage). A tagged
+  hider becomes a **spectator** (like Survive's "out": they fly around and watch).
+- A round ends when every hider is tagged or the seek time runs out. Then everyone comes back, **the teams swap** and round 2
+  starts after 8 seconds. The team with **most tags in the two rounds** wins (equal: a draw).
+
+### Ultra Hunters and Baby Players (Survive)
 - **Pressure plates and tripwires** that players built (Redstone 2) are set off by every other player in the room, whatever their team: there is no team immunity (`R2.playerPresence`).
 - **Hunters are always Ultra (Super) Hunters** in Team Battle, whatever the numbers: no powers, half damage, faster, hits
   hard. During peace time each hunter opens the **Hunter Loadout** (key **L**, or the pause button) and picks one option for
@@ -167,9 +192,9 @@ The Create New World screen has the same goal choices.
 - Size (and the Baby badge) are shown to other players; the Baby model is only drawn smaller (your hit box stays normal).
 
 **Multiplayer messages:** no new room topic. Team Battle uses `gm` (kinds `sl` slowed and `kb` pushed (Loadout effects, `to` is the peer), `tb` start, `tk` defeat point, `tr` roles, `cd` and `dd`
-Captain and Deputy defeated, `rn` round over, `tq`/`ts` catch-up for late joiners), `chat` (field `tc: 1` for team chat) and
+Captain and Deputy defeated, `rn` round over (Survive `{ w, t }`; Hide and Seek `{ rd, t, tg: [red tags, blue tags] }`), `tq`/`ts` catch-up for late joiners (`ts` carries `gs`, the Capture the Flag or Hide and Seek state)), `chat` (field `tc: 1` for team chat) and
 the presence fields `tm` (team), `jt` (when they joined the team), `ot` (out), `sg` (growth stage), `su` (Stealth level),
-`hd` (name tag hidden), `qt` (half visible, Shadow armour), `em` (emote). Peace time adds the `gm` kind `fl` (`{ t, x, y, z }`: a team's Base Flag) and `fg` in `ts`. The world options carry `gd`, `pd` and `hf`.
+`hd` (name tag hidden), `qt` (half visible, Shadow armour), `em` (emote). **Capture the Flag** adds the `gm` kinds `fp` (picked up: `{ t }` the flag's team), `fd` (dropped: `{ t, x, y, z }`), `fr` (returned home: `{ t }`) and `fc` (captured: `{ t, f }`), and the presence field `cf` (the team whose flag I carry). **Hide and Seek (teams)** adds the kind `hg` (a hider was tagged: `{ b }` the seeker; sent by the hider). The world options carry `bt` (`survive`, `ctf` or `hs`), `gd`, `pd`, `hf` and `cm` (minutes, shared with the Building Contest).
 
 ## Game modes 2 🎲
 
@@ -1492,9 +1517,8 @@ its ids (`BLOCKS[id]`):
 | Fun extras (`extrasblocks.js`, `extrasitems.js`, `FIRST_ID`, `FIRST_ITEM`) | 436-443 (Arcade Machine, Trampoline, Water Slide, Coaster Track, Zip Line Post, Firework Launcher, Mars Dust, Mars Rock) | 1229-1235 (Coaster Cart, Go-kart, Hot-air Balloon, Submarine, Zip Line Handle, Rocket Ship, Treehouse Kit) |
 | Balance (`balance.js`, `balancerecipes.js`, `FIRST_ITEM`) | none | 1269-1276 (Gold Sword, Gold Axe, 6 Battle Axes) |
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
-| Team Battle peace time (`peace.js`, `FIRST_ID`) | 464 (Base Flag) | none |
 
-A new feature takes the next free ids (blocks 465 and up, items 1297 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 464 and up, items 1297 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1541,7 +1565,7 @@ stays under 4 KiB.
 - `endblocks.js`, `endgen.js`, `endextras.js`, `endmain.js`, `shulker.js`: the outer End. Its blocks, items and icons (no imports); the islands, cities, ships, chorus plants and gateways (the same every time, one 64 x 64 cell at a time, no Three.js); glide physics, Chorus Fruit, Shulker Box contents and loot (no Three.js); the game side (gateway, chests, spawning Shulkers, gliding); the Shulker and its bullets
 - `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
-- `balance.js`, `balancerecipes.js`: Minecraft damage numbers, the armour formula, power caps, Gold tools and Battle Axes; `peace.js`: Team Battle peace time (Base Flag, base zones, no following); `recipebook.js`: the Recipe Book on F; `controls.js`, `aimfx.js`: Free Mouse maths and the aim outline
+- `balance.js`, `balancerecipes.js`: Minecraft damage numbers, the armour formula, power caps, Gold tools and Battle Axes; `peace.js`: Team Battle (Survive) peace time rules (hidden enemies, no following); `teamgames.js`, `flagmesh.js`: Team Battle Capture the Flag and Hide and Seek (teams); `recipebook.js`: the Recipe Book on F; `controls.js`, `aimfx.js`: Free Mouse maths and the aim outline
 - `teambattle.js`, `upgrades.js`, `hunterkit.js`, `hunteritems.js`: Team Battle (teams, rounds, Captain and Deputy, no Three.js), the Baby upgrades, the Hunter Loadout, and the hunter items (Void, Shadow, Storm and Frost Armour, the hunter bows, Spear, Scythe, War Hammer, Twin Daggers, Radar Compass); `minigames.js`: Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt and the Story; `social.js`: the Achievement Book, Friends list and Emotes
 - `fighting.js`: armour maths, durability, enchantments, bows, shields, potions, the totem and the bedrock rule (no Three.js beyond the item tables); `fightitems.js`, `fightblocks.js`, `fightrecipes.js`: their items, blocks and recipes; `arrows.js`: arrows in flight
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
@@ -1585,7 +1609,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `places.test.mjs`: the 14 mythical places. `magic.test.mjs`: magic recipes, the Wizard Tower (same every time, a walkable
   route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,
   cap of 7) and where the lairs go.
-- `loadout.test.mjs`: the Hunter Loadout (options, kits, weapon numbers that match `balance.js`, sweeps, radar arrows, armour specials, ids). `peace.test.mjs`: the Base Flag and the peace time rules. `recipebook.test.mjs`: every recipe source, search, can-craft, craft-max, and smelting cards being info only. `controls.test.mjs`: sensitivity keys, the right button, cursor rays, turning, aim assist and the Free Mouse wrapper (all need `THREE_MODULE` except controls).
+- `loadout.test.mjs`: the Hunter Loadout (options, kits, weapon numbers that match `balance.js`, sweeps, radar arrows, armour specials, ids). `peace.test.mjs`: the peace time rules (and that the Base Flag is gone). `ctf.test.mjs`: Capture the Flag and team Hide and Seek rules (pickup, drop, return, capture only with your own flag home, win at 3, sites, kit; no Three.js). `modes2.test.mjs` also plays Capture the Flag and Hide and Seek (teams) through a fake room. `recipebook.test.mjs`: every recipe source, search, can-craft, craft-max, and smelting cards being info only. `controls.test.mjs`: sensitivity keys, the right button, cursor rays, turning, aim assist and the Free Mouse wrapper (all need `THREE_MODULE` except controls).
 - `balance.test.mjs`: the weapon table (axe < sword < Battle Axe), crits, bow and crossbow, the armour formula, Protection and Void caps, power caps over every character, the Legend exception (needs `THREE_MODULE`).
 - `modes2.test.mjs`: Team Battle (a fake room with five windows: teams, no friendly fire, peace time, the Captain rule, the role swap after round 1), upgrades, the Hunter Loadout and the new game modes. `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
 - `store.test.mjs`: exactly 100 mods and their prices, unlocks saved in `blockRealms.unlockedMods`, buying, Gold, the daily item, chests, pack rules, recipes (furniture and vehicles need no mod, packs do), furniture and vehicle stats. Needs `THREE_MODULE` like the other block tests.

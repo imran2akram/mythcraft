@@ -174,13 +174,13 @@ async function openWindow(label, want, opts) {
   const MP = await import(`../mp.js?${label}`);
   const Modes = await import(`../modes.js?${label}`);
   await MP.connect();
-  const log = { hits: 0, chats: [], cleared: 0, out: 0, resets: 0, roles: [], kits: 0, toasts: [] };
-  const win = { label, MP, Modes, log, hp: 20, x: 0, z: label.charCodeAt(0) };
+  const log = { hits: 0, chats: [], cleared: 0, out: 0, resets: 0, roles: [], kits: 0, toasts: [], tps: [], items: {} };
+  const win = { label, MP, Modes, log, hp: 20, x: 0, y: 30, z: label.charCodeAt(0) };
   Modes.init({
     scene: { add() {}, remove() {} }, toast: (a, b) => log.toasts.push(a), chat: t => log.chats.push(t), name: () => label,
     myPeer: () => MP.myPeer(), players: () => MP.players(), send: m => MP.sendGame(m), sendHit: (p, d) => MP.sendHit(p, d),
     pvpDamage: () => 4, pvpMul: () => 1, heldId: () => 0, smashBonus: () => 0, knock: () => {}, clearItems: () => { log.cleared++; }, eliminate: () => { log.out++; }, resetMe: () => { log.resets++; },
-    setRole: r => log.roles.push(r), roleSetup: () => { log.kits++; }, ids: () => ({}), giveKit: k => { log.kit = k; }, teamChat: t => MP.sendChat(t, true),
+    setRole: r => log.roles.push(r), roleSetup: () => { log.kits++; }, ids: () => (opts.bt === 'ctf' ? { ...I } : {}), giveKit: k => { log.kit = k; }, pos: () => ({ x: win.x, y: win.y, z: win.z }), dead: () => false, tp: (x, y, z) => { log.tps.push({ x, y, z }); win.x = x; win.y = y; win.z = z; }, addItem: id => { log.items[id] = (log.items[id] || 0) + 1; }, countItem: id => log.items[id] || 0, teamChat: t => MP.sendChat(t, true),
     spawn: () => ({ x: 0, y: 30, z: 0 }), gamemode: () => 'survival', rebuild() {}, active: () => true, yaw: () => 0,
   });
   const hooks = {
@@ -190,11 +190,11 @@ async function openWindow(label, want, opts) {
     onDied: (by, peer) => Modes.onDied(by, peer),
     tagPrefix: peer => Modes.tagPrefix(peer),
   };
-  const meta = { id: `mp-${label}`, play: 'team', multiplayer: true, seed: 5, team: want, tgd: opts.gd, tpd: opts.pd, thf: opts.hf };
-  await MP.join('battle', hooks, { mode: 'survival', difficulty: 'Normal', type: 'default', seed: 5, cheats: false, structures: true, play: 'team', cm: 10, gd: opts.gd, pd: opts.pd, hf: opts.hf });
+  const meta = { id: `mp-${label}`, play: 'team', multiplayer: true, seed: 5, team: want, tgd: opts.gd, tpd: opts.pd, thf: opts.hf, tbt: opts.bt, cm: opts.min || 10 };
+  await MP.join('battle', hooks, { mode: 'survival', difficulty: 'Normal', type: 'default', seed: 5, cheats: false, structures: true, play: 'team', cm: opts.min || 10, gd: opts.gd, pd: opts.pd, hf: opts.hf, bt: opts.bt });
   MP.markReady();
   Modes.start(meta, true);
-  win.step = (dt = 0.2) => { MP.update(dt, { name: label, charId: 'player', role: 'player', hp: win.hp, x: win.x, y: 30, z: win.z, yaw: 0, dim: 'overworld', extra: Modes.presenceExtra() }); Modes.update(dt); };
+  win.step = (dt = 0.2) => { MP.update(dt, { name: label, charId: 'player', role: 'player', hp: win.hp, x: win.x, y: win.y, z: win.z, yaw: 0, dim: 'overworld', extra: Modes.presenceExtra() }); Modes.update(dt); };
   return win;
 }
 const stepAll = async (wins, n = 3) => { for (let i = 0; i < n; i++) { for (const w of wins) w.step(); await tick(3); } };
@@ -266,6 +266,96 @@ const stepAll = async (wins, n = 3) => { for (let i = 0; i < n; i++) { for (cons
   clock += 3 * TBL.DAY_MS; await stepAll(all, 6);
   check('round 2 ends at the day limit and the battle is over', T(A).phase() === 'over' && T(A).state.over);
   check('1 round each ends 1-1 or a clear result', ['r', 'b', 'draw'].includes(T(A).state.over));
+}
+
+// ---- Capture the Flag with a fake room ----
+{
+  hub.clients.length = 0;
+  const opts = { gd: 3, pd: 1, hf: 'r', bt: 'ctf', min: 5 };
+  const A = await openWindow('F', 'r', opts); clock += 10; await stepAll([A]);
+  const B = await openWindow('G', 'r', opts); clock += 10; await stepAll([A, B]);
+  const C = await openWindow('H', 'b', opts); clock += 10; await stepAll([A, B, C]);
+  const D = await openWindow('I', 'b', opts); clock += 10;
+  const all = [A, B, C, D];
+  await stepAll(all, 4);
+  const T = w => w.Modes.teamBattle(), G = w => T(w).game();
+  const peerOf = (w, label) => w.MP.players().find(p => p.name === label).peer;
+  check('CTF: the battle type reaches everybody through the room options', all.every(w => T(w).type() === 'ctf'));
+  check('CTF: two teams, no hunters, no captains, no peace time', T(A).team() === 'r' && T(C).team() === 'b' && all.every(w => T(w).role() === 'player' && w.Modes.tagPrefix(peerOf(w, 'F')) === '') && T(A).state.pd === 0);
+  const sites = G(A).state.st.sites;
+  check('CTF: both flags stand on the ground 100+ blocks apart, the same in every window', Math.hypot(sites.r.x - sites.b.x, sites.r.z - sites.b.z) >= 100 && all.every(w => G(w).state.st.sites.b.x === sites.b.x && G(w).state.st.sites.r.z === sites.r.z));
+  check('CTF: no upgrades, no loadout', !A.Modes.upgradesOn() && !A.Modes.canLoadout());
+  check('CTF: before the start nobody can be hit', (A.Modes.attackPlayer({ peer: peerOf(A, 'H') }), await stepAll(all, 2), C.log.hits === 0));
+  A.Modes.startRound(); await stepAll(all, 3);
+  check('CTF: R starts it for everybody, each player appears at the team spawn', all.every(w => T(w).started() && w.log.tps.length === 1) && Math.abs(A.log.tps[0].x - sites.r.x) < 6 && Math.abs(C.log.tps[0].x - sites.b.x) < 6);
+  check('CTF: everybody gets the basic kit (iron sword, bow, 32 arrows, food)', all.every(w => w.log.items[I.IRON_SWORD] === 1 && w.log.items[I.ARROW] === 32 && w.log.items[I.COOKED_BEEF] === 8 && w.log.items[F.FI ? F.FI.BOW : 1124] === 1));
+  check('CTF: there is fighting at once (no peace time), but not between teammates', (A.Modes.attackPlayer({ peer: peerOf(A, 'H') }), A.Modes.attackPlayer({ peer: peerOf(A, 'G') }), await stepAll(all, 2), C.log.hits === 1 && B.log.hits === 0));
+  // (in this test every window builds on the same world, so each one has its own flag height: walk to the flag of THAT window)
+  const goto = (w, s) => { const own = s === sites.r ? 'r' : s === sites.b ? 'b' : null; const q = own ? G(w).state.st.sites[own] : s; w.x = q.x; w.z = q.z; w.y = q.y - 1; };
+  // Red (A) walks into the Blue flag
+  goto(A, sites.b); await stepAll(all, 3);
+  check('CTF: touching the enemy flag picks it up (every window agrees)', G(A).carrying() === 'b' && all.every(w => G(w).state.st.flags.b.by === peerOf(w, 'F')));
+  check('CTF: the carrier is 10% slower and everyone sees the flag on their back (presence cf)', Math.abs(A.Modes.speedMul() - 0.9) < 1e-9 && C.MP.players().find(p => p.name === 'F').cf === 'b' && B.Modes.speedMul() === 1);
+  A.step(); check('CTF: the carrier has the flag in the presence extra', A.Modes.presenceExtra().cf === 'b');
+  // A is defeated: the flag drops
+  check('CTF: being defeated is not hardcore (no spectator), you respawn after 5 s at your team spawn', A.Modes.onDeath() === false && !A.Modes.spectating() && A.Modes.respawnSeconds() === 5 && Math.abs(A.Modes.teamSpawn().x - sites.r.x) < 6);
+  await stepAll(all, 3);
+  check('CTF: the defeated carrier drops the flag, loose for everybody', G(A).carrying() === null && all.every(w => { const f = G(w).state.st.flags.b; return !f.home && f.by === null; }));
+  goto(A, sites.r); goto(C, sites.b); await stepAll(all, 3);
+  const dropAt = { x: G(A).state.st.flags.b.x, y: G(A).state.st.flags.b.y, z: G(A).state.st.flags.b.z };
+  goto(C, dropAt); await stepAll(all, 3);
+  check('CTF: a Blue player touching the dropped Blue flag sends it home', all.every(w => G(w).state.st.flags.b.home));
+  // a capture needs your own flag at home
+  goto(A, sites.b); await stepAll(all, 3);
+  goto(C, sites.r); await stepAll(all, 3);                                    // Blue takes the Red flag: Red's flag is away
+  goto(A, sites.r); await stepAll(all, 3);
+  check('CTF: Red can NOT score while its own flag is taken', G(A).carrying() === 'b' && all.every(w => G(w).state.st.caps.r === 0));
+  A.x = 0; A.z = 0; A.y = 60;
+  C.Modes.onDeath(); C.x = 0; C.z = 0; C.y = 60; await stepAll(all, 3);       // the Blue carrier is defeated (and respawns far away): the Red flag drops
+  const rf = G(A).state.st.flags.r;
+  goto(A, { x: rf.x, y: rf.y, z: rf.z }); await stepAll(all, 1);              // A (carrying) touches its dropped flag: sent home
+  check('CTF: the Red carrier sends its own dropped flag home first', all.every(w => G(w).state.st.flags.r.home) && G(A).carrying() === 'b');
+  goto(A, sites.r); await stepAll(all, 3);
+  check('CTF: now the capture counts: 1 - 0 and the Blue flag is home again', all.every(w => G(w).state.st.caps.r === 1 && G(w).state.st.flags.b.home) && G(A).carrying() === null);
+  for (let i = 0; i < 2; i++) { goto(B, sites.b); await stepAll(all, 3); goto(B, sites.r); await stepAll(all, 3); }
+  check('CTF: first to 3 captures wins; everyone agrees; the winners get the result', all.every(w => T(w).state.over === 'r' && T(w).phase() === 'over'));
+  check('CTF: after the end nothing more happens (no respawn timer)', A.Modes.respawnSeconds() === 0);
+}
+
+// ---- Hide and Seek (teams) with a fake room ----
+{
+  hub.clients.length = 0;
+  const opts = { gd: 3, pd: 1, hf: 'r', bt: 'hs', min: 5 };
+  const A = await openWindow('J', 'r', opts); clock += 10; await stepAll([A]);
+  const B = await openWindow('K', 'r', opts); clock += 10; await stepAll([A, B]);
+  const C = await openWindow('L', 'b', opts); clock += 10; await stepAll([A, B, C]);
+  const D = await openWindow('M', 'b', opts); clock += 10;
+  const all = [A, B, C, D];
+  await stepAll(all, 4);
+  const T = w => w.Modes.teamBattle(), G = w => T(w).game();
+  const peerOf = (w, label) => w.MP.players().find(p => p.name === label).peer;
+  check('Hide and Seek: type reaches everybody; Red seeks first', all.every(w => T(w).type() === 'hs' && G(w).state.seekT === 'r'));
+  A.Modes.startRound(); await stepAll(all, 3);
+  check('Hide and Seek: seekers are frozen for the 60 s hiding time, hiders are not and have no name tag', A.Modes.frozen() && B.Modes.frozen() && !C.Modes.frozen() && C.Modes.presenceExtra().hd === 1 && A.Modes.presenceExtra().hd === undefined);
+  A.Modes.attackPlayer({ peer: peerOf(A, 'L') }); await stepAll(all, 2);
+  check('Hide and Seek: no tagging during the hiding time', G(C).state.caught.size === 0);
+  clock += 61000; await stepAll(all, 3);
+  check('Hide and Seek: after 60 s the seekers are free', !A.Modes.frozen());
+  A.Modes.attackPlayer({ peer: peerOf(A, 'K') }); C.Modes.attackPlayer({ peer: peerOf(C, 'M') }); await stepAll(all, 2);
+  check('Hide and Seek: no tagging of a teammate or by a hider', all.every(w => G(w).state.caught.size === 0));
+  A.Modes.attackPlayer({ peer: peerOf(A, 'L') }); await stepAll(all, 3);
+  check('Hide and Seek: a tagged hider becomes a spectator, no damage, everybody counts the tag', C.Modes.spectating() && C.log.out === 1 && C.log.hits === 0 && all.every(w => G(w).state.tags.r === 1 && G(w).state.caught.size === 1));
+  A.Modes.attackPlayer({ peer: peerOf(A, 'L') }); await stepAll(all, 2);
+  check('Hide and Seek: a spectator can not be tagged twice', all.every(w => G(w).state.tags.r === 1));
+  A.Modes.attackPlayer({ peer: peerOf(A, 'M') }); await stepAll(all, 4);
+  clock += 100; await stepAll(all, 4);
+  check('Hide and Seek: all hiders found ends round 1, the teams swap (Blue seeks), everybody is back in', all.every(w => G(w).state.round === 2 && G(w).state.seekT === 'b') && !C.Modes.spectating() && C.log.resets >= 1 && all.every(w => G(w).state.total.r === 2));
+  clock += 9000; await stepAll(all, 4);
+  clock += 61000; await stepAll(all, 3);
+  D.Modes.attackPlayer({ peer: peerOf(D, 'J') }); await stepAll(all, 3);
+  check('Hide and Seek: round 2, Blue tags one Red hider', all.every(w => G(w).state.tags.b === 1));
+  clock += 61000 + 5 * 60000; await stepAll(all, 4);
+  check('Hide and Seek: when the time runs out the battle is over; 2 tags to 1: Red wins', all.every(w => T(w).state.over === 'r' && T(w).phase() === 'over'));
 }
 
 console.log(failed ? `\n${failed} test(s) FAILED` : '\nall modes2 tests passed');

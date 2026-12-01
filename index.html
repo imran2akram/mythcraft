@@ -514,17 +514,19 @@
       <div class="note" style="margin-top:8px">The first player in a world picks these. If friends are already playing there, you join their world as it is.</div>
       <div class="row2"><span>Mode</span><button id="mpPlay" type="button">Normal</button></div>
       <div class="note" id="mpPlayDesc"></div>
-      <div class="row2" id="mpMinsRow" hidden><span>Contest time</span><button id="mpMins" type="button">10 minutes</button></div>
+      <div class="row2" id="mpMinsRow" hidden><span id="mpMinsLabel">Contest time</span><button id="mpMins" type="button">10 minutes</button></div>
       <div class="row2"><span>I am a</span><button id="mpRole" type="button">Player</button></div>
       <div class="note" id="mpRoleDesc"></div>
       <div class="row2"><span>AI Hunter</span><button id="mpRobot" type="button">ON</button></div>
       <div class="note">If nobody is a Hunter, an AI Hunter hunts the players instead.</div>
-      <div class="row2"><span>Players' goal</span><button id="mpGoal" type="button">Survive 100 days</button></div>
+      <div class="row2" id="mpGoalRow"><span>Players' goal</span><button id="mpGoal" type="button">Survive 100 days</button></div>
       <div id="mpTeamRows" hidden>
+        <div class="row2"><span>Battle type</span><button id="mpBt" type="button">Survive</button></div>
+        <div class="note" id="mpBtDesc"></div>
         <div class="row2"><span>My team</span><button id="mpTeam" type="button">Auto (smaller team)</button></div>
-        <div class="row2"><span>Peace time</span><button id="mpPeace" type="button">2 days</button></div>
-        <div class="row2"><span>Hunters in round 1</span><button id="mpHf" type="button">Red</button></div>
-        <div class="note">Team Battle is always hardcore: once the battle starts, a defeated player is out and loses everything. One team hunts and the other plays; after round 1 the roles swap for round 2. The goal above is how many days each round lasts (a day is 4 minutes). The first two players on a team are Captain and Deputy; change them with /captain and /deputy before peace time ends. /t talks to your team only.</div>
+        <div class="row2" id="mpPeaceRow"><span>Peace time</span><button id="mpPeace" type="button">2 days</button></div>
+        <div class="row2" id="mpHfRow"><span id="mpHfLabel">Hunters in round 1</span><button id="mpHf" type="button">Red</button></div>
+        <div class="note" id="mpSurviveNote">Survive is always hardcore: once the battle starts, a defeated player is out and loses everything. One team hunts and the other plays; after round 1 the roles swap for round 2. The goal above is how many days each round lasts (a day is 4 minutes). The first two players on a team are Captain and Deputy; change them with /captain and /deputy before peace time ends. In every battle type /t talks to your team only.</div>
       </div>
       <div class="note" style="margin-top:10px">Friends need this game shared with them (Share menu, at least "can interact") to see you and build with you. A multiplayer world lasts while people are in it.</div>
       <div class="note" id="mpStatus" style="margin-top:8px; color:#ffff55"></div>

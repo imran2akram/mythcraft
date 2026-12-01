@@ -7,6 +7,7 @@ import { buildPlayer } from './playermodel.js';
 import { decodeSkin, skinLook } from './extras.js';
 import { lookFor } from './characters.js';
 import { sizeOfStage } from './upgrades.js';
+import { makeFlag } from './flagmesh.js';
 import { readPresence } from './customchars.js';
 
 let room = null;            // the room capability, or null when this view cannot connect
@@ -74,7 +75,8 @@ function cleanOpts(o) {
   const gd = GOALS.includes(o.gd) ? o.gd : 10;                                // Team Battle: days to play
   const hf = o.hf === 'b' ? 'b' : 'r';                                        // Team Battle: the team that hunts first
   const pd = [0, 1, 2, 3].includes(o.pd) ? o.pd : 2;                          // Team Battle: peace days
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf };
+  const bt = ['survive', 'ctf', 'hs'].includes(o.bt) ? o.bt : 'survive';        // Team Battle type: Survive, Capture the Flag, Hide and Seek
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).
@@ -220,7 +222,7 @@ export function players() {
       peer: p.peer, name: nameOf(p), isMe: p.isMe && p.sameTab,
       role: pr.r === 'hunter' ? 'hunter' : 'player',
       hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(100, pr.hp)) : 20,
-      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1, su: Number(pr.su) || 0, sg: Number.isInteger(pr.sg) ? pr.sg : -1, jt: Number(pr.jt) || 0, ot: pr.ot === 1,        // snowball team, name tag hidden (Hide and Seek)
+      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1, su: Number(pr.su) || 0, sg: Number.isInteger(pr.sg) ? pr.sg : -1, jt: Number(pr.jt) || 0, ot: pr.ot === 1, cf: pr.cf === 'r' || pr.cf === 'b' ? pr.cf : '',        // snowball team, name tag hidden (Hide and Seek)
       x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm), sleeping: pr.sl === 1,
     };
   });
@@ -357,6 +359,12 @@ export function update(dt, me) {
     if (r.base === undefined) r.base = g.scale.x;                 // Team Battle: Babies are small, Legends big
     const sz = r.base * sizeOfStage(Number.isInteger(pr.sg) ? pr.sg : 3);
     if (Math.abs(g.scale.x - sz) > 0.001) g.scale.setScalar(sz);
+    const cf = pr.cf === 'r' || pr.cf === 'b' ? pr.cf : '';              // Capture the Flag: the flag on a carrier's back
+    if (cf !== (r.cf || '')) {
+      if (r.flag) { g.remove(r.flag); r.flag = null; }
+      if (cf) { r.flag = makeFlag(cf, 0.5); r.flag.position.set(0, 0.7, -0.3); g.add(r.flag); }
+      r.cf = cf;
+    }
     r.model.setEmote(pr.em === 'w' || pr.em === 'd' ? pr.em : null);
     const before = g.position.clone();
     g.position.lerp(new THREE.Vector3(pr.x, pr.y, pr.z), Math.min(1, dt * 10));

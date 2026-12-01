@@ -9,6 +9,9 @@ import { I, itemName, itemIcon } from './items.js';
 import { getBlock, setBlock, surfaceY, biomeAt, BIOME_NAMES, SEA, H, isSolid } from './world.js';
 import * as S from './shop.js';
 import * as TBL from './teambattle.js';
+import * as TG from './teamgames.js';
+import { makeFlag } from './flagmesh.js';
+import { FI } from './fightitems.js';
 import * as UP from './upgrades.js';
 import * as MGL from './minigames.js';
 import * as HK from './hunterkit.js';
@@ -279,6 +282,7 @@ export function start(m, multiplayer) {
   st = S.loadState(worldId);
   spawn = (!mp && st.spawn) || ctx.spawn();
   if (!mp) st.spawn = { x: spawn.x, y: spawn.y, z: spawn.z };
+  clearFlagFx();
   T = R = HS = BC = SB = TM = MG = null;
   projectiles.length = 0; particles.length = 0;
   throwCd = 0;
@@ -294,6 +298,7 @@ export function stop() {
   for (const p of particles) ctx.scene.remove(p.mesh);
   projectiles.length = 0; particles.length = 0;
   if (BC && BC.prevMode) ctx.setMode(BC.prevMode);
+  clearFlagFx();
   T = R = HS = BC = SB = TM = MG = null;
   play = 'normal';
   for (const id of ['modeBig', 'modeDark']) { const e = el(id); if (e) e.hidden = true; }
@@ -352,23 +357,61 @@ function startTeam() {
     resetMe: () => { ctx.resetMe(); U = UP.newUpgrades(); upDay = 0; loGiven = false; slowT = 0; },       // a new round: upgrades start over
     roleSetup: () => ctx.roleSetup(),
     eliminate: why => ctx.eliminate(why),
-    giveFlag: () => ctx.giveFlag && ctx.giveFlag(), removeFlag: f => ctx.removeFlag && ctx.removeFlag(f),       // the Base Flag (peace.js)
+    g: ctfWorld,
     onWin: w => {
       if (TM.team() !== w || TM.isOut()) return;
       giveCoins(30, 'your team won the Team Battle');
       S.awardTrophy('wins', 'team');
     },
   });
-  TM.start({ gd: meta.tgd, pd: meta.tpd, want: meta.team, hf: meta.thf });
+  TM.start({ gd: meta.tgd, pd: meta.tpd, want: meta.team, hf: meta.thf, bt: meta.tbt, min: meta.cm });
 }
+const gm = () => (TM && TM.game()) || null;            // Capture the Flag or Hide and Seek (teams), null in Survive
+const survive = () => !!TM && TM.type() === 'survive';
+// ----- Capture the Flag: the world side (teamgames.js decides what happens) -----
+let flagFx = { r: null, b: null };
+function clearFlagFx() { for (const t of ['r', 'b']) { if (flagFx[t]) ctx.scene.remove(flagFx[t]); flagFx[t] = null; } }
+// How flat and dry the ground is around x, z: the highest and lowest surface of a 9 x 9 square (every 2 blocks).
+function probeSite(x, z) {
+  let lo = Infinity, hi = -Infinity;
+  for (let dx = -4; dx <= 4; dx += 2) for (let dz = -4; dz <= 4; dz += 2) { const y = surfaceY(x + dx, z + dz); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  return { land: lo > SEA, range: hi - lo };
+}
+// Pick both flag sites from the seed, level the ground and build the pedestals (every window builds the same ones).
+function buildCtfSites() {
+  const at = TG.pickSites(seed, spawn, probeSite), out = {};
+  for (const t of ['r', 'b']) {
+    const { x, z } = at[t], y0 = Math.max(surfaceY(x, z), SEA + 1);
+    flatten(x - 4, z - 4, x + 4, z + 4, y0);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) put(x + dx, y0 + 1, z + dz, dx === 0 && dz === 0 ? (t === 'r' ? B.RED_BLOCK : B.BLUE_BLOCK) : B.STONE_BRICKS);
+    out[t] = { x: x + 0.5, z: z + 0.5, y: y0 + 2 };
+  }
+  ctx.rebuild();
+  return out;
+}
+// Show each flag where it stands (at home or dropped); a carried flag is on the carrier's back instead.
+function showFlags(s) {
+  for (const t of ['r', 'b']) {
+    if (!flagFx[t]) { flagFx[t] = makeFlag(t); ctx.scene.add(flagFx[t]); }
+    const f = s.flags[t];
+    flagFx[t].visible = !f.by;
+    flagFx[t].position.set(f.x, f.y, f.z);
+  }
+}
+const ctfWorld = {
+  sites: buildCtfSites, fx: showFlags, pos: () => ctx.pos(), dead: () => ctx.dead(), tp: (x, y, z) => ctx.tp(x, y, z),
+  groundY: (x, z) => surfaceY(Math.floor(x), Math.floor(z)) + 1,
+  topUp: list => { for (const [id, n] of list) for (let k = 0; k < n; k++) ctx.addItem(id); },
+  count: id => ctx.countItem(id), ids: () => ({ ...ctx.ids(), BOW: FI.BOW }),
+};
 export const teamBattle = () => TM;
 export const scoreLines = () => (TM ? TM.scoreLines() : []);
 // Peace time (or before the start): players may pick another character.
 export const canRepick = () => !!TM && ['lobby', 'peace'].includes(TM.phase());
 // ----- upgrades: Team Battle players start as Babies and grow (see upgrades.js). Hunters are Ultra Hunters instead. -----
-const eff = () => (TM && TM.started() && TM.role() === 'player' ? UP.effects(U) : null);
+const eff = () => (survive() && TM.started() && TM.role() === 'player' ? UP.effects(U) : null);
 export const maxHealth = () => { const e = eff(); return e ? e.maxHp : 20; };
-export const speedMul = () => { const e = eff(); return (e ? e.speedMul : 1) * (gearSpecial().speedMul || 1) * (slowT > 0 ? SLOW_MUL : 1); };
+export const speedMul = () => { const e = eff(); return (e ? e.speedMul : 1) * (gearSpecial().speedMul || 1) * (slowT > 0 ? SLOW_MUL : 1) * (gm() && gm().speedMul ? gm().speedMul() : 1); };
 export const canSprint = () => { const e = eff(); return e ? e.canSprint : true; };
 export const damageMul = () => { const e = eff(); return e ? e.damageMul : 1; };
 export const knockMul = () => { const e = eff(); return (e ? e.knockMul : 1) * (gearSpecial().knockMul || 1); };
@@ -378,7 +421,7 @@ export const jumpMul = () => { const e = eff(); return e ? e.jumpMul : 1; };
 export const legendHit = () => { const e = eff(); return e && e.legend ? e.meleeDamage : 0; };
 export const regen = () => { const e = eff(); return e ? e.regen : 0; };
 export const bodySize = () => { const e = eff(); return e ? e.size : 1; };
-export const upgradesOn = () => !!TM;
+export const upgradesOn = () => survive();
 function addPoints(base) {
   if (eff() && !TM.isOut() && TM.phase() !== 'over') UP.earn(U, base);
 }
@@ -478,15 +521,16 @@ function renderLoadout() {
   }
   show(null);
 }
-// ----- peace time rules (peace.js): Base Flag, base zones, no following -----
-export function placeFlag(x, y, z, dim) {
-  if (!TM) { ctx.toast('🚩 Base Flag', 'The Base Flag only works in a Team Battle.'); return false; }
-  if (dim !== 'overworld') { ctx.toast('🚩 Not here', 'Put the Base Flag in the Overworld.'); return false; }
-  return TM.placeFlag(x, y, z);
-}
+// ----- peace time rules (peace.js, Survive): enemies can't see or track each other, no following -----
 export const peaceHides = peer => !!TM && TM.peaceHides(peer);
 export const peaceMove = (prev, now, dim) => (TM && dim === 'overworld' ? TM.peaceMove(prev, now, dim) : null);
 export const spectating = () => !!TM && TM.isOut();
+// Capture the Flag: after a defeat you are back at your team spawn after 5 seconds (not hardcore) with the basic kit.
+export const respawnSeconds = () => (gm() && gm().type === 'ctf' && TM.started() && TM.phase() !== 'over' ? TG.RESPAWN_S : 0);
+export const teamSpawn = () => (gm() && gm().respawnAt ? gm().respawnAt() : null);
+export const onRespawn = () => { if (gm() && gm().topUp && TM.started()) gm().topUp(); };
+// Is this player (a row of players()) on the other team? Used for arrows, tracking and the hit rules of every Team Battle type.
+export const isEnemy = o => !!TM && TM.team() && (o.tm === 'r' || o.tm === 'b') && o.tm !== TM.team();
 // Defeated: true when that makes the player a spectator (Team Battle is always hardcore once it has started).
 export const onDeath = () => !!TM && TM.died();
 export function tagPrefix(peer) {
@@ -498,7 +542,7 @@ export function tagPrefix(peer) {
 // "Red" / "Blue" with 👑 / ⭐ for a row of the player list.
 export function teamLabel(row) {
   if (!TM || (row.tm !== 'r' && row.tm !== 'b')) return '';
-  return `${TBL.TEAMS[row.tm].name} ${row.role === 'hunter' ? 'Hunter' : 'Player'}${row.ot ? ' (out)' : ''} ${TM.tagPrefix(row.peer).trim()}`.trim();
+  return `${TBL.TEAMS[row.tm].name}${survive() ? (row.role === 'hunter' ? ' Hunter' : ' Player') : ''}${row.ot ? ' (out)' : ''} ${TM.tagPrefix(row.peer).trim()}`.trim();
 }
 // Chat commands: /captain <name>, /deputy <name>, /t <message> (team chat). Returns lines to show, or null if not ours.
 export function chatCommand(text) {
@@ -981,8 +1025,8 @@ export function useItem(id) {
 export function key(code) {
   if (!ctx || !st) return false;
   if (code === 'KeyB') { openShop(); return true; }
-  if (code === 'KeyU' && TM) { openUpgrades(); return true; }
-  if (code === 'KeyL' && TM) { openLoadout(); return true; }
+  if (code === 'KeyU' && survive()) { openUpgrades(); return true; }
+  if (code === 'KeyL' && survive()) { openLoadout(); return true; }
   if (code === 'KeyR' && needsStart()) { startRound(); return true; }
   return false;
 }
@@ -1023,6 +1067,10 @@ export function attackPlayer(target) {
     return true;
   }
   if (play === 'snow') return true;                              // snowballs only, no fist fights
+  if (play === 'team' && gm() && gm().type === 'hs') {           // Hide and Seek (teams): a seeker's hit is a tag, nothing more
+    if (TM.mayHit(target.peer)) ctx.sendHit(target.peer, 0.1);
+    return true;
+  }
   if (play === 'team' && TM) {                                   // no friendly fire, no fighting in peace time
     const lh = legendHit();                                      // a Legend's fist is the one hit above the 9 damage cap
     if (TM.mayHit(target.peer)) {
@@ -1052,6 +1100,7 @@ export function onPvpHit(dmg, from, name, peer) {
     if (SB && SB.state === 'play' && SB.teams[peer] && SB.teams[peer] !== SB.teams[me()]) ctx.softHit(from);   // 1 heart, never the last one
     return true;
   }
+  if (play === 'team' && gm() && gm().onHit) return gm().onHit(peer);     // Hide and Seek (teams): a tag, never damage
   if (play === 'team' && TM) return TM.blocksHit(peer);          // true = the hit is ignored
   return false;
 }
@@ -1127,7 +1176,7 @@ export function onGame(d, peer) {
     case 'tg': if (play === 'seek' && typeof d.w === 'string') tagged(d.w, peer); break;
     case 'bc': if (play === 'contest' && Number.isFinite(d.t)) beginContest(d.m, d.t); break;
     case 'bv': if (BC && typeof d.o === 'string') castVote(d.o, peer, d.n); break;
-    case 'tb': case 'tk': case 'tq': case 'ts': case 'tr': case 'cd': case 'dd': case 'fl': if (TM) TM.handle(d, peer); break;
+    case 'tb': case 'tk': case 'tq': case 'ts': case 'tr': case 'cd': case 'dd': case 'rn': case 'fp': case 'fd': case 'fr': case 'fc': case 'hg': if (TM) TM.handle(d, peer); break;
     case 'sl': if (play === 'team' && d.to === me() && Number.isFinite(d.t)) slowT = Math.max(slowT, Math.min(MAX_SLOW, d.t)); break;
     case 'kb': if (play === 'team' && d.to === me() && Number.isFinite(d.f)) ctx.knock(peer, Math.min(24, Math.max(0, d.f))); break;
     case 'mg': if (MG) MG.handle(d, peer); break;
@@ -1148,6 +1197,8 @@ export function presenceExtra() {
   if (SB && SB.state === 'play' && SB.teams[me()]) out.tm = SB.teams[me()];
   if (TM && TM.team()) { out.tm = TM.team(); out.jt = TM.joinedAt(); if (TM.isOut()) out.ot = 1; upgradePresence(out); }
   if (HS && HS.state !== 'lobby' && HS.hiders.has(me())) out.hd = 1;
+  if (gm() && gm().hiding && gm().hiding()) out.hd = 1;                   // Hide and Seek (teams): hiders have no name tag
+  if (gm() && gm().carrying && gm().carrying()) out.cf = gm().carrying();   // Capture the Flag: the flag on my back
   const sp = gearSpecial();
   if (sp.hideTag) out.hd = 1;                  // Shadow armour: no name tag, and half as easy to see (qt)
   if (sp.visible) out.qt = 1;
@@ -1159,6 +1210,7 @@ export function frozen() {
   if (!st) return false;
   if (R && R.state === 'count') return true;
   if (HS && HS.state === 'hide' && HS.seekers.has(me())) return true;
+  if (gm() && gm().frozen && gm().frozen()) return true;
   if (BC && BC.state === 'view') return true;
   return false;
 }
@@ -1240,9 +1292,10 @@ function paintHud() {
   // big text in the middle: the race countdown (set above), and the seeker's dark screen
   const dark = el('modeDark');
   if (dark) {
-    const seeking = HS && HS.state === 'hide' && HS.seekers.has(me());
+    const seeking = (HS && HS.state === 'hide' && HS.seekers.has(me())) || !!(gm() && gm().frozen && gm().frozen());
     dark.hidden = !seeking;
-    if (seeking) dark.textContent = `You are the seeker! The hiders are hiding... ${Math.max(0, Math.ceil((HS.t0 + HIDE_MS - now()) / 1000))}`;
+    if (gm() && gm().blindText && gm().blindText()) dark.textContent = gm().blindText();
+    else if (seeking) dark.textContent = `You are the seeker! The hiders are hiding... ${Math.max(0, Math.ceil((HS.t0 + HIDE_MS - now()) / 1000))}`;
   }
 }
 
@@ -1332,14 +1385,14 @@ export function renderTrophies(list, best) {
 // ---------- Team Battle upgrades ----------
 // Every in-game day (4 minutes) since the round started gives Upgrade Points to players who are still in.
 function updateUpgradeDays() {
-  if (!TM.started() || TM.role() !== 'player' || TM.isOut()) return;
+  if (!survive() || !TM.started() || TM.role() !== 'player' || TM.isOut()) return;
   const day = Math.min(TBL.GOAL_CHOICES.includes(TM.state.gd) ? TM.state.gd : 7, Math.floor(TM.elapsed() / TBL.DAY_MS));
   while (upDay < day) { upDay++; addPoints(UP.POINTS.day); ctx.chat(`🆙 Day ${upDay} survived: +${UP.POINTS.day} upgrade points. Press U to spend them.`); }
 }
 
 export function openUpgrades() {
   const panel = el('upPanel');
-  if (!panel || !TM) return;
+  if (!panel || !survive()) return;
   try { document.exitPointerLock(); } catch (e) { /* not locked */ }
   renderUpgrades();
   panel.hidden = false;

@@ -18,6 +18,7 @@ import * as MP from './mp.js';
 import * as M from './machines.js';
 import { createEndExtras } from './endmain.js';
 import * as Modes from './modes.js';
+import * as TG from './teamgames.js';
 import { STEALTH_RANGE } from './upgrades.js';
 import { HUNTER_BOWS, HIT_CAP } from './hunteritems.js';
 import * as Social from './social.js';
@@ -1061,7 +1062,9 @@ function respawn(announce = true) {
   if (dimension() !== 'overworld') { setDimension('overworld'); clearMobs(scene); portalT = 0; portalLocked = true; }   // you wake up at home
   const s = findSpawn();
   let at = { x: s.x + 0.5, y: s.y, z: s.z + 0.5 };
-  if (player.spawn) {                                  // wake up at your bed, if it is still there
+  const ts = Modes.teamSpawn();                        // Capture the Flag: back at your team's flag
+  if (ts) { at = { x: ts.x, y: ts.y, z: ts.z }; }
+  else if (player.spawn) {                             // wake up at your bed, if it is still there
     const spot = bedSpot();
     if (spot) at = spot;
     else {
@@ -1186,15 +1189,21 @@ function die(reason, force) {
   sleep = null; bedRest = 0;
   $('sleepFade').style.opacity = '0';
   if (trial) { clearTrial(scene); trial = null; toast('💀 Trial failed', 'You died. Try the Trial Spawner again!'); }
-  const hardcore = world && world.mode === 'hardcore';
+  const rs = Modes.respawnSeconds();                                          // Capture the Flag: back after 5 seconds, never hardcore
+  const hardcore = world && world.mode === 'hardcore' && !rs;
   $('deadTitle').textContent = hardcore ? 'Game over! 💀' : 'You died! 💀';
   $('deadText').textContent = hardcore ? 'Hardcore mode: you only get one life. This world is over.' : '';
-  $('respawn').hidden = hardcore;
+  $('respawn').hidden = hardcore || rs > 0;
   if (hardcore) { world.gameOver = true; saveWorldMeta(world); }
   if (MP.active()) MP.sendDied(lastAttacker);
-  if (manhunt && manhunt.role === 'player') $('deadText').textContent = lastAttacker ? `${lastAttacker} got you. The hunters win this round!` : 'The hunters win this round!';
+  const by = lastAttacker;
+  if (manhunt && manhunt.role === 'player' && !rs) $('deadText').textContent = lastAttacker ? `${lastAttacker} got you. The hunters win this round!` : 'The hunters win this round!';
   lastAttacker = '';
   if (reason && !hardcore) $('deadText').textContent = reason;
+  if (rs) {
+    $('deadText').textContent = `${by ? `${by} defeated you.` : reason || 'You were defeated.'} Back at your team spawn in ${rs} seconds...`;
+    setTimeout(() => { if (player.dead && !(world && world.gameOver)) revive(); }, rs * 1000);
+  }
   $('dead').style.display = 'flex';
   document.exitPointerLock();
 }
@@ -1257,6 +1266,7 @@ function revive() {
   fx.reset();
   clearMobs(scene);
   respawn();
+  Modes.onRespawn();                                   // Capture the Flag: the basic kit again
   resume();
 }
 
@@ -1267,7 +1277,9 @@ function hitPlayer(peer, dmg) {
   if (manhunt && manhunt.role === 'hunter') record('hunt:hit');
 }
 // The players on the other side of a manhunt (empty when there is no manhunt).
-const enemyPlayers = () => (manhunt ? MP.players().filter(o => !o.isMe && !Modes.peaceHides(o.peer) && o.role !== manhunt.role && o.dim === dimension() && Number.isFinite(o.x)) : []);
+// Is this player on the other side? In a Team Battle that is the other team (all three battle types); in a manhunt, the other role.
+const isEnemyOf = o => (manhunt.team ? Modes.isEnemy(o) : o.role !== manhunt.role);
+const enemyPlayers = () => (manhunt ? MP.players().filter(o => !o.isMe && !Modes.peaceHides(o.peer) && isEnemyOf(o) && o.dim === dimension() && Number.isFinite(o.x)) : []);
 const fx = createFx({
   get scene() { return scene; },
   player, eye: eyePos, dir: lookDir, forward: forwardFlat, heal, hitPlayer,
@@ -1665,7 +1677,6 @@ function placeBlock() {
   if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
   if ((overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false)) || !Modes.canEdit(x, y, z)) return;
   if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id) || !Build.canPlace(buildCtx, x, y, z, id)) return;
-  if (id === B.BASE_FLAG && !Modes.placeFlag(x, y, z, dimension())) return;      // Team Battle: one flag a team, placing again moves it
   changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
   Tg.placed(x, y, z, id);                // an Ender Chest asks for its code (toolgame.js)
@@ -1842,7 +1853,7 @@ function shootRay(def, eye, dir) {
   const dmg = Math.min(HIT_CAP, def.damage * strengthMul());
   if (ph && ph.t < t && (!mh || ph.t <= mh.t)) {
     t = ph.t;
-    if (!Modes.shootPlayer(ph.peer, dmg) && manhunt && ph.role !== manhunt.role) hitPlayer(ph.peer, dmg);
+    if (!Modes.shootPlayer(ph.peer, dmg) && manhunt && isEnemyOf(ph)) hitPlayer(ph.peer, dmg);
     if (def.slow) Modes.slowPeer(ph.peer, def.slow);
   } else if (mh && mh.t < t) {
     t = mh.t;
@@ -3428,7 +3439,7 @@ function update(dt) {
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
       if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
-      else if (manhunt && playerHit.role !== manhunt.role) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(HIT_CAP, meleeBase() * fx.strMul() * strengthMul()));
+      else if (manhunt && isEnemyOf(playerHit)) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(HIT_CAP, meleeBase() * fx.strMul() * strengthMul()));
       attackCd = Modes.swingCd(swingTime());
     }
     mineProgress = 0;
@@ -4888,7 +4899,8 @@ function setupMenu() {
   $('mpBack').addEventListener('click', () => showMenu('titleScreen'));
   // Manhunt choices on the Multiplayer screen
   const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];
-  const mpOpts = { role: 'player', robot: false, goal: 100, team: 'auto', peace: 2, hf: 'r' };   // AI Hunter only if you pick it
+  const BT = TG.BATTLE_TYPES;
+  const mpOpts = { role: 'player', robot: false, goal: 100, team: 'auto', peace: 2, hf: 'r', bt: 'survive' };   // AI Hunter only if you pick it
   const paintMp = () => {
     $('mpRole').textContent = mpOpts.role === 'hunter' ? 'Hunter' : 'Player';
     $('mpRoleDesc').textContent = mpOpts.role === 'hunter'
@@ -4900,11 +4912,22 @@ function setupMenu() {
     $('mpPeace').textContent = mpOpts.peace ? `${mpOpts.peace} day${mpOpts.peace === 1 ? '' : 's'}` : 'None';
     $('mpHf').textContent = mpOpts.hf === 'r' ? 'Red' : 'Blue';
     $('mpTeamRows').hidden = mpW.play !== 'team';
+    const bt = mpW.play === 'team' ? mpOpts.bt : 'survive';              // what the Team Battle rows show
+    $('mpBt').textContent = BT.find(b => b.id === mpOpts.bt).name;
+    $('mpBtDesc').textContent = BT.find(b => b.id === mpOpts.bt).desc;
+    $('mpGoalRow').hidden = bt !== 'survive';
+    $('mpPeaceRow').hidden = bt !== 'survive';
+    $('mpSurviveNote').hidden = bt !== 'survive';
+    $('mpHfRow').hidden = bt === 'ctf';
+    $('mpHfLabel').textContent = bt === 'hs' ? 'Seekers in round 1' : 'Hunters in round 1';
+    $('mpMinsRow').hidden = !(mpW.play === 'contest' || (mpW.play === 'team' && bt !== 'survive'));
+    $('mpMinsLabel').textContent = mpW.play === 'contest' ? 'Contest time' : bt === 'ctf' ? 'Time limit' : 'Seek time (each round)';
   };
   $('mpRole').addEventListener('click', () => { mpOpts.role = mpOpts.role === 'player' ? 'hunter' : 'player'; paintMp(); mpPicker.setRole(mpOpts.role); });
   $('mpRobot').addEventListener('click', () => { mpOpts.robot = !mpOpts.robot; paintMp(); });
   $('mpGoal').addEventListener('click', () => { mpOpts.goal = GOALS[(GOALS.indexOf(mpOpts.goal) + 1) % GOALS.length]; paintMp(); });
   $('mpTeam').addEventListener('click', () => { mpOpts.team = { auto: 'r', r: 'b', b: 'auto' }[mpOpts.team]; paintMp(); });
+  $('mpBt').addEventListener('click', () => { mpOpts.bt = BT[(BT.findIndex(b => b.id === mpOpts.bt) + 1) % BT.length].id; paintMp(); });
   $('mpHf').addEventListener('click', () => { mpOpts.hf = mpOpts.hf === 'r' ? 'b' : 'r'; paintMp(); });
   $('mpPeace').addEventListener('click', () => { mpOpts.peace = [0, 1, 2, 3][(mpOpts.peace + 1) % 4]; paintMp(); });
   // the same world settings as Create New World
@@ -4923,7 +4946,6 @@ function setupMenu() {
     const pl = Modes.PLAYS.find(x => x.id === mpW.play);
     $('mpPlay').textContent = pl.name;
     $('mpPlayDesc').textContent = pl.desc;
-    $('mpMinsRow').hidden = mpW.play !== 'contest';
     $('mpMins').textContent = `${mpW.cm} minutes`;
     paintMp();
   };
@@ -4952,7 +4974,7 @@ function setupMenu() {
     const seedText = $('mpSeed').value.trim();
     const mine = {
       mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
-      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf,
+      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt,
       seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
     };
     const hooks = {
@@ -4996,7 +5018,7 @@ function setupMenu() {
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
       mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
-      bonus: mpW.bonus, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf,
+      bonus: mpW.bonus, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt,
       charId: c.id, playerName: ($('mpName').value.trim() || c.name).slice(0, 16),
       role: mpOpts.role, robot: mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
@@ -5290,8 +5312,6 @@ Modes.init({
     k.armor.forEach((st, i) => { loadout.armor[i] = st; });
     for (const [id, n, extra] of k.items) for (let i = 0; i < n; i++) if (!addItem(id, extra)) { toast('🎒 Bag full', 'Some loadout items did not fit.'); break; }
   },
-  giveFlag: () => { addItem(B.BASE_FLAG); toast('🚩 Base Flag', 'Place it to mark your team\'s base (24 blocks around it). Enemies can\'t enter in peace time.'); },
-  removeFlag: f => { if (getBlock(f.x, f.y, f.z) === B.BASE_FLAG) { changeBlock(f.x, f.y, f.z, 0); rebuildMesh(); } },
   clearItems: () => { clearAllItems(); toast('🎒 Everything gone', 'You lost everything you carried.'); },
   eliminate: why => spectate(why),
   spawnMob: (key, x, y, z) => spawnMob(scene, key, { x, y, z }), mobCount: key => mobsOfKey(key).length, dead: () => player.dead,
