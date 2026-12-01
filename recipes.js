@@ -17,6 +17,9 @@ import { BUILD_RECIPES } from './buildrecipes.js';
 import { TOOL_RECIPES2 } from './toolrecipes.js';
 import { GADGET_RECIPES } from './gadgetrecipes.js';
 import { EXTRA_RECIPES } from './extrasrecipes.js';
+import { STORE_RECIPES } from './storerecipes.js';
+import { modOn } from './modgate.js';
+import { FURNITURE_IDS } from './storeblocks.js';
 
 export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3, brewing: 3, stonecutter: 3, loom: 3 };
 export const STATION_NAME = {
@@ -48,7 +51,7 @@ export const TABLE_SCREEN = {
   [B.STONECUTTER]: 'stonecutter',
   [B.LOOM]: 'loom',
 };
-export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL];
+export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL, ...FURNITURE_IDS];
 
 const MATERIALS = [B.PLANKS, B.COBBLE, I.IRON_INGOT, I.DIAMOND];        // wood, stone, iron, diamond
 const TOOL_SHAPES = {
@@ -190,6 +193,8 @@ export const RECIPES = [
   ...GADGET_RECIPES,
   // Arcade, trampolines, slides, coasters, zip lines, fireworks, vehicles, rockets and the treehouse kit
   ...EXTRA_RECIPES,
+  // Furniture, vehicles and the store mods' recipes (a recipe with `mod` needs that mod on)
+  ...STORE_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.
@@ -247,6 +252,7 @@ export function findRecipe(cells, size, screen) {
   const stations = SCREEN_STATIONS[screen] || [];
   for (const recipe of RECIPES) {
     if (!stations.includes(recipe.station)) continue;
+    if (recipe.mod && !modOn(recipe.mod)) continue;      // store mods: the recipe only works while the mod is on
     if (recipe.shapeless) {
       if (matchesShapeless(ids, recipe)) return recipe;
     } else if (matchesShaped(rows, recipe)) {

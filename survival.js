@@ -109,11 +109,13 @@ export const furnaceCount = () => furnaces.size;
 
 // Tick the furnaces of one dimension that are in loaded chunks. `onLight(x, y, z, lit)` is called when one
 // lights or goes out, so the block can change.
-export function tickFurnaces(dim, dt, loaded, onLight) {
+export function tickFurnaces(dim, dt, loaded, onLight, powered) {
   for (const [k, f] of furnaces) {
     if (!k.startsWith(dim + ':')) continue;
     const [x, y, z] = k.slice(dim.length + 1).split(',').map(Number);
     if (!loaded(x, z)) continue;
+    // `powered(x, y, z, dt)`: an Electric Furnace with power burns for free while there is something to smelt (Tech Pack)
+    if (powered && canSmelt(f) && powered(x, y, z, dt)) { f.burn = Math.max(f.burn, dt + 0.01); f.burnMax = Math.max(f.burnMax, f.burn); }
     const wasLit = f.lit;
     tickFurnace(f, dt);
     if (f.lit !== wasLit && onLight) onLight(x, y, z, f.lit);
@@ -261,8 +263,8 @@ export function eat(h, itemId) {
 // One step of hunger. Returns { heal, hurt } in health points for the caller to apply:
 // with a nearly full bar you heal 1 every 4 seconds, with an empty bar you lose 1 every 4 seconds
 // (never below one heart, and not at all on Peaceful).
-export function stepHunger(h, { dt, health, walked = 0, sprinting = false, jumps = 0, peaceful = false, noDrain = false }) {
-  if (!noDrain) h.food = Math.max(0, h.food - hungerCost({ dt, walked, sprinting, jumps }));      // the No Hunger mod skips this
+export function stepHunger(h, { dt, health, walked = 0, sprinting = false, jumps = 0, peaceful = false, noDrain = false, drainMul = 1 }) {
+  if (!noDrain) h.food = Math.max(0, h.food - hungerCost({ dt, walked, sprinting, jumps }) * drainMul);      // drainMul: Slow Stomach      // the No Hunger mod skips this
   const out = { heal: 0, hurt: 0 };
   if (h.food >= 18 && health < 20) {
     h.regenT += dt;

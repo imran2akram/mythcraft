@@ -600,6 +600,8 @@ turn things on).
   Rainbow World, Slippery World, Item Rain
 - **Cheats:** Quick Hands, Super Tools, Double Ores, Treasure Luck
 
+These 34 are free. There are 66 more in the coin shop, 100 in all: see **Coin Store and Mods**.
+
 No Hunger keeps the hunger bar from going down (you can still eat). Double Ores also works on Gold Ore and Crystal Ore.
 
 ### Mod Maker
@@ -610,6 +612,104 @@ switches (no regeneration, no fall damage, one-hit monsters, friendly monsters, 
 item rain, bouncy, slippery, fire immunity, walk on water). Save puts it under **My Mods**, where you can
 Enable, Edit or Delete it. Your mods are saved in this browser (`blockRealms.customMods`, up to 20) and
 combine with the built-in mods.
+
+## Coin Store and Mods 🪙🔧
+
+**No real money anywhere.** Everything is bought with coins you earn by playing, or with Mythcraft Gold from boss kills.
+Press **B** (the Shop). Below the normal things it has: **Mythcraft Gold**, **Today's rare item**, **Surprise Chests** and the **Mod Store**.
+
+- **Mythcraft Gold 🥇:** a premium coin for all your worlds, saved in this browser (`blockRealms.gold`). You only get it from
+  boss kills and trophies: a boss gives 3 Gold the first time and 1 after that, and each mode win gives 2 Gold once.
+- **Today's rare item:** one rare thing per day (the same for everyone that day: Totem of Undying, Elytra, Trident, Netherite
+  Ingot, Emerald, Phoenix Feather, Golden Apple, Ender Pearl, Diamond or Shulker Shell). It costs 1 to 5 Gold and you can buy one a day
+  (`blockRealms.dailyRare`).
+- **Surprise Chests:** the **Surprise Chest** costs 25 coins and gives 3 random things (planks, coal, iron, apples, now and then a Diamond or a
+  Saddle). The **Golden Chest** costs 3 Gold and gives 4 better things (Diamonds, Emeralds, Golden Apples, now and then a Totem, an Elytra or a Trident).
+- **Mod Store:** there are **100 mods** in all. The first 34 (Player, Monsters, World and Cheats) are free and always yours. The other 66 have a
+  coin price. Buy one once and it is yours for good (`blockRealms.unlockedMods`, kept in this browser). Switch it on in **Mods** on the title
+  screen (locked mods show 🔒 and the price there). In **Creative** or a world with **cheats**, every mod is free to take. Mods you switched
+  on before keep working. A mod you switched on but have not bought does nothing until you buy it.
+- **Content packs** (11) only work while their mod is on: their blocks and items always exist (you can `/give` them), but the recipes and what
+  they do only work with the mod on. **Rule mods** (55) only change modifiers (speed, size, gravity, monsters, weather, day length, drops, colours).
+
+All 100 mods, with the price in coins:
+
+- **Player (28):** Speedy Feet (free), Turbo Sprint (free), Super Jump (free), Tiny Me (free), Giant Me (free), Long Arms (free), Iron Skin (free), Glass Cannon (free), Feather Feet (free), Bouncy Blocks (free), Fire Immunity (free), Water Walker (free), No Hunger (free), No Regeneration (free), Mega Jump (40), Sprint King (50), Snail Pace (10), Thick Skin (30), Paper Skin (15), Hammer Fists (30), Feather Fists (15), Eagle Eyes (25), Zoom Eyes (25), Mini Hero (20), Titan Me (70), Slow Stomach (25), Brainy (60), Reach Master (25)
+- **Monsters (17):** Big Monsters (free), Giant Monsters (free), Monster Shrink (free), Monster Party (free), One-Hit Monsters (free), Friendly Monsters (free), Slow-Mo Monsters (30), Zoomy Monsters (40), Sleepy Monsters (45), Gentle Monsters (25), Brutal Monsters (20), Tiny Horde (40), Quiet Nights (30), No Monsters (80), Mega Horde (20), Big Heads (35), Hyper Giants (60)
+- **World (21):** Low Gravity (free), Moon Gravity (free), Bright Nights (free), Always Day (free), Always Night (free), Fast Day (free), Crazy Day (free), Rainbow World (free), Slippery World (free), Item Rain (free), Slow Day (25), Time Warp (25), Heavy World (15), Floaty World (40), Glow Nights (30), Ice Skater (35), Bounce Castle (35), Always Rain (30), Snow Globe (30), Thunder World (45), Twilight (40)
+- **Cheats (11):** Quick Hands (free), Super Tools (free), Double Ores (free), Treasure Luck (free), Triple Ores (70), Ore Flood (120), Treasure Lord (80), Lightning Hands (90), Mighty Mouse (100), Fortune Cookie (90), Creative Mining (150)
+- **Packs (11):** Mega Tools (250), More Ores (300), Backpacks (180), Mini-map (120), Teleport Stones (200), Cooking Plus (150), Better Animals (160), Magic Pack (280), Pet Pack (170), Biome Pack (220), Tech Pack (350)
+- **Silly (12):** Chicken Rain (60), Upside-Down Camera (20), Mirror World (20), Dizzy World (25), Rainbow Trails (40), Floaty Items (35), Retro Grey (15), Sepia Dream (15), Neon Glow (20), Inverted Colours (20), Dreamy Blur (15), Fish Eye (20)
+
+What the content packs do:
+
+| Pack | What you get |
+| --- | --- |
+| Mega Tools | **Mega Hammer** (5 diamonds, 2 sticks) mines a 3 x 3 square of stone; **Excavator** (a Diamond between 2 Iron Ingots over 2 sticks) digs a 3 x 3 square of dirt, sand and gravel |
+| More Ores | Mining stone (and 3 times as often deepslate) sometimes drops a **Ruby, Sapphire or Topaz**. Each makes a pickaxe and a sword as good as diamond |
+| Backpacks | **Backpack** (leather, string, a chest): right-click to open 27 more slots; the contents stay in the item (`box`, like the Shulker Box) |
+| Mini-map | A map in the top right corner: 48 x 48 blocks, a red dot (you) and a line where you look |
+| Teleport Stones | **Teleport Stone** (cobblestone, 4 Ender Pearls, obsidian makes 2). Right-click one to jump to the next stone you placed, round and round |
+| Cooking Plus | **Pizza** (9 food), **Hearty Stew** (10), **Apple Pie** (7), **Honey Cookie** (4, makes 4) |
+| Better Animals | New cows, pigs, sheep and chickens can be golden, pink, spotted or rainbow |
+| Magic Pack | **Lightning Wand** (zaps monsters where you aim), **Leap Wand** (a big jump with a soft landing), **Sun Wand** (clears the weather); 20 spells each |
+| Pet Pack | **Pet Treat** (heals any pet fully, tames wild animals half way) (the Pet Whistle is a Magic Gadget) |
+| Biome Pack | **Candy, Crystal and Frost Seeds**: right-click the ground to grow a 9 x 9 patch of a new biome. Overworld only |
+| Tech Pack | **Solar Panel**, **Battery** and **Electric Furnace**: a furnace that needs no fuel while a Solar Panel (in daylight) or a charged Battery is within 3 blocks. Batteries charge next to a Solar Panel in daylight and start empty when you load a world |
+
+Silly rule mods: Chicken Rain (chickens fall and leave Feathers), Upside-Down Camera, Mirror World, Dizzy World, Big Heads, Rainbow Trails, Floaty
+Items, Slow-Mo Monsters, and the screen colour mods (Retro Grey, Sepia Dream, Neon Glow, Inverted Colours, Dreamy Blur).
+
+Code: `modlist.js` (the 66 store mods and their prices), `mods.js` (the 34 free ones, modifiers, `TOTAL_MODS`), `storelogic.js` (unlocking, buying, Gold, the rare item,
+chests), `storeui.js` (the shop sections), `modpacks.js` (pack rules, no Three.js), `storegame.js` (the packs and silly mods running in the game),
+`modgate.js` (the switch recipes and pets ask: is this mod on?). Recipes with a `mod` field in `storerecipes.js` are skipped while that mod is off.
+`/give`, `/summon` and Creative can still use everything.
+
+## Furniture 🪑📺
+
+Part of the normal game: **no mod and no coins needed**. Furniture is a decoration block (see Decorations): it must stand on the ground, faces you when you put it down
+(`blockData` `r`) and is drawn as little boxes near you. Right-click a seat to sit (move, jump or Shift to get up).
+
+| Thing | Recipe (Crafting Table) | Right-click |
+| --- | --- | --- |
+| Chair (makes 2) | `P.` / `PP` / `S.` (planks, sticks) | sit |
+| Table | `PPP` / `S.S` / `S.S` | |
+| Sofa | `W..` / `WWW` / `PPP` (wool, planks) | sit |
+| Blue Sofa | Sofa + Amethyst Shard (hand) | sit |
+| Lamp | Glass, Coal, Stick in a column | |
+| Shelf (makes 2) | `PPP` / empty row / `PPP` | |
+| Wardrobe | `PPP` / `PCP` / `PIP` (planks, Chest, Iron Ingot) | opens 27 slots like a chest (a full block) |
+| TV | `III` / `GRG` / `III` (iron, glass, redstone) | next channel: Color Bars, Dragon Flight, Bouncing Slime, Night Sky, Soup Bubbles, Snowy Screen (small animated pictures drawn on a canvas) |
+| Log Chair (makes 2) | `W.` / `WW` / `W.` (logs) | sit |
+| Stone Table | `CCC` / `.C.` / `.C.` (cobblestone) | |
+| Mushroom Stool (makes 2) | 3 Bouncy Mushrooms over a stick | sit |
+| Shell Lamp | Scute, Sea Pearl, Scute in a row | |
+| Bamboo Chair (makes 2), Bamboo Table | like the log chair and the table, from Bamboo | sit |
+| Flower Vase | pink flower and yellow flower over Glass | |
+| Leaf Bush | 4 Leaves (hand) | |
+
+Beds, chests, bookshelves and barrels were already there. Furniture counts for the Master Builder challenge. There is no stairs and slab shape system in the game yet, so
+furniture is drawn as simple boxes (`changeBlock` in `main.js` now sets a block's details after the redstone clean-up, which used to erase them): models are in `furniture.js` (`MODELS`), the TV channels in `CHANNEL_DRAW`. Furniture blocks: ids 224-239; Wardrobe 240.
+
+## Vehicles 🚗✈️
+
+Part of the normal game: **no mod and no coins needed**. They are rides (see Rides and pets), so you right-click one to get in, they are saved with the world, left-click
+picks them up again, and `/summon car_red|car_blue|car_green|car_yellow|bus|truck|tractor|motorbike|train|plane|helicopter` works. Put one down with right-click on the ground (a train on a rail).
+
+| Vehicle | Recipe (Crafting Table) | Speed (blocks per second) | Notes |
+| --- | --- | --- | --- |
+| Car (red, blue, green, yellow) | `.C.` / `GIG` / `IRI` (glass, iron, redstone) with paint on top: Redstone, Diamond, Emerald or Gold Ingot | 14 | a horse is 9 |
+| Bus | `PPP` / `GGG` / `IRI` | 10 | big |
+| Truck | `G..` / `PPP` / `IRI` | 11 | |
+| Tractor | `.G.` / `III` / `IRI` | 7 | slow |
+| Motorbike | `.I.` / `IRI` / `I.I` | 16 | |
+| Train | `III` / `IGI` / `IRI` | 12 | only moves along rails (any rail, also powered rails); stops where they end |
+| Plane | `.I.` / `III` / `GRG` | 20 | flies: Space up, Shift down; Shift on the ground gets out |
+| Helicopter | `III` / `.I.` / `GRG` | 11 (up 9) | flies, slower and can climb faster |
+
+Wheeled vehicles drive like a horse (WASD steers, they hop up one block). **Not done here:** go-karts, submarines and hot-air balloons are built by another feature
+(Section J), so they are not duplicated: the `boat` and `magic_carpet` rides were already there. Vehicles run on the riding system in `pets.js` (`ride: 'ground' | 'rail' | 'fly'`);
+their stats and models are in `vehicles.js`.
 
 ## Settings and cheats ⚙️
 
@@ -1331,7 +1431,9 @@ its ids (`BLOCKS[id]`):
 | Team Battle hunters (`hunteritems.js`, `FIRST_ITEM`) | none | 1224-1228 (Void Helmet, Void Chestplate, Void Leggings, Void Boots, Light-Speed Bow) |
 | Fun extras (`extrasblocks.js`, `extrasitems.js`, `FIRST_ID`, `FIRST_ITEM`) | 436-443 (Arcade Machine, Trampoline, Water Slide, Coaster Track, Zip Line Post, Firework Launcher, Mars Dust, Mars Rock) | 1229-1235 (Coaster Cart, Go-kart, Hot-air Balloon, Submarine, Zip Line Handle, Rocket Ship, Treehouse Kit) |
 
-A new feature takes the next free ids (blocks 444 and up, items 1236 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+| Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
+
+A new feature takes the next free ids (blocks 464 and up, items 1269 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1392,6 +1494,8 @@ stays under 4 KiB.
 - `buildblocks.js`, `buildlogic.js`, `buildrecipes.js`: building blocks (the block list and shapes with no Three.js, placing and using them, the recipes)
 - `mythplaces.js`, `mythloot.js`, `mythdims.js`, `mythblocks.js`, `mythrecipes.js`: the Mythcraft places and the Upside-down, Dream and Crystal dimensions (see above)
 - `extras.js`, `extrasblocks.js`, `extrasitems.js`, `extrasrecipes.js`, `extrasfx.js`, `extrasrides.js`, `extrasui.js`, `extrasaudio.js`: the fun extras. The rules (day length, skins, seasons, eggs, presents, coaster and slide maths, mini-games, Mars, tunes; no Three.js); the blocks, items and recipes; seasons, party, winter event, eggs, fireworks and photo mode; the rides, trampolines and slides; the skin, arcade and launcher screens; the music
+- `storeblocks.js`, `furniture.js`, `vehicles.js`, `storerecipes.js`: the Coin Store update's blocks, items and icons; furniture models and the TV; vehicle stats and models; the recipes
+- `modlist.js`, `storelogic.js`, `storeui.js`, `modpacks.js`, `storegame.js`, `modgate.js`: the 66 store mods, buying and Gold, the shop sections, the pack rules, the packs running in the game, and the "is this mod on" switch
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
 
 ## Tests
@@ -1420,6 +1524,8 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
   route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,
   cap of 7) and where the lairs go.
 - `modes2.test.mjs`: Team Battle (a fake room with five windows: teams, no friendly fire, peace time, the Captain rule, the role swap after round 1), upgrades, the Hunter Loadout and the new game modes. `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
+- `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
+- `store.test.mjs`: exactly 100 mods and their prices, unlocks saved in `blockRealms.unlockedMods`, buying, Gold, the daily item, chests, pack rules, recipes (furniture and vehicles need no mod, packs do), furniture and vehicle stats. Needs `THREE_MODULE` like the other block tests.
 - `decor.test.mjs`: decoration recipes, block details (banner, sign, glow paint) and their save round-trip, and weather.
   `redstone.test.mjs`: dust power, pistons, rails, hoppers, pads, doors, and the `blockData` save round-trip.
 - `worldgen.test.mjs`: the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,

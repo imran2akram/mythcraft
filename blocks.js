@@ -11,6 +11,7 @@ import { TOOL_B, TOOL_BLOCKS, TOOL_TILE_NAMES, TOOL_COLORS, paintToolTile } from
 import { MCP_B, MCP_BLOCKS, MCP_TILE_NAMES, MCP_COLORS, paintMcpTile } from './mcplacesblocks.js';
 import { RB, RS_BLOCKS, RS_TILE_NAMES, RS_COLORS, paintRsTile } from './redstoneblocks.js';
 import { MYTH_B, MYTH_BLOCKS, MYTH_TILE_NAMES, MYTH_COLORS, paintMythTile } from './mythblocks.js';
+import { STORE_B, STORE_BLOCKS, STORE_TILE_NAMES, STORE_COLORS, FURNITURE_ICONS, FURNITURE, paintStoreTile } from './storeblocks.js';
 import { MB, MACHINE_BLOCKS, MACHINE_TILES, MACHINE_COLORS, paintMachineTile } from './machineblocks.js';
 
 // Ids: blocks are 1..ITEM_BASE-1 (chunks store them as Uint16), items start at ITEM_BASE (see items.js).
@@ -60,6 +61,7 @@ Object.assign(B, MCP_B);
 Object.assign(B, RB);           // Redstone 2 blocks (redstoneblocks.js)
 Object.assign(B, MYTH_B);       // Mythcraft places blocks (mythblocks.js): dimension portals, beanstalk
 Object.assign(B, EXTRA_B);      // fun extras blocks (extrasblocks.js)
+Object.assign(B, STORE_B);      // furniture, Wardrobe, Tech Pack machines (storeblocks.js)
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.TREASURE_CHEST, B.END_GATEWAY]);
@@ -192,6 +194,7 @@ BLOCKS.push(...MCP_BLOCKS);
 BLOCKS.push(...RS_BLOCKS);
 BLOCKS.push(...MYTH_BLOCKS);
 BLOCKS.push(...EXTRA_BLOCKS);
+BLOCKS.push(...STORE_BLOCKS);
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
 // Blocks that hide the faces of their neighbours. Glass is solid but see-through, so it does not.
@@ -233,6 +236,7 @@ TILE_NAMES.push(...MCP_TILE_NAMES);
 TILE_NAMES.push(...RS_TILE_NAMES);
 TILE_NAMES.push(...MYTH_TILE_NAMES);
 TILE_NAMES.push(...EXTRA_TILE_NAMES);
+TILE_NAMES.push(...STORE_TILE_NAMES);
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
 const COLORS = {
@@ -282,6 +286,7 @@ Object.assign(COLORS, MCP_COLORS);
 Object.assign(COLORS, RS_COLORS);
 Object.assign(COLORS, MYTH_COLORS);
 Object.assign(COLORS, EXTRA_COLORS);
+Object.assign(COLORS, STORE_COLORS);
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
@@ -359,6 +364,7 @@ function paintTile(ctx, ox, oy, name, r) {
   if (paintRsTile(ctx, ox, oy, name, r)) return;
   if (paintMythTile(ctx, ox, oy, name, r)) return;
   if (paintExtraTile(ctx, ox, oy, name, r)) return;
+  if (paintStoreTile(ctx, ox, oy, name, r)) return;
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);
@@ -574,6 +580,8 @@ const DECOR_ICONS = {
   [B.SCAFFOLDING]: g => { g.strokeStyle = '#d8b860'; g.lineWidth = 3; g.strokeRect(5, 5, 22, 22); g.beginPath(); g.moveTo(5, 5); g.lineTo(27, 27); g.moveTo(27, 5); g.lineTo(5, 27); g.stroke(); },
   [B.BIRTHDAY_CAKE]: g => { g.fillStyle = '#e8b0c8'; g.fillRect(4, 15, 24, 12); g.fillStyle = '#fff4f8'; g.fillRect(4, 12, 24, 5); g.fillStyle = '#ff5a5a'; g.fillRect(14, 6, 4, 6); g.fillStyle = '#ffd24a'; g.fillRect(15, 3, 2, 3); },
 };
+
+for (const [key, f] of FURNITURE) DECOR_ICONS[B[key]] = FURNITURE_ICONS[key];   // furniture is drawn like decorations
 
 // Isometric cube icon for hotbar and inventory slots, drawn from the atlas.
 const iconCache = {};

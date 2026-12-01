@@ -2,6 +2,7 @@
 // drops and the save format. pets.js uses these; test/pets.test.mjs checks them.
 import { PET_I as P, MEAT } from './petitems.js';
 import { MYTH_PET_KINDS } from './mythpets.js';
+import { VEHICLE_KINDS } from './vehicles.js';
 
 // tameItems entry for every kind of meat (the survival meats), all with the same chance
 const meat = n => Object.fromEntries(MEAT.map(id => [id, n]));
@@ -58,6 +59,7 @@ export const KINDS = {
     item: P.ROBOT_MINER },
 };
 Object.assign(KINDS, MYTH_PET_KINDS);       // Mythcraft pets: Fire Fox, Cloud Whale, Mini Dragons, Robot Dog, Star Deer, Baby Yeti (mythpets.js)
+Object.assign(KINDS, VEHICLE_KINDS);       // cars, bus, truck, tractor, motorbike, train, plane, helicopter (vehicles.js)
 export const PET_KEYS = Object.keys(KINDS);
 export const COATS = [0x8b5a2b, 0x222222, 0xeeeeee, 0xa0522d, 0xd9b36a, 0x8c8c8c];    // horse colours
 const NAMES = ['Biscuit', 'Pip', 'Maple', 'Comet', 'Bean', 'Nova', 'Pebble', 'Sunny', 'Ziggy', 'Mochi', 'Dusty', 'Rocket'];

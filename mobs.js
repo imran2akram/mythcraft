@@ -638,7 +638,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     // zombies and skeletons burn in daylight, like in Minecraft
     if (opts.day && (m.key === 'zombie' || m.key === 'skeleton') && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; }
     m.fearT = Math.max(0, m.fearT - dt);
-    const speedMul = m.slowT > 0 ? m.slowMul : 1;
+    const speedMul = (m.slowT > 0 ? m.slowMul : 1) * (opts.mobSpeed || 1);      // Slow-Mo Monsters
 
     // allies: fight the nearest monster, otherwise follow the player
     if (m.ally) {

@@ -19,6 +19,10 @@ import * as Modes from './modes.js';
 import { STEALTH_RANGE } from './upgrades.js';
 import { LIGHT_BOW, HIT_CAP } from './hunteritems.js';
 import * as Social from './social.js';
+import * as Store from './storegame.js';
+import { usableMods, loadUnlocked as loadUnlockedMods } from './storelogic.js';
+import { storeFoods } from './modpacks.js';
+import { isFurniture } from './storeblocks.js';
 import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_CUSTOM, loadMods, saveMods, combineMods,
   loadCustomMods, saveCustomMods, cleanCustomMod, newCustomId } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
@@ -124,6 +128,7 @@ const CREATIVE_ITEMS = [
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
 let insomnia = M2.newInsomnia();     // nights without sleeping (phantoms come after three)
+let lastLight = 1;                   // how bright the sky was last frame (the Tech Pack's solar panels work by day)
 let dayCount = 0;                    // whole days gone by since the world began (the weather plan follows it)
 let attackCd = 0, mineProgress = 0, lookTarget = '';
 let slot = 0;                        // selected hotbar slot, 0-8
@@ -191,8 +196,16 @@ let customMods = loadCustomMods();
 let mods = combineMods(activeMods, customMods);
 
 // Combine the active mods again, and resize the player (Tiny Me, Giant Me, Long Arms).
+let unlockedMods = loadUnlockedMods();            // store mods you bought (storelogic.js)
+// Of the mods that are switched on, the ones that work: free ones, bought ones, and all of them in Creative or with cheats.
+const freeAllMods = () => gamemode === 'creative' || !!(world && world.cheats);
+const workingMods = () => usableMods(activeMods, unlockedMods, freeAllMods());
 function refreshMods(bump = false) {
-  mods = combineMods(activeMods, customMods);
+  unlockedMods = loadUnlockedMods();
+  const working = workingMods();
+  mods = combineMods(working, customMods);
+  Store.refresh(mods, working);                 // content packs and silly effects (storegame.js)
+  if (typeof camera !== 'undefined' && camera) { camera.fov = settings.fov * mods.fovMul; camera.updateProjectionMatrix(); }
   const s = mods.playerScale * Gadgets.playerScale();      // (the Shrink and Grow Rays change it for a while)
   HALF = 0.3 * s; PLAYER_H = 1.8 * s; EYE = 1.6 * s;
   REACH = 5 * mods.reachMul * Math.max(1, s);
@@ -309,7 +322,7 @@ Object.assign(XP_FOR, LEGEND_XP);                  // Legends: ice dragon, pirat
 function addXp(n) {
   if (gamemode === 'creative' || !n) return;
   const before = levelInfo(player.xp).level;
-  player.xp += n;
+  player.xp += n * mods.xpMul;      // Brainy mod
   const after = levelInfo(player.xp).level;
   if (after > before) toast(`⭐ Level ${after}!`, after % 10 === 0 ? 'Ten more levels. Amazing!' : 'Keep going!');
 }
@@ -402,7 +415,7 @@ const NEEDS_PICKAXE = {
 };
 const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe', 'Netherite Pickaxe'];
 // What each other tool is good at.
-const AXE_BLOCKS = new Set([B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON, B.DARK_PLANKS]);
+const AXE_BLOCKS = new Set([B.WARDROBE, B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON, B.DARK_PLANKS]);
 const SHOVEL_BLOCKS = new Set([B.MOON_DUST, B.MYCELIUM, B.FROSTING, B.CHOCOLATE, B.MOSS, B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND, B.FARMLAND]);
 const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
 
@@ -481,7 +494,7 @@ function dropOf(id) {
 function blockDrops(id, x, y, z, gives) {
   const out = [];
   out.push(...Tg.brokenDrops(id, x, y, z));                       // the disc in a jukebox, the book on a lectern
-  if (TL.isAnyFurnace(id)) {
+  if (TL.isAnyFurnace(id) || id === B.ELECTRIC_FURNACE) {
     const f = S.furnaceAt(dimension(), x, y, z);
     if (f) for (const s of f.slots) if (s) for (let n = 0; n < s.count; n++) out.push(s.id);
     S.removeFurnace(dimension(), x, y, z);
@@ -493,6 +506,7 @@ function blockDrops(id, x, y, z, gives) {
   }
   const d = dropOf(id);
   if (d) out.push(d);
+  out.push(...Store.extraDrops(id));                       // More Ores: gems in stone
   if (id === B.GRASS) {                                    // grass sometimes gives seeds, and now and then a carrot or a potato
     const r = Math.random();
     if (r < 0.12) out.push(I.WHEAT_SEEDS); else if (r < 0.15) out.push(I.CARROT); else if (r < 0.18) out.push(I.POTATO);
@@ -1315,7 +1329,7 @@ function stepSurvival(dt, force) {
   S.tickFurnaces(dim, dt, chunkLoaded, (x, y, z, lit) => {
     const id = getBlock(x, y, z);
     if (id === B.FURNACE || id === B.FURNACE_LIT) { changeBlock(x, y, z, lit ? B.FURNACE_LIT : B.FURNACE); changed = true; }
-  });
+  }, Store.furnacePowered);                       // Tech Pack: the Electric Furnace smelts without fuel while it has power
   cropT -= dt;
   if (cropT <= 0 || force) { cropT = 1; if (S.tickCrops(dim, S.clock(), cropIO)) changed = true; }
   if (changed) rebuildMesh();
@@ -1529,9 +1543,9 @@ function changeBlock(x, y, z, id, data) {
   const old = getBlock(x, y, z);
   setBlock(x, y, z, id);
   if (!data && hasData(id)) data = initData(id, [0, 0, 1]);
-  if (data) setData(x, y, z, data);
   redstoneDirty = true;
-  M.blockChanged(x, y, z, old, id);          // redstone machines: wires, pistons, rails and so on
+  M.blockChanged(x, y, z, old, id);          // redstone machines: wires, pistons, rails and so on (it clears the old block's details, so this comes first)
+  if (data) setData(x, y, z, data);
   XF.blockChanged(x, y, z, old, id);         // firework launchers and zip line ropes (extrasfx.js)
   MP.sendBlock(x, y, z, id, dimension(), data);
   if (old === B.OBSIDIAN && id !== B.OBSIDIAN) unlightPortal(x, y, z);   // breaking the frame puts the portal out
@@ -1590,8 +1604,8 @@ function decorSpot(id, hit) {
   const base = getBlock(hit.x, hit.y, hit.z);
   const ok = !BLOCKS[base].pick && isSolidId(base);
   let right = ok && (hit.ny === 0 || (hit.ny === 1 && !WALL_ONLY.has(id)));
-  if (id === B.BIRTHDAY_CAKE) right = ok && hit.ny === 1;
-  if (!right) toast('🎀 Not there', id === B.BIRTHDAY_CAKE ? 'Put the cake on the ground.' : WALL_ONLY.has(id) ? 'Put it on a wall.' : 'Put it on a wall or the ground.');
+  if (id === B.BIRTHDAY_CAKE || isFurniture(id)) right = ok && hit.ny === 1;
+  if (!right) toast('🎀 Not there', id === B.BIRTHDAY_CAKE ? 'Put the cake on the ground.' : isFurniture(id) ? 'Put furniture on the ground.' : WALL_ONLY.has(id) ? 'Put it on a wall.' : 'Put it on a wall or the ground.');
   return right;
 }
 
@@ -1611,6 +1625,7 @@ function useBlock() {
   if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
   if (held === I.TREEHOUSE_KIT) { useTreehouse(hit); return true; }
   if (XF.useItem(held, hit, lookDir())) return true;                // go-kart, balloon, submarine, coaster cart, zip handle, rocket
+  if (held >= ITEM_BASE && Store.useHeld(inv[slot], hit)) return true;      // backpack, store wands, biome seeds
   if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
   if (Legends.useMob(eyePos(), lookDir(), hit ? hit.t : Infinity)) return;      // the goblin's shop and friendly ghosts
   if (SX.useEntity(eyePos(), lookDir(), hit ? hit.t : Infinity)) return true;      // a villager or the Wandering Trader: trade
@@ -1620,6 +1635,7 @@ function useBlock() {
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (Build.use(buildCtx, hit.x, hit.y, hit.z, id, held)) return true;     // doors, trapdoors, gates, candles, campfires
+    if (Store.useBlock(hit, id)) return true;       // chairs, TVs, teleport stones (storegame.js)
     if (useDecor(hit, id, held)) return;
     if (XF.useBlock(hit, id)) return true;         // arcade machines and firework launchers
     if (Modes.useBlock(hit)) return;               // a treasure chest
@@ -1627,7 +1643,7 @@ function useBlock() {
     if (id === B.ENCHANTING_TABLE) { openEnchant(); return true; }
     if (SX.useBlock(hit)) return true;             // loot chests of the structures, vaults, the village bell
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
-    if (TL.isAnyFurnace(id)) {
+    if (TL.isAnyFurnace(id) || id === B.ELECTRIC_FURNACE) {
       openFurnace = [hit.x, hit.y, hit.z];
       S.furnaceFor(dimension(), hit.x, hit.y, hit.z, TL.FURNACE_KIND[id]);
       openScreen('furnace');
@@ -3011,6 +3027,7 @@ function update(dt) {
   if (dayTime < prevTime) { dayCount++; M2.endNight(insomnia, false); Modes.onNewDay(); if (manhunt) newDay(); }
   if (manhunt) updateManhunt(dt);
   const light = updateLight();
+  lastLight = light;
   tickWeather(dt);
   tickPetals(dt);
   updateVolcano(dt);
@@ -3105,9 +3122,11 @@ function update(dt) {
   const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchMove.x;
   const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx)
     || XF.Rides.update(dt, { thr: Math.max(-1, Math.min(1, thr)), steer: Math.max(-1, Math.min(1, steer)), wx, wz, sneak });   // karts, balloons, coasters... (extrasrides.js)
+  const seated = !riding && Store.sitStep(body, { wx, wz, jump: !!keys.Space, sneak });      // sitting on a chair (storegame.js)
+  Store.update(dt, { x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   Creatures.update(dt, crCtx);
   Myth.update(dt, crCtx);                      // Mythcraft creatures (mythcreatures.js)
-  if (riding) {
+  if (riding || seated) {
     body.vel.set(0, 0, 0);
   } else if (hook) {
     pullHook(dt);
@@ -3200,7 +3219,7 @@ function update(dt) {
   }
   // hunger: it drains slowly with walking, sprinting and jumping, and a full bar heals you
   if (gamemode !== 'creative') {
-    const hg = S.stepHunger(p.hunger, { dt, health: p.health, walked: p.frameWalk < 5 ? p.frameWalk : 0, sprinting, jumps: jumped ? 1 : 0, noDrain: mods.noHunger,
+    const hg = S.stepHunger(p.hunger, { dt, health: p.health, walked: p.frameWalk < 5 ? p.frameWalk : 0, sprinting, jumps: jumped ? 1 : 0, noDrain: mods.noHunger, drainMul: mods.hungerMul,
       peaceful: settings.difficulty === 'Peaceful' });
     if (hg.heal) heal(hg.heal);
     if (hg.hurt) { p.health -= hg.hurt; p.sinceHurt = 0; p.hurtFlash = 0.35; }
@@ -3239,6 +3258,7 @@ function update(dt) {
     }
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
   }
+  Store.cameraFx(camera, bobT + performance.now() / 1000);       // Upside-Down Camera, Dizzy World
   if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   playerModel.group.visible = view3;
   playerModel.group.position.set(body.pos.x, body.pos.y, body.pos.z);
@@ -3315,6 +3335,12 @@ function update(dt) {
       if (shear && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Shears broke!', 'Craft new ones.'); }
       const copies = (isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1) * fortune;       // Double Ores
       for (let n = 0; n < copies; n++) for (const drop of shear ? [id] : blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : undefined);
+      for (const [bx, by, bz] of Store.extraBreaks(inv[slot] ? inv[slot].id : 0, blockHit)) {       // Mega Tools: a 3 x 3 square
+        const oid = getBlock(bx, by, bz);
+        if (!Modes.canEdit(bx, by, bz) || UNBREAKABLE.has(oid)) continue;
+        changeBlock(bx, by, bz, 0);
+        for (const drop of blockDrops(oid, bx, by, bz, mi.drops || gamemode === 'creative')) addItem(drop);
+      }
       rebuildMesh();
       mineProgress = 0;
       p.lastMineKey = null;
@@ -3408,7 +3434,7 @@ function update(dt) {
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { look: (() => { const d = lookDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
+  }, { look: (() => { const d = lookDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
   if (endVictory) { endVictory = false; finishDragon(); }
   Legends.update(dt);
   XF.update(dt, { dim, night: dayTime > 0.5, day: dayCount, seed: builtSeed || 1 });    // seasons, party, eggs, fireworks, music (extrasfx.js)
@@ -3979,7 +4005,7 @@ function applySettings() {
   fogFar = far;
   scene.fog.near = far * 0.45;
   scene.fog.far = far;
-  camera.fov = settings.fov;
+  camera.fov = settings.fov * mods.fovMul;
   camera.far = far + 30;
   camera.updateProjectionMatrix();
   const gui = { Small: 0.8, Normal: 1, Large: 1.25 }[settings.guiScale];
@@ -4201,6 +4227,7 @@ function saveWorld() {
 // Save and Quit to Title, like Minecraft's pause menu.
 function quitToTitle() {
   Modes.stop();
+  Store.reset();
   MP.leave();
   clearBlueprint();
   if (screen) closeScreen();
@@ -4470,6 +4497,9 @@ let selectedMod = MODS[0].id;
 let modTab = 'All';
 const allMods = () => [...MODS, ...customMods];
 
+// Is this mod yours to use? (free, bought, or Creative / cheats)
+const isUnlockedMod = id => usableMods(new Set([id]), unlockedMods, freeAllMods()).has(id);
+
 function setModActive(id, on) {
   if (on) activeMods.add(id); else activeMods.delete(id);
   saveMods(activeMods);
@@ -4494,12 +4524,13 @@ function modRow(m) {
   const row = document.createElement('button');
   row.type = 'button';
   row.className = 'mod-row' + (m.id === selectedMod ? ' sel' : '');
-  const on = activeMods.has(m.id);
+  const locked = !m.custom && !isUnlockedMod(m.id);
+  const on = activeMods.has(m.id) && !locked;
   row.innerHTML = '<span><i class="swatch"></i></span><span class="state"></span>';
   const sw = row.children[0].firstChild;
   if (m.color) sw.style.background = m.color; else sw.hidden = true;
   row.children[0].append(m.name);
-  row.children[1].textContent = on ? 'ON' : 'OFF';
+  row.children[1].textContent = locked ? `🔒 ${m.price}` : on ? 'ON' : 'OFF';
   row.children[1].classList.toggle('off', !on);
   row.addEventListener('click', () => { selectedMod = m.id; renderMods(); });
   return row;
@@ -4519,7 +4550,10 @@ function renderModInfo(m) {
     b.addEventListener('click', fn);
     info.children[5].appendChild(b);
   };
-  add(activeMods.has(m.id) ? 'Disable' : 'Enable', () => setModActive(m.id, !activeMods.has(m.id)));
+  if (!m.custom && !isUnlockedMod(m.id)) {          // a store mod you have not bought yet
+    info.children[4].textContent += ` In the coin shop for ${m.price} coins: press B in a game. Creative and cheats worlds get every mod free.`;
+    add('🔒 Buy it in the Shop', () => toast('🔒 Coin Store', 'Start a world and press B (the Shop) to buy this mod with coins.'));
+  } else add(activeMods.has(m.id) ? 'Disable' : 'Enable', () => setModActive(m.id, !activeMods.has(m.id)));
   if (m.custom) {
     add('Edit', () => openModMaker(m));
     add('Delete', () => deleteCustomMod(m.id));
@@ -5045,7 +5079,7 @@ Modes.init({
   tp: (x, y, z) => commandCtx.tp(x, y, z),
   setView: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   setFlying: v => { player.flying = !!v && gamemode === 'creative'; },
-  gamemode: () => gamemode, setMode: m => commandCtx.setMode(m),
+  gamemode: () => gamemode, setMode: m => commandCtx.setMode(m), cheats: () => !!(world && world.cheats),
   softHit: from => {                              // a snowball: one heart and a push, but never the last heart
     if (player.dead || gamemode === 'creative') return;
     player.health = Math.max(2, player.health - 2);
@@ -5070,6 +5104,7 @@ Modes.init({
 });
 // The Legends update (legendgame.js): Ice Dragon, pirates, goblin shop, ghosts, slime arena, the Moon.
 Object.assign(S.FOODS, LEGEND_FOODS);                 // Moon Cheese can be eaten
+Object.assign(S.FOODS, storeFoods());                 // Cooking Plus dishes (they can only be crafted while the mod is on)
 Legends.init({
   get scene() { return scene; }, player, playerModel: () => playerModel,
   toast, addItem: id => addItem(id), takeItem: petCtx.takeItem,
@@ -5111,6 +5146,16 @@ XF.init({
       $('clickHint').style.display = 'none';
     } else { chatOpen = false; resume(); }
   },
+});
+
+// The Coin Store update (storegame.js): furniture, content packs and silly mods.
+Store.init({
+  get scene() { return scene; }, get camera() { return camera; }, canvas: $('game'), player,
+  toast, addItem: id => addItem(id), consume: consumeSelected, creative: () => gamemode === 'creative',
+  breakHeld: () => { inv[slot] = null; }, heldStack: () => inv[slot], openContainer, changeBlock, rebuild: rebuildMesh,
+  setDecor: (x, y, z, d) => setDecor(x, y, z, d), tp: (x, y, z) => commandCtx.tp(x, y, z),
+  mobRay: (o, d, len) => raycastMobs(o, d, len), hitMob: (m, dmg, from) => hitMob(m, dmg, from),
+  eye: eyePos, look: lookDir, isDay: () => lastLight >= 0.4 && dimension() === 'overworld', dimension: () => dimension(),
 });
 setupSlots();
 setupInput();

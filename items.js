@@ -14,6 +14,7 @@ import { BI, BUILD_ITEMS } from './buildblocks.js';
 import { TI, TOOL_ITEMS } from './toolitems.js';
 import { MYTH_I, MYTH_ITEMS } from './mythitems.js';
 import { GI, GADGET_ITEMS, drawGadgetItem } from './gadgetitems.js';
+import { STORE_I, STORE_ITEMS, STORE_TOOLS } from './storeblocks.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -54,6 +55,7 @@ Object.assign(I, BI);             // the 16 dyes (buildblocks.js)
 Object.assign(I, TI);             // tools: compass, clock, crossbow, mace, brush, music discs... (toolitems.js)
 Object.assign(I, MYTH_I);         // Mythcraft creatures: the Robot Dog (mythitems.js)
 Object.assign(I, HI);             // Team Battle hunter items: Void Armour, Light-Speed Bow (hunteritems.js)
+Object.assign(I, STORE_I);        // vehicles and store-mod items (storeblocks.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -144,12 +146,14 @@ Object.assign(ITEMS, MYTH_ITEMS);
 Object.assign(ITEMS, GADGET_ITEMS);
 Object.assign(ITEMS, HUNTER_ITEMS);
 Object.assign(ITEMS, EXTRA_ITEMS);
+Object.assign(ITEMS, STORE_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
 
 TOOLS[TI.MACE] = { kind: 'sword', tier: 4 };         // the Mace hits like a diamond sword (and smashes after a fall: tools.js)
 TOOLS[CI.TRIDENT] = { kind: 'sword', tier: 4 };      // the Trident hits like a diamond sword
+for (const [id, [kind, tier]] of Object.entries(STORE_TOOLS)) TOOLS[id] = { kind, tier };      // gem tools, Mega Hammer, Excavator
 
 // False for ids this version does not know (e.g. from a newer save): they are dropped instead of crashing.
 export const isValidId = id => Number.isInteger(id) && id > 0 && (id < ITEM_BASE ? !!BLOCKS[id] : !!ITEMS[id]);

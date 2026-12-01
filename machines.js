@@ -689,7 +689,7 @@ export function use(hit) {
   }
   if (R.isContainer(id)) {
     const d = R.ensureData(x, y, z);
-    const title = { [B.CHEST]: 'Chest', [B.BARREL]: 'Barrel', [B.SHULKER_BOX]: 'Shulker Box', [B.HOPPER]: 'Hopper', [B.DROPPER]: 'Dropper' }[id] || BLOCKS[id].name;
+    const title = { [B.CHEST]: 'Chest', [B.WARDROBE]: 'Wardrobe', [B.BARREL]: 'Barrel', [B.SHULKER_BOX]: 'Shulker Box', [B.HOPPER]: 'Hopper', [B.DROPPER]: 'Dropper' }[id] || BLOCKS[id].name;
     R2.opened(x, y, z, id);
     ctx.openContainer(d.slots, title);
     return true;
