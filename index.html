@@ -326,6 +326,7 @@
   #tQ     { right: calc(152px + env(safe-area-inset-right, 0px)); bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
   #tPause { right: calc(12px + env(safe-area-inset-right, 0px));  top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tInv   { right: calc(64px + env(safe-area-inset-right, 0px));  top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tBook  { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tView  { right: calc(116px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tChat  { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tRun   { right: calc(220px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
@@ -406,7 +407,7 @@
       <button id="toChallenges" type="button">Power Challenges</button>
       <button id="toHelp" type="button">How to Play</button>
     </div>
-    <div class="note keys-hint">WASD or arrow keys move (double-tap W or hold Ctrl to sprint), mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. V switches third-person view. T or / opens chat. F1 hides the HUD, F3 shows debug info. Esc pauses.</div>
+    <div class="note keys-hint">WASD or arrow keys move (double-tap W or hold Ctrl to sprint), mouse look, Space jump, Shift sneak. Hold left click to mine or hit. Right click to place, open a table or flip a lever. 1-9 pick a slot. E and Q use powers. I opens your inventory. F opens the Recipe Book. V switches third-person view. T or / opens chat. F1 hides the HUD, F3 shows debug info. Esc pauses.</div>
   </div>
 
   <!-- Select World -->
@@ -620,7 +621,7 @@
   <div><b>1-9</b> pick a slot</div>
   <div><b>E / Q</b> your powers</div>
   <div><b>I</b> inventory and crafting</div>
-  <div><b>V</b> camera · <b>T</b> chat</div>
+  <div><b>V</b> camera · <b>T</b> chat · <b>F</b> recipes</div>
   <div><b>Tab</b> players · <b>H</b> help</div>
   <div><b>Esc</b> pause</div>
 </div>
@@ -715,10 +716,11 @@
   <button class="tbtn" id="tE" type="button">Power E</button>
   <button class="tbtn" id="tQ" type="button">Power Q</button>
   <button class="tbtn" id="tR" type="button" hidden>Power R</button>
-  <button class="tbtn" id="tF" type="button" hidden>Power F</button>
+  <button class="tbtn" id="tF" type="button" hidden>Power Z</button>
   <button class="tbtn small" id="tPause" type="button">Pause</button>
   <button class="tbtn small" id="tInv" type="button">Items</button>
   <button class="tbtn small" id="tView" type="button">View</button>
+  <button class="tbtn small" id="tBook" type="button">Recipes</button>
   <button class="tbtn small" id="tChat" type="button">Chat</button>
   <button class="tbtn small" id="tRun" type="button">Run</button>
   <button class="tbtn small" id="tHelp" type="button">Help</button>

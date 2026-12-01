@@ -63,6 +63,7 @@ import { CI as CRI } from './creatureitems.js';
 import * as SX from './structfx.js';          // villages, raids, outposts, monuments... (structfx.js)
 import { findStructure } from './world.js';
 import * as Creatures from './creatures.js';
+import * as RB from './recipebook.js';             // the Recipe Book on F (recipebook.js)
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
 import { cleanShape } from './buildblocks.js';
 import * as Myth from './mythcreatures.js';
@@ -253,8 +254,8 @@ function toast(title, text) {
 
 // A Super Hunter: a human hunter facing more than 5 players is stronger, but has no powers at all.
 const superHunter = () => !!manhunt && manhunt.role === 'hunter' && (manhunt.team || MP.players().filter(o => o.role === 'player').length > 5);     // Team Battle hunters are always Ultra Hunters
-const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyF'];       // a god can have four powers: E, Q, R, F
-const SLOT_NAMES = ['E', 'Q', 'R', 'F'];
+const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyZ'];       // a god can have four powers: E, Q, R, Z (F opens the Recipe Book)
+const SLOT_NAMES = ['E', 'Q', 'R', 'Z'];
 const KIND_ICONS = { creature: '🐾', god: '⚡', hero: '🛡️' };
 // Hunter powers only work for a hunter in a manhunt game.
 const roleAllows = k => !POWERS[k].hunter || (!!manhunt && manhunt.role === 'hunter');
@@ -788,8 +789,28 @@ function renderFurnace() {
 }
 
 // Show or hide the open screen and redraw it.
+// The Recipe Book (F): what it needs from the game. `near` looks for a station block within reach.
+let bookShown = false;
+const bookCtx = {
+  inv, bookKey: 'KeyF',
+  iconURL: id => { if (!iconURLs[id]) iconURLs[id] = itemIcon(id).toDataURL(); return iconURLs[id]; },
+  near: ids => {
+    const p = player.body.pos, R = RB.REACH;
+    for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) {
+      if (ids.includes(getBlock(Math.floor(p.x) + dx, Math.floor(p.y) + dy, Math.floor(p.z) + dz))) return true;
+    }
+    return false;
+  },
+  addItem: id => addItem(id),
+  toast: (t, x) => toast(t, x),
+  close: () => closeScreen(),
+  changed: () => updateHud(),
+};
+
 function renderScreen() {
   const overlay = $('inv');
+  if (screen === 'book') { overlay.style.display = 'none'; $('cursor').hidden = true; if (!bookShown) { bookShown = true; RB.open(bookCtx); } return; }
+  if (bookShown) { bookShown = false; RB.hide(); }
   if (!screen) { overlay.style.display = 'none'; return; }
   overlay.style.display = 'flex';
   const furnaceScreen = screen === 'furnace', enchantScreen = screen === 'enchant';
@@ -1197,7 +1218,7 @@ const fx = createFx({
 });
 
 // ---------- powers ----------
-// slotIdx 0 is E, 1 is Q, 2 is R, 3 is F. Creatures have two powers; gods can have up to four.
+// slotIdx 0 is E, 1 is Q, 2 is R, 3 is Z. Creatures have two powers; gods can have up to four.
 function activatePower(slotIdx) {
   const k = char.powers[slotIdx];
   if (!k) return;
@@ -3624,6 +3645,7 @@ function setupInput() {
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
+    if (screen === 'book') { RB.onKey(bookCtx, e); return; }      // the Recipe Book handles its own keys (typing, Y, F, Esc)
     if (e.code === 'Tab') { e.preventDefault(); listOpen = true; return; }
     if (XF.keyDown(e)) return;                       // F2 photo mode, P saves a photo
     if (e.code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
@@ -3640,7 +3662,8 @@ function setupInput() {
     if (!e.repeat && e.code === 'KeyE') activatePower(0);
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
     if (!e.repeat && e.code === 'KeyR') activatePower(2);
-    if (!e.repeat && e.code === 'KeyF') activatePower(3);
+    if (!e.repeat && e.code === 'KeyZ') activatePower(3);
+    if (!e.repeat && e.code === 'KeyF' && !player.dead && !Modes.spectating()) { e.preventDefault(); openScreen('book'); return; }     // the Recipe Book
     if (!e.repeat && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
       const now = performance.now();
       if (now - lastForward < 300) sprinting = true;
@@ -3770,9 +3793,10 @@ function setupTouch() {
   hold('tQ', () => { keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
   hold('tPlace', startRightClick, () => { mouseRight = false; });
   hold('tR', () => { keys.KeyR = true; activatePower(2); }, () => { keys.KeyR = false; });
-  hold('tF', () => { keys.KeyF = true; activatePower(3); }, () => { keys.KeyF = false; });
+  hold('tF', () => { keys.KeyZ = true; activatePower(3); }, () => { keys.KeyZ = false; });
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
+  tap('tBook', () => { if (!screen && !player.dead) openScreen('book'); });
   tap('tRun', () => { sprinting = !sprinting; });
   tap('tList', () => { listOpen = !listOpen; });
   tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
@@ -4041,7 +4065,7 @@ function rebuildPlayerModel() {
   scene.add(playerModel.group);
 }
 
-// Become a character: its powers, its look, and the touch buttons for its R and F powers.
+// Become a character: its powers, its look, and the touch buttons for its R and Z powers.
 function applyCharacter(c, playerName) {
   char = { name: playerName || c.name, powers: c.powers };
   lookId = c.id;

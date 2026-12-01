@@ -15,6 +15,17 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
+## Recipe Book 📖
+
+Press **F** (or tap Recipes) for the Recipe Book (`recipebook.js`). Type an item name in the search box (names and
+nicknames like "workbench" or "bomb" work; it also finds recipes that *use* the item). The list shows every recipe in
+the game: crafting, the 2x2 hand grid, smithing upgrades, brewing, stonecutter, loom, furnace, smoker, blast furnace,
+campfire, cooking pot and anvil repairs. Each card has the result, the station, and the exact grid with ingredient icons
+(shapeless recipes are a list). A **green** card means you have everything and the station is within 5 blocks (the
+hand grid needs none; the Cooking Pot must be in your pack): **click** crafts one, hover and press **Y** to craft as many
+as possible. Other cards show missing items in red with have/need counts. Esc or F closes it (F while typing in the
+search box just types). The 4th god power moved from F to **Z** (V was already third person view).
+
 ## Manhunt and levels 🏃⭐
 
 - **Multiplayer Manhunt:** choose Player or Hunter. Hunters chase players (a tracker shows the nearest
@@ -183,7 +194,7 @@ Coins and trophies as before (the Trophies screen has a card for each).
 ## Powers 🔓
 
 Every power is locked until you beat its challenge. There are no levels: one hard challenge
-unlocks one power for good. E uses a character's first power, Q the second. Gods have up to four powers: R and F use the third and fourth.
+unlocks one power for good. E uses a character's first power, Q the second. Gods have up to four powers: R and Z use the third and fourth (F opens the Recipe Book).
 When you unlock a power, the message says whether your creature can use it, and if not, which
 creatures can. To check your unlocked powers during a game, press Esc and click **Power Challenges**.
 
@@ -356,7 +367,7 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 - 1-9 pick a hotbar slot
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
 - **V** switches between first and third person
-- E and Q use your powers; gods also have R and F
+- E and Q use your powers; gods also have R and Z; F opens the Recipe Book
 - T or / opens the chat. You can start a command with `/` or with the word `command`, e.g. `command powers`. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
 - F1 hides the HUD, F3 shows the debug screen
 
@@ -365,7 +376,7 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 The game spots a touch screen and shows touch controls:
 
 - Left stick: walk. Drag anywhere on the right side: look around. A quick tap there hits.
-- Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q (and R, F for gods)
+- Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q (and R, Z for gods), Recipes
 - Top row: Pause, Items (inventory), View (third person), Chat (commands)
 - Tap a hotbar slot to pick it. Tap the inventory's Close button to go back.
 
