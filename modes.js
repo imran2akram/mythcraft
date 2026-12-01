@@ -12,7 +12,7 @@ import * as TBL from './teambattle.js';
 import * as UP from './upgrades.js';
 import * as MGL from './minigames.js';
 import * as HK from './hunterkit.js';
-import { HIT_CAP } from './hunteritems.js';
+import { HIT_CAP, HI, SLOW_MUL, MAX_SLOW } from './hunteritems.js';
 import { BLOCKS } from './blocks.js';
 import { loadGold } from './storelogic.js';
 import { renderStore } from './storeui.js';
@@ -349,7 +349,7 @@ function startTeam() {
     chat: t => ctx.chat(t), toast: (a, b) => ctx.toast(a, b),
     clearItems: () => ctx.clearItems(),
     setRole: r => ctx.setRole(r),
-    resetMe: () => { ctx.resetMe(); U = UP.newUpgrades(); upDay = 0; loGiven = false; },       // a new round: upgrades start over
+    resetMe: () => { ctx.resetMe(); U = UP.newUpgrades(); upDay = 0; loGiven = false; slowT = 0; },       // a new round: upgrades start over
     roleSetup: () => ctx.roleSetup(),
     eliminate: why => ctx.eliminate(why),
     onWin: w => {
@@ -367,10 +367,10 @@ export const canRepick = () => !!TM && ['lobby', 'peace'].includes(TM.phase());
 // ----- upgrades: Team Battle players start as Babies and grow (see upgrades.js). Hunters are Ultra Hunters instead. -----
 const eff = () => (TM && TM.started() && TM.role() === 'player' ? UP.effects(U) : null);
 export const maxHealth = () => { const e = eff(); return e ? e.maxHp : 20; };
-export const speedMul = () => { const e = eff(); return e ? e.speedMul : 1; };
+export const speedMul = () => { const e = eff(); return (e ? e.speedMul : 1) * (gearSpecial().speedMul || 1) * (slowT > 0 ? SLOW_MUL : 1); };
 export const canSprint = () => { const e = eff(); return e ? e.canSprint : true; };
 export const damageMul = () => { const e = eff(); return e ? e.damageMul : 1; };
-export const knockMul = () => { const e = eff(); return e ? e.knockMul : 1; };
+export const knockMul = () => { const e = eff(); return (e ? e.knockMul : 1) * (gearSpecial().knockMul || 1); };
 export const takeMul = () => { const e = eff(); return e ? e.takeMul : 1; };
 export const armorSlots = () => { const e = eff(); return e ? e.armorSlots : 4; };
 export const jumpMul = () => { const e = eff(); return e ? e.jumpMul : 1; };
@@ -396,6 +396,43 @@ export function shootPlayer(peer, dmg) {
   return true;
 }
 // ----- Hunter Loadout: hunters pick their gear in peace time; it is handed out when peace time ends -----
+// The special of the armour set this hunter wears (Shadow, Storm, Frost), once the gear has been handed out.
+const gearSpecial = () => (TM && TM.role() === 'hunter' && loGiven ? HK.specialOf(LO.armor) : {});
+let slowT = 0;                                  // seconds of slowness left (Frost armour, Ice Bow)
+export const slowed = () => slowT > 0;
+const sendSlow = (peer, secs) => { if (peer) send({ k: 'sl', to: peer, t: secs }); };
+export const slowPeer = sendSlow;
+export const quietMul = () => gearSpecial().visible || 1;
+// Weapon numbers for what a hunter holds (hunterkit.js); other players and modes use the normal ones.
+const gearOn = () => !!TM && play === 'team' && TM.role() === 'hunter';
+export const swingCd = base => (gearOn() ? HK.weaponStats(ctx.heldId()).cd : base);
+export const reachBonus = () => (gearOn() ? HK.weaponStats(ctx.heldId()).reach : 0);
+// Scythe: one swing hits every enemy in front of you in a 90 degree arc (3.5 blocks). True when it hit someone.
+export function scytheSweep() {
+  if (!gearOn() || ctx.heldId() !== HI.SCYTHE) return false;
+  const w = HK.weaponStats(HI.SCYTHE), me0 = ctx.pos(), look = ctx.look();
+  let hit = false;
+  for (const o of ctx.players()) {
+    if (o.isMe || !Number.isFinite(o.x) || Math.abs(o.y - me0.y) > 2.5 || !TM.mayHit(o.peer)) continue;
+    if (!HK.inSweep(look, o.x - me0.x, o.z - me0.z, w.sweep, w.arc)) continue;
+    ctx.sendHit(o.peer, Math.min(HIT_CAP, w.dmg));
+    hit = true;
+  }
+  return hit;
+}
+// Radar Compass in hand: a line pointing at the nearest other player (any team) as an arrow, a compass letter and the distance.
+export function radarHint(id) {
+  if (id !== HI.RADAR_COMPASS || !ctx) return '';
+  const p = ctx.pos(), look = ctx.look();
+  let best = null, bd = Infinity;
+  for (const o of ctx.players()) {
+    if (o.isMe || !Number.isFinite(o.x) || o.ot) continue;
+    const d = Math.hypot(o.x - p.x, o.z - p.z);
+    if (d < bd) { bd = d; best = o; }
+  }
+  if (!best) return '🧭 Radar: nobody else around';
+  return `🧭 ${best.name} is ${HK.arrowFor(look, best.x - p.x, best.z - p.z)} ${Math.round(bd)} blocks away`;
+}
 export const canLoadout = () => !!TM && TM.role() === 'hunter' && !loGiven && !TM.isOut();
 export const fireImmune = () => !!TM && TM.started() && TM.role() === 'hunter' && loGiven && LO.armor === 'dragon';
 function updateLoadout() {
@@ -414,27 +451,31 @@ export function openLoadout() {
 }
 export function closeLoadout() { const p = el('loadPanel'); if (p) p.hidden = true; }
 function renderLoadout() {
-  const box = el('loadList');
+  const box = el('loadList'), info = el('loadInfo');
   if (!box) return;
   box.innerHTML = '';
+  const show = o => { if (info) info.textContent = o ? `${o.name}: ${o.desc}` : 'Pick one in each column. Move the mouse over an option to read about it. Netherite tools and 16 steaks are always included. You get everything when peace time ends.'; };
   for (const slot of HK.SLOTS) {
+    const col = document.createElement('div');
+    col.className = 'col';
     const h = document.createElement('div');
     h.className = 'note';
     h.textContent = slot.name;
-    box.appendChild(h);
+    col.appendChild(h);
     for (const o of slot.options) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = LO[slot.id] === o.id ? 'on' : '';
-      b.textContent = `${LO[slot.id] === o.id ? '✔ ' : ''}${o.name} - ${o.desc}`;
-      b.addEventListener('click', ev => { ev.stopPropagation(); LO[slot.id] = o.id; renderLoadout(); });
-      box.appendChild(b);
+      b.textContent = `${LO[slot.id] === o.id ? '✔ ' : ''}${o.name}`;
+      b.title = o.desc;
+      b.addEventListener('mouseenter', () => show(o));
+      b.addEventListener('mouseleave', () => show(null));
+      b.addEventListener('click', ev => { ev.stopPropagation(); LO[slot.id] = o.id; renderLoadout(); show(o); });
+      col.appendChild(b);
     }
+    box.appendChild(col);
   }
-  const t = document.createElement('div');
-  t.className = 'note';
-  t.textContent = 'Netherite tools are always included. You get everything when peace time ends.';
-  box.appendChild(t);
+  show(null);
 }
 export const spectating = () => !!TM && TM.isOut();
 // Defeated: true when that makes the player a spectator (Team Battle is always hardcore once it has started).
@@ -975,7 +1016,12 @@ export function attackPlayer(target) {
   if (play === 'snow') return true;                              // snowballs only, no fist fights
   if (play === 'team' && TM) {                                   // no friendly fire, no fighting in peace time
     const lh = legendHit();                                      // a Legend's fist is the one hit above the 9 damage cap
-    if (TM.mayHit(target.peer)) ctx.sendHit(target.peer, lh || Math.min(HIT_CAP, ctx.pvpDamage()));
+    if (TM.mayHit(target.peer)) {
+      const w = gearOn() ? HK.weaponStats(ctx.heldId()) : null;
+      const dmg = w ? w.dmg + (w.smash && ctx.smashBonus() > 0 ? w.smash : 0) : ctx.pvpDamage();
+      ctx.sendHit(target.peer, lh || Math.min(HIT_CAP, dmg));
+      if (w && w.knock) send({ k: 'kb', to: target.peer, f: w.knock });         // War Hammer: a big push
+    }
     return true;
   }
   return false;
@@ -984,6 +1030,7 @@ export function attackPlayer(target) {
 // Another player hit us. Returns true when this mode handled it (no normal damage).
 export function onPvpHit(dmg, from, name, peer) {
   if (!ctx || !st) return false;
+  if (play === 'team' && gearSpecial().slowAttackers) sendSlow(peer, gearSpecial().slowAttackers);     // Frost armour
   if (play === 'seek' && HS) {
     if (HS.state === 'seek' && HS.seekers.has(peer) && HS.hiders.has(me())) {
       send({ k: 'tg', w: me(), b: peer });
@@ -1071,6 +1118,8 @@ export function onGame(d, peer) {
     case 'bc': if (play === 'contest' && Number.isFinite(d.t)) beginContest(d.m, d.t); break;
     case 'bv': if (BC && typeof d.o === 'string') castVote(d.o, peer, d.n); break;
     case 'tb': case 'tk': case 'tq': case 'ts': case 'tr': case 'cd': case 'dd': if (TM) TM.handle(d, peer); break;
+    case 'sl': if (play === 'team' && d.to === me() && Number.isFinite(d.t)) slowT = Math.max(slowT, Math.min(MAX_SLOW, d.t)); break;
+    case 'kb': if (play === 'team' && d.to === me() && Number.isFinite(d.f)) ctx.knock(peer, Math.min(24, Math.max(0, d.f))); break;
     case 'mg': if (MG) MG.handle(d, peer); break;
     case 'sb': if (play === 'snow') beginSnow(); break;
     case 'sh': if (SB && (d.t === 'r' || d.t === 'b')) snowScore(d.t); break;
@@ -1089,6 +1138,9 @@ export function presenceExtra() {
   if (SB && SB.state === 'play' && SB.teams[me()]) out.tm = SB.teams[me()];
   if (TM && TM.team()) { out.tm = TM.team(); out.jt = TM.joinedAt(); if (TM.isOut()) out.ot = 1; upgradePresence(out); }
   if (HS && HS.state !== 'lobby' && HS.hiders.has(me())) out.hd = 1;
+  const sp = gearSpecial();
+  if (sp.hideTag) out.hd = 1;                  // Shadow armour: no name tag, and half as easy to see (qt)
+  if (sp.visible) out.qt = 1;
   return out;
 }
 
@@ -1111,7 +1163,7 @@ export function update(dt) {
   if (R) updateRace(dt);
   if (HS) updateSeek(dt);
   if (BC) updateContest(dt);
-  if (TM) { TM.update(dt); updateUpgradeDays(); updateLoadout(); }
+  if (TM) { TM.update(dt); updateUpgradeDays(); updateLoadout(); slowT = Math.max(0, slowT - dt); }
   if (MG) MG.update(dt);
   saveT += dt;
   if (dirty && saveT > 3) { saveT = 0; save(); }

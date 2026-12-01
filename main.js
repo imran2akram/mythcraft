@@ -17,7 +17,7 @@ import * as M from './machines.js';
 import { createEndExtras } from './endmain.js';
 import * as Modes from './modes.js';
 import { STEALTH_RANGE } from './upgrades.js';
-import { LIGHT_BOW, HIT_CAP } from './hunteritems.js';
+import { HUNTER_BOWS, HIT_CAP } from './hunteritems.js';
 import * as Social from './social.js';
 import * as Store from './storegame.js';
 import { usableMods, loadUnlocked as loadUnlockedMods } from './storelogic.js';
@@ -1618,7 +1618,7 @@ function useBlock() {
   if (Modes.frozen()) return false;
   const held = inv[slot] ? inv[slot].id : 0;
   if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
-  if (held === I.LIGHT_BOW) { fireLightBow(); return; }
+  if (HUNTER_BOWS[held]) { fireHunterBow(HUNTER_BOWS[held]); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
   if (Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
@@ -1741,24 +1741,44 @@ function editSign(x, y, z) {
 // Grappling hook: a hook flies to the block you aim at (up to 24 blocks) and pulls you there in about half a second.
 let hook = null;                                    // { target, t, speed, rope }
 const HOOK_RANGE = 24, HOOK_COOLDOWN = 2;
-// The Light-Speed Bow: the arrow hits at once along the aim line (up to 64 blocks) and leaves a bright streak.
-// 1.5 seconds between shots; no hit does more than 9 damage.
-function fireLightBow() {
+// The hunter bows (hunteritems.js HUNTER_BOWS): the Light-Speed Bow, Triple-shot Bow, Explosive Crossbow and Ice Bow. The
+// arrow hits at once along the aim line and leaves a bright streak. No hit does more than 9 damage.
+// Ice Bow slows what it hits; the Explosive Crossbow's blast hurts enemy players near the hit and never breaks blocks.
+function fireHunterBow(def) {
   if ((player.cd.lbow || 0) > 0) return;
-  const eye = eyePos(), dir = lookDir(), R = LIGHT_BOW.range;
+  const eye = eyePos(), look = lookDir();
+  for (let i = 0; i < def.rays; i++) {
+    const a = (i - (def.rays - 1) / 2) * def.spread, c = Math.cos(a), s = Math.sin(a);      // fan the rays out sideways
+    shootRay(def, eye, { x: look.x * c - look.z * s, y: look.y, z: look.x * s + look.z * c });
+  }
+  player.cd.lbow = def.cooldown;
+  record('shoot');
+}
+function shootRay(def, eye, dir) {
+  const R = def.range;
   const bh = raycast(eye, dir, R), mh = raycastMobs(eye, dir, R), ph = MP.active() ? MP.raycastPlayers(eye, dir, R) : null;
   let t = bh ? bh.t : R;
-  const dmg = Math.min(HIT_CAP, LIGHT_BOW.damage * strengthMul());
+  const dmg = Math.min(HIT_CAP, def.damage * strengthMul());
   if (ph && ph.t < t && (!mh || ph.t <= mh.t)) {
     t = ph.t;
     if (!Modes.shootPlayer(ph.peer, dmg) && manhunt && ph.role !== manhunt.role) hitPlayer(ph.peer, dmg);
+    if (def.slow) Modes.slowPeer(ph.peer, def.slow);
   } else if (mh && mh.t < t) {
     t = mh.t;
     hitMob(mh.mob, dmg, eye);
   }
-  for (let d = 0.6; d <= t; d += 0.9) fxSpawn(eye.x + dir.x * d, eye.y - 0.1 + dir.y * d, eye.z + dir.z * d, 0, 0, 0, 0x9fffff, 0.45, 0);
-  player.cd.lbow = LIGHT_BOW.cooldown;
-  record('shoot');
+  for (let d = 0.6; d <= t; d += 0.9) fxSpawn(eye.x + dir.x * d, eye.y - 0.1 + dir.y * d, eye.z + dir.z * d, 0, 0, 0, def.color, 0.45, 0);
+  if (def.blast) blast(def, eye.x + dir.x * t, eye.y + dir.y * t, eye.z + dir.z * t, ph && ph.t <= t ? ph.peer : null);
+}
+// A blast of sparks that hurts enemy players within `def.blast` blocks (not the one already hit); no block is changed.
+function blast(def, x, y, z, skip) {
+  for (let i = 0; i < 14; i++) fxSpawn(x, y, z, (Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6, 0xffa030, 0.5, 0);
+  if (!manhunt || !MP.active()) return;
+  const dmg = Math.min(HIT_CAP, def.blastDamage * strengthMul());
+  for (const o of enemyPlayers()) {
+    if (o.peer === skip || Math.hypot(o.x - x, o.y + 0.9 - y, o.z - z) > def.blast) continue;
+    if (!Modes.shootPlayer(o.peer, dmg)) hitPlayer(o.peer, dmg);
+  }
 }
 
 function useGrapple() {
@@ -3274,9 +3294,10 @@ function update(dt) {
   if (attackQueued && (Pets.fire(eye, dir) || Pets.leftClick({ eye, dir, blockT: Infinity }, petCtx))) attackQueued = false;   // dragon fireball, or pick up a boat
   if (attackQueued && Creatures.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;   // hit a fish or a frog
   if (attackQueued && Myth.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;         // hit a goblin, a mimic, a worm...
+  if (attackQueued && attackCd <= 0 && Modes.scytheSweep()) { attackCd = Modes.swingCd(0.4); attackQueued = false; }      // Scythe: hits everyone in front
   const blockHit = raycast(eye, dir, REACH);
   const mobHit = raycastMobs(eye, dir, REACH - 1);
-  const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
+  const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1 + Modes.reachBonus()) : null;      // Spear: a block more
   lookTarget = '';
   if (attackQueued && M.punch(blockHit)) attackQueued = false;     // hit a minecart, or tap a note block
   if (playerHit && (!blockHit || playerHit.t <= blockHit.t) && (!mobHit || playerHit.t <= mobHit.t)) {
@@ -3286,7 +3307,7 @@ function update(dt) {
       // hunters and players can hit each other; players on the same side can't
       if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
       else if (manhunt && playerHit.role !== manhunt.role) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(8, 4 * fx.strMul() * strengthMul()));
-      attackCd = 0.4;
+      attackCd = Modes.swingCd(0.4);
     }
     mineProgress = 0;
     p.lastMineKey = null;
@@ -3301,7 +3322,7 @@ function update(dt) {
       if (smash) { p.fallPeak = p.body.pos.y; toast('💥 Smash!', `+${smash} damage from the fall.`); }
       if (inv[slot] && inv[slot].id === TI.MACE && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Mace broke!', 'Craft a new one.'); }
       if (sword && sword.kind === 'sword' && F.fireAspectSeconds(inv[slot]) > 0) igniteMob(mobHit.mob, F.fireAspectSeconds(inv[slot]));   // Fire Aspect
-      attackCd = 0.4;
+      attackCd = Modes.swingCd(0.4);
     }
     mineProgress = 0;
     p.lastMineKey = null;
@@ -3352,6 +3373,7 @@ function update(dt) {
     mineProgress = 0;
     p.lastMineKey = null;
   }
+  if (!lookTarget && inv[slot]) lookTarget = Modes.radarHint(inv[slot].id);      // Radar Compass
   if (!lookTarget) lookTarget = SX.heldHint(inv[slot], player.body.pos);      // a Treasure Map shows where the X is
   attackQueued = false;
 
@@ -5095,7 +5117,10 @@ Modes.init({
   sendHit: MP.sendHit, send: MP.sendGame, players: MP.players, myPeer: MP.myPeer,
   pvpDamage: () => { const w = heldTool(); return superHunter() ? 8 : Math.min(8, (w && w.kind === 'sword' ? 4 + w.tier : 4) * fx.strMul() * strengthMul()); },
   roleSetup: () => { if (manhunt) manhunt.kit = true; },      // Team Battle hunters pick their gear in the Hunter Loadout instead
-  ids: () => I,
+  heldId: () => (inv[slot] ? inv[slot].id : 0),
+  smashBonus: () => (!player.body.onGround ? TL.maceBonus(player.fallPeak - player.body.pos.y) : 0),
+  knock: (peer, f) => { const o = MP.players().find(x => x.peer === peer); if (o && Number.isFinite(o.x)) knockPlayer({ x: o.x, z: o.z }, f); },
+  ids: () => ({ ...I, TNT: B.TNT, PLATE: B.PLATE }),
   giveKit: k => {
     k.armor.forEach((st, i) => { loadout.armor[i] = st; });
     for (const [id, n, extra] of k.items) for (let i = 0; i < n; i++) if (!addItem(id, extra)) { toast('🎒 Bag full', 'Some loadout items did not fit.'); break; }

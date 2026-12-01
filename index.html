@@ -229,9 +229,14 @@
   #pickPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.85); overflow: auto; display: flex; justify-content: center; padding: 16px; }
   #pickPanel .box { width: min(620px, 100%); display: flex; flex-direction: column; gap: 10px; }
   #loadPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.85); overflow: auto; display: flex; justify-content: center; padding: 16px; }
-  #loadPanel .box { width: min(620px, 100%); display: flex; flex-direction: column; gap: 6px; }
-  #loadList button { text-align: left; font-size: 9px; padding: 8px; }
+  #loadPanel .box { width: min(980px, 100%); display: flex; flex-direction: column; gap: 6px; margin: auto 0; }
+  #loadPanel h2 { margin: 0; }
+  #loadList { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #loadList .col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  #loadList button { text-align: left; font-size: 9px; padding: 5px 6px; margin: 0; }
   #loadList button.on { background: #3a6a2a; }
+  #loadInfo { min-height: 30px; font-size: 10px; }
+  @media (max-width: 760px) { #loadList { grid-template-columns: repeat(2, 1fr); } }
   #upPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.8); overflow: auto; display: flex; justify-content: center; padding: 16px; }
   #upPanel .box { width: min(560px, 100%); display: flex; flex-direction: column; gap: 10px; }
   #shopPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.8); overflow: auto; display: flex; justify-content: center; padding: 16px; }
@@ -637,6 +642,7 @@
   <div class="box">
     <h2>Hunter Loadout</h2>
     <div id="loadList"></div>
+    <div id="loadInfo" class="note"></div>
     <button id="loadDone" type="button">Done</button>
   </div>
 </div>

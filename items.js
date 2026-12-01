@@ -152,6 +152,8 @@ for (const [id, t] of Object.entries(TOOLS)) {
 }
 
 TOOLS[TI.MACE] = { kind: 'sword', tier: 4 };         // the Mace hits like a diamond sword (and smashes after a fall: tools.js)
+TOOLS[HI.NETHERITE_BATTLE_AXE] = { kind: 'axe', tier: 5 };      // Hunter Loadout weapons (hunterkit.js has their Team Battle numbers)
+for (const id of [HI.SPEAR, HI.SCYTHE, HI.WAR_HAMMER, HI.TWIN_DAGGERS]) TOOLS[id] = { kind: 'sword', tier: 5 };
 TOOLS[CI.TRIDENT] = { kind: 'sword', tier: 4 };      // the Trident hits like a diamond sword
 for (const [id, [kind, tier]] of Object.entries(STORE_TOOLS)) TOOLS[id] = { kind, tier };      // gem tools, Mega Hammer, Excavator
 
