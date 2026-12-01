@@ -15,6 +15,9 @@ import * as MP from './mp.js';
 import * as M from './machines.js';
 import { createEndExtras } from './endmain.js';
 import * as Modes from './modes.js';
+import { STEALTH_RANGE } from './upgrades.js';
+import { LIGHT_BOW, HIT_CAP } from './hunteritems.js';
+import * as Social from './social.js';
 import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_CUSTOM, loadMods, saveMods, combineMods,
   loadCustomMods, saveCustomMods, cleanCustomMod, newCustomId } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
@@ -70,7 +73,7 @@ import { newMapId, showMap, hideMap, exportMaps, importMaps } from './maps.js';
 import {
   mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots, igniteMob,
-  spawnMob, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
+  spawnMob, mobsOfKey, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
 } from './mobs.js';
 
 // ---------- config ----------
@@ -148,6 +151,8 @@ let lastAttacker = '';               // who hit this player last (for "defeated 
 let listOpen = false;                // player list (hold Tab, or the List button)
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 let sprinting = false, lastForward = 0;   // sprint: double-tap W (or Up), hold Ctrl, or the Run button
+let emote = null;                    // the emote being played: { kind, t } (G waves, X dances)
+let friendsT = 0;
 let hudHidden = false;               // F1
 let chatOpen = false;
 let trial = null;                    // the running Trial: { pos, wave, time }
@@ -191,7 +196,7 @@ function refreshMods(bump = false) {
   if (bump && collidesBox(player.body.pos.x, player.body.pos.y, player.body.pos.z, HALF, PLAYER_H)) player.body.pos.y += 1;   // grew into a ceiling
 }
 
-const strengthMul = () => (effects.strength > 0 ? F.STRENGTH_MUL : 1);      // Potion of Strength
+const strengthMul = () => (effects.strength > 0 ? F.STRENGTH_MUL : 1) * Modes.damageMul();      // Potion of Strength
 
 // Monster hits: Glass Cannon and friends make them stronger, One-Hit Monsters kills non-bosses at once.
 function hitMob(m, dmg, from) {
@@ -228,7 +233,7 @@ function toast(title, text) {
 }
 
 // A Super Hunter: a human hunter facing more than 5 players is stronger, but has no powers at all.
-const superHunter = () => !!manhunt && manhunt.role === 'hunter' && MP.players().filter(o => o.role === 'player').length > 5;
+const superHunter = () => !!manhunt && manhunt.role === 'hunter' && (manhunt.team || MP.players().filter(o => o.role === 'player').length > 5);     // Team Battle hunters are always Ultra Hunters
 const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyF'];       // a god can have four powers: E, Q, R, F
 const SLOT_NAMES = ['E', 'Q', 'R', 'F'];
 const KIND_ICONS = { creature: '🐾', god: '⚡', hero: '🛡️' };
@@ -985,7 +990,10 @@ function damage(n, src = '', from = null) {
     }
   }
   if (src === 'fall') n = F.featherFall(n, F.enchLevel(loadout.armor[3], 'feather_falling'));
-  n = F.reduceDamage(n, { points: F.armorPoints(loadout.armor), protection: F.protectionLevels(loadout.armor), src });   // armour
+  n *= Modes.takeMul();                    // Team Battle: Babies take more damage, Durability upgrades less
+  const worn = loadout.armor.map((a, i) => (i < Modes.armorSlots() ? a : null));        // Babies can't use armour yet
+  n = src === 'legend' ? F.reduceDamage(n, { points: F.armorPoints(worn) * 0.15, protection: 0, src: 'pvp' })       // Legend hits barely feel armour
+    : F.reduceDamage(n, { points: F.armorPoints(worn), protection: F.protectionLevels(worn), src });   // armour
   n = Math.max(1, Math.round(n * mods.takeMul));   // Iron Skin, Glass Cannon
   n *= fx.shieldMul();                    // Divine Shield and friends
   player.health = Math.max(0, player.health - n);
@@ -1032,7 +1040,7 @@ const mobDmgMul = () => mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONS
 // Push the player away from a point, like being hit in Minecraft.
 function knockPlayer(from, force) {
   if (player.flying || player.dead) return;
-  force *= (blocking ? F.SHIELD_KNOCK : 1) * (1 - F.knockResist(loadout.armor));       // a shield and netherite resist the push
+  force *= Modes.knockMul() * (blocking ? F.SHIELD_KNOCK : 1) * (1 - F.knockResist(loadout.armor));       // a shield and netherite resist the push
   const p = player.body.pos;
   const dx = p.x - from.x, dz = p.z - from.z;
   const l = Math.hypot(dx, dz) || 1;
@@ -1044,7 +1052,7 @@ function knockPlayer(from, force) {
 
 function heal(n) {
   if (player.dead) return;
-  player.health = Math.min(20, player.health + n);
+  player.health = Math.min(Math.max(20, Modes.maxHealth()), player.health + n);
 }
 
 // A Totem of Undying in your hand or off-hand: you live on with one heart and regeneration.
@@ -1062,6 +1070,12 @@ function totemSave() {
 
 function die(reason, force) {
   if (!force && (totemSave() || Pets.phoenixSave(petCtx))) return;       // a Totem of Undying or a Phoenix Feather brings you back
+  if (Modes.onDeath()) {                                                    // Team Battle: no respawning, you become a spectator
+    if (MP.active()) MP.sendDied(lastAttacker);
+    spectate(lastAttacker ? `${lastAttacker} defeated you.` : 'You were defeated.');
+    lastAttacker = '';
+    return;
+  }
   Pets.dropRider();
   Tg.died(player.body.pos.x, player.body.pos.y, player.body.pos.z, dimension());
   player.dead = true;
@@ -1081,6 +1095,51 @@ function die(reason, force) {
   if (reason && !hardcore) $('deadText').textContent = reason;
   $('dead').style.display = 'flex';
   document.exitPointerLock();
+}
+
+// Team Battle: you are out. Everything you carried is gone (chests in your base keep their things), and you fly around
+// and watch. Nothing you do touches the world; other players can't see or hurt you.
+function clearAllItems() {
+  for (let i = 0; i < inv.length; i++) inv[i] = null;
+  loadout.armor = [null, null, null, null];
+  loadout.off = null;
+}
+function spectate(why) {
+  Pets.dropRider();
+  stopFishing();
+  if (trial) { clearTrial(scene); trial = null; }
+  clearAllItems();
+  player.health = 20;
+  player.dead = false;
+  player.flying = true;
+  toast("👻 You're out!", `${why} You can fly around and watch the battle.`);
+}
+
+// Team Battle: this round's role (Hunter or Player). A character that does not fit the role is swapped for the plain
+// Minecraft Player or a Wolf; during peace time the player can pick another one (pause screen, Change Character).
+function teamRole(role) {
+  if (!manhunt) return;
+  manhunt.role = role;
+  const cur = characterById(world.charId);
+  if (!canPick(cur, role)) {
+    const c = characterById(role === 'hunter' ? 'wolf' : 'player');
+    world.charId = c.id;
+    applyCharacter(c, world.playerName);
+    toast(`🎭 You are a ${role === 'hunter' ? 'Hunter' : 'Player'}`, `Your character is now ${c.name}. Pick another in peace time (pause screen, Change Character).`);
+  }
+}
+// Round 2 of a Team Battle: alive again, bag emptied, back at the spawn.
+function newRound() {
+  clearAllItems();
+  Pets.dropRider();
+  player.health = 20;
+  player.hunger = S.newHunger();
+  player.dead = false;
+  player.flying = false;
+  player.invuln = 2;
+  $('dead').style.display = 'none';
+  clearMobs(scene);
+  respawn(false);
 }
 
 function revive() {
@@ -1535,6 +1594,7 @@ function useBlock() {
   if (Modes.frozen()) return false;
   const held = inv[slot] ? inv[slot].id : 0;
   if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
+  if (held === I.LIGHT_BOW) { fireLightBow(); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
   if (Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
@@ -1652,6 +1712,26 @@ function editSign(x, y, z) {
 // Grappling hook: a hook flies to the block you aim at (up to 24 blocks) and pulls you there in about half a second.
 let hook = null;                                    // { target, t, speed, rope }
 const HOOK_RANGE = 24, HOOK_COOLDOWN = 2;
+// The Light-Speed Bow: the arrow hits at once along the aim line (up to 64 blocks) and leaves a bright streak.
+// 1.5 seconds between shots; no hit does more than 9 damage.
+function fireLightBow() {
+  if ((player.cd.lbow || 0) > 0) return;
+  const eye = eyePos(), dir = lookDir(), R = LIGHT_BOW.range;
+  const bh = raycast(eye, dir, R), mh = raycastMobs(eye, dir, R), ph = MP.active() ? MP.raycastPlayers(eye, dir, R) : null;
+  let t = bh ? bh.t : R;
+  const dmg = Math.min(HIT_CAP, LIGHT_BOW.damage * strengthMul());
+  if (ph && ph.t < t && (!mh || ph.t <= mh.t)) {
+    t = ph.t;
+    if (!Modes.shootPlayer(ph.peer, dmg) && manhunt && ph.role !== manhunt.role) hitPlayer(ph.peer, dmg);
+  } else if (mh && mh.t < t) {
+    t = mh.t;
+    hitMob(mh.mob, dmg, eye);
+  }
+  for (let d = 0.6; d <= t; d += 0.9) fxSpawn(eye.x + dir.x * d, eye.y - 0.1 + dir.y * d, eye.z + dir.z * d, 0, 0, 0, 0x9fffff, 0.45, 0);
+  player.cd.lbow = LIGHT_BOW.cooldown;
+  record('shoot');
+}
+
 function useGrapple() {
   if (hook || board) return;
   if (player.cd.hook > 0) { toast('🪝 Grappling hook', `Wait ${Math.ceil(player.cd.hook)} second${player.cd.hook > 1 ? 's' : ''}.`); return; }
@@ -1780,6 +1860,7 @@ function overlapsPlayer(x, y, z) {
 
 // ---------- Manhunt ----------
 function newDay() {
+  if (manhunt.team) return;                 // Team Battle has its own days (modes.js)
   manhunt.days++;
   if (manhunt.role === 'player' && !player.dead) addXp(20);
   if (manhunt.role !== 'player' || manhunt.won) return;
@@ -1801,11 +1882,11 @@ function superHunterKit() {
   const tier = I.NETHERITE_HELMET !== undefined ? 'NETHERITE' : 'DIAMOND';
   const gear = [`${tier}_SWORD`, `${tier}_PICKAXE`, `${tier}_AXE`, `${tier}_SHOVEL`, 'PHOENIX_FEATHER', 'BOW', 'TOTEM'];
   const lots = [['COOKED_BEEF', 32], ['GOLDEN_APPLE', 8], ['ENDER_PEARL', 16], ['ARROW', 64]];
-  ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS'].forEach((piece, i) => { if (I[`${tier}_${piece}`] !== undefined) loadout.armor[i] = { id: I[`${tier}_${piece}`], count: 1 }; });
+  ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS'].forEach((piece, i) => { if (I[`${tier}_${piece}`] !== undefined) loadout.armor[i] = { id: I[`${tier}_${piece}`], count: 1, ...(manhunt.team ? { ench: { protection: 4 } } : {}) }; });       // Team Battle: crazy armour
   if (I.BATTLE_SHIELD !== undefined) loadout.off = { id: I.BATTLE_SHIELD, count: 1 };
   for (const k of gear) if (I[k] !== undefined) addItem(I[k]);
   for (const [k, n] of lots) if (I[k] !== undefined) for (let i = 0; i < n; i++) addItem(I[k]);
-  toast('⚡ Super Hunter gear', 'You face more than 5 players: the best armour, tools, a shield, a bow, food and supplies are ready.');
+  toast('⚡ Super Hunter gear', `${manhunt.team ? 'Team Battle: you are an Ultra Hunter.' : 'You face more than 5 players:'} the best armour, tools, a shield, a bow, food and supplies are ready.`);
 }
 
 function updateManhunt(dt) {
@@ -1840,12 +1921,15 @@ function manhuntLine() {
     let best = null, bd = Infinity;
     for (const o of MP.players()) {
       if (o.isMe || o.role !== 'player' || !Number.isFinite(o.x)) continue;
+      if (o.ot) continue;                                  // out of the battle
+      if (STEALTH_RANGE[o.su] && Math.hypot(o.x - p.x, o.z - p.z) > STEALTH_RANGE[o.su]) continue;       // Stealth: hidden from the tracker unless close
       const d = Math.hypot(o.x - p.x, o.z - p.z);
       if (d < bd) { bd = d; best = o; }
     }
     const sup = superHunter() ? ' · ⚡ Super Hunter' : '';
     return (best ? `🎯 Hunter · ${best.name}: ${Math.round(bd)} blocks ${arrowTo(best.x, best.z)}` : '🎯 Hunter · No players here yet') + sup;
   }
+  if (manhunt.team) return '';
   let line = manhunt.won ? '🏆 You won! Keep playing' : `🏃 Player · Day ${manhunt.days + 1} of ${manhunt.goalDays}`;
   const r = robots(p);
   if (r.n) line += ` · 🤖 ${Math.round(r.nearest)} blocks away`;
@@ -1866,12 +1950,13 @@ function renderPlayerList() {
     row.className = 'player-row';
     row.innerHTML = '<span></span><span></span><span class="hp"></span>';
     row.children[0].textContent = r.isMe ? `${r.name} (you)` : r.name;
-    row.children[1].textContent = manhunt || MP.active() ? (r.role === 'hunter' ? 'Hunter' : 'Player') : '';
-    const full = Math.ceil((r.isMe ? player.health : r.hp) / 2);
+    row.children[1].textContent = Modes.teamLabel(r) || (manhunt || MP.active() ? (r.role === 'hunter' ? 'Hunter' : 'Player') : '');
+    const full = Math.min(10, Math.ceil((r.isMe ? player.health : r.hp) / 2));
     row.children[2].textContent = '♥'.repeat(full) + '♡'.repeat(10 - full);
     list.appendChild(row);
   }
   $('playerCount').textContent = `${rows.length} playing${world ? ` in ${world.name}` : ''}`;
+  $('teamScore').textContent = Modes.scoreLines().join('\n');
 }
 
 // ---------- trials and bosses ----------
@@ -2509,7 +2594,7 @@ const inLava = () => {
 };
 function updateFire(dt, lava) {
   const p = player;
-  if (gamemode === 'creative' || mods.fireImmune || effects.fire > 0) { p.burnT = 0; p.lavaT = 0; return; }
+  if (gamemode === 'creative' || mods.fireImmune || effects.fire > 0 || Modes.fireImmune()) { p.burnT = 0; p.lavaT = 0; return; }
   if (lava) {
     p.burnT = 6;
     p.lavaT += dt;
@@ -2912,7 +2997,7 @@ function update(dt) {
   blocking = mouseRight && !screen && !!shieldStack() && !(inv[slot] && inv[slot].id === I.BOW) && !p.dead;
   p.sinceHurt += dt;
   // you heal on your own, but not while you are starving
-  if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20 && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(20, p.health + dt * 0.5);
+  if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < Math.max(20, Modes.maxHealth()) && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(Math.max(20, Modes.maxHealth()), p.health + dt * (Modes.maxHealth() > 20 ? 2 : 0.5));
   let jumped = false;
 
   // movement input
@@ -2920,7 +3005,8 @@ function update(dt) {
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
-  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul();
+  if (!Modes.canSprint()) sprinting = false;              // Team Battle Babies can't sprint
+  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul();
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -2948,6 +3034,9 @@ function update(dt) {
     wx += f.x * -touchMove.y + r.x * touchMove.x;
     wz += f.z * -touchMove.y + r.z * touchMove.x;
   }
+  { const mh = Modes.maxHealth(); if (player.health > mh) player.health = mh; if (Modes.regen() > 0 && !player.dead && player.health < mh) player.health = Math.min(mh, player.health + dt * Modes.regen()); }   // Team Battle hearts and Regeneration
+  { const g = playerModel.group; if (g.userData.base === undefined) g.userData.base = g.scale.x; g.scale.setScalar(g.userData.base * Modes.bodySize()); }     // Babies are small
+  if (Modes.spectating()) { player.flying = true; player.invuln = 1; attackQueued = false; mouseLeft = false; mouseRight = false; }   // out of a Team Battle: watch only
   const frz = Modes.frozen();                  // race countdown, the seeker's 30 seconds, viewing builds
   if (frz) { wx = 0; wz = 0; attackQueued = false; }
   const wl = Math.hypot(wx, wz);
@@ -3010,7 +3099,7 @@ function update(dt) {
       if (dimension() === 'dream') body.vel.y = Math.max(body.vel.y, -DREAM_FALL_SPEED);       // slow falling in the Dream World
       const glideKey = SLOT_KEYS[char.powers.indexOf('glide')];
       if ((hasPower('glide') && keys[glideKey] || fx.floating()) && body.vel.y < -3) body.vel.y = -3;
-      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul(); jumped = true; }
+      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul() * Modes.jumpMul(); jumped = true; }
       levitate(body);
     }
   }
@@ -3036,7 +3125,7 @@ function update(dt) {
   if (checkEndVoid()) return;
   if (body.pos.y < -10) respawn();
   // Auto-Jump: hop up a block when walking into it
-  if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) { body.vel.y = JUMP * mods.jumpMul; jumped = true; }
+  if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) { body.vel.y = JUMP * mods.jumpMul * Modes.jumpMul(); jumped = true; }
 
   // how far we walked this frame (for achievements and the walk animation)
   p.frameWalk = 0;
@@ -3093,6 +3182,8 @@ function update(dt) {
   playerModel.group.visible = view3;
   playerModel.group.position.set(body.pos.x, body.pos.y, body.pos.z);
   playerModel.group.rotation.y = p.yaw + Math.PI;
+  if (emote) { emote.t -= dt; if (emote.t <= 0 || p.frameWalk > 0.05) emote = null; }
+  playerModel.setEmote(emote ? emote.kind : null);
   playerModel.update(p.frameWalk);
 
   // attack or mine
@@ -3106,8 +3197,8 @@ function update(dt) {
   lookTarget = '';
   if (attackQueued && M.punch(blockHit)) attackQueued = false;     // hit a minecart, or tap a note block
   if (playerHit && (!blockHit || playerHit.t <= blockHit.t) && (!mobHit || playerHit.t <= mobHit.t)) {
-    const hearts = Math.ceil(playerHit.hp / 2);
-    lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'}) ${'♥'.repeat(hearts)}${'♡'.repeat(10 - hearts)}`;
+    const hearts = Math.min(10, Math.ceil(playerHit.hp / 2));
+    lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'}) ${'♥'.repeat(hearts)}${'♡'.repeat(10 - hearts)}${playerHit.hp > 20 ? ` ${Math.ceil(playerHit.hp / 2)}` : ''}`;
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
       if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
@@ -3203,7 +3294,9 @@ function update(dt) {
   Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
-    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: Modes.presenceExtra() });
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: { ...Modes.presenceExtra(), ...(emote ? { em: emote.kind } : {}) } });
+  friendsT -= dt;
+  if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); }       // the Friends list
   Modes.update(dt);
   updateTrial(dt);
   updateWarden(dt);
@@ -3331,8 +3424,9 @@ function updateHud() {
   if (radar) lines.push(radar);
   $('hudPower').textContent = lines.length ? lines.join('\n')
     : `${char.name} has no powers. ${unlocked.size} of ${CHALLENGES.length} powers unlocked: see Power Challenges on the pause screen.`;
-  const full = Math.ceil(player.health / 2);
-  $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full) + (player.burnT > 0 ? ' 🔥' : '');
+  const mh = Math.max(20, Modes.maxHealth());
+  const full = mh > 20 ? Math.min(10, Math.ceil(player.health / mh * 10)) : Math.ceil(player.health / 2);       // a Legend (50 hearts): ten hearts show the share left, plus a number
+  $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full) + (mh > 20 ? ` ${Math.ceil(player.health / 2)}/${mh / 2}` : '') + (player.burnT > 0 ? ' 🔥' : '');
   // 10 bubbles, shown only while some breath is used up
   const bubbles = Math.ceil(player.air / AIR_MAX * 10);
   $('bubbles').hidden = player.air >= AIR_MAX || gamemode === 'creative';
@@ -3392,6 +3486,13 @@ function updateHud() {
 }
 
 // ---------- input ----------
+function paintPauseButtons() {
+  $('pauseRound').hidden = !Modes.needsStart();
+  $('pauseUp').hidden = !Modes.upgradesOn();
+  $('pausePick').hidden = !Modes.canRepick();
+  $('pauseLoad').hidden = !Modes.canLoadout();
+}
+
 function setupInput() {
   const canvas = $('game');
   const lock = () => {
@@ -3403,7 +3504,7 @@ function setupInput() {
   $('clickHint').addEventListener('click', e => { if (!e.target.closest('button')) lock(); });
   document.addEventListener('pointerlockchange', () => {
     $('clickHint').style.display = document.pointerLockElement || player.dead || screen || chatOpen ? 'none' : 'flex';
-    $('pauseRound').hidden = !Modes.needsStart();
+    paintPauseButtons();
   });
   document.addEventListener('pointerdown', e => {
     if (!screen) return;
@@ -3438,8 +3539,9 @@ function setupInput() {
     if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
     if (screen && e.code === 'Escape') { closeScreen(); return; }
     if (screen || !active()) return;
-    if (!e.repeat && (e.code === 'KeyR' || e.code === 'KeyB') && Modes.key(e.code)) return;     // start a round / the shop
+    if (!e.repeat && (e.code === 'KeyR' || e.code === 'KeyB' || e.code === 'KeyU' || e.code === 'KeyL') && Modes.key(e.code)) return;     // start a round / the shop
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
+    if (!e.repeat && Social.emoteByKey(e.code) && !player.dead && !Modes.spectating()) { const em = Social.emoteByKey(e.code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
     if (!e.repeat && e.code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
     if (!e.repeat && e.code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
     if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
@@ -3472,9 +3574,9 @@ function setupInput() {
     if (e.key === 'Enter') {
       // "command powers" works the same as "/powers"
       const text = e.target.value.trim().replace(/^command\s+/i, '/');
-      if (text && !text.startsWith('/')) { MP.sendChat(text); M.hear(text, player.body.pos); }
+      if (text && !text.startsWith('/')) { MP.sendChat(text); M.hear(text, player.body.pos); }   // (team chat is /t <message>)
       if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
-      chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
+      chatLines(text.startsWith('/') ? (Modes.chatCommand(text) || runCommand(text, commandCtx)) : [`<${char.name}> ${text}`]);
       e.target.value = '';                      // stay open so you can read the answer
     } else if (e.key === 'Escape') {
       closeChat();
@@ -3485,6 +3587,7 @@ function setupInput() {
 // Right click (or the Place / Use button): use what is in front of you. If that did nothing and you hold food,
 // keep holding to eat it.
 function startRightClick() {
+  if (Modes.spectating()) return;
   mouseRight = true;
   rightEat = !useBlock();
   const it = inv[slot];
@@ -3971,13 +4074,15 @@ function startWorld(meta, save) {
   if (save && save.pets) Pets.importPets(scene, save.pets, petCtx);      // tamed animals, pets, boats and what you were riding
   // draw everything around the player before play starts; later chunks load a few per frame
   updateChunks(player.body.pos.x, player.body.pos.z, 9999);
-  manhunt = meta.multiplayer || meta.robot
+  manhunt = meta.multiplayer && meta.play === 'team'
+    ? { role: 'player', goalDays: 0, days: 0, robot: false, won: false, robotT: 0, team: true, kit: true }      // Team Battle: the team picks the role each round
+    : meta.multiplayer || meta.robot
     ? { role: meta.role || 'player', goalDays: meta.goalDays || 100, days: (save && save.days) || 0, robot: !!meta.robot, won: false, robotT: 10 }
     : null;
   lastAttacker = '';
   saveT = 0;
   Modes.start(meta, !!meta.multiplayer);
-  $('pauseRound').hidden = !Modes.needsStart();
+  paintPauseButtons();
   renderScreen();
   saveWorld();
 }
@@ -4472,24 +4577,31 @@ function setupMenu() {
   const info = (title, text) => { $('infoTitle').textContent = title; $('infoText').textContent = text; showMenu('infoScreen'); };
   $('toMultiplayer').addEventListener('click', () => {
     $('mpStatus').textContent = MP.available() ? '' : 'Multiplayer needs the game open on claude.ai while signed in.';
+    $('mpFriends').textContent = (f => (f.length ? `Recent players (friends): ${f.map(x => x.name).join(', ')}` : 'Recent players you meet will show up here.'))(Social.loadFriends());
     showMenu('mpScreen');
   });
   $('mpBack').addEventListener('click', () => showMenu('titleScreen'));
   // Manhunt choices on the Multiplayer screen
-  const GOALS = [1, 3, 10, 100];
-  const mpOpts = { role: 'player', robot: false, goal: 100 };   // AI Hunter only if you pick it
+  const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];
+  const mpOpts = { role: 'player', robot: false, goal: 100, team: 'auto', peace: 2, hf: 'r' };   // AI Hunter only if you pick it
   const paintMp = () => {
     $('mpRole').textContent = mpOpts.role === 'hunter' ? 'Hunter' : 'Player';
     $('mpRoleDesc').textContent = mpOpts.role === 'hunter'
       ? 'Hunt down the players. A tracker shows which way the nearest one is.'
       : 'Survive, and fight the hunters if they find you.';
     $('mpRobot').textContent = mpOpts.robot ? 'ON' : 'OFF';
-    $('mpGoal').textContent = `Survive ${mpOpts.goal} day${mpOpts.goal === 1 ? '' : 's'}`;
+    $('mpGoal').textContent = `${mpW.play === 'team' ? 'Battle lasts' : 'Survive'} ${mpOpts.goal} day${mpOpts.goal === 1 ? '' : 's'}`;
+    $('mpTeam').textContent = mpOpts.team === 'r' ? 'Red' : mpOpts.team === 'b' ? 'Blue' : 'Auto (smaller team)';
+    $('mpPeace').textContent = mpOpts.peace ? `${mpOpts.peace} day${mpOpts.peace === 1 ? '' : 's'}` : 'None';
+    $('mpHf').textContent = mpOpts.hf === 'r' ? 'Red' : 'Blue';
+    $('mpTeamRows').hidden = mpW.play !== 'team';
   };
   $('mpRole').addEventListener('click', () => { mpOpts.role = mpOpts.role === 'player' ? 'hunter' : 'player'; paintMp(); mpPicker.setRole(mpOpts.role); });
   $('mpRobot').addEventListener('click', () => { mpOpts.robot = !mpOpts.robot; paintMp(); });
   $('mpGoal').addEventListener('click', () => { mpOpts.goal = GOALS[(GOALS.indexOf(mpOpts.goal) + 1) % GOALS.length]; paintMp(); });
-  paintMp();
+  $('mpTeam').addEventListener('click', () => { mpOpts.team = { auto: 'r', r: 'b', b: 'auto' }[mpOpts.team]; paintMp(); });
+  $('mpHf').addEventListener('click', () => { mpOpts.hf = mpOpts.hf === 'r' ? 'b' : 'r'; paintMp(); });
+  $('mpPeace').addEventListener('click', () => { mpOpts.peace = [0, 1, 2, 3][(mpOpts.peace + 1) % 4]; paintMp(); });
   // the same world settings as Create New World
   const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10 };
   const paintMpWorld = () => {
@@ -4508,6 +4620,7 @@ function setupMenu() {
     $('mpPlayDesc').textContent = pl.desc;
     $('mpMinsRow').hidden = mpW.play !== 'contest';
     $('mpMins').textContent = `${mpW.cm} minutes`;
+    paintMp();
   };
   const cyc = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   $('mpMode').addEventListener('click', () => { mpW.mode = cyc(['Survival', 'Hardcore', 'Creative'], mpW.mode); mpW.cheats = mpW.mode === 'Creative'; paintMpWorld(); });
@@ -4516,7 +4629,11 @@ function setupMenu() {
   $('mpType').addEventListener('click', () => { mpW.type = cyc(['default', 'flat', 'amplified', 'large'], mpW.type); paintMpWorld(); });
   $('mpStructures').addEventListener('click', () => { mpW.structures = !mpW.structures; paintMpWorld(); });
   $('mpBonus').addEventListener('click', () => { mpW.bonus = !mpW.bonus; paintMpWorld(); });
-  $('mpPlay').addEventListener('click', () => { mpW.play = cyc(Modes.PLAY_IDS, mpW.play); paintMpWorld(); });
+  $('mpPlay').addEventListener('click', () => {
+    mpW.play = cyc(Modes.PLAY_IDS, mpW.play);
+    if (mpW.play === 'team' && mpOpts.goal === 100) mpOpts.goal = 7;      // Team Battle: 7 days a round (about 28 minutes) is a good length
+    paintMpWorld();
+  });
   $('mpMins').addEventListener('click', () => { mpW.cm = cyc(Modes.CONTEST_MINUTES, mpW.cm); paintMpWorld(); });
   paintMpWorld();
 
@@ -4530,7 +4647,7 @@ function setupMenu() {
     const seedText = $('mpSeed').value.trim();
     const mine = {
       mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
-      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm,
+      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf,
       seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
     };
     const hooks = {
@@ -4554,13 +4671,14 @@ function setupMenu() {
       notice: text => chatLines([text]),
       game: (d, peer) => Modes.onGame(d, peer),
       // a player we hit was defeated: that is a catch (counts for hunter challenges)
-      onDied: by => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); },
+      onDied: (by, peer) => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); Modes.onDied(by, peer); },
+      tagPrefix: peer => Modes.tagPrefix(peer),
       onEmp: secs => { if (manhunt && manhunt.role === 'player') fx.empFor(secs); },
       onHit: (dmg, from, name, peer) => {
         if (Modes.onPvpHit(dmg, from, name, peer)) return;     // Hide and Seek, Snowball Fight
         lastAttacker = name;
         const before = player.health;
-        const blocked = damage(dmg, 'pvp', from);
+        const blocked = damage(dmg, dmg > HIT_CAP ? 'legend' : 'pvp', from);       // a Legend's fist (over 9 damage) cuts through armour
         if (player.health < before || blocked) knockPlayer(from, 8);
       },
       maxBlockId: BLOCKS.length - 1,
@@ -4571,7 +4689,7 @@ function setupMenu() {
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
       mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
-      bonus: mpW.bonus, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10,
+      bonus: mpW.bonus, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf,
       charId: c.id, playerName: ($('mpName').value.trim() || c.name).slice(0, 16),
       role: mpOpts.role, robot: mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
@@ -4634,8 +4752,57 @@ function setupMenu() {
     $('clickHint').style.display = 'none';
     showTrophies();
   });
+  // the Achievement Book
+  let bookInGame = false;
+  const showBook = () => {
+    const rows = Social.achievementRows(stats);
+    $('bookCount').textContent = `${rows.filter(r => r.done).length} of ${rows.length} achievements`;
+    const list = $('bookList');
+    list.innerHTML = '';
+    for (const r of rows) {
+      const d = document.createElement('div');
+      d.className = 'trophy' + (r.done ? ' got' : '');
+      d.innerHTML = '<b></b><span></span>';
+      d.children[0].textContent = `${r.done ? r.icon : '🔒'} ${r.name}`;
+      d.children[1].textContent = r.done ? 'Done!' : `${r.desc}: ${Math.floor(r.n)}/${r.goal}`;
+      list.appendChild(d);
+    }
+    showMenu('bookScreen');
+  };
+  $('toBook').addEventListener('click', showBook);
+  $('bookDone').addEventListener('click', () => {
+    if (!bookInGame) { showMenu('challengesScreen'); return; }
+    bookInGame = false;
+    $('menu').style.display = 'none';
+    $('clickHint').style.display = 'flex';
+    showMenu('titleScreen');
+  });
+  $('pauseBook').addEventListener('click', e => { e.stopPropagation(); bookInGame = true; $('menu').style.display = 'block'; $('clickHint').style.display = 'none'; showBook(); });
   $('pauseShop').addEventListener('click', e => { e.stopPropagation(); Modes.openShop(); });
   $('shopDone').addEventListener('click', () => Modes.closeShop());
+  $('pauseUp').addEventListener('click', e => { e.stopPropagation(); Modes.openUpgrades(); });
+  $('upDone').addEventListener('click', () => Modes.closeUpgrades());
+  $('pauseLoad').addEventListener('click', e => { e.stopPropagation(); Modes.openLoadout(); });
+  $('loadDone').addEventListener('click', () => Modes.closeLoadout());
+  // Team Battle: pick another character during peace time
+  let pickPicker = null;
+  $('pausePick').addEventListener('click', e => {
+    e.stopPropagation();
+    const role = manhunt ? manhunt.role : 'player';
+    if (!pickPicker) {
+      pickPicker = makePicker($('pickBox'), $('pickId'), role);
+      $('pickId').addEventListener('change', () => {
+        if (!Modes.canRepick()) { toast('🎭 Too late', 'You can only change character in peace time.'); return; }
+        const name = commandCtx.setCharacter($('pickId').value);
+        if (name) toast('🎭 New character', `You are ${name} now.`);
+      });
+    }
+    $('pickId').value = world.charId;
+    pickPicker.setRole(role);
+    pickPicker.refresh();
+    $('pickPanel').hidden = false;
+  });
+  $('pickDone').addEventListener('click', () => { $('pickPanel').hidden = true; });
   $('pauseRound').addEventListener('click', e => { e.stopPropagation(); Modes.startRound(); resume(); });
   $('openSettings').addEventListener('click', openSettings);
   $('pauseSettings').addEventListener('click', e => { e.stopPropagation(); openSettings(); });
@@ -4710,7 +4877,7 @@ function setupMenu() {
   $('cwRobot').addEventListener('click', () => { cw.robot = !cw.robot; paint(); });
   $('cwPlay').addEventListener('click', () => { cw.play = cycle(Modes.playsFor(false).map(x => x.id), cw.play); paint(); });
   $('cwMins').addEventListener('click', () => { cw.cm = cycle(Modes.CONTEST_MINUTES, cw.cm); paint(); });
-  $('cwGoal').addEventListener('click', () => { const G = [1, 3, 10, 100]; cw.goal = G[(G.indexOf(cw.goal) + 1) % G.length]; paint(); });
+  $('cwGoal').addEventListener('click', () => { const G = [1, 3, 5, 7, 10, 15, 20, 100]; cw.goal = G[(G.indexOf(cw.goal) + 1) % G.length]; paint(); });
   $('cwCancel').addEventListener('click', () => showMenu('worldsScreen'));
 
   const create = () => {
@@ -4805,6 +4972,17 @@ Modes.init({
   heal, changeBlock, rebuild: rebuildMesh, active,
   mobRay: (o, d, len) => raycastMobs(o, d, len), hitMob: (m, dmg, from) => hitMob(m, dmg, from),
   sendHit: MP.sendHit, send: MP.sendGame, players: MP.players, myPeer: MP.myPeer,
+  pvpDamage: () => { const w = heldTool(); return superHunter() ? 8 : Math.min(8, (w && w.kind === 'sword' ? 4 + w.tier : 4) * fx.strMul() * strengthMul()); },
+  roleSetup: () => { if (manhunt) manhunt.kit = true; },      // Team Battle hunters pick their gear in the Hunter Loadout instead
+  ids: () => I,
+  giveKit: k => {
+    k.armor.forEach((st, i) => { loadout.armor[i] = st; });
+    for (const [id, n, extra] of k.items) for (let i = 0; i < n; i++) if (!addItem(id, extra)) { toast('🎒 Bag full', 'Some loadout items did not fit.'); break; }
+  },
+  clearItems: () => { clearAllItems(); toast('🎒 Everything gone', 'You lost everything you carried.'); },
+  eliminate: why => spectate(why),
+  spawnMob: (key, x, y, z) => spawnMob(scene, key, { x, y, z }), mobCount: key => mobsOfKey(key).length, dead: () => player.dead,
+  setRole: role => teamRole(role), resetMe: () => newRound(), teamChat: text => MP.sendChat(text, true),
   name: () => (char ? char.name : 'Player'), spawn: findSpawn,
 });
 // The Legends update (legendgame.js): Ice Dragon, pirates, goblin shop, ghosts, slime arena, the Moon.

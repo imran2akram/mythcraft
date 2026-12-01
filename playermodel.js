@@ -96,9 +96,16 @@ export function buildPlayer(look = null) {
   };
 
   let phase = 0;
+  let emote = null, emoteT = 0;          // 'w' wave or 'd' dance (see social.js)
   return {
     group,
     setArmor,
+    // Start or stop an emote animation (null stops it).
+    setEmote(kind) {
+      if (kind === emote) return;
+      emote = kind || null; emoteT = 0;
+      if (!emote) { armL.rotation.z = 0; armR.rotation.z = 0; head.rotation.z = 0; }
+    },
     // Swing the limbs while walking. `walked` is how far the player moved this frame.
     update(walked) {
       phase += walked * 2.2;
@@ -107,6 +114,16 @@ export function buildPlayer(look = null) {
       legR.rotation.x = -swing;
       armL.rotation.x = -swing;
       armR.rotation.x = swing;
+      if (emote) {
+        emoteT += 0.12;
+        if (emote === 'w') {                                // wave: the right arm goes up and swings
+          armR.rotation.x = Math.PI * 0.95; armR.rotation.z = Math.sin(emoteT * 2.6) * 0.45;
+        } else {                                            // dance: arms and legs swing, head wobbles
+          armL.rotation.x = Math.sin(emoteT * 2.2) * 2.3; armR.rotation.x = -Math.sin(emoteT * 2.2) * 2.3;
+          legL.rotation.x = Math.sin(emoteT * 2.2) * 0.6; legR.rotation.x = -Math.sin(emoteT * 2.2) * 0.6;
+          head.rotation.z = Math.sin(emoteT * 1.1) * 0.25;
+        }
+      }
       if (extras.wings) extras.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (0.5 + Math.sin(phase * 0.5) * 0.15); });
     },
   };

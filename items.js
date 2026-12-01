@@ -4,6 +4,7 @@ import { MI } from './machineblocks.js';
 import { PET_I, PET_ITEMS, drawPetItem } from './petitems.js';
 import { END_I, END_ITEMS } from './endblocks.js';
 import { LEGEND_I, LEGEND_ITEMS } from './legenditems.js';
+import { HI, HUNTER_ITEMS } from './hunteritems.js';
 import { FI, FIGHT_ITEMS, NETHERITE_TOOLS, drawFightItem } from './fightitems.js';
 import { SI, STRUCT_ITEMS, drawStructItem } from './structblocks.js';
 import { RI, RS_ITEMS, drawRsItem } from './redstoneblocks.js';
@@ -50,6 +51,7 @@ Object.assign(I, CI);             // creatures items: buckets, honey, pearls, tr
 Object.assign(I, BI);             // the 16 dyes (buildblocks.js)
 Object.assign(I, TI);             // tools: compass, clock, crossbow, mace, brush, music discs... (toolitems.js)
 Object.assign(I, MYTH_I);         // Mythcraft creatures: the Robot Dog (mythitems.js)
+Object.assign(I, HI);             // Team Battle hunter items: Void Armour, Light-Speed Bow (hunteritems.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -138,6 +140,7 @@ Object.assign(ITEMS, TOOL_ITEMS);
 Object.assign(ITEMS, RS_ITEMS);
 Object.assign(ITEMS, MYTH_ITEMS);
 Object.assign(ITEMS, GADGET_ITEMS);
+Object.assign(ITEMS, HUNTER_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }

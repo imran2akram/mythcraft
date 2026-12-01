@@ -217,6 +217,14 @@
     pointer-events: none; text-shadow: 4px 4px #000; }
   #modeDark { position: fixed; inset: 0; z-index: 14; background: #000; display: flex; align-items: center; justify-content: center;
     text-align: center; padding: 24px; line-height: 2; font-size: 12px; }
+  #pickPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.85); overflow: auto; display: flex; justify-content: center; padding: 16px; }
+  #pickPanel .box { width: min(620px, 100%); display: flex; flex-direction: column; gap: 10px; }
+  #loadPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.85); overflow: auto; display: flex; justify-content: center; padding: 16px; }
+  #loadPanel .box { width: min(620px, 100%); display: flex; flex-direction: column; gap: 6px; }
+  #loadList button { text-align: left; font-size: 9px; padding: 8px; }
+  #loadList button.on { background: #3a6a2a; }
+  #upPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.8); overflow: auto; display: flex; justify-content: center; padding: 16px; }
+  #upPanel .box { width: min(560px, 100%); display: flex; flex-direction: column; gap: 10px; }
   #shopPanel { position: fixed; inset: 0; z-index: 49; background: rgba(0,0,0,.8); overflow: auto; display: flex; justify-content: center; padding: 16px; }
   #shopPanel .box { width: min(520px, 100%); display: flex; flex-direction: column; gap: 10px; }
   #shopPanel h2 { font-size: 14px; text-align: center; margin: 8px 0; }
@@ -462,6 +470,7 @@
     <div class="panel">
       <label for="mpWorld">World name</label>
       <input id="mpWorld" maxlength="32" placeholder="e.g. dragon-island" autocomplete="off">
+      <div class="note" id="mpFriends"></div>
       <div class="note" style="margin-top:6px">Everyone who types the same world name joins the same world.</div>
       <label for="mpName" style="margin-top:12px">Your name</label>
       <input id="mpName" maxlength="16" placeholder="Shown above your head" autocomplete="off">
@@ -490,6 +499,12 @@
       <div class="row2"><span>AI Hunter</span><button id="mpRobot" type="button">ON</button></div>
       <div class="note">If nobody is a Hunter, an AI Hunter hunts the players instead.</div>
       <div class="row2"><span>Players' goal</span><button id="mpGoal" type="button">Survive 100 days</button></div>
+      <div id="mpTeamRows" hidden>
+        <div class="row2"><span>My team</span><button id="mpTeam" type="button">Auto (smaller team)</button></div>
+        <div class="row2"><span>Peace time</span><button id="mpPeace" type="button">2 days</button></div>
+        <div class="row2"><span>Hunters in round 1</span><button id="mpHf" type="button">Red</button></div>
+        <div class="note">Team Battle is always hardcore: once the battle starts, a defeated player is out and loses everything. One team hunts and the other plays; after round 1 the roles swap for round 2. The goal above is how many days each round lasts (a day is 4 minutes). The first two players on a team are Captain and Deputy; change them with /captain and /deputy before peace time ends. /t talks to your team only.</div>
+      </div>
       <div class="note" style="margin-top:10px">Friends need this game shared with them (Share menu, at least "can interact") to see you and build with you. A multiplayer world lasts while people are in it.</div>
       <div class="note" id="mpStatus" style="margin-top:8px; color:#ffff55"></div>
     </div>
@@ -531,6 +546,14 @@
   </div>
 
   <!-- Trophy room -->
+  <div class="box" id="bookScreen" hidden>
+    <h2>Achievement Book</h2>
+    <div class="panel">
+      <div class="note" id="bookCount" style="color:#ffff55"></div>
+      <div class="trophy-list" id="bookList"></div>
+    </div>
+    <button id="bookDone" type="button">Done</button>
+  </div>
   <div class="box" id="trophiesScreen" hidden>
     <h2>Trophies</h2>
     <div class="panel">
@@ -551,6 +574,7 @@
       <p><button id="resetProgress" type="button">Wipe progress</button></p>
     </div>
     <button id="toTrophies" type="button">Trophies</button>
+    <button id="toBook" type="button">Achievement Book</button>
     <button id="challengesDone" type="button">Done</button>
   </div>
 </div>
@@ -591,9 +615,35 @@
   <div><b>Tab</b> players · <b>H</b> help</div>
   <div><b>Esc</b> pause</div>
 </div>
+<div id="pickPanel" hidden>
+  <div class="box">
+    <h2>Change Character</h2>
+    <div class="note">Peace time: pick a character for your role this round.</div>
+    <input id="pickId" type="hidden">
+    <div id="pickBox"></div>
+    <button id="pickDone" type="button">Done</button>
+  </div>
+</div>
+<div id="loadPanel" hidden>
+  <div class="box">
+    <h2>Hunter Loadout</h2>
+    <div id="loadList"></div>
+    <button id="loadDone" type="button">Done</button>
+  </div>
+</div>
+<div id="upPanel" hidden>
+  <div class="box">
+    <h2>Upgrades</h2>
+    <div class="note" id="upPoints"></div>
+    <div id="upList"></div>
+    <div class="note" id="upMsg" style="color:#ffff55"></div>
+    <button id="upDone" type="button">Done</button>
+  </div>
+</div>
 <div id="questList" hidden><div class="ql-title">Quests</div><div id="questRows"></div></div>
 <div id="playerList" hidden>
   <div class="pl-title" id="playerCount"></div>
+  <div class="pl-title" id="teamScore" style="white-space:pre-line"></div>
   <div id="playerRows"></div>
 </div>
 
@@ -631,7 +681,7 @@
 
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseUp" type="button" hidden>Upgrades</button><button id="pauseLoad" type="button" hidden>Hunter Loadout</button><button id="pausePick" type="button" hidden>Change Character</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseBook" type="button">Achievements</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
 <div id="modeBig" hidden></div>
 <div id="modeDark" hidden></div>
 <div id="shopPanel" hidden>
