@@ -93,6 +93,7 @@ export const BUILD_B = {};
 export const BUILD_BLOCKS = [];
 LIST.forEach(([key, def], i) => { BUILD_B[key] = FIRST_ID + i; BUILD_BLOCKS.push(def); });
 export const LAST_ID = FIRST_ID + LIST.length - 1;
+export const LAST_ITEM = FIRST_ITEM + 15;   // the 16 dyes (1160-1175)
 BUILD_B.WOOL_WHITE = WHITE_WOOL;        // one white wool for everyone: the survival block (same id, so Object.assign into B is harmless)
 
 // Block ids by kind, one per colour in COLORS16 order: BUILD_SETS.concrete[3] is Light Blue Concrete.
