@@ -181,6 +181,21 @@ colours and extras (wings, horns, tail, crown...) for the blocky model, and its 
 World and Multiplayer shows the civilisation, kind, story, each power with its description and 🔒 or ✅, and for gods
 a "story" line with abilities that aren't game powers. Saved worlds keep the character by its id.
 
+### More characters and the Character Maker 🎨
+
+`chars2.js` adds 50 characters: 20 heroes from public-domain legends and folk tales (civilisation "Legends and Folk
+Tales", no gods), 8 Mythcraft originals, and 22 more hunter-only animals and machines. It also adds 10 powers (6 for
+players, 4 hunter powers), each with one challenge and run by `powerfx.js`.
+
+The picker has three views: **Characters**, **Make your own** and **My Characters** (`charpicker.js`, `charmaker.js`).
+The maker (`customchars.js`) sets a name (16 letters), skin, shirt and pants colours, size, parts (wings, horns, antlers,
+tail, ears, snout, beak, fin, cape, crown, halo, helmet, hat), a role (Player or Hunter) and up to 2 powers: only powers
+you have unlocked, or all of them in Creative or with cheats; hunter powers only for the Hunter role. Characters are kept
+in `blockRealms.customChars` (up to 30, validated on load), with ids like `cc-a1b2c3` that never match a built-in id.
+A world stores its custom character (`custom` in the world list entry and in the world save), so it still loads after
+browser storage is cleared. In multiplayer, presence carries `cl` (look string) and `cp` (power ids); other players
+validate them before drawing the model.
+
 Gods come only from ancient religions that few people practise today (Greek, Roman, Egyptian, Norse, Celtic,
 Mesopotamian, Maya, Aztec, Inca and Slavic). For traditions that are still lived today (Indian, Chinese, Japanese,
 Persian, African, Polynesian, Aboriginal Australian, Native American, Korean, Arabian) there are only creatures and

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { buildPlayer } from './playermodel.js';
 import { lookFor } from './characters.js';
+import { readPresence } from './customchars.js';
 
 let room = null;            // the room capability, or null when this view cannot connect
 let world = null;           // the named room for the world being played
@@ -284,7 +285,7 @@ function dropRemote(peer) {
 }
 
 // Every frame: send where we are (a few times a second) and move the other players.
-// `me`: { name, charId, role, sleeping, hp, x, y, z, yaw, dim }
+// `me`: { name, charId, custom (look and powers of a custom character), role, sleeping, hp, x, y, z, yaw, dim }
 export function update(dt, me) {
   if (!world) return;
   myDim = cleanDim(me.dim);
@@ -294,7 +295,7 @@ export function update(dt, me) {
     world.presence({
       n: me.name.slice(0, 16), c: me.charId, r: me.role || 'player', hp: Math.round(me.hp ?? 20),
       x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, z: Math.round(me.z * 100) / 100,
-      yw: Math.round(me.yaw * 100) / 100, dm: myDim, sl: me.sleeping ? 1 : 0, ...(me.extra || {}),
+      yw: Math.round(me.yaw * 100) / 100, dm: myDim, sl: me.sleeping ? 1 : 0, ...(me.custom || {}), ...(me.extra || {}),
     }).catch(() => {});
   }
   const seen = new Set();
@@ -306,13 +307,15 @@ export function update(dt, me) {
     seen.add(p.peer);
     let r = remotes.get(p.peer);
     const charId = typeof pr.c === 'string' ? pr.c.slice(0, 24) : '';
-    if (!r || r.name !== nameOf(p) || r.charId !== charId) {
+    const cp = readPresence(pr);                            // a custom character sends its look (validated)
+    const lookKey = cp ? pr.cl : '';
+    if (!r || r.name !== nameOf(p) || r.charId !== charId || r.lookKey !== lookKey) {
       dropRemote(p.peer);
-      const model = buildPlayer(lookFor(charId));
+      const model = buildPlayer(cp ? cp.look : lookFor(charId));
       const tag = nameTag(nameOf(p));
       model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: nameOf(p), charId, tag };
+      r = { model, name: nameOf(p), charId, tag, lookKey, powers: cp ? cp.powers : [] };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }

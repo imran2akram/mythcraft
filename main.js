@@ -7,6 +7,7 @@ import * as S from './survival.js';
 import { CHALLENGES, CHARACTERS, characterById, canPick, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
 import { lookFor } from './characters.js';
 import { makePicker, civName, kindName } from './charpicker.js';
+import { presenceFields, registerCustom, registerAllCustom, defOf } from './customchars.js';
 import { createFx } from './powerfx.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import { runCommand } from './commands.js';
@@ -3025,7 +3026,7 @@ function update(dt) {
   updateChunks(body.pos.x, body.pos.z, 2);
   updateRedstone(dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
-  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
+  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: presenceFields(characterById(world ? world.charId : 'player')), role: manhunt ? manhunt.role : 'player',
     sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: Modes.presenceExtra() });
   Modes.update(dt);
   updateTrial(dt);
@@ -3658,10 +3659,13 @@ function startWorld(meta, save) {
   wardenWoken.clear();
   minotaurWoken.clear();
   placesSeen = new Set((save && save.places) || []);
+  // a custom character comes back from the world itself if the browser storage no longer has it
+  if (!CHARACTERS.some(x => x.id === meta.charId)) registerCustom(meta.custom || (save && save.custom));
   let c = characterById(meta.charId);
   // hunters play hunter characters, players play myths: fix an old save or a mismatch
   if (!canPick(c, meta.role || 'player')) c = characterById(meta.role === 'hunter' ? 'wolf' : 'player');
   meta.charId = c.id;
+  meta.custom = defOf(c) || undefined;                   // the world keeps its custom character
   applyCharacter(c, meta.playerName);
   $('menu').style.display = 'none';
   $('hud').style.display = 'block';
@@ -3803,6 +3807,7 @@ function saveWorld() {
     dayCount, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
+    custom: defOf(characterById(world.charId)) || undefined,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
     pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
@@ -4252,8 +4257,11 @@ function setupMenu() {
     showCharacter(characterById($('character').value), 'char');
     showCharacter(characterById($('mpCharacter').value), 'mpChar');
   };
-  makePicker($('characterPicker'), $('character'), 'player');
-  const mpPicker = makePicker($('mpCharacterPicker'), $('mpCharacter'), 'player');
+  registerAllCustom();
+  // The Character Maker may use the powers you have unlocked, or all of them in Creative or with cheats.
+  const powerPool = every => () => Object.keys(POWERS).filter(k => every() || unlocked.has(k));
+  makePicker($('characterPicker'), $('character'), 'player', { powerPool: powerPool(() => cw.mode === 'Creative' || cw.cheats) });
+  const mpPicker = makePicker($('mpCharacterPicker'), $('mpCharacter'), 'player', { powerPool: powerPool(() => mpW.mode === 'Creative' || mpW.cheats) });
   $('character').addEventListener('change', showBoth);
   $('mpCharacter').addEventListener('change', showBoth);
   showBoth();
