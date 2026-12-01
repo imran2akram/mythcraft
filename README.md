@@ -1028,6 +1028,36 @@ Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 22
 
 Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
 
+## Magic gadgets 🪄
+
+Craft these at a Crafting Table (the Photo Album in your inventory grid: Book + Glass). Code: `gadgetitems.js` (ids, icons),
+`gadgets.js` (rules, no Three.js), `gadgetrecipes.js`, `gadgetfx.js` (what they do in the game). Right click uses a gadget.
+Boots, the cloak, skates and the magnet work while they are anywhere in your hotbar; the umbrella works in your hand.
+
+- **Magic Paintbrush:** right-click a block to tint it; click the same colour again to wipe it off; sneak + click picks the next
+  of 9 colours. Banners cycle their own colours. Paint is saved with the world (up to 400 blocks) but not shared in multiplayer.
+- **Shrink Ray / Grow Ray:** aim at a monster or animal to make it half size with half the health, or double size with double
+  health (bosses are too big). Aim at nothing and the ray hits you: Tiny or Giant for 90 seconds (like the Tiny Me and Giant Me mods).
+- **Gravity Boots:** low gravity, higher jumps, no fall damage. **Rocket Boots:** hold Space in the air to fly up for 2.5 seconds of
+  fuel; it refills on the ground. **Ice Skates:** run faster, much faster on Ice and Snow. **Umbrella:** hold it to fall slowly.
+- **Invisibility Cloak:** monsters ignore you (the Invisibility power) while it is in the hotbar.
+- **Time-Stop Clock:** every creature within 40 blocks freezes for 5 seconds (the Ice Wand's freeze). 30 second recharge.
+- **Pet Whistle:** all your tamed pets run to you. **Magic Mirror:** takes you home to your bed, or the world spawn.
+- **Portal Gun:** right-click a block face for the blue portal, again for the orange one, again to move the blue one. Step into one and
+  you come out of the other. Sneak + click removes them. Portals are not saved or shared.
+- **Bubble Wand:** bubbles that slow down monsters they touch. **Candy-Rain Wand:** sweets rain for 6 seconds; catch them to heal.
+- **Builder Wand:** copies the block you aim at into a row of 5 beside it (takes the blocks from your bag in Survival).
+- **X-Ray Goggles:** for 5 seconds every ore within 12 blocks glows through the stone. 20 second recharge.
+- **Item Magnet:** pulls dropped items (from hoppers and droppers) to you.
+- **Cooking Pot:** right-click with food in your bag. Meat Stew (any meat + potato + carrot), Fish Chowder (fish + potato), Veggie Soup
+  (carrot + potato), Apple Pie (apple + 2 wheat). If you have no recipe it lists them.
+- **Megaphone:** opens the chat; what you send shows as big text on every screen in the world (it is chat that starts with 📢, so
+  it uses the normal multiplayer chat topic).
+- **Camera + Photo Album:** the camera takes a picture of the game screen and keeps the last 12 in this browser
+  (`blockRealms.photos`, size-capped); the album shows them, tap one to enlarge or delete it.
+
+Saved with the world: `gadgets` (`paint`, `brush`). Photos live in localStorage.
+
 ## Ids (for developers) 🔢
 
 Every block and item has a number. **Blocks are 1 to 999** and **items start at `ITEM_BASE`, 1000**
@@ -1052,8 +1082,9 @@ its ids (`BLOCKS[id]`):
 | Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
+| Gadgets (`gadgetitems.js`, `FIRST_ITEM_ID`) | none | 1160-1184 (Magic Paintbrush, Shrink Ray, Grow Ray, Gravity Boots, Invisibility Cloak, Time-Stop Clock, Pet Whistle, Magic Mirror, Portal Gun, Rocket Boots, Bubble Wand, Candy-Rain Wand, Builder Wand, X-Ray Goggles, Item Magnet, Cooking Pot, Ice Skates, Umbrella, Megaphone, Camera, Photo Album, Veggie Soup, Fish Chowder, Meat Stew, Apple Pie) |
 
-A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 224 and up, items 1185 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every

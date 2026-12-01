@@ -971,6 +971,19 @@ export function petCommand(sub, ctx) {
 }
 
 // The pets of one kind (for the Wandering Trader's llamas): their records and positions, and a way to remove one.
+// The Pet Whistle: every tamed pet (not vehicles) hops to a spot near `pos`. Returns how many came.
+export function callTamed(pos) {
+  let n = 0;
+  for (const p of pets) {
+    if (!p.rec.tamed || p.def.group === 'vehicle' || p.ridden) continue;
+    const a = n * 2.4;
+    p.pos.set(pos.x + Math.cos(a) * 2, pos.y + 0.2, pos.z + Math.sin(a) * 2);
+    p.vel.set(0, 0, 0);
+    p.group.position.copy(p.pos);
+    n++;
+  }
+  return n;
+}
 export const petsOfKind = kind => pets.filter(p => p.rec.kind === kind);
 export const removePetNow = p => removePet(p);
 export const isRiding = () => !!riding;
