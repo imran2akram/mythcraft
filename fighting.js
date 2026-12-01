@@ -4,6 +4,7 @@ import { B } from './blocks.js';
 import { I, toolOf, TOOLS } from './items.js';
 import { UNSTACKABLE } from './magic.js';
 import { BREWS } from './fightrecipes.js';
+import { VOID_POINTS, VOID_MAX_REDUCTION } from './hunteritems.js';
 
 // ---------- armour ----------
 // Slots: 0 helmet, 1 chestplate, 2 leggings, 3 boots. Points are Minecraft's; maxDur is how many hits it takes.
@@ -12,6 +13,7 @@ const TIERS = {
   iron:      { first: I.IRON_HELMET,      points: [2, 6, 5, 2], dur: [165, 240, 225, 195],  color: 0xd8d8d8, knock: 0 },
   diamond:   { first: I.DIAMOND_HELMET,   points: [3, 8, 6, 3], dur: [363, 528, 495, 429],  color: 0x4fe3e3, knock: 0 },
   netherite: { first: I.NETHERITE_HELMET, points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0x4a3f4a, knock: 0.1 },
+  void:      { first: I.VOID_HELMET,      points: VOID_POINTS, dur: [450, 650, 610, 530],   color: 0x3b1659, knock: 0.12 },       // Team Battle hunters
 };
 export const ARMOR = {};
 for (const [tier, t] of Object.entries(TIERS)) {
@@ -35,7 +37,7 @@ export const armorReduction = points => Math.min(MAX_REDUCTION, Math.max(0, poin
 export function knockResist(worn) {
   let k = 0;
   for (const s of worn) if (s && ARMOR[s.id]) k += ARMOR[s.id].knock;
-  return Math.min(0.4, k);
+  return Math.min(0.5, k);
 }
 
 // ---------- enchantments ----------
@@ -133,8 +135,9 @@ export const featherFall = (dmg, level) => Math.max(0, Math.round(dmg * (1 - 0.1
 // Damage after armour and Protection. `src` 'fall' and 'drown' ignore armour (Feather Falling handles falls).
 export function reduceDamage(n, { points = 0, protection = 0, src = '' }) {
   if (src === 'fall' || src === 'drown') return n;
-  const armor = 1 - armorReduction(points);
+  const armor = 1 - (points > 21 ? Math.min(VOID_MAX_REDUCTION, points * REDUCTION_PER_POINT) : armorReduction(points));       // 22+ points is Void Armour
   const prot = 1 - Math.min(MAX_REDUCTION, Math.max(0, protection) * 0.04);
+  if (points > 21) return Math.max(n * armor * prot, n * (1 - VOID_MAX_REDUCTION));      // Void Armour: 85% at most, even with Protection
   return n * armor * prot;
 }
 export function protectionLevels(worn) {

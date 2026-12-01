@@ -72,6 +72,94 @@ In modes with rounds, press **R** (or the Start Round button on the pause screen
   beat (Ender Dragon, Wither, Warden, Kraken, Hydra and more) and for each mode win. Locked ones are grey. Stored in this
   browser (`blockRealms.trophies`).
 
+## Team Battle ⚔️ (multiplayer)
+
+The big one: two teams, **Red** and **Blue**, of any size (like 7 against 14), fight in a Manhunt-style battle with
+**two rounds and swapped roles**. Pick the mode "Team Battle" on the Multiplayer screen (it is multiplayer only). The
+first player in a world sets it up: **Battle lasts** (the goal days: 1, 3, 5, 7, 10, 15, 20 or 100 days *per round*),
+**Peace time** (0 to 3 days), and **Hunters in round 1** (Red or Blue). Everyone picks **My team**: Red, Blue, or Auto
+(joins the smaller team). A day is 4 minutes. Press **R** (or Start Round on the pause screen) to start the battle.
+The Create New World screen has the same goal choices.
+
+**Recommended:** 7 days a round with 2 days of peace is about 28 minutes a round and about 1 hour for both rounds
+(10 days is about 40 minutes a round). Multiplayer worlds are not saved, so play the whole battle in one sitting.
+
+- **Hunters and Players.** One team hunts and the other plays; name tags, models and the player list (Tab) are in team
+  colours with 🎯 for hunters. The Manhunt rules apply: Hunters pick hunter characters (with hunter powers), Players pick
+  myths. The role changes by itself each round; if your character does not fit, you become the plain Player (Players) or
+  the Wolf (Hunters). During peace time, **Change Character** on the pause screen lets you pick another. No AI Hunter.
+- **Peace time** at the start of each round: no fighting, so teams can build secret bases and traps. Traps (TNT,
+  pressure plates, tripwires, arrow dispensers, pistons, password doors, trapped chests, observers) are the normal ones
+  and work on everyone, your own team too. Direct hits never hurt your own team (no friendly fire).
+- **Hardcore.** Once the battle has started, a defeated player is **out for the round**: they lose everything they
+  carried (nothing drops; chests in the base keep their things) and become a **spectator** ("You're out!"): they fly around
+  and watch, are invisible and can't touch blocks, hit or use team chat (normal chat still works). Before the battle
+  starts, dying is normal.
+- **Captain and Deputy.** Each team has a Captain 👑 and a Deputy ⭐ (shown on name tags and in the scoreboard). By default
+  they are the first two players to join the team. Anyone on the team can change them before peace time ends with
+  `/captain <name>` and `/deputy <name>`. If the **Captain is defeated, everyone else on the team is out too, except the
+  Deputy**, who loses everything they carry but becomes the new Captain (there is no new Deputy). If the Deputy is defeated
+  first, the team just has no Deputy.
+- **Winning a round.** When only one team has players left, it wins at once. At the day limit the team with more players
+  still alive wins (a tie: more enemy defeats, else a draw). Then the round result shows, everyone is alive again with an
+  empty bag, **the roles swap** (the Hunters become Players), peace time starts again and round 2 begins. Captains and
+  Deputies stay unless changed. **Final result:** the team that won more rounds wins the battle; 1 to 1 goes to the team with
+  more enemy defeats in total (still equal: a draw). The winners get coins and a trophy.
+- **Chat:** `/t <message>` is team chat (only your team sees it, never from spectators).
+- **Scoreboard (Tab):** each team with its role, players alive, defeats, Captain and Deputy, the round, rounds won and days left.
+
+### Ultra Hunters and Baby Players
+- **Hunters are always Ultra (Super) Hunters** in Team Battle, whatever the numbers: no powers, half damage, faster, hits
+  hard. During peace time each hunter opens the **Hunter Loadout** (key **L**, or the pause button) and picks one option for
+  each slot; the gear arrives when peace time ends (and again in round 2 for the new hunters). Netherite tools are always
+  included, and so are 16 steaks.
+  - Armour: **Netherite** (Protection IV), **Void Armour** (new top tier, black and purple: 22 points, a bit more knockback
+    resistance, blocks at most 85% even with Protection) or **Dragon Scale** (diamond with Protection III, and you can't burn).
+  - Main weapon: Netherite Sword, Netherite Axe or Trident. (There is no Mace or Crossbow in Mythcraft, so they are not offered.)
+  - Ranged: Bow + 64 arrows, or the **Light-Speed Bow**: right-click and the arrow hits at once along your aim (up to 64
+    blocks) with a bright streak; 1.5 seconds between shots.
+  - Gadget (one): 16 Ender Pearls, 8 Golden Apples, a Totem of Undying or a Grappling Hook.
+  - No single hit in Team Battle does more than 9 damage (4.5 hearts), except a Legend's fist (below).
+- **Players start every round as a Baby:** 5 hearts at most, slow, small, can't sprint, no armour, hits only half as hard,
+  pushed further and taking more damage (a 🍼 on the name tag and a Baby line on the HUD). They grow with **Upgrades**:
+  press **U** (or Upgrades on the pause screen) and spend **Upgrade Points** on 8 tracks of 4 or 5 levels each (every level costs more):
+  **Evolution** (Baby, Kid, Teen, Adult, Legend: size, hearts 5/7/8.5/10, slowness goes at Teen, sprinting from Teen),
+  **Combat** (+10% damage a level), **Durability** (less damage and an armour slot per level), **Speed**, **Jump**,
+  **Regeneration**, **Scholar** (+20% points) and **Stealth** (level 1 hides your name tag; higher levels hide you from the
+  Hunters' tracker unless they are close). Points come from each day survived (3), defeating monsters (0.5, bosses 5), mining ores
+  (coal 0.5 up to diamond 3) and finishing Trials (4). A skilled team can reach Adult (26 points of Evolution) by the end of a
+  7-day round with points to spare. **Legend** costs 30 more (56 points of Evolution in all, most of what a round gives): **50 hearts** (the HUD
+  shows ten hearts for the share left and a number like `43/50`) and a fist that does about 20 damage and cuts through
+  armour: it defeats an unarmoured player in one hit and an Ultra Hunter in Void armour in about 3. Everything resets at the start of each round. Hunters can't use upgrades.
+- Size (and the Baby badge) are shown to other players; the Baby model is only drawn smaller (your hit box stays normal).
+
+**Multiplayer messages:** no new room topic. Team Battle uses `gm` (kinds `tb` start, `tk` defeat point, `tr` roles, `cd` and `dd`
+Captain and Deputy defeated, `rn` round over, `tq`/`ts` catch-up for late joiners), `chat` (field `tc: 1` for team chat) and
+the presence fields `tm` (team), `jt` (when they joined the team), `ot` (out), `sg` (growth stage), `su` (Stealth level),
+`hd` (name tag hidden), `em` (emote). The world options carry `gd`, `pd` and `hf`.
+
+## Game modes 2 🎲
+
+More modes on the Mode choice (Create New World for the single player ones, Multiplayer for all). Press **R** to start a round.
+Coins and trophies as before (the Trophies screen has a card for each).
+
+- **Parkour:** a course of 14 platforms going north of spawn with gold checkpoints. R starts the timer; fall and you go back to
+  the last checkpoint. Best time saved.
+- **TNT Run:** a sand floor high up (north-west of spawn); every block you step on falls away. Your best time is saved.
+- **Spleef (multiplayer):** the same floor made of snow; break the snow under the others. Last one standing wins.
+- **King of the Hill (multiplayer):** a stone hill; stay on top for points for 3 minutes.
+- **Zombie Waves:** a bigger wave of zombies each time (coins for each wave); best wave saved.
+- **Boss Rush:** five tough creatures in a row (basilisk, griffin, wendigo, dragon, hydra).
+- **Scavenger Hunt:** five things to collect, the same list for the same world; it shows in the quest list.
+- **Story Mode:** 7 quests in a chain (wood, stone, a shelter, monsters, a long walk, a Trial, a boss) with coins; the quest shows
+  on the HUD and in the quest list.
+- **Build battle themes:** the Building Contest now gives each round a theme ("a dragon", "a pizza shop"...).
+- **Achievement Book:** 18 achievements counted from your stats (Power Challenges screen, or Achievements on the pause screen).
+- **Friends list:** the names of players you met in multiplayer (kept in this browser, `blockRealms.friends`) show on the Multiplayer screen.
+- **Emotes:** **G** waves, **X** dances (you see yourself in third person; everyone else sees it too).
+- **Not built (ideas that stay on the list):** Capture the flag, Tag, Sky wars, Block-drawing game, Pet show, Fishing contest,
+  Cooking contest and Team dungeon runs.
+
 ## Title screen 🎮
 
 - **Singleplayer:** Select World lists your saved worlds (Play, Delete). Create New World has a
@@ -1052,8 +1140,9 @@ its ids (`BLOCKS[id]`):
 | Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
+| Team Battle hunters (`hunteritems.js`, `FIRST_ITEM`) | none | 1160-1164 (Void Helmet, Void Chestplate, Void Leggings, Void Boots, Light-Speed Bow) |
 
-A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 224 and up, items 1165 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1067,7 +1156,7 @@ positions as "x,y,z", outposts and monuments whose defenders were beaten, raids 
 (where the X is). Villagers, golems and raiders are not saved: they come back when you walk near (villagers and their trades are the same every time).
 
 **Multiplayer topics** (the room `emit` names, see `mp.js`): `opts`, `block`, `hello`, `sync`, `hit`, `died`, `chat`,
-`gm` (game mode messages) and `emp` (a hunter's EMP). No feature since added a topic (Legends, Structures, Creatures and fighting all use these; the Moon is `dm: 'moon'` in `block`). A `sync` message carries at most 50 block changes, so each one
+`gm` (game mode messages) and `emp` (a hunter's EMP). No feature since added a topic (Team Battle and the Game modes 2 use `gm`, `chat` with a `tc` field, and presence fields; see Team Battle) (Legends, Structures, Creatures and fighting all use these; the Moon is `dm: 'moon'` in `block`). A `sync` message carries at most 50 block changes, so each one
 stays under 4 KiB.
 
 ## Files 📁
@@ -1096,6 +1185,7 @@ stays under 4 KiB.
 - `endblocks.js`, `endgen.js`, `endextras.js`, `endmain.js`, `shulker.js`: the outer End. Its blocks, items and icons (no imports); the islands, cities, ships, chorus plants and gateways (the same every time, one 64 x 64 cell at a time, no Three.js); glide physics, Chorus Fruit, Shulker Box contents and loot (no Three.js); the game side (gateway, chests, spawning Shulkers, gliding); the Shulker and its bullets
 - `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
+- `teambattle.js`, `upgrades.js`, `hunterkit.js`, `hunteritems.js`: Team Battle (teams, rounds, Captain and Deputy, no Three.js), the Baby upgrades, the Hunter Loadout, and the Void Armour and Light-Speed Bow items; `minigames.js`: Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt and the Story; `social.js`: the Achievement Book, Friends list and Emotes
 - `fighting.js`: armour maths, durability, enchantments, bows, shields, potions, the totem and the bedrock rule (no Three.js beyond the item tables); `fightitems.js`, `fightblocks.js`, `fightrecipes.js`: their items, blocks and recipes; `arrows.js`: arrows in flight
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
 - `magic.js`: wands, spell books and the joke book
@@ -1131,7 +1221,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `places.test.mjs`: the 14 mythical places. `magic.test.mjs`: magic recipes, the Wizard Tower (same every time, a walkable
   route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,
   cap of 7) and where the lairs go.
-- `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
+- `modes2.test.mjs`: Team Battle (a fake room with five windows: teams, no friendly fire, peace time, the Captain rule, the role swap after round 1), upgrades, the Hunter Loadout and the new game modes. `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
 - `decor.test.mjs`: decoration recipes, block details (banner, sign, glow paint) and their save round-trip, and weather.
   `redstone.test.mjs`: dust power, pistons, rails, hoppers, pads, doors, and the `blockData` save round-trip.
 - `worldgen.test.mjs`: the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,

@@ -8,6 +8,12 @@ import { B } from './blocks.js';
 import { I, itemName, itemIcon } from './items.js';
 import { getBlock, setBlock, surfaceY, biomeAt, BIOME_NAMES, SEA, H, isSolid } from './world.js';
 import * as S from './shop.js';
+import * as TBL from './teambattle.js';
+import * as UP from './upgrades.js';
+import * as MGL from './minigames.js';
+import * as HK from './hunterkit.js';
+import { HIT_CAP } from './hunteritems.js';
+import { BLOCKS } from './blocks.js';
 
 // ---------- the modes ----------
 export const PLAYS = [
@@ -17,8 +23,10 @@ export const PLAYS = [
   { id: 'seek', name: 'Hide and Seek', mp: true, desc: 'Multiplayer: one seeker counts to 30, then tags the hiders. Tagged hiders become seekers.' },
   { id: 'contest', name: 'Building Contest', mp: false, desc: 'Build on your own 16 x 16 plot, then everyone votes with the 1-5 keys.' },
   { id: 'snow', name: 'Snowball Fight', mp: true, desc: 'Multiplayer: red against blue in a snow fort arena. First team to 20 hits wins.' },
+  { id: 'team', name: 'Team Battle', mp: true, desc: 'Multiplayer: Red against Blue, any team sizes. Peace time first to build bases and traps, then fight. Most points wins.' },
 ];
 // Modes you can pick: the multiplayer-only ones are left out of Singleplayer.
+PLAYS.push(...MGL.MINI);                       // Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt, Story (minigames.js)
 export const playsFor = multiplayer => PLAYS.filter(p => multiplayer || !p.mp);
 export const CONTEST_MINUTES = [5, 10, 15];
 export const PLAY_IDS = PLAYS.map(p => p.id);
@@ -236,7 +244,9 @@ let st = null;               // this world's saved numbers (shop.js)
 let seed = 0, mp = false, worldId = '', spawn = null, meta = null;
 let dirty = false, saveT = 0;
 let popText = '', popT = 0;  // "+5" next to the coin counter
-let T = null, R = null, HS = null, BC = null, SB = null;   // one per mode: only the one in use is set
+let T = null, R = null, HS = null, BC = null, SB = null, TM = null, MG = null;
+let LO = HK.defaultChoice(), loGiven = false;   // the Hunter Loadout picks, and whether this round's gear was handed out
+let U = UP.newUpgrades(), upDay = 0;       // Team Battle upgrades (players only) and the last day points were given for   // one per mode: only the one in use is set
 const projectiles = [], particles = [];
 let throwCd = 0;
 
@@ -267,11 +277,11 @@ export function start(m, multiplayer) {
   st = S.loadState(worldId);
   spawn = (!mp && st.spawn) || ctx.spawn();
   if (!mp) st.spawn = { x: spawn.x, y: spawn.y, z: spawn.z };
-  T = R = HS = BC = SB = null;
+  T = R = HS = BC = SB = TM = MG = null;
   projectiles.length = 0; particles.length = 0;
   throwCd = 0;
   st.built = st.built || {};
-  ({ treasure: startTreasure, race: startRace, seek: startSeek, contest: startContest, snow: startSnow }[play] || (() => {}))();
+  ({ treasure: startTreasure, race: startRace, seek: startSeek, contest: startContest, snow: startSnow, team: startTeam }[play] || (MGL.MINI_IDS.includes(play) ? startMini : () => {}))();
   markDirty();
   save();
 }
@@ -282,7 +292,7 @@ export function stop() {
   for (const p of particles) ctx.scene.remove(p.mesh);
   projectiles.length = 0; particles.length = 0;
   if (BC && BC.prevMode) ctx.setMode(BC.prevMode);
-  T = R = HS = BC = SB = null;
+  T = R = HS = BC = SB = TM = MG = null;
   play = 'normal';
   for (const id of ['modeBig', 'modeDark']) { const e = el(id); if (e) e.hidden = true; }
   setText('hudMode', '');
@@ -312,6 +322,143 @@ export function spendCoins(n) {
   markDirty();
   save();
   return true;
+}
+
+// ---------- the small game modes (minigames.js) ----------
+function startMini() {
+  MG = MGL.create(play, {
+    put, flatten, surfaceY, getBlock, hash01: S.hash01, seed, spawn, st, mp, now, me, fmtTime: S.fmtTime,
+    tp: (x, y, z) => ctx.tp(x, y, z), pos: () => ctx.pos(), dead: () => ctx.dead(),
+    chat: t => ctx.chat(t), toast: (a, b) => ctx.toast(a, b),
+    giveCoins: (n, why) => giveCoins(n, why),
+    trophy: key => { S.awardTrophy('wins', key); markDirty(); },
+    send, players: () => ctx.players(), countItem: id => ctx.countItem(id),
+    spawnMob: (key, x, y, z) => ctx.spawnMob(key, x, y, z), mobCount: key => ctx.mobCount(key),
+  });
+  MG.start();
+  ctx.rebuild();
+}
+
+// ---------- Team Battle ----------
+// The rules are in teambattle.js; this wires them to the room and the game.
+function startTeam() {
+  TM = TBL.createTeamBattle({
+    now, me, name: () => ctx.name(), players: () => ctx.players(), send,
+    chat: t => ctx.chat(t), toast: (a, b) => ctx.toast(a, b),
+    clearItems: () => ctx.clearItems(),
+    setRole: r => ctx.setRole(r),
+    resetMe: () => { ctx.resetMe(); U = UP.newUpgrades(); upDay = 0; loGiven = false; },       // a new round: upgrades start over
+    roleSetup: () => ctx.roleSetup(),
+    eliminate: why => ctx.eliminate(why),
+    onWin: w => {
+      if (TM.team() !== w || TM.isOut()) return;
+      giveCoins(30, 'your team won the Team Battle');
+      S.awardTrophy('wins', 'team');
+    },
+  });
+  TM.start({ gd: meta.tgd, pd: meta.tpd, want: meta.team, hf: meta.thf });
+}
+export const teamBattle = () => TM;
+export const scoreLines = () => (TM ? TM.scoreLines() : []);
+// Peace time (or before the start): players may pick another character.
+export const canRepick = () => !!TM && ['lobby', 'peace'].includes(TM.phase());
+// ----- upgrades: Team Battle players start as Babies and grow (see upgrades.js). Hunters are Ultra Hunters instead. -----
+const eff = () => (TM && TM.started() && TM.role() === 'player' ? UP.effects(U) : null);
+export const maxHealth = () => { const e = eff(); return e ? e.maxHp : 20; };
+export const speedMul = () => { const e = eff(); return e ? e.speedMul : 1; };
+export const canSprint = () => { const e = eff(); return e ? e.canSprint : true; };
+export const damageMul = () => { const e = eff(); return e ? e.damageMul : 1; };
+export const knockMul = () => { const e = eff(); return e ? e.knockMul : 1; };
+export const takeMul = () => { const e = eff(); return e ? e.takeMul : 1; };
+export const armorSlots = () => { const e = eff(); return e ? e.armorSlots : 4; };
+export const jumpMul = () => { const e = eff(); return e ? e.jumpMul : 1; };
+export const legendHit = () => { const e = eff(); return e && e.legend ? e.meleeDamage : 0; };
+export const regen = () => { const e = eff(); return e ? e.regen : 0; };
+export const bodySize = () => { const e = eff(); return e ? e.size : 1; };
+export const upgradesOn = () => !!TM;
+function addPoints(base) {
+  if (eff() && !TM.isOut() && TM.phase() !== 'over') UP.earn(U, base);
+}
+// Presence for other players: stage (size, Baby badge), Stealth level.
+function upgradePresence(out) {
+  const e = eff();
+  if (!e) return;
+  out.sg = e.stage;
+  if (e.stealth) out.su = e.stealth;
+  if (e.hideTag) out.hd = 1;
+}
+// The Light-Speed Bow hit a player. True when Team Battle handled it (the damage is capped like every hit).
+export function shootPlayer(peer, dmg) {
+  if (!ctx || !st || play !== 'team' || !TM) return false;
+  if (TM.mayHit(peer)) ctx.sendHit(peer, Math.min(HIT_CAP, dmg));
+  return true;
+}
+// ----- Hunter Loadout: hunters pick their gear in peace time; it is handed out when peace time ends -----
+export const canLoadout = () => !!TM && TM.role() === 'hunter' && !loGiven && !TM.isOut();
+export const fireImmune = () => !!TM && TM.started() && TM.role() === 'hunter' && loGiven && LO.armor === 'dragon';
+function updateLoadout() {
+  if (!TM.started() || TM.role() !== 'hunter' || TM.isOut() || loGiven || TM.phase() !== 'battle') return;
+  loGiven = true;
+  ctx.giveKit(HK.kitFor(LO, ctx.ids()));
+  closeLoadout();
+  ctx.toast('🎯 Hunter gear!', 'Peace time is over. Your loadout is in your inventory.');
+}
+export function openLoadout() {
+  const panel = el('loadPanel');
+  if (!panel || !canLoadout()) return;
+  try { document.exitPointerLock(); } catch (e) { /* not locked */ }
+  renderLoadout();
+  panel.hidden = false;
+}
+export function closeLoadout() { const p = el('loadPanel'); if (p) p.hidden = true; }
+function renderLoadout() {
+  const box = el('loadList');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const slot of HK.SLOTS) {
+    const h = document.createElement('div');
+    h.className = 'note';
+    h.textContent = slot.name;
+    box.appendChild(h);
+    for (const o of slot.options) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = LO[slot.id] === o.id ? 'on' : '';
+      b.textContent = `${LO[slot.id] === o.id ? '✔ ' : ''}${o.name} - ${o.desc}`;
+      b.addEventListener('click', ev => { ev.stopPropagation(); LO[slot.id] = o.id; renderLoadout(); });
+      box.appendChild(b);
+    }
+  }
+  const t = document.createElement('div');
+  t.className = 'note';
+  t.textContent = 'Netherite tools are always included. You get everything when peace time ends.';
+  box.appendChild(t);
+}
+export const spectating = () => !!TM && TM.isOut();
+// Defeated: true when that makes the player a spectator (Team Battle is always hardcore once it has started).
+export const onDeath = () => !!TM && TM.died();
+export function tagPrefix(peer) {
+  if (!TM) return '';
+  const p = peer === me() ? null : ctx.players().find(x => x.peer === peer);
+  const baby = peer === me() ? (eff() && eff().baby) : !!(p && p.sg === 0 && p.role === 'player');
+  return (baby ? '🍼 ' : '') + TM.tagPrefix(peer);
+}
+// "Red" / "Blue" with 👑 / ⭐ for a row of the player list.
+export function teamLabel(row) {
+  if (!TM || (row.tm !== 'r' && row.tm !== 'b')) return '';
+  return `${TBL.TEAMS[row.tm].name} ${row.role === 'hunter' ? 'Hunter' : 'Player'}${row.ot ? ' (out)' : ''} ${TM.tagPrefix(row.peer).trim()}`.trim();
+}
+// Chat commands: /captain <name>, /deputy <name>, /t <message> (team chat). Returns lines to show, or null if not ours.
+export function chatCommand(text) {
+  const m = /^\/(captain|deputy|t|team)\b\s*(.*)$/i.exec(text);
+  if (!m) return null;
+  if (!TM) return ['Team commands only work in a Team Battle.'];
+  const cmd = m[1].toLowerCase();
+  if (cmd === 'captain' || cmd === 'deputy') return [TM.setRole(cmd, m[2])];
+  if (TM.isOut()) return ["You're out, so you can't use team chat. Normal chat still works."];
+  if (!m[2].trim()) return ['Use /t <message> to talk to your team only.'];
+  ctx.teamChat(m[2].trim());
+  return [`<${ctx.name()}> [team] ${m[2].trim()}`];
 }
 
 // ---------- Treasure Hunt ----------
@@ -568,6 +715,10 @@ function startContest() {
   ctx.toast('🏗️ Building Contest', mp ? 'Press R to start the contest. Everyone gets a plot.' : `Build anything on your plot in ${BC.mins} minutes. It starts in a moment. Press R to restart.`);
 }
 
+// Build Battle themes: each contest round has one, the same for every player.
+export const THEMES = ['a castle', 'a spaceship', 'a farm', 'a pirate ship', 'a treehouse', 'a dragon', 'a robot', 'a pizza shop', 'an underwater home', 'a volcano', 'a snowman village', 'a haunted house'];
+const themeFor = (seed0, round) => THEMES[Math.floor(S.hash01(seed0, round, 269) * THEMES.length)];
+
 function beginContest(mins, t0) {
   if (!BC || BC.state === 'build' || BC.state === 'view') return;
   BC.mins = CONTEST_MINUTES.includes(mins) ? mins : 10;
@@ -577,6 +728,8 @@ function beginContest(mins, t0) {
   const t = now();
   BC.endAt = (t0 > t - 5000 && t0 < t + 5000 ? t0 : t) + BC.mins * 60000;
   BC.state = 'build';
+  BC.round = (BC.round || 0) + 1;
+  BC.theme = themeFor(seed, BC.round);
   for (const p of BC.plots) buildPlot(p);
   ctx.rebuild();
   BC.mineIdx = Math.max(0, BC.plots.findIndex(p => p.peer === me()));
@@ -584,7 +737,7 @@ function beginContest(mins, t0) {
   ctx.setMode('creative');
   const m = BC.plots[BC.mineIdx];
   if (m) { ctx.tp(m.x0 + 8, m.y0 + 1.01, m.z0 + 8); ctx.setView(0, 0); }
-  ctx.toast('🏗️ Build!', `You have ${BC.mins} minutes. Build on your 16 x 16 plot (the stone brick square). Fly with a double jump.`);
+  ctx.toast('🏗️ Build!', `Theme: ${BC.theme}! You have ${BC.mins} minutes. Build on your 16 x 16 plot (the stone brick square). Fly with a double jump.`);
 }
 
 const mine = () => (BC && BC.plots[BC.mineIdx]) || null;
@@ -776,6 +929,8 @@ export function useItem(id) {
 export function key(code) {
   if (!ctx || !st) return false;
   if (code === 'KeyB') { openShop(); return true; }
+  if (code === 'KeyU' && TM) { openUpgrades(); return true; }
+  if (code === 'KeyL' && TM) { openLoadout(); return true; }
   if (code === 'KeyR' && needsStart()) { startRound(); return true; }
   return false;
 }
@@ -786,7 +941,7 @@ export function digit(n) {
   return true;
 }
 
-export const needsStart = () => !!st && (play === 'race' || play === 'seek' || play === 'contest' || play === 'snow');
+export const needsStart = () => !!st && (play === 'race' || play === 'seek' || play === 'contest' || play === 'snow' || (play === 'team' && !!TM && !TM.started()) || (!!MG && MG.needsStart()));
 export const modeName = () => PLAYS.find(p => p.id === play).name;
 
 // Start a round of the mode being played (for everyone in the room).
@@ -796,6 +951,8 @@ export function startRound() {
   if (play === 'race') { send({ k: 'rs', t: t + 3000 }); beginRace(t + 3000); }
   else if (play === 'contest') { send({ k: 'bc', m: BC.mins, t }); beginContest(BC.mins, t); }
   else if (play === 'snow') { send({ k: 'sb', t }); beginSnow(); }
+  else if (play === 'team' && TM) TM.startBattle();
+  else if (MG) MG.startRound();
   else if (play === 'seek' && HS.state === 'lobby') {
     const ids = ctx.players().map(p => p.peer);
     if (!ids.includes(me())) ids.push(me());
@@ -814,6 +971,11 @@ export function attackPlayer(target) {
     return true;
   }
   if (play === 'snow') return true;                              // snowballs only, no fist fights
+  if (play === 'team' && TM) {                                   // no friendly fire, no fighting in peace time
+    const lh = legendHit();                                      // a Legend's fist is the one hit above the 9 damage cap
+    if (TM.mayHit(target.peer)) ctx.sendHit(target.peer, lh || Math.min(HIT_CAP, ctx.pvpDamage()));
+    return true;
+  }
   return false;
 }
 
@@ -831,12 +993,20 @@ export function onPvpHit(dmg, from, name, peer) {
     if (SB && SB.state === 'play' && SB.teams[peer] && SB.teams[peer] !== SB.teams[me()]) ctx.softHit(from);   // 1 heart, never the last one
     return true;
   }
+  if (play === 'team' && TM) return TM.blocksHit(peer);          // true = the hit is ignored
   return false;
+}
+
+// We saw that `by` defeated the player `peer`: a point if that was us and they were on the other team.
+export function onDied(by, peer) {
+  if (TM && by && by === ctx.name()) TM.kill(peer);
 }
 
 // ---------- called by main: things that happened ----------
 export function onKill(key) {
   if (!st) return;
+  if (MG) MG.onKill(key);
+  if (TM) addPoints(S.TROPHY_BOSSES.some(b => b[0] === key) ? UP.POINTS.boss : UP.POINTS.mob);
   if (ctx.gamemode() !== 'creative') {
     const n = S.coinsForKill(key);
     if (n > 0) giveCoins(n);
@@ -850,6 +1020,8 @@ export function onKill(key) {
 
 export function onStat(stat, amount) {
   if (!st) return;
+  if (TM && stat === 'trial') addPoints(UP.POINTS.trial * amount);
+  if (MG) MG.onStat(stat, amount);
   const ch = S.dailyProgress(st, seed, stat, amount);
   markDirty();
   if (ch) {
@@ -869,6 +1041,7 @@ export function onNewDay() {
 // Breaking snow gives snowballs too.
 export function onMined(id) {
   if (!st) return;
+  if (TM) { const n = UP.orePoints(BLOCKS[id] && BLOCKS[id].name); if (n) addPoints(n); }
   if (id === B.SNOW) { ctx.addItem(I.SNOWBALL); ctx.addItem(I.SNOWBALL); }
 }
 
@@ -883,6 +1056,8 @@ export function onGame(d, peer) {
     case 'tg': if (play === 'seek' && typeof d.w === 'string') tagged(d.w, peer); break;
     case 'bc': if (play === 'contest' && Number.isFinite(d.t)) beginContest(d.m, d.t); break;
     case 'bv': if (BC && typeof d.o === 'string') castVote(d.o, peer, d.n); break;
+    case 'tb': case 'tk': case 'tq': case 'ts': case 'tr': case 'cd': case 'dd': if (TM) TM.handle(d, peer); break;
+    case 'mg': if (MG) MG.handle(d, peer); break;
     case 'sb': if (play === 'snow') beginSnow(); break;
     case 'sh': if (SB && (d.t === 'r' || d.t === 'b')) snowScore(d.t); break;
     case 'st':
@@ -898,6 +1073,7 @@ export function onGame(d, peer) {
 export function presenceExtra() {
   const out = {};
   if (SB && SB.state === 'play' && SB.teams[me()]) out.tm = SB.teams[me()];
+  if (TM && TM.team()) { out.tm = TM.team(); out.jt = TM.joinedAt(); if (TM.isOut()) out.ot = 1; upgradePresence(out); }
   if (HS && HS.state !== 'lobby' && HS.hiders.has(me())) out.hd = 1;
   return out;
 }
@@ -921,6 +1097,8 @@ export function update(dt) {
   if (R) updateRace(dt);
   if (HS) updateSeek(dt);
   if (BC) updateContest(dt);
+  if (TM) { TM.update(dt); updateUpgradeDays(); updateLoadout(); }
+  if (MG) MG.update(dt);
   saveT += dt;
   if (dirty && saveT > 3) { saveT = 0; save(); }
   paintHud();
@@ -944,6 +1122,13 @@ export function hudLines() {
       lines.push(`🏁 Race${R.state === 'count' ? ': get ready!' : ': press R to start'}${st.bestRace !== null ? ` · best ${S.fmtTime(st.bestRace)}` : ''}`);
     }
   }
+  if (MG) lines.push(...MG.hud());
+  if (TM) {
+    lines.push(...TM.hud());
+    const e = eff();
+    if (e && !TM.isOut()) lines.push(`${e.baby ? '🍼 Baby' : '🌱 ' + e.stageName} · max ${e.maxHp / 2} hearts · 🆙 ${UP.fmtPts(U.pts)} points (press U to upgrade)`);
+    else if (TM.started() && TM.role() === 'hunter' && !TM.isOut()) lines.push('🎯 Ultra Hunter: no powers, half damage, strong armour');
+  }
   if (HS) lines.push(seekLine(t));
   if (BC) lines.push(contestLine(t));
   if (SB) lines.push(SB.state === 'play' ? `❄️ ${SB.teams[me()] === 'r' ? 'RED' : 'BLUE'} team · Red ${SB.score.r} - Blue ${SB.score.b} (first to ${SNOW_GOAL})` : '❄️ Snowball Fight: press R to start');
@@ -957,7 +1142,7 @@ function seekLine(t) {
 }
 function contestLine(t) {
   if (BC.state === 'idle') return '🏗️ Building Contest: press R to start';
-  if (BC.state === 'build') return `🏗️ Build! ${mmss(BC.endAt - t)} left`;
+  if (BC.state === 'build') return `🏗️ Build ${BC.theme}! ${mmss(BC.endAt - t)} left`;
   const idx = Math.max(0, BC.viewIdx);
   const p = BC.plots[idx];
   return p ? `⭐ Viewing ${nameOfPeer(p.peer)}'s build (${idx + 1}/${BC.plots.length})${mp ? ' · press 1-5 to vote' : ''}` : '';
@@ -969,6 +1154,7 @@ export function questRows() {
   const rows = [];
   const ch = S.dailyChallenge(seed, st.dc.day);
   rows.push({ title: `📅 Day ${st.day}: ${ch.text}`, text: st.dc.done ? `Done! +${ch.coins} coins` : `${Math.floor(st.dc.n)}/${ch.goal} · ${ch.coins} coins`, done: st.dc.done });
+  if (MG) rows.push(...MG.questRows());
   if (T && T.found.length < TREASURES) rows.push({ title: `🗺️ Clue ${T.found.length + 1} of ${TREASURES}`, text: currentClue(), done: false });
   return rows;
 }
@@ -1056,4 +1242,49 @@ export function renderTrophies(list, best) {
   for (const [key, name] of S.TROPHY_BOSSES) card('⚔️', `${name} defeated`, t.boss[key] || 0);
   for (const [key, name] of S.TROPHY_WINS) card('🎖️', name, t.wins[key] || 0);
   best.textContent = t.bestRace === null ? 'Best race time: none yet' : `Best race time: ${S.fmtTime(t.bestRace)}`;
+}
+
+// ---------- Team Battle upgrades ----------
+// Every in-game day (4 minutes) since the round started gives Upgrade Points to players who are still in.
+function updateUpgradeDays() {
+  if (!TM.started() || TM.role() !== 'player' || TM.isOut()) return;
+  const day = Math.min(TBL.GOAL_CHOICES.includes(TM.state.gd) ? TM.state.gd : 7, Math.floor(TM.elapsed() / TBL.DAY_MS));
+  while (upDay < day) { upDay++; addPoints(UP.POINTS.day); ctx.chat(`🆙 Day ${upDay} survived: +${UP.POINTS.day} upgrade points. Press U to spend them.`); }
+}
+
+export function openUpgrades() {
+  const panel = el('upPanel');
+  if (!panel || !TM) return;
+  try { document.exitPointerLock(); } catch (e) { /* not locked */ }
+  renderUpgrades();
+  panel.hidden = false;
+}
+export function closeUpgrades() { const p = el('upPanel'); if (p) p.hidden = true; }
+
+function renderUpgrades() {
+  const list = el('upList');
+  if (!list) return;
+  list.innerHTML = '';
+  const e = eff();
+  setText('upPoints', !TM.started() ? 'The battle has not started yet.' : TM.role() === 'hunter' ? 'Hunters are Ultra Hunters and do not use upgrades.' : `🆙 ${UP.fmtPts(U.pts)} points · you are a ${e.stageName}`);
+  if (!e) return;
+  for (const t of UP.TRACKS) {
+    const lv = UP.levelOf(U, t.id), cost = UP.costOf(U, t.id);
+    const row = document.createElement('div');
+    row.className = 'shop-row';
+    row.innerHTML = '<span></span><span></span><button type="button"></button>';
+    row.children[0].textContent = t.icon;
+    row.children[1].textContent = `${t.name} ${'■'.repeat(lv)}${'□'.repeat(UP.maxLevel(t.id) - lv)}  ${t.desc}`;
+    const btn = row.children[2];
+    btn.textContent = cost === null ? 'MAX' : `${cost} pts`;
+    btn.disabled = cost === null || U.pts < cost || TM.isOut();
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const r = UP.buy(U, t.id);
+      if (r.ok && t.id === 'evo') ctx.heal(999);             // growing up heals you to the new maximum
+      setText('upMsg', r.ok ? `${t.name} is now level ${UP.levelOf(U, t.id)}!` : r.reason);
+      renderUpgrades();
+    });
+    list.appendChild(row);
+  }
 }
