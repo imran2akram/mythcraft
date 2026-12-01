@@ -7,7 +7,7 @@ import { POWERS } from './powers.js';
 import { PLACE_IDS, placeTitle } from './places.js';
 import { LEGEND_IDS, LEGEND_NAMES } from './legends.js';
 import { LOCATE_NAMES, STRUCT_NAMES } from './structures.js';
-import { BIOME_NAMES } from './world.js';
+import { BIOME_NAMES, BIOME as BIOME_INDEX } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
 import { ENCHANTS } from './fighting.js';
 import { KINDS as CREATURE_KINDS, CREATURE_KEYS } from './creaturelogic.js';
@@ -49,6 +49,9 @@ export const HELP = [
   '/locate ice_dragon|pirate_ship|goblin_shop|haunted_house|slime_arena|moon_base   (the Legends places; moon_base needs /dimension moon)',
   '/locate mermaid_kingdom   (the nearest sunken Mermaid Kingdom, in the deep ocean)',
   '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
+  '/locate biome meadow|mangrove|dark_forest|birch|taiga|savanna|frozen_ocean|coral|peaks|pale_garden|deep_dark   (more Overworld biomes)',
+  '/locate biome crimson|warped|soul_sand_valley|basalt_deltas   or   /locate bastion   (Nether biomes and Bastion Remnants; they are found in Nether coordinates)',
+  '/locate ocean_ruins|igloo|trail_ruins|desert_well   (more Minecraft-style structures)',
   '/weather clear|rain|thunder|snow',
   '/dimension overworld|nether|end|moon   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
@@ -62,7 +65,10 @@ export const HELP = [
 function biomeIndex(word) {
   const w = slug(word).replace(/^minecraft:/, '');
   if (!w) return -1;
-  return BIOME_NAMES.findIndex(n => slug(n).startsWith(w) || slug(n).split('_').includes(w));
+  const alias = { iceberg: 'frozen_ocean', icebergs: 'frozen_ocean', reef: 'coral_reef', swamp: 'mangrove_swamp', peaks: 'jagged_peaks', jagged: 'jagged_peaks', delta: 'basalt_deltas', deltas: 'basalt_deltas', sculk: 'deep_dark', soul_valley: 'soul_sand_valley', wastes: 'nether_wastes' };
+  const v = alias[w] || w;
+  const i = BIOME_NAMES.findIndex(n => slug(n).startsWith(v) || slug(n).split('_').includes(v));
+  return i >= 0 ? i : BIOME_NAMES.findIndex(n => slug(n).includes(v));
 }
 
 // The Legends place a word means (ice_dragon, pirate, goblin, haunted, slime, moon...), or null.
@@ -175,6 +181,10 @@ export function runCommand(text, ctx) {
         const r = ctx.locateRuinedPortal();
         return r ? [`The nearest Ruined Portal is at ${r.x}, ${r.y}, ${r.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Ruined Portal found nearby.'];
       }
+      if (what.match(/^(nether_?)?bastion(_?remnant)?s?$/)) {
+        const r = ctx.locateBastion();
+        return r ? [`The nearest Bastion Remnant is at ${r.x}, ${r.y}, ${r.z} in the Nether. Piglins live there, with gold!${ctx.dimension() === 'nether' ? ' Use /tp to go there.' : ' Use /dimension nether first.'}`] : ['No Bastion Remnant found nearby.'];
+      }
       const sk = LOCATE_NAMES[what.replace(/-/g, '_')];
       if (sk) {
         const r = ctx.locateStructure(sk);
@@ -226,9 +236,11 @@ export function runCommand(text, ctx) {
       }
       const bi = biomeIndex(what === 'biome' ? parts[1] || '' : what);
       if (what === 'biome' || bi >= 0) {
-        if (bi < 0) return [`Usage: /locate biome <name>, like cherry, mushroom, ice, badlands, bamboo, candy, volcano`];
+        if (bi < 0) return [`Usage: /locate biome <name>, like cherry, mushroom, ice, badlands, bamboo, candy, volcano, meadow, taiga, savanna, pale_garden, crimson, warped, deep_dark`];
         const b = ctx.locateBiome(bi);
-        return b ? [`The nearest ${BIOME_NAMES[bi]} is at ${b.x}, ${b.y}, ${b.z}. Use /tp to go there.`] : [`No ${BIOME_NAMES[bi]} found nearby.`];
+        if (!b) return [`No ${BIOME_NAMES[bi]} found nearby.`];
+        if (bi >= BIOME_INDEX.NETHER_WASTES) return [`The nearest ${BIOME_NAMES[bi]} is at ${b.x}, ${b.y}, ${b.z} in the Nether.${ctx.dimension() === 'nether' ? ' Use /tp to go there.' : ' Use /dimension nether first.'}`];
+        return [`The nearest ${BIOME_NAMES[bi]} is at ${b.x}, ${b.y}, ${b.z}. Use /tp to go there.${bi === BIOME_INDEX.DEEP_DARK ? ' It is a sculk cave deep underground: be quiet!' : ''}`];
       }
       const p = ctx.locateTrial();
       return p ? [`The nearest Trial Spawner is at ${p.join(', ')}`] : ['No Trial Spawner in this world. Craft one!'];

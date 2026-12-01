@@ -1052,8 +1052,9 @@ its ids (`BLOCKS[id]`):
 | Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
+| Minecraft places (`mcplacesblocks.js`, `FIRST_ID`) | 224-245 (Birch, Spruce, Acacia, Mangrove and Pale Oak logs, Mangrove Roots, 4 new leaves, Pale Moss, Mud, Crimson and Warped Nylium and Stems, 2 Wart Blocks, Shroomlight, Blackstone, Gilded Blackstone) | |
 
-A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 246 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1145,3 +1146,10 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
   challenge stats, and unknown ids do not crash.
 
 Multiplayer message types (`world.emit('<topic>', ...)` / `world.on('<topic>', ...)` in `mp.js`) must be string literals and must be added to `room-topics.json`, mapping each topic to its access level (`"interact"` or `"admin"`). The game is published with that file as its room topics, and a topic missing from it is silently dropped for non-editor players. The smoke test fails if the code and the file disagree.
+
+## Minecraft places 🌲 (biomes and structures)
+
+- **Overworld biomes** (appended to `BIOME` in `world.js`, indices 14 to 24): Meadow, Mangrove Swamp, Dark Forest, Birch Forest, Taiga, Savanna, Frozen Ocean (ice sheet, icebergs), Coral Reef, Jagged Peaks, Pale Garden (pale oak, pale moss, dim grey fog) and Deep Dark (sculk caves at y 4 to 9, never at an Ancient City). They grow out of the old biomes (`subBiome`, `mcpLandBiome`), so the old ones keep about the same share. Trees are in `mcplacestrees.js`.
+- **Nether biomes** (indices 25 to 29, `mcplacesnether.js`): Nether Wastes, Crimson Forest, Warped Forest (nylium floors, giant fungi), Soul Sand Valley, Basalt Deltas. **Bastion Remnants** are Nether structures (blackstone, gold blocks, chests, a treasure room under the floor; piglins gather there).
+- **Structures** (`mcplacesstructs.js`, run by `structures.js`): ocean ruins, igloos with a secret basement (plank hatch, scaffolding shaft), trail ruins (loot buried under gravel), desert wells.
+- `/locate biome <name>`, `/locate bastion`, `/locate igloo|ocean_ruins|trail_ruins|desert_well`. Test: `test/mcplaces.test.mjs`.

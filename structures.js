@@ -1,4 +1,5 @@
 import { B } from './blocks.js';
+import { MCP_STRUCT_IDS, MCP_STRUCT_NAMES, MCP_LOCATE_NAMES, MCP_KINDS, MCP_BUILDERS, mcpFinders } from './mcplacesstructs.js';
 
 // Minecraft-style structures: villages, pillager outposts, ocean monuments, shipwrecks, buried treasure, desert and
 // jungle temples, woodland mansions and mineshafts. All of them come from the seed alone, so every chunk agrees.
@@ -9,19 +10,21 @@ import { B } from './blocks.js';
 
 const AIR = B.AIR;
 const SEA = 20, TOP = 47;
-export const STRUCT_IDS = ['village', 'mansion', 'monument', 'desert_temple', 'jungle_temple', 'outpost', 'mineshaft', 'shipwreck', 'treasure'];
+export const STRUCT_IDS = ['village', 'mansion', 'monument', 'desert_temple', 'jungle_temple', 'outpost', 'mineshaft', 'shipwreck', 'treasure', ...MCP_STRUCT_IDS];
 export const STRUCT_NAMES = {
   village: 'Village', mansion: 'Woodland Mansion', monument: 'Ocean Monument', desert_temple: 'Desert Temple',
-  jungle_temple: 'Jungle Temple', outpost: 'Pillager Outpost', mineshaft: 'Mineshaft', shipwreck: 'Shipwreck', treasure: 'Buried Treasure',
+  jungle_temple: 'Jungle Temple', outpost: 'Pillager Outpost', mineshaft: 'Mineshaft', shipwreck: 'Shipwreck', treasure: 'Buried Treasure', ...MCP_STRUCT_NAMES,
 };
 // What you can type after /locate, and the kind it means.
 export const LOCATE_NAMES = {
   village: 'village', outpost: 'outpost', pillager_outpost: 'outpost', monument: 'monument', ocean_monument: 'monument',
   shipwreck: 'shipwreck', desert_temple: 'desert_temple', jungle_temple: 'jungle_temple', mansion: 'mansion',
-  woodland_mansion: 'mansion', mineshaft: 'mineshaft', buried_treasure: 'treasure', treasure: 'treasure',
+  woodland_mansion: 'mansion', mineshaft: 'mineshaft', buried_treasure: 'treasure', treasure: 'treasure', ...MCP_LOCATE_NAMES,
 };
 // Biome numbers (see BIOME in world.js; kept here so this file needs no imports from it).
-const PLAINS = 0, FOREST = 1, DESERT = 2, SNOW = 3, JUNGLE = 4, OCEAN = 6;
+const PLAINS = 0, FOREST = 1, DESERT = 2, SNOW = 3, JUNGLE = 4, OCEAN = 6, MEADOW = 14, DARK_FOREST = 16, SAVANNA = 19;
+const SEAS = [OCEAN, 20, 21];              // ocean, frozen ocean, coral reef
+const isSea = b => SEAS.includes(b);
 
 // region: size of the square each site is picked in. R: how far the structure reaches from its middle.
 // prob: chance that a region has a site at all. tries: spots tried in a region.
@@ -35,6 +38,7 @@ const KINDS = {
   mineshaft:     { region: 320, R: 56, prob: 0.8, tries: 4 },
   shipwreck:     { region: 288, R: 12, prob: 0.8, tries: 20 },
   treasure:      { region: 160, R: 2, prob: 1, tries: 20 },
+  ...MCP_KINDS,                                   // ocean ruins, igloos, trail ruins, desert wells (mcplacesstructs.js)
 };
 // How close two structures may be (sum of reaches plus this).
 const GAP = 8;
@@ -105,23 +109,23 @@ export function createStructures(env) {
   const FINDERS = {
     village(p) {
       const centre = col(p.x, p.z);
-      if (centre.biome !== PLAINS && centre.biome !== DESERT && centre.biome !== SNOW) return null;
-      const s = sample(p.x, p.z, 25, 5, { hmin: SEA + 2, hmax: 34, biomes: [PLAINS, DESERT, SNOW, FOREST], frac: 0.7 });
+      if (centre.biome !== PLAINS && centre.biome !== DESERT && centre.biome !== SNOW && centre.biome !== MEADOW && centre.biome !== SAVANNA) return null;
+      const s = sample(p.x, p.z, 25, 5, { hmin: SEA + 2, hmax: 34, biomes: [PLAINS, DESERT, SNOW, FOREST, MEADOW, SAVANNA], frac: 0.7 });
       if (!s || s.spread > 11) return null;
       const roll = env.hash(p.x, p.z, seed() + 340);
-      const style = centre.biome === DESERT ? 'desert' : centre.biome === SNOW ? 'snow' : roll < 0.3 ? 'savanna' : 'plains';
+      const style = centre.biome === DESERT ? 'desert' : centre.biome === SNOW ? 'snow' : roll < 0.3 || centre.biome === SAVANNA ? 'savanna' : 'plains';
       return { y: median(s.hs), style, flat: { r: 28, blend: 8, to: 12 } };
     },
     mansion(p) {
-      if (col(p.x, p.z).biome !== FOREST) return null;
-      const s = sample(p.x, p.z, 18, 6, { hmin: SEA + 2, hmax: 34, biomes: [FOREST, PLAINS], frac: 0.6 });
+      if (col(p.x, p.z).biome !== FOREST && col(p.x, p.z).biome !== DARK_FOREST) return null;
+      const s = sample(p.x, p.z, 18, 6, { hmin: SEA + 2, hmax: 34, biomes: [FOREST, PLAINS, DARK_FOREST], frac: 0.6 });
       if (!s || s.spread > 10 || median(s.hs) > 27) return null;
       return { y: median(s.hs), flat: { r: 19, blend: 6, to: 20 } };
     },
     monument(p) {
-      if (col(p.x, p.z).biome !== OCEAN) return null;
+      if (!isSea(col(p.x, p.z).biome)) return null;
       if (env.nearKingdom && env.nearKingdom(p.x, p.z, 48)) return null;       // keep clear of the Mermaid Kingdom
-      const s = sample(p.x, p.z, 14, 4, { hmin: 4, hmax: SEA + 4, biomes: [OCEAN], frac: 0.6 });
+      const s = sample(p.x, p.z, 14, 4, { hmin: 4, hmax: SEA + 4, biomes: SEAS, frac: 0.6 });
       const wet = s && s.hs.filter(h => h <= SEA - 2);
       if (!s || wet.length < 8) return null;
       const y = Math.min(SEA - 2, Math.max(...wet));
@@ -153,9 +157,9 @@ export function createStructures(env) {
     },
     shipwreck(p) {
       const c = col(p.x, p.z);
-      const beach = (c.biome !== OCEAN && c.h >= SEA - 1 && c.h <= SEA + 1);
-      if (c.biome !== OCEAN && !beach) return null;
-      const s = sample(p.x, p.z, 7, 3, beach ? { hmin: SEA - 2, hmax: SEA + 2, biomes: [PLAINS, FOREST, DESERT, SNOW, JUNGLE, OCEAN], frac: 0.5 } : { hmin: 6, hmax: SEA - 2, biomes: [OCEAN], frac: 0.9 });
+      const beach = (!isSea(c.biome) && c.h >= SEA - 1 && c.h <= SEA + 1);
+      if (!isSea(c.biome) && !beach) return null;
+      const s = sample(p.x, p.z, 7, 3, beach ? { hmin: SEA - 2, hmax: SEA + 2, biomes: [PLAINS, FOREST, DESERT, SNOW, JUNGLE, OCEAN], frac: 0.5 } : { hmin: 6, hmax: SEA - 2, biomes: SEAS, frac: 0.9 });
       if (!s || s.spread > 3) return null;
       return { y: Math.max(...s.hs), beach };
     },
@@ -165,6 +169,8 @@ export function createStructures(env) {
       return { y: c.h - 2 };
     },
   };
+
+  Object.assign(FINDERS, mcpFinders({ col, sample, nearKingdom: env.nearKingdom }));
 
   function conflicts(kind, p) {
     const R = KINDS[kind].R;
@@ -293,7 +299,7 @@ export function createStructures(env) {
   // The structure whose middle is within `r` of x, z (for "you found a village!" messages), or null.
   function around(x, z, r = 40) {
     let best = null, bd = Infinity;
-    for (const p of near(x, z, 0, ['village', 'outpost', 'monument', 'desert_temple', 'jungle_temple', 'mansion', 'mineshaft', 'shipwreck'])) {
+    for (const p of near(x, z, 0, ['village', 'outpost', 'monument', 'desert_temple', 'jungle_temple', 'mansion', 'mineshaft', 'shipwreck', ...MCP_STRUCT_IDS])) {
       const d = Math.hypot(p.x - x, p.z - z);
       const lim = p.kind === 'village' ? 44 : p.kind === 'mineshaft' ? 30 : Math.min(r, KINDS[p.kind].R + 6);
       if (d <= lim && d < bd) { bd = d; best = p; }
@@ -859,4 +865,5 @@ const BUILDERS = {
   village: buildVillage, outpost: buildOutpost, monument: buildMonument, shipwreck: buildShipwreck, treasure: buildTreasure,
   desert_temple: buildDesertTemple, jungle_temple: buildJungleTemple, mansion: buildMansion,
   mineshaft: (p, b) => buildMineshaft(p, b, p.colFn),
+  ...Object.fromEntries(Object.entries(MCP_BUILDERS).map(([kind, fn]) => [kind, (p, b) => fn(p, b, turned(b, p.x, p.z, p.dir), rng(p.seed))])),
 };

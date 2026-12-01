@@ -36,7 +36,7 @@ import {
   buildPortalAt, NETHER_KIT, MOON_KIT, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
   findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, buildEndGateway, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
   BIOME, findKrakenLair, findHydraLair, krakenLairWithin, findMermaidKingdom, mermaidKingdomWithin,
-  H, findBiome, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
+  H, findBiome, findNetherBiome, netherBastionWithin, findNetherBastion, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
   getData, setData, exportBlockData, importBlockData,
 } from './world.js';
 import * as Pets from './pets.js';
@@ -2131,7 +2131,7 @@ function updateBlueprint() {
 // Lair chests: the Kraken's Lair (in the ocean) and the Hydra Lair (on land) each hold treasure.
 function openLairChest(x, y, z) {
   const r = n => chestRoll(x, y, z, n);
-  const sea = biomeAt(x, z) === BIOME.OCEAN;
+  const sea = [BIOME.OCEAN, BIOME.ICEBERGS, BIOME.CORAL].includes(biomeAt(x, z));
   const loot = [[I.DIAMOND, 3 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 4 + Math.floor(r(2) * 6)], [pickaxeOrSword(r(3)), 1],
     [sea ? B.PRISMARINE : B.MOSSY_BRICKS, 8]];
   takeLoot(x, y, z, loot, sea ? "🧰 Kraken's Lair chest!" : '🧰 Hydra Lair chest!');
@@ -2511,9 +2511,19 @@ function updateEndLight() {
 
 // Weather darkens and greys the sky; a lightning flash lights it up for a moment.
 const STORM_SKY = new THREE.Color(0x5b6472);
+const PALE_SKY = new THREE.Color(0x9aa39e);
 const FLASH_SKY = new THREE.Color(0xf0f0ff);
+let paleFog = 0;                      // 0 to 1: how much the Pale Garden's dim grey fog has crept in
 function weatherLight(L) {
   const wl = weatherLook();
+  const inPale = dimension() === 'overworld' && biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z)) === BIOME.PALE_GARDEN;
+  paleFog += ((inPale ? 1 : 0) - paleFog) * 0.03;
+  if (paleFog > 0.01) {
+    scene.background.lerp(PALE_SKY.clone().multiplyScalar(0.35 + 0.65 * L), paleFog * 0.75);
+    scene.fog.near *= 1 - 0.7 * paleFog;
+    scene.fog.far *= 1 - 0.55 * paleFog;
+    ambient.intensity *= 1 - 0.25 * paleFog;
+  }
   if (wl.dim > 0) {
     scene.background.lerp(STORM_SKY.clone().multiplyScalar(0.2 + 0.8 * L), wl.dim * 0.8);
     scene.fog.near *= 1 - 0.4 * wl.dim;
@@ -3043,6 +3053,7 @@ function update(dt) {
   spawnTick(scene, dt, body.pos, light < 0.4,
     { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim,
       fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48),
+      bastion: dim === 'nether' && !!netherBastionWithin(body.pos.x, body.pos.z, 40),
       biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1 });
   SX.tick(dt, { day: dayCount, dayTime, light });
   updateMobs(scene, dt, body, {
@@ -3539,8 +3550,16 @@ const commandCtx = {
   },
   locateBiome: idx => {
     const p = player.body.pos;
+    if (idx >= BIOME.NETHER_WASTES) {                  // Nether biomes: looked up in Nether coordinates (the Overworld's divided by 8)
+      const k = dimension() === 'nether' ? 1 : 1 / 8;
+      return findNetherBiome(Math.floor(p.x * k), Math.floor(p.z * k), idx);
+    }
     const f = dimension() === 'overworld' ? findBiome(Math.floor(p.x), Math.floor(p.z), idx) : null;
-    return f && { x: f.x, y: surfaceY(f.x, f.z) + 1, z: f.z };
+    return f && { x: f.x, y: f.y ?? surfaceY(f.x, f.z) + 1, z: f.z };       // the Deep Dark comes with a spot inside its cave
+  },
+  locateBastion: () => {
+    const p = player.body.pos, k = dimension() === 'nether' ? 1 : 1 / 8;
+    return findNetherBastion(p.x * k, p.z * k);
   },
   setDimension: d => travel(d),
   setBlock: (x, y, z, id) => {
