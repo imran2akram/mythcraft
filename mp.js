@@ -7,6 +7,7 @@ import { buildPlayer } from './playermodel.js';
 import { decodeSkin, skinLook } from './extras.js';
 import { lookFor } from './characters.js';
 import { sizeOfStage } from './upgrades.js';
+import { readPresence } from './customchars.js';
 
 let room = null;            // the room capability, or null when this view cannot connect
 let world = null;           // the named room for the world being played
@@ -297,7 +298,7 @@ function dropRemote(peer) {
 }
 
 // Every frame: send where we are (a few times a second) and move the other players.
-// `me`: { name, charId, role, sleeping, hp, x, y, z, yaw, dim }
+// `me`: { name, charId, custom (look and powers of a custom character), role, sleeping, hp, x, y, z, yaw, dim }
 export function update(dt, me) {
   if (!world) return;
   myDim = cleanDim(me.dim);
@@ -308,7 +309,7 @@ export function update(dt, me) {
     world.presence({
       n: me.name.slice(0, 16), c: me.charId, r: me.role || 'player', hp: Math.round(me.hp ?? 20),
       x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, z: Math.round(me.z * 100) / 100,
-      yw: Math.round(me.yaw * 100) / 100, dm: myDim, sl: me.sleeping ? 1 : 0, ...(me.extra || {}),
+      yw: Math.round(me.yaw * 100) / 100, dm: myDim, sl: me.sleeping ? 1 : 0, ...(me.custom || {}), ...(me.extra || {}),
     }).catch(() => {});
   }
   const seen = new Set();
@@ -323,15 +324,17 @@ export function update(dt, me) {
     if (pr.ot === 1) { dropRemote(p.peer); continue; }                              // a spectator (out of a Team Battle): not shown
     const tmNow = pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '';
     const label = `${hooks.tagPrefix ? hooks.tagPrefix(p.peer) : ''}${nameOf(p)}`;       // 👑 Captain, ⭐ Deputy
-    const sk = charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
-    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.sk !== sk) {
+    const cp = readPresence(pr);                            // a custom character sends its look (validated)
+    const lookKey = cp ? pr.cl : '';
+    const sk = !cp && charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
+    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.sk !== sk || r.lookKey !== lookKey) {
       dropRemote(p.peer);
       const skin = decodeSkin(sk);
-      const model = buildPlayer(skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
+      const model = buildPlayer(cp ? cp.look : skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
       const tag = nameTag(label, tmNow === 'r' ? '#ff7070' : tmNow === 'b' ? '#70a8ff' : '#ffffff');   // team-coloured name tag
       model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: label, charId, tag, tm: tmNow, sk };
+      r = { model, name: label, charId, tag, tm: tmNow, sk, lookKey, powers: cp ? cp.powers : [] };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }

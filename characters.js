@@ -9,6 +9,7 @@
 //   lore    gods only: their other known abilities, which are not game powers.
 import { B } from './blocks.js';
 import { I } from './items.js';
+import { NEW_POWERS2, LEGEND, MYTHCRAFT, HUNTERS2 } from './chars2.js';
 
 // ---------- civilisations ----------
 // gods: true means gods from this tradition may be played (ancient religions not widely practised today).
@@ -34,7 +35,10 @@ export const CIVS = [
   { id: 'native',        name: 'Native American',   icon: '🦅', gods: false },
   { id: 'slavic',        name: 'Slavic',            icon: '🪆', gods: true },
   { id: 'arabian',       name: 'Arabian',           icon: '🐪', gods: false },
+  { id: 'legend',        name: 'Legends and Folk Tales', icon: '📖', gods: false },
+  { id: 'mythcraft',     name: 'Mythcraft Originals', icon: '✨', gods: false },
   { id: 'hunter',        name: 'Hunters',           icon: '🎯', gods: false },
+  { id: 'custom',        name: 'My Characters',     icon: '🎨', gods: false },   // made in the Character Maker (customchars.js)
 ];
 export const GOD_CIVS = new Set(CIVS.filter(c => c.gods).map(c => c.id));
 
@@ -135,6 +139,7 @@ export const NEW_POWERS = {
   overclock: P('Overclock', 'Run faster and heal slowly for 10 seconds.', 25, [{ kind: 'buff', speed: 1.3, regen: 0.5, secs: 10 }],
     ch('count', 'hunt:catch', 30, 'Full Upgrade', 'Catch 30 players as a hunter', 'Beep boop, level up. ⚙️'), true),
 };
+Object.assign(NEW_POWERS, NEW_POWERS2);          // section K: 10 more powers (see chars2.js)
 
 // ---------- look ----------
 const HEX = /^[0-9a-f]{6}$/i;
@@ -495,11 +500,12 @@ const HUNTERS = [
 
 const BY_CIV = { greek: GREEK, roman: ROMAN, egyptian: EGYPTIAN, norse: NORSE, celtic: CELTIC, mesopotamian: MESOPOTAMIAN,
   persian: PERSIAN, hindu: HINDU, chinese: CHINESE, japanese: JAPANESE, korean: KOREAN, maya: MAYA, aztec: AZTEC, inca: INCA,
-  african: AFRICAN, polynesian: POLYNESIAN, aboriginal: ABORIGINAL, native: NATIVE, slavic: SLAVIC, arabian: ARABIAN };
+  african: AFRICAN, polynesian: POLYNESIAN, aboriginal: ABORIGINAL, native: NATIVE, slavic: SLAVIC, arabian: ARABIAN,
+  legend: LEGEND, mythcraft: MYTHCRAFT };
 
 const make = civ => c => ({ ...c, civ, hunter: civ === 'hunter', parsedLook: parseLook(c.look) });
 export const MYTHS = Object.entries(BY_CIV).flatMap(([civ, list]) => list.map(make(civ)));
-export const HUNTER_CHARACTERS = HUNTERS.map(make('hunter'));
+export const HUNTER_CHARACTERS = [...HUNTERS, ...HUNTERS2].map(make('hunter'));
 
 // The look for any character id, or a plain player look if it is unknown (another player may send anything).
 const CLASSIC_LOOKS = {
@@ -529,3 +535,5 @@ const CLASSIC_LOOKS = {
 const LOOKS = new Map([...MYTHS, ...HUNTER_CHARACTERS].map(c => [c.id, c.parsedLook]));
 for (const [id, text] of Object.entries(CLASSIC_LOOKS)) LOOKS.set(id, parseLook(text));
 export const lookFor = id => LOOKS.get(id) || null;
+// Custom characters (customchars.js) add their looks here, so lookFor works for them too.
+export const registerLook = (id, look) => { LOOKS.set(id, look); };

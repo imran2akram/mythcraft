@@ -42,6 +42,15 @@
   .picker-head { font-size: 8px; color: #ffff55; margin: 8px 0 4px; text-shadow: 1px 1px #222; }
   .picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
   .pick { padding: 8px 6px; font-size: 8px; min-height: 40px; text-align: left; }
+  .picker [hidden] { display: none !important; }
+  .maker { margin-top: 6px; padding: 8px; background: rgba(0,0,0,.3); max-height: 300px; overflow-y: auto; font-size: 8px; }
+  .maker-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .maker-row > span { width: 48px; flex: none; }
+  .maker-row input[type=text], .maker-row select { flex: 1; min-width: 0; padding: 6px; font-size: 8px; }
+  .maker-row input[type=color] { width: 40px; height: 26px; padding: 0; }
+  .maker-label { margin: 8px 0 2px; color: #ffff55; }
+  .maker-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; }
+  .maker-part { display: flex; align-items: center; gap: 4px; }
   .picker-empty { font-size: 8px; padding: 12px; text-align: center; }
   .char-meta { font-size: 9px; color: #ffff55; margin-top: 10px; text-shadow: 1px 1px #222; }
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
