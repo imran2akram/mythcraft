@@ -36,6 +36,13 @@ export const KINDS = {
     tame: 'item', tameItems: { [P.BONE]: 0.4 }, hp: 20, wild: { biomes: [1, 3], weight: 0.4, cap: 4 } },
   cat: { name: 'Cat', w: 0.5, h: 0.7, group: 'pet', speed: 5, jump: 8, follows: true, scaresCreepers: true,
     tame: 'item', tameItems: { ...meat(0.4) }, hp: 10, wild: { biomes: [0], weight: 0.2, cap: 3 } },
+  // Minecraft mobs part 2: foxes and ocelots trust you when you feed them (that is taming); the strider walks on lava when ridden.
+  fox: { name: 'Fox', w: 0.6, h: 0.7, group: 'pet', speed: 6, jump: 8, follows: true, tame: 'item', tameItems: { ...meat(0.5) }, hp: 10,
+    wild: { biomes: [1, 3], weight: 0.3, cap: 3 } },
+  ocelot: { name: 'Ocelot', w: 0.5, h: 0.7, group: 'pet', speed: 5.5, jump: 8, follows: true, scaresCreepers: true, tame: 'item', tameItems: { ...meat(0.4), 1051: 0.5, 1052: 0.5 }, hp: 10,
+    wild: { biomes: [4, 11], weight: 0.35, cap: 3 } },
+  strider: { name: 'Strider', w: 0.9, h: 1.7, group: 'ride', ride: 'ground', speed: 5, jump: 6, seat: 1.7, saddle: true, lava: true,
+    tame: 'mount', tameItems: {}, hp: 20 },
   pet_slime: { name: 'Pet Slime', w: 0.7, h: 0.7, group: 'pet', speed: 4, jump: 9, follows: true, hop: true,
     tame: 'item', tameItems: { [P.SLIMEBALL]: 1, [P.APPLE]: 1, ...meat(1) }, hp: 10,
     wild: { biomes: [0, 1, 4], weight: 0.15, cap: 2, low: true } },

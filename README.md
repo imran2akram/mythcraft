@@ -1049,6 +1049,14 @@ old `blockData` rules still apply (a changed block loses decoration details; sha
 - **Redstone:** a Redstone Lamp lights while powered; a Copper Bulb flips on and off at each new pulse (`evalMachine` in `redstone.js`).
 - Torches, lanterns and lit candles use the glowing mesh but do not light their surroundings (the game has no block light).
 - Test: `test/blocks.test.mjs`.
+## More Minecraft mobs 🐐🦊🧙
+Twenty-two more mobs from Minecraft, in the game's blocky style (`mobs2.js`, no Three.js; behaviour is called from `mobs.js`). All of them work with `/summon <name>`.
+- **Friendly:** goats (they **ram** you when you come close, in mountains), rabbits, parrots (jungles; they **dance** for a few seconds when a note block plays nearby), mooshrooms (mushroom islands), turtles (they lay baby turtles that grow up; drop Scutes), bats (caves and night), squid and glow squid (deep ocean; they squirt ink when hurt), and **dolphins** (swim in circles around you, and swimming near one makes you faster). Polar bears (snow) only fight back if you hit them.
+- **Pets (pets.js):** **foxes** (forests, snow) and **ocelots** (jungles; they like fish) trust you when you feed them, then follow you (ocelots scare creepers). **Striders** live on the Nether's lava: give one a Saddle and ride it **across lava**.
+- **Monsters:** husks (desert night), strays (snowy night, slow arrows), drowned (ocean night, 10% Trident), **witches** (rare; they keep away and throw potions, and sip a healing potion), silverfish (mountain caves), endermites (the End), hoglins (the Nether) and **phantoms**.
+- **Phantoms** come after **3 nights without sleeping** in a bed (one more each extra night, up to 4). They circle and dive; sunlight hurts them. Sleeping in a bed sets the count back to 0 (saved as `insomnia`).
+- **The Creaking** walks only when you are **not looking** at it: look at it and it freezes. It lives in patches of dark forest at night (and in a Pale Garden biome if the game has one: `BIOME.PALE_GARDEN`; the check works when that does not exist).
+- Spawn tables per biome and caps for each kind are in `spawnTable` and `CAPS` (mobs2.js); test: `test/mobs2.test.mjs`. No new item or block ids.
 
 ## Not in it yet 🚧
 
@@ -1149,6 +1157,7 @@ stays under 4 KiB.
 - `worldblocks.js`: the blocks and textures of the new biomes, caves and Sky Kingdom (ids start at 134)
 - `worldfeatures.js`: volcanoes, cave pockets and the Sky Kingdom
 - `legends.js`: the five Legends places (where they are and what they are built of); `moon.js`: the Moon's ground, craters and Moon Bases; `legendmobs.js`: the new mobs, slime splitting, ghost jokes, gem prices and the Ice Dragon's moves (no Three.js); `legendgame.js`: waking things up, cannons, the frost breath, the goblin shop and the Moon's sky; `legendblocks.js`, `legenditems.js`, `legendrecipes.js`: their blocks, items and recipes
+- `mobs2.js`: Minecraft mobs part 2 (definitions, biome spawn tables and caps, phantom night counter, the Creaking's look rule, drops, behaviour for mobs.js; no Three.js)
 - `creatures.js`, `creaturelogic.js`, `creatureitems.js`, `creatureblocks.js`, `creaturerecipes.js`: fish, axolotls, frogs, allays, sniffers, bees, mermaids, buckets and the Trident (models, AI, clicks and saves; rules, spawn tables and the kingdom's layout with no Three.js; the items; the blocks; the recipes)
 - `buildblocks.js`, `buildlogic.js`, `buildrecipes.js`: building blocks (the block list and shapes with no Three.js, placing and using them, the recipes)
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps

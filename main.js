@@ -44,6 +44,9 @@ import { createTools } from './toolgame.js';      // compass, crossbow, brush, a
 import * as TL from './tools.js';
 import { TOOL_NEEDS } from './toolblocks.js';
 import { TI } from './toolitems.js';
+import * as M2 from './mobs2.js';
+import { PET_I } from './petitems.js';
+import { CI as CRI } from './creatureitems.js';
 import * as SX from './structfx.js';          // villages, raids, outposts, monuments... (structfx.js)
 import { findStructure } from './world.js';
 import * as Creatures from './creatures.js';
@@ -62,7 +65,7 @@ import { initFx, fxSpawn, fxBurst, fxUpdate, fxClear } from './fx.js';
 import { initWeather, updateWeather, weatherLook, setWeather, getWeather, resetWeather, hideWeather, nextWeather } from './weather.js';
 import { newMapId, showMap, hideMap, exportMaps, importMaps } from './maps.js';
 import {
-  spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
+  mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots, igniteMob,
   spawnMob, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
 } from './mobs.js';
@@ -109,6 +112,7 @@ const CREATIVE_ITEMS = [
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
+let insomnia = M2.newInsomnia();     // nights without sleeping (phantoms come after three)
 let dayCount = 0;                    // whole days gone by since the world began (the weather plan follows it)
 let attackCd = 0, mineProgress = 0, lookTarget = '';
 let slot = 0;                        // selected hotbar slot, 0-8
@@ -285,6 +289,7 @@ function levelInfo(xp) {
 const XP_FOR = {
   zombie: 5, skeleton: 5, spider: 5, creeper: 5, slime: 3, enderman: 8, dragon: 30, griffin: 25, phoenix: 25,
   hydra: 40, kraken: 30, basilisk: 20, wendigo: 30, robot_hunter: 50, ender_dragon: 500, wither: 300, kraken_boss: 300, hydra_boss: 300,
+  witch: 10, phantom: 8, creaking: 15, hoglin: 8, drowned: 6, husk: 6, stray: 6, endermite: 3, silverfish: 3, polar_bear: 5,
   blaze: 10, piglin: 6, magma_cube: 6, ghast: 15, end_crystal: 5,
 };
 Object.assign(XP_FOR, LEGEND_XP);                  // Legends: ice dragon, pirates, giant slime, aliens
@@ -1388,6 +1393,7 @@ function updateSleep(dt) {
     const skipped = S.secondsToMorning(dayTime);
     const before = dayTime;
     dayTime = S.MORNING;
+    M2.sleepNow(insomnia);                              // a night in a bed: no phantoms
     if (manhunt && dayTime < before) newDay();
     stepSurvival(skipped, true);                       // crops and furnaces get the night too
     toast('☀️ Good morning!', 'You slept through the night. This bed is now your respawn point.');
@@ -2772,7 +2778,7 @@ function update(dt) {
   if (sleep) { updateSleep(dt); updateHud(); return; }
   const prevTime = dayTime;
   dayTime = nextDayTime(dayTime, dt);
-  if (dayTime < prevTime) { dayCount++; Modes.onNewDay(); if (manhunt) newDay(); }
+  if (dayTime < prevTime) { dayCount++; M2.endNight(insomnia, false); Modes.onNewDay(); if (manhunt) newDay(); }
   if (manhunt) updateManhunt(dt);
   const light = updateLight();
   tickWeather(dt);
@@ -2820,6 +2826,7 @@ function update(dt) {
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1);
+  if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -3112,7 +3119,7 @@ function update(dt) {
   spawnTick(scene, dt, body.pos, light < 0.4,
     { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim,
       fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48),
-      biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1 });
+      biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1, sleepless: insomnia.nights });
   SX.tick(dt, { day: dayCount, dayTime, light });
   updateMobs(scene, dt, body, {
     onHurt: mobHurt,
@@ -3145,7 +3152,7 @@ function update(dt) {
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
+  }, { look: (() => { const d = lookDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
   if (endVictory) { endVictory = false; finishDragon(); }
   Legends.update(dt);
   Legends.updateSky(camera, dt);
@@ -3807,7 +3814,7 @@ function startWorld(meta, save) {
   wasNight = null;
   nightAlive = false;
   gamemode = (save && save.gamemode) || (meta.mode === 'creative' ? 'creative' : 'survival');
-  if (!save || !save.pos) dayCount = 0;
+  if (!save || !save.pos) { dayCount = 0; insomnia = M2.newInsomnia(); }
   importMaps(save && save.maps);
   Tg.importState(save && save.tools, isValidId);
   toolSpawn = null;
@@ -3831,6 +3838,7 @@ function startWorld(meta, save) {
     if (save.carts) M.importCarts(save.carts);
     dayTime = save.dayTime ?? dayTime;
     dayCount = save.dayCount || 0;
+    insomnia = M2.newInsomnia(); insomnia.nights = save.insomnia || 0;
     if (dimension() === 'end') startEndFight();    // mobs are not saved: the dragon and crystals come back
   } else if (meta.bonus) {
     giveBonusChest();
@@ -3872,7 +3880,7 @@ function saveWorld() {
     dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(F.packStack),
     armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, eseed: enchSeed,        // fighting gear
-    dayCount, maps: exportMaps(),
+    dayCount, insomnia: insomnia.nights, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
@@ -4622,11 +4630,14 @@ function setupMenu() {
 // What a defeated monster drops (straight into your inventory): Ender Pearls from endermen, Blaze Rods from blazes.
 const MOB_DROPS = { enderman: I.ENDER_PEARL, blaze: I.BLAZE_ROD };
 
+// mobs2.js drops are item names: look them up in the item lists. [[id, count]]
+const m2Id = name => I[name] ?? CRI[name] ?? PET_I[name];
+function m2Drops(key) { return M2.rollDrops2(key).map(([n, c]) => [m2Id(n), c]).filter(([id]) => id !== undefined); }
 // A farm animal you defeated drops food (and wool, leather or feathers) straight into your inventory.
 function animalDrops(key) {
   addXp(1);
   const got = [];
-  for (const [id, n] of S.rollDrops(key)) {
+  for (const [id, n] of [...S.rollDrops(key), ...(MOBS[key] && MOBS[key].m2 ? m2Drops(key) : [])]) {
     let given = 0;
     for (let i = 0; i < n; i++) if (addItem(id)) given++;
     if (given) got.push(`${given} ${itemName(id)}`);
@@ -4638,6 +4649,7 @@ setKillListener((key, mob) => {
   fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5);
   Modes.onKill(key);
   for (const id of Pets.dropsFor(key)) if (addItem(id)) toast(`✨ ${itemName(id)}`, 'The monster dropped something.');
+  if (MOBS[key] && MOBS[key].m2 && !MOBS[key].animal) for (const [id, n] of m2Drops(key)) for (let i = 0; i < n; i++) addItem(id);
   if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
   if (BOSS_LOOT[key]) bossDefeated(key);
   if (key === 'shulker') { addItem(I.SHULKER_SHELL); if (Math.random() < 0.5) addItem(I.SHULKER_SHELL); toast('🟣 Shulker Shell', '2 Shulker Shells and a chest make a Shulker Box.'); }
