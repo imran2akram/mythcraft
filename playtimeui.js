@@ -100,6 +100,8 @@ export function initPlaytime(ctx) {
       }
       panel.insertBefore(hrs, doneBtn);
       row('Allow multiplayer', parental.mp ? 'ON' : 'OFF', () => { parental.mp = !parental.mp; persist(); draw(); }, 'ptMp');
+      row('Safety: Chat with', parental.safeChat, () => { parental.safeChat = P.nextOf(P.SAFE_CHAT, parental.safeChat); persist(); draw(); }, 'ptSafeChat');
+      row('Safety: Join worlds', parental.safeJoin, () => { parental.safeJoin = P.nextOf(P.SAFE_JOIN, parental.safeJoin); persist(); draw(); }, 'ptSafeJoin');
       row('Grown-up PIN', 'Change', () => { const old = parental.pin; parental.pin = ''; askPin('', () => draw()); if (!parental.pin) parental.pin = old; }, 'ptChangePin');
     };
     const doneBtn = button(panel, 'Done', () => { persist(); el.remove(); panelEl = null; if (after) after(); }, 'ptPanelDone');
@@ -185,6 +187,7 @@ export function initPlaytime(ctx) {
     startWorld, stopWorld, tick, onGame, openGrownUps, locked,
     hudText: () => (inWorld && party.on && !party.over ? `⏳ ${P.clock(party.left)} left` : ''),
     mpAllowed: () => parental.mp !== false,
+    safety: () => ({ chat: parental.safeChat, join: parental.safeJoin }),
     recheckStart: () => { const st = P.status(parental, new Date()); if (!st.ok) lock(st.reason); },
     parental: () => parental,
   };

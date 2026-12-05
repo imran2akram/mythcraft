@@ -62,7 +62,7 @@ export function chatCommand(text) {
   if (!m) return null;
   if (!F.group()) return ['You are not in a group. Make one in the Friends screen (K).'];
   if (!ctx.active()) return ['Group chat works in a multiplayer world.'];
-  if (!F.sendAllowed(ctx.safety())) return ['Chat is turned off in Options (Safety).'];
+  if (!F.sendAllowed(ctx.safety())) return ['Chat is turned off in the Grown-up settings 🔒 (Safety).'];
   const out = F.groupChat(m[2]);
   if (!out) return ['Use /g <message> to talk to your group only.'];
   ctx.send(out);

@@ -118,5 +118,18 @@ check('break settings', P.breakMinutes('Off') === 0 && P.breakMinutes('Every 20 
   check('limit labels and cycle', P.limitLabel(0) === 'Off' && P.limitLabel(60) === '60 minutes a day' && P.nextDailyLimit(0) === 30 && P.nextDailyLimit(120) === 0);
 }
 
+{
+  // the Safety settings live behind the PIN
+  const st = P.defaultParental();
+  check('safety defaults', st.safeChat === 'Everyone' && st.safeJoin === 'Any');
+  P.setPin(st, '1234'); st.safeChat = 'Friends only'; st.safeJoin = 'Only with friends present';
+  const back = P.cleanParental(JSON.parse(JSON.stringify(st)));
+  check('safety values survive a save and load', back.safeChat === 'Friends only' && back.safeJoin === 'Only with friends present');
+  check('bad safety values fall back', P.cleanParental({ pin: st.pin, salt: st.salt, safeChat: 'x', safeJoin: 3 }).safeChat === 'Everyone');
+  const noPin = P.cleanParental({ safeChat: 'Nobody', safeJoin: 'Only with friends present' });
+  check('without a PIN the safety values do not count', noPin.safeChat === 'Everyone' && noPin.safeJoin === 'Any');
+  check('safety cycling', P.nextOf(P.SAFE_CHAT, 'Everyone') === 'Friends only' && P.nextOf(P.SAFE_CHAT, 'Nobody') === 'Everyone' && P.nextOf(P.SAFE_JOIN, 'Any') === 'Only with friends present');
+}
+
 console.log(failed ? `${failed} FAILED` : 'all playtime tests passed');
 process.exit(failed ? 1 : 0);

@@ -5370,7 +5370,7 @@ setupMenu();
 MP.connect();
 Friends.init({
   players: MP.players, send: MP.sendGame, active: MP.active, dimension, toast, chat: t => chatLines([t]), name: () => (char ? char.name : 'Player'),
-  safety: () => ({ chat: settings.safeChat, join: settings.safeJoin }),
+  safety: () => PT.safety(),               // behind the grown-up PIN (playtimeui.js)
   lookedAt: () => { const h = MP.raycastPlayers(eyePos(), lookDir(), 12); return h ? h.peer : null; },
 });
 initThree();

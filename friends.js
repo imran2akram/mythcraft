@@ -134,7 +134,7 @@ export function createFriends(storage, rng = Math.random, nowFn = () => Date.now
     return group && t ? { k: 'gch', c: group.code, t } : null;
   }
 
-  // The safety rules. `safety` is { chat, join } from Options.
+  // The safety rules. `safety` is { chat, join } from the Grown-up settings (PIN).
   function chatAllowed(safety, senderId, senderGroup = '', friendsOnly = false) {
     const s = normSafety(safety);
     if (senderId && isBlocked(senderId)) return false;

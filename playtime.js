@@ -66,6 +66,8 @@ export const breakText = m => `You've played for ${m} minutes — time for a str
 
 // ---------- the grown-up settings ----------
 export const STORE_KEY = 'blockRealms.parental';
+export const SAFE_CHAT = ['Everyone', 'Friends only', 'Nobody'];      // the Safety settings (friends.js reads them)
+export const SAFE_JOIN = ['Any', 'Only with friends present'];
 export const DAILY_LIMITS = [0, 30, 60, 90, 120];                   // minutes; 0 = off
 export const BONUS_MINUTES = 15;
 export const isPin = s => /^\d{4}$/.test(String(s));
@@ -89,7 +91,7 @@ export function hashPin(pin, salt) {
 }
 
 export function defaultParental() {
-  return { pin: '', salt: '', limit: 0, from: '', to: '', mp: true, days: {}, bonus: {} };
+  return { pin: '', salt: '', limit: 0, from: '', to: '', mp: true, safeChat: 'Everyone', safeJoin: 'Any', days: {}, bonus: {} };
 }
 const cleanDays = o => {
   const out = {};
@@ -105,9 +107,11 @@ export function cleanParental(o) {
   d.from = cleanTime(o.from); d.to = cleanTime(o.to);
   if (!d.from || !d.to) { d.from = ''; d.to = ''; }
   d.mp = o.mp !== false;
+  d.safeChat = SAFE_CHAT.includes(o.safeChat) ? o.safeChat : 'Everyone';
+  d.safeJoin = SAFE_JOIN.includes(o.safeJoin) ? o.safeJoin : 'Any';
   d.days = cleanDays(o.days);
   d.bonus = cleanDays(o.bonus);
-  if (!d.pin) { d.limit = 0; d.from = ''; d.to = ''; d.mp = true; }       // settings only count when a grown-up PIN guards them
+  if (!d.pin) { d.limit = 0; d.from = ''; d.to = ''; d.mp = true; d.safeChat = 'Everyone'; d.safeJoin = 'Any'; }       // settings only count when a grown-up PIN guards them
   return d;
 }
 export function loadParental(storage) {
@@ -117,6 +121,7 @@ export function saveParental(st, storage) {
   try { (storage || localStorage).setItem(STORE_KEY, JSON.stringify(st)); return true; } catch (e) { return false; }
 }
 
+export const nextOf = (list, v) => list[(list.indexOf(v) + 1) % list.length];
 export const hasPin = st => !!st.pin;
 export function setPin(st, pin, salt) {
   if (!isPin(pin)) return false;

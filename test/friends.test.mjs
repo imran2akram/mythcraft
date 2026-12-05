@@ -123,4 +123,6 @@ check('inbox is capped at 20', (() => { const t = mk(mem()); for (let i = 0; i <
 sv.seen([{ fid: 'aaaaaaaaaaaa', name: 'Pal' }]);
 check('status: now / recent / away', sv.status('aaaaaaaaaaaa', ['aaaaaaaaaaaa']) === 'now' && sv.status('aaaaaaaaaaaa', []) === 'recent' && (now += 700000, sv.status('aaaaaaaaaaaa', []) === 'away'));
 check('unknown kinds and junk are ignored', A.onMessage(null, B.id) === null && A.onMessage({ k: 'zzz' }, B.id) === null && A.onMessage('x', B.id) === null && A.onMessage({ k: 'frq' }, 'bad') === null);
+const { SETTINGS } = await import('../settings.js').catch(() => ({ SETTINGS: null }));
+if (SETTINGS) check('Safety keys are not plain Options rows any more', !SETTINGS.some(s => s.id === 'safeChat' || s.id === 'safeJoin'));
 process.exit(failed ? 1 : 0);
