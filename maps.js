@@ -52,6 +52,8 @@ function reveal(m, px, pz, topBlock, full) {
 }
 
 // ---------- the picture ----------
+let groupMarks = [];                     // group members on the map: [{ x, z }] (friends.js; set by main.js every frame)
+export const setGroupMarks = list => { groupMarks = Array.isArray(list) ? list.slice(0, 8) : []; };
 let canvas = null, g = null, image = null, shown = false, lastTick = 0;
 
 function ensureCanvas() {
@@ -76,6 +78,14 @@ function paint(m, p) {
   tmp.getContext('2d').putImageData(image, 0, 0);
   g.imageSmoothingEnabled = false;
   g.drawImage(tmp, 0, 0, MAP_SIZE * SCALE, MAP_SIZE * SCALE);
+  // group members: pink dots with a white edge (only the ones on this map)
+  for (const o of groupMarks) {
+    if (!Number.isFinite(o.x) || !Number.isFinite(o.z)) continue;
+    const mx = (o.x - m.ox) * SCALE, mz = (o.z - m.oz) * SCALE;
+    if (mx < 0 || mz < 0 || mx > MAP_SIZE * SCALE || mz > MAP_SIZE * SCALE) continue;
+    g.fillStyle = '#ff5fc8'; g.strokeStyle = '#ffffff'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(mx, mz, 4, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
   // the player's arrow, clamped to the edge if you walk off the map
   const ax = Math.max(4, Math.min(MAP_SIZE * SCALE - 4, (p.x - m.ox) * SCALE)), az = Math.max(4, Math.min(MAP_SIZE * SCALE - 4, (p.z - m.oz) * SCALE));
   g.save();

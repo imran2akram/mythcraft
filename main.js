@@ -23,6 +23,7 @@ import * as TG from './teamgames.js';
 import { STEALTH_RANGE } from './upgrades.js';
 import { HUNTER_BOWS, HIT_CAP } from './hunteritems.js';
 import * as Social from './social.js';
+import * as Friends from './friendsui.js';        // friends, groups and kid-safety chat rules (friends.js)
 import * as Store from './storegame.js';
 import { usableMods, loadUnlocked as loadUnlockedMods } from './storelogic.js';
 import { storeFoods } from './modpacks.js';
@@ -85,7 +86,7 @@ import { LEGEND_XP } from './legendmobs.js';
 import { LEGEND_FOODS } from './legenditems.js';
 import { initFx, fxSpawn, fxBurst, fxUpdate, fxClear } from './fx.js';
 import { initWeather, updateWeather, weatherLook, setWeather, getWeather, resetWeather, hideWeather, nextWeather } from './weather.js';
-import { newMapId, showMap, hideMap, exportMaps, importMaps } from './maps.js';
+import { newMapId, showMap, hideMap, exportMaps, importMaps, setGroupMarks } from './maps.js';
 import {
   mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots, igniteMob,
@@ -3160,6 +3161,7 @@ function tickMap() {
   if (!(it && it.id === I.MAP) || dimension() !== 'overworld') { hideMap(); return; }
   if (!it.mid) it.mid = newMapId();           // an old Map from before they had pictures
   const p = player.body.pos;
+  setGroupMarks(MP.active() ? Friends.mapMarks() : []);
   showMap(it.mid, { x: p.x, z: p.z, yaw: player.yaw }, topBlockAt);
 }
 
@@ -3559,9 +3561,9 @@ function update(dt) {
   Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: presenceFields(characterById(world ? world.charId : 'player')), role: manhunt ? manhunt.role : 'player',
-    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...(emote ? { em: emote.kind } : {}) }, world ? world.charId : 'player') });
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra() }, world ? world.charId : 'player') });
   friendsT -= dt;
-  if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); }       // the Friends list
+  if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); Friends.setName(char.name); Friends.tick(); }       // the Friends list
   Modes.update(dt);
   updateTrial(dt);
   updateWarden(dt);
@@ -3820,6 +3822,7 @@ function setupInput() {
     if (!char || chatOpen) return;
     if (screen === 'book') { RB.onKey(bookCtx, e); return; }      // the Recipe Book handles its own keys (typing, Y, F, Esc)
     if (e.code === 'Tab') { e.preventDefault(); listOpen = true; return; }
+    if (e.code === 'KeyK' && !e.repeat && MP.active()) { e.preventDefault(); Friends.toggle(); return; }       // the Friends screen
     if (XF.keyDown(e)) return;                       // F2 photo mode, P saves a photo
     if (e.code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
     if (e.code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
@@ -3872,9 +3875,10 @@ function setupInput() {
       // "command powers" works the same as "/powers"
       const text = e.target.value.trim().replace(/^command\s+/i, '/');
       if (text && !text.startsWith('/') && Modes.chatMuted()) { chatLines(['💡 Chat is off in Who Can You Trust? Use the buttons in meetings.']); e.target.value = ''; return; }
-      if (text && !text.startsWith('/')) { MP.sendChat(text); M.hear(text, player.body.pos); }   // (team chat is /t <message>)
+      if (text && !text.startsWith('/') && !Friends.canSendChat()) { chatLines(['💡 Chat is turned off in Options (Safety).']); e.target.value = ''; return; }
+      if (text && !text.startsWith('/')) { MP.sendChat(text, false, Friends.chatFlag()); M.hear(text, player.body.pos); }   // (team chat is /t <message>)
       if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
-      chatLines(text.startsWith('/') ? (Modes.chatCommand(text) || runCommand(text, commandCtx)) : [`<${char.name}> ${text}`]);
+      chatLines(text.startsWith('/') ? (Friends.chatCommand(text) || Modes.chatCommand(text) || runCommand(text, commandCtx)) : [`<${char.name}> ${text}`]);
       e.target.value = '';                      // stay open so you can read the answer
     } else if (e.key === 'Escape') {
       closeChat();
@@ -5021,7 +5025,8 @@ function setupMenu() {
 
   const mpJoin = async () => {
     if (!MP.available()) { $('mpStatus').textContent = 'Multiplayer needs the game open on claude.ai while signed in.'; return; }
-    const worldName = $('mpWorld').value.trim();
+    const typedWorld = $('mpWorld').value.trim();
+    const worldName = Friends.worldFor(typedWorld);          // the group code as the world name = the group's world
     if (!worldName) { $('mpStatus').textContent = 'Type a world name first.'; return; }
     $('mpStatus').textContent = 'Joining...';
     const c = characterById($('mpCharacter').value);
@@ -5054,10 +5059,11 @@ function setupMenu() {
         if (who) M.hear(m[2], { x: who.x, y: who.y, z: who.z });
       },
       notice: text => chatLines([text]),
-      game: (d, peer) => Modes.onGame(d, peer),
+      game: (d, peer) => { if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },
+      allowChat: Friends.allowChat,
       // a player we hit was defeated: that is a catch (counts for hunter challenges)
       onDied: (by, peer) => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); Modes.onDied(by, peer); },
-      tagPrefix: peer => Modes.tagPrefix(peer),
+      tagPrefix: peer => Friends.tagPrefix(peer) + Modes.tagPrefix(peer),
       peaceHides: peer => Modes.peaceHides(peer),
       onEmp: secs => { if (manhunt && manhunt.role === 'player') fx.empFor(secs); },
       onHit: (dmg, from, name, peer) => {
@@ -5071,6 +5077,7 @@ function setupMenu() {
     };
     let joined = null;
     try { joined = await MP.join(worldName, hooks, mine); } catch (e) { joined = null; }
+    if (joined && !(await Friends.joinOk(joined.host))) { await MP.leave(); $('mpStatus').textContent = 'Safety: this world has no friends of yours in it, so you did not join. (Change it in Options.)'; return; }
     const o = joined ? joined.opts : mine;
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
@@ -5339,6 +5346,11 @@ setKillListener((key, mob) => {
 });
 setupMenu();
 MP.connect();
+Friends.init({
+  players: MP.players, send: MP.sendGame, active: MP.active, dimension, toast, chat: t => chatLines([t]), name: () => (char ? char.name : 'Player'),
+  safety: () => ({ chat: settings.safeChat, join: settings.safeJoin }),
+  lookedAt: () => { const h = MP.raycastPlayers(eyePos(), lookDir(), 12); return h ? h.peer : null; },
+});
 initThree();
 Modes.init({
   get scene() { return scene; },
