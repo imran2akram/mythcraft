@@ -345,6 +345,7 @@
   .player-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 3px 6px; background: rgba(255,255,255,.08); margin-top: 2px; }
   .player-row .hp { color: #ff4d4d; letter-spacing: 1px; }
   #hudGoal { color: #ffd27a; }
+  #hudParty { color: #9be7ff; font-size: 12px; }
   /* controls box: a compact mini box at the bottom right while playing (C hides it) */
   #controlsBox { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: 8px; z-index: 10; pointer-events: none;
     background: rgba(0,0,0,.5); padding: 5px 7px; font-size: 7px; line-height: 1.5; text-shadow: 1px 1px #000; max-width: 250px; }
@@ -410,6 +411,7 @@
     <p class="splash">Now with dragons!</p>
     <button id="toSingleplayer" type="button">Singleplayer</button>
     <button id="toMultiplayer" type="button">Multiplayer</button>
+    <button id="toFriends" type="button">Friends 👫</button>
     <button id="toRealms" type="button">Mythcraft Realms</button>
     <div class="pair">
       <button id="openSettings" type="button">Options...</button>
@@ -475,6 +477,7 @@
       <label for="character" style="margin-top:12px">Character</label>
       <div id="characterPicker"></div>
       <input type="hidden" id="character" value="player">
+      <div id="charMix"></div>
       <div class="char-meta" id="charMeta"></div>
       <div class="note" id="charBlurb" style="margin-top:8px"></div>
       <ul id="charPowers"></ul>
@@ -499,6 +502,7 @@
       <label for="mpCharacter" style="margin-top:12px">Character</label>
       <div id="mpCharacterPicker"></div>
       <input type="hidden" id="mpCharacter" value="player">
+      <div id="mpCharMix"></div>
       <div class="char-meta" id="mpCharMeta"></div>
       <div class="note" id="mpCharBlurb" style="margin-top:8px"></div>
       <ul id="mpCharPowers"></ul>
@@ -523,6 +527,8 @@
         <div class="row2"><span>Deafling role</span><button id="mpTrE" type="button">ON</button></div>
         <div class="note">Anyone in the world presses R to start a round. Names are limited to 10 letters and numbers and there is no free-text chat: meetings use buttons. Foes start as fewer than half of the robots. A Deafling needs 2 or more Foes. Allies win by finishing the jobs or voting out every Foe; Foes win when they are as many as everyone else.</div>
       </div>
+      <div class="row2"><span>Party time limit</span><button id="mpLimit" type="button">Off</button></div>
+      <div class="note">Everyone sees a countdown. When time is up, the game ends for everyone.</div>
       <div class="row2"><span>I am a</span><button id="mpRole" type="button">Player</button></div>
       <div class="note" id="mpRoleDesc"></div>
       <div class="row2"><span>AI Hunter</span><button id="mpRobot" type="button">ON</button></div>
@@ -620,6 +626,7 @@
   <div id="hudWorld"></div>
   <div id="hudPower"></div>
   <div id="hudGoal"></div>
+  <div id="hudParty"></div>
   <div id="hudMagic"></div>
   <div id="hudTools"></div>
   <div id="hudMode"></div>
@@ -637,7 +644,7 @@
   <div class="cb-g"><u>Move</u><div><b>WASD</b> walk · <b>Space</b> jump</div><div><b>Shift</b> sneak · <b>Ctrl / 2xW</b> sprint</div></div>
   <div class="cb-g"><u>Mouse</u><div><b>Left</b> hold: mine / hit</div><div><b>Right</b> place / use</div><div><b>Right-drag, arrows</b> look</div><div><b>[ ]</b> sensitivity · <b>Esc</b> pause</div></div>
   <div class="cb-g"><u>Items</u><div><b>1-9</b> slot · <b>I</b> inventory</div><div><b>T</b> chat · <b>F</b> Recipe book · <b>V</b> camera view</div></div>
-  <div class="cb-g"><u>Powers</u><div><b>E Q R</b> powers 1-3 · <b>Z</b> 4th power</div></div>
+  <div class="cb-g"><u>Powers</u><div><b>E Q R</b> powers 1-3 · <b>Z</b> 4th power · <b>N</b> 5th (5-mix)</div></div>
   <div class="cb-g"><u>Extras</u><div><b>U</b> upgrades · <b>L</b> loadout · <b>B</b> shop · <b>O</b> Overmon</div><div><b>G</b> wave · <b>X</b> dance</div></div>
   <div class="cb-g"><u>Screen</u><div><b>C</b> hide this · <b>H</b> help · <b>Tab</b> players</div><div><b>F2</b> photo · <b>F3</b> debug</div></div>
 </div>
@@ -647,6 +654,7 @@
     <div class="note">Peace time: pick a character for your role this round.</div>
     <input id="pickId" type="hidden">
     <div id="pickBox"></div>
+    <div id="pickMix"></div>
     <button id="pickDone" type="button">Done</button>
   </div>
 </div>
@@ -670,6 +678,7 @@
 <div id="questList" hidden><div class="ql-title">Quests</div><div id="questRows"></div></div>
 <div id="playerList" hidden>
   <div class="pl-title" id="playerCount"></div>
+  <div class="pl-title" style="font-size:8px">Press K for friends</div>
   <div class="pl-title" id="teamScore" style="white-space:pre-line"></div>
   <div id="playerRows"></div>
 </div>
@@ -708,7 +717,7 @@
 
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><p id="hintTip"></p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseUp" type="button" hidden>Upgrades</button><button id="pauseLoad" type="button" hidden>Hunter Loadout</button><button id="pausePick" type="button" hidden>Change Character</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseBook" type="button">Achievements</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><p id="hintTip"></p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseUp" type="button" hidden>Upgrades</button><button id="pauseLoad" type="button" hidden>Hunter Loadout</button><button id="pausePick" type="button" hidden>Change Character</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseBook" type="button">Achievements</button><button id="pauseFriends" type="button">Friends 👫</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
 <div id="modeBig" hidden></div>
 <div id="modeDark" hidden></div>
 <div id="shopPanel" hidden>
@@ -809,7 +818,9 @@
   <div class="box">
     <h2>Options</h2>
     <div id="settingsList"></div>
+    <div class="note">Safety: chat and join choices are above. Blocking players is in the Friends screen (K in a multiplayer world). Another feature adds a grown-up PIN for these.</div>
     <div class="note">Allow Cheats is set for each world when you create it. With cheats on, press T or / in the game and type /help.</div>
+    <button id="grownUps" type="button">Grown-up settings 🔒</button>
     <button id="settingsDone">Done</button>
   </div>
 </div>

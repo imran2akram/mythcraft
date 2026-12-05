@@ -4,6 +4,8 @@ import { CHARACTERS, canPick } from './progress.js';
 import { CIVS } from './characters.js';
 import { makeMaker } from './charmaker.js';
 import { loadCustom, upsertCustom, deleteCustom } from './customchars.js';
+import { makeMixBar } from './mixpicker.js';
+import { loadMixes, memberLimit } from './mixes.js';
 
 const KIND_ICON = { creature: '🐾', god: '⚡', hero: '🛡️' };
 export const civName = id => (CIVS.find(c => c.id === id) || { name: id }).name;
@@ -36,7 +38,15 @@ export function makePicker(box, input, role = 'player', opts = {}) {
   const views = el('div', 'picker-tabs');
   const makerBox = el('div');
   const maker = makeMaker(makerBox, { pool: opts.powerPool || (() => []), onSave: saveMade });
+  // the Mix button and the current mix (at the top of the character's details when the page gives a place for it)
+  const mixRoot = el('div');
+  const mixBar = makeMixBar(mixRoot, {
+    role: () => st.role, limit: () => (opts.mixLimit ? opts.mixLimit() : memberLimit(false)), pool: opts.powerPool || (() => []),
+    current: () => input.value, select: id => choose(id),
+  });
+  if (opts.mixBox) opts.mixBox.replaceChildren(mixRoot);
   box.append(views, search, tabs, list, makerBox);
+  if (!opts.mixBox) box.appendChild(mixRoot);
 
   const visible = () => CHARACTERS.filter(c => c.civ !== 'custom' && canPick(c, st.role) && (st.civ === 'all' || c.civ === st.civ) && matches(c, st.text));
 
@@ -99,8 +109,21 @@ export function makePicker(box, input, role = 'player', opts = {}) {
       const b = el('button', `pick${c.id === input.value ? ' on' : ''}`, `${KIND_ICON[c.kind] || ''} ${c.name}`);
       b.type = 'button';
       b.title = `${kindName(c.kind)} · ${civName(c.civ)}`;
-      b.addEventListener('click', () => choose(c.id));
+      b.addEventListener('click', () => { if (!mixBar.tryAdd(c.id)) choose(c.id); });
       grid.appendChild(b);
+    }
+    // saved mixes
+    const mixes = loadMixes().filter(d => d.role === st.role && matches({ name: d.name, civ: 'custom', kind: 'creature', blurb: '' }, st.text));
+    if (mixes.length && st.civ === 'all') {
+      list.appendChild(el('div', 'picker-head', '🧬 My Mixes'));
+      const g = el('div', 'picker-grid');
+      for (const d of mixes) {
+        const b = el('button', `pick${d.id === input.value ? ' on' : ''}`, `🧬 ${d.name}`);
+        b.type = 'button';
+        b.addEventListener('click', () => { mixBar.stop(); choose(d.id); });
+        g.appendChild(b);
+      }
+      list.appendChild(g);
     }
   }
 
@@ -137,10 +160,12 @@ export function makePicker(box, input, role = 'player', opts = {}) {
     input.value = id;
     input.dispatchEvent(new Event('change'));
     paintList();
+    mixBar.sync();
   }
   search.addEventListener('input', () => { st.text = search.value; paintList(); });
 
   paint();
+  mixBar.sync();
   return {
     // The role changed (Player or Hunter): keep a valid pick and show the right list.
     setRole(newRole) {
@@ -151,7 +176,9 @@ export function makePicker(box, input, role = 'player', opts = {}) {
       const cur = CHARACTERS.find(c => c.id === input.value);
       if (!cur || !canPick(cur, newRole)) choose(newRole === 'hunter' ? 'wolf' : 'player');
       if (st.view === 'make') maker.open(null);
+      mixBar.stop();
       paint();
+      mixBar.sync();
     },
     refresh: paint,
   };

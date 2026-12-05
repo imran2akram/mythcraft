@@ -9,6 +9,8 @@ import { lookFor, parseLook } from './characters.js';
 import { sizeOfStage } from './upgrades.js';
 import { makeFlag } from './flagmesh.js';
 import { readPresence } from './customchars.js';
+import { cleanId, cleanCode } from './friends.js';       // friends and groups: presence fields fid (device id) and gc (group code)
+import { readMixPresence } from './mixes.js';
 import { unpackSquad } from './overmonlogic.js';
 import { makeFollowers, updateFollowers } from './overmonmodel.js';
 import { robotLook } from './trustsim.js';        // Who Can You Trust?: everybody is a lightbulb robot
@@ -83,7 +85,8 @@ function cleanOpts(o) {
   const tn = Number.isInteger(o.tn) && o.tn >= 4 && o.tn <= 15 ? o.tn : 8;                                  // Who Can You Trust?: players (robot AIs fill empty seats)
   const tf = Number.isInteger(o.tf) && o.tf >= 1 && o.tf <= 7 ? o.tf : 1;                                    // ... Foes
   const tr = typeof o.tr === 'string' ? [...new Set(o.tr.split(''))].filter(c => c === 'd' || c === 'e').join('') : 'de';   // ... special roles: d Death Stalker, e Deafling
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr };
+  const tl = [0, 15, 30, 45, 60, 90].includes(o.tl) ? o.tl : 0;                  // party time limit in minutes (0 = off)
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr, tl };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).
@@ -165,6 +168,8 @@ export async function join(worldName, gameHooks, myOpts) {
   world.on('chat', msg => {
     if (msg.sameTab || !msg.data || typeof msg.data.t !== 'string') return;
     const peer = world.peers().find(p => p.peer === msg.peer);
+    const cpr = (peer && peer.presence) || {};
+    if (hooks.allowChat && !hooks.allowChat(cleanId(cpr.fid), cleanCode(cpr.gc), msg.data.fo === 1)) return;     // Safety: blocked players, chat with friends only / nobody
     if (msg.data.tc === 1) {                                 // team chat: only the sender's team sees it (never from spectators)
       const pr = (peer && peer.presence) || {};
       if (!myTeam || pr.tm !== myTeam || pr.ot === 1) return;
@@ -231,6 +236,7 @@ export function players() {
       hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(100, pr.hp)) : 20,
       tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1, su: Number(pr.su) || 0, sg: Number.isInteger(pr.sg) ? pr.sg : -1, jt: Number(pr.jt) || 0, ot: pr.ot === 1, cf: pr.cf === 'r' || pr.cf === 'b' ? pr.cf : '',        // snowball team, name tag hidden (Hide and Seek)
       x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm), sleeping: pr.sl === 1,
+      fid: cleanId(pr.fid), gc: cleanCode(pr.gc),
     };
   });
 }
@@ -276,8 +282,8 @@ export function sendGame(obj) {
   world.emit('gm', obj).catch(() => {});
 }
 
-export function sendChat(text, team = false) {
-  if (world) world.emit('chat', team ? { t: text.slice(0, 120), tc: 1 } : { t: text.slice(0, 120) }).catch(() => {});
+export function sendChat(text, team = false, friendsOnly = false) {
+  if (world) world.emit('chat', team ? { t: text.slice(0, 120), tc: 1 } : { t: text.slice(0, 120), ...(friendsOnly ? { fo: 1 } : {}) }).catch(() => {});
 }
 
 export const playerCount = () => (world ? world.peers().length : 0);
@@ -334,7 +340,7 @@ export function update(dt, me) {
     if (pr.ot === 1) { dropRemote(p.peer); continue; }                              // a spectator (out of a Team Battle): not shown
     const tmNow = pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '';
     const label = `${hooks.tagPrefix ? hooks.tagPrefix(p.peer) : ''}${nameOf(p)}`;       // 👑 Captain, ⭐ Deputy
-    const cp = readPresence(pr);                            // a custom character sends its look (validated)
+    const cp = readPresence(pr) || readMixPresence(pr);                            // a custom character sends its look (validated)
     const lookKey = cp ? pr.cl : '';
     const sk = !cp && charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
     const rb = typeof pr.rb === 'string' && /^[0-9a-f]{6}$/.test(pr.rb) ? pr.rb : '';                  // Who Can You Trust?: a lightbulb robot in this colour

@@ -8,6 +8,7 @@ import { CHALLENGES, CHARACTERS, characterById, canPick, progressText, loadUnloc
 import { lookFor, parseLook } from './characters.js';
 import { makePicker, civName, kindName } from './charpicker.js';
 import { presenceFields, registerCustom, registerAllCustom, defOf } from './customchars.js';
+import * as MX from './mixes.js';
 import { createFx } from './powerfx.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import * as Ctl from './controls.js';
@@ -17,12 +18,17 @@ import { cleanSetup, cleanName } from './trustsim.js';          // Who Can You T
 import { placeTitle } from './places.js';
 import * as MP from './mp.js';
 import * as M from './machines.js';
+import * as RS from './redstone.js';
+import * as PTm from './playtime.js';
+import { initPlaytime } from './playtimeui.js';       // party time limit, break reminders, grown-up daily limit (playtime.js)
+import * as WLm from './wireless.js';             // wireless channels, range and the Remote (wireless.js)
 import { createEndExtras } from './endmain.js';
 import * as Modes from './modes.js';
 import * as TG from './teamgames.js';
 import { STEALTH_RANGE } from './upgrades.js';
 import { HUNTER_BOWS, HIT_CAP } from './hunteritems.js';
 import * as Social from './social.js';
+import * as Friends from './friendsui.js';        // friends, groups and kid-safety chat rules (friends.js)
 import * as Store from './storegame.js';
 import { usableMods, loadUnlocked as loadUnlockedMods } from './storelogic.js';
 import { storeFoods } from './modpacks.js';
@@ -85,7 +91,7 @@ import { LEGEND_XP } from './legendmobs.js';
 import { LEGEND_FOODS } from './legenditems.js';
 import { initFx, fxSpawn, fxBurst, fxUpdate, fxClear } from './fx.js';
 import { initWeather, updateWeather, weatherLook, setWeather, getWeather, resetWeather, hideWeather, nextWeather } from './weather.js';
-import { newMapId, showMap, hideMap, exportMaps, importMaps } from './maps.js';
+import { newMapId, showMap, hideMap, exportMaps, importMaps, setGroupMarks } from './maps.js';
 import {
   mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots, igniteMob,
@@ -285,8 +291,8 @@ function toast(title, text) {
 
 // A Super Hunter: a human hunter facing more than 5 players is stronger, but has no powers at all.
 const superHunter = () => !!manhunt && manhunt.role === 'hunter' && (manhunt.team || MP.players().filter(o => o.role === 'player').length > 5);     // Team Battle hunters are always Ultra Hunters
-const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyZ'];       // a god can have four powers: E, Q, R, Z (F opens the Recipe Book)
-const SLOT_NAMES = ['E', 'Q', 'R', 'Z'];
+const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyZ', 'KeyN'];       // a god can have four powers: E, Q, R, Z (F opens the Recipe Book); a 5-mix (Team Battle Captain) also has N
+const SLOT_NAMES = ['E', 'Q', 'R', 'Z', 'N'];
 const KIND_ICONS = { creature: '🐾', god: '⚡', hero: '🛡️' };
 // Hunter powers only work for a hunter in a manhunt game.
 const roleAllows = k => !POWERS[k].hunter || (!!manhunt && manhunt.role === 'hunter');
@@ -1074,6 +1080,7 @@ const inWater = () => {
 };
 
 function respawn(announce = true) {
+  if (world && characterById(world.charId).mix) applyCharacter(characterById(world.charId), world.playerName);      // a mix over the member limit is trimmed
   Pets.dropRider();
   XF.Rides.dismount(true);
   End.stop();
@@ -1256,7 +1263,7 @@ function teamRole(role) {
     world.charId = c.id;
     applyCharacter(c, world.playerName);
     toast(`🎭 You are a ${role === 'hunter' ? 'Hunter' : 'Player'}`, `Your character is now ${c.name}. Pick another in peace time (pause screen, Change Character).`);
-  }
+  } else if (cur.mix) applyCharacter(cur, world.playerName);       // a mix is trimmed if you are no longer the Captain
 }
 // Round 2 of a Team Battle: alive again, bag emptied, back at the spawn.
 function newRound() {
@@ -1728,6 +1735,7 @@ function useBlock() {
   if (sleep) return true;
   if (Modes.frozen()) return false;
   const held = inv[slot] ? inv[slot].id : 0;
+  if (held === I.WIRELESS_REMOTE) return WL.useRemote(!!(keys.ShiftLeft || keys.ShiftRight));      // toggle its channel (sneak: pick the channel)
   if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
   if (HUNTER_BOWS[held]) { fireHunterBow(HUNTER_BOWS[held]); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
@@ -1735,6 +1743,7 @@ function useBlock() {
   if (Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = reachHit(eyePos(), lookDir(), REACH);
+  if (WL.useBlock(hit, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // a transmitter or receiver: channel and range
   if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
   if (held === I.TREEHOUSE_KIT) { useTreehouse(hit); return true; }
   if (XF.useItem(held, hit, lookDir())) return true;                // go-kart, balloon, submarine, coaster cart, zip handle, rocket
@@ -2875,23 +2884,27 @@ function bossDefeated(key) {
     'Loot: ' + BOSS_LOOT[key].map(([id, n]) => `${n} ${itemName(id)}`).join(', ') + '.');
 }
 
-// Wireless network: a transmitter next to a lit lever powers every receiver lamp in the world.
-// There is one shared channel for now.
+// Wireless network (wireless.js): a transmitter next to a lit lever (or button, or Redstone Block) powers the receivers on its
+// channel inside its range; a Wireless Remote switches a whole channel. A receiver that lights up powers what touches it.
+WLm.register(RS);
+const WL = WLm.makeWireless({
+  getBlock: (x, y, z) => getBlock(x, y, z), getData: (x, y, z) => getData(x, y, z), setData: (x, y, z, d) => setData(x, y, z, d),
+  findBlocks: ids => findBlocks(ids),
+  flip: (x, y, z, id) => { const old = getBlock(x, y, z); setBlock(x, y, z, id); M.blockChanged(x, y, z, old, id); },   // every player works this out alone
+  share: (x, y, z, id) => MP.sendBlock(x, y, z, id, dimension(), getData(x, y, z)),
+  toast: (t, s) => toast(t, s), prompt: (t, h, i, done) => M.prompt(t, h, i, done),
+  sendGame: o => MP.sendGame(o), dimension: () => dimension(), dirty: () => { redstoneDirty = true; redTimer = 0; },
+});
+const PT = initPlaytime({
+  toast: (t, s) => toast(t, s), saveWorld: () => saveWorld(), quitToTitle: () => quitToTitle(),
+  sendGame: o => MP.sendGame(o), setting: id => settings[id],
+});
 function updateRedstone(dt) {
   redTimer -= dt;
   if (redTimer > 0 || !redstoneDirty) return;
   redTimer = 0.5;
   redstoneDirty = false;
-  let powered = false;
-  for (const [x, y, z] of findBlocks([B.WIRELESS_TX])) {
-    for (const [dx, dy, dz] of NEIGH) if (getBlock(x + dx, y + dy, z + dz) === B.LEVER_ON) powered = true;
-  }
-  const want = powered ? B.WIRELESS_RX_ON : B.WIRELESS_RX_OFF;
-  let changed = false;
-  for (const [x, y, z] of findBlocks([B.WIRELESS_RX_OFF, B.WIRELESS_RX_ON])) {
-    if (getBlock(x, y, z) !== want) { setBlock(x, y, z, want); changed = true; }
-  }
-  if (changed) rebuildMesh();
+  if (WL.update()) rebuildMesh();
 }
 
 // ---------- update ----------
@@ -3160,6 +3173,7 @@ function tickMap() {
   if (!(it && it.id === I.MAP) || dimension() !== 'overworld') { hideMap(); return; }
   if (!it.mid) it.mid = newMapId();           // an old Map from before they had pictures
   const p = player.body.pos;
+  setGroupMarks(MP.active() ? Friends.mapMarks() : []);
   showMap(it.mid, { x: p.x, z: p.z, yaw: player.yaw }, topBlockAt);
 }
 
@@ -3527,6 +3541,7 @@ function update(dt) {
     mineProgress = 0;
     p.lastMineKey = null;
   }
+  if (!lookTarget && blockHit && WLm.isWirelessBlock(getBlock(blockHit.x, blockHit.y, blockHit.z))) lookTarget = WL.lookText(blockHit.x, blockHit.y, blockHit.z);   // channel (and range)
   if (!lookTarget && inv[slot]) lookTarget = Modes.radarHint(inv[slot].id);      // Radar Compass
   if (!lookTarget) lookTarget = SX.heldHint(inv[slot], player.body.pos);      // a Treasure Map shows where the X is
   attackQueued = false;
@@ -3556,12 +3571,13 @@ function update(dt) {
   // monsters
   updateChunks(body.pos.x, body.pos.z, 2);
   updateRedstone(dt);
+  PT.tick(dt);                                  // break reminders, party countdown, daily limit (playtimeui.js)
   Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
-  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: presenceFields(characterById(world ? world.charId : 'player')), role: manhunt ? manhunt.role : 'player',
-    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...(emote ? { em: emote.kind } : {}) }, world ? world.charId : 'player') });
+  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: { ...presenceFields(characterById(world ? world.charId : 'player')), ...MX.presenceFields(characterById(world ? world.charId : 'player')) }, role: manhunt ? manhunt.role : 'player',
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra() }, world ? world.charId : 'player') });
   friendsT -= dt;
-  if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); }       // the Friends list
+  if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); Friends.setName(char.name); Friends.tick(); }       // the Friends list
   Modes.update(dt);
   updateTrial(dt);
   updateWarden(dt);
@@ -3735,6 +3751,7 @@ function updateHud() {
   if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
   $('debugInfo').textContent = info.join('\n');
   $('hudGoal').textContent = manhuntLine();
+  $('hudParty').textContent = PT.hudText();
   $('controlsBox').hidden = !settings.showControls;
   renderQuests();
   const lv = levelInfo(player.xp);
@@ -3820,6 +3837,7 @@ function setupInput() {
     if (!char || chatOpen) return;
     if (screen === 'book') { RB.onKey(bookCtx, e); return; }      // the Recipe Book handles its own keys (typing, Y, F, Esc)
     if (e.code === 'Tab') { e.preventDefault(); listOpen = true; return; }
+    if (e.code === 'KeyK' && !e.repeat && MP.active()) { e.preventDefault(); Friends.toggle(); return; }       // the Friends screen
     if (XF.keyDown(e)) return;                       // F2 photo mode, P saves a photo
     if (e.code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
     if (e.code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
@@ -3845,6 +3863,7 @@ function setupInput() {
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
     if (!e.repeat && e.code === 'KeyR') activatePower(2);
     if (!e.repeat && e.code === 'KeyZ') activatePower(3);
+    if (!e.repeat && e.code === 'KeyN') activatePower(4);
     if (!e.repeat && e.code === 'KeyF' && !player.dead && !Modes.spectating()) { e.preventDefault(); openScreen('book'); return; }     // the Recipe Book
     if (!e.repeat && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
       const now = performance.now();
@@ -3872,9 +3891,10 @@ function setupInput() {
       // "command powers" works the same as "/powers"
       const text = e.target.value.trim().replace(/^command\s+/i, '/');
       if (text && !text.startsWith('/') && Modes.chatMuted()) { chatLines(['💡 Chat is off in Who Can You Trust? Use the buttons in meetings.']); e.target.value = ''; return; }
-      if (text && !text.startsWith('/')) { MP.sendChat(text); M.hear(text, player.body.pos); }   // (team chat is /t <message>)
+      if (text && !text.startsWith('/') && !Friends.canSendChat()) { chatLines(['💡 Chat is turned off in Options (Safety).']); e.target.value = ''; return; }
+      if (text && !text.startsWith('/')) { MP.sendChat(text, false, Friends.chatFlag()); M.hear(text, player.body.pos); }   // (team chat is /t <message>)
       if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
-      chatLines(text.startsWith('/') ? (Modes.chatCommand(text) || runCommand(text, commandCtx)) : [`<${char.name}> ${text}`]);
+      chatLines(text.startsWith('/') ? (Friends.chatCommand(text) || Modes.chatCommand(text) || runCommand(text, commandCtx)) : [`<${char.name}> ${text}`]);
       e.target.value = '';                      // stay open so you can read the answer
     } else if (e.key === 'Escape') {
       closeChat();
@@ -4271,8 +4291,19 @@ function rebuildPlayerModel() {
   scene.add(playerModel.group);
 }
 
+// A mix keeps at most 3 characters, or 5 while you are a Team Battle Captain. Extra ones are dropped (and you are told).
+function fitMix(c) {
+  if (!c || !c.mix) return c;
+  const { def, dropped } = MX.fitToLimit(MX.mixDefOf(c), MX.memberLimit(Modes.isCaptain()));
+  const t = dropped && def ? MX.registerMix(def) : null;
+  if (!t) return c;
+  if (world) world.mix = MX.mixDefOf(t);
+  toast('🧬 Mix trimmed', `Only a Team Battle Captain can mix 5 characters. Your mix is now ${t.name}.`);
+  return t;
+}
 // Become a character: its powers, its look, and the touch buttons for its R and Z powers.
 function applyCharacter(c, playerName) {
+  c = fitMix(c);
   char = { name: playerName || c.name, powers: c.powers };
   lookId = c.id;
   rebuildPlayerModel();
@@ -4290,12 +4321,13 @@ function startWorld(meta, save) {
   minotaurWoken.clear();
   placesSeen = new Set((save && save.places) || []);
   // a custom character comes back from the world itself if the browser storage no longer has it
-  if (!CHARACTERS.some(x => x.id === meta.charId)) registerCustom(meta.custom || (save && save.custom));
+  if (!CHARACTERS.some(x => x.id === meta.charId)) { registerCustom(meta.custom || (save && save.custom)); MX.registerMix(meta.mix || (save && save.mix)); }
   let c = characterById(meta.charId);
   // hunters play hunter characters, players play myths: fix an old save or a mismatch
   if (!canPick(c, meta.role || 'player')) c = characterById(meta.role === 'hunter' ? 'wolf' : 'player');
   meta.charId = c.id;
   meta.custom = defOf(c) || undefined;                   // the world keeps its custom character
+  meta.mix = MX.mixDefOf(c) || undefined;                // ... or its mix
   applyCharacter(c, meta.playerName);
   $('menu').style.display = 'none';
   $('hud').style.display = 'block';
@@ -4329,6 +4361,7 @@ function startWorld(meta, save) {
   if (save && save.dimBlocks) for (const [d, list] of Object.entries(save.dimBlocks)) importBlocks(list, d);
   M.reset();                                       // redstone machines: timers and pending pad pairing
   if (save && save.blockData) importBlockData(save.blockData);
+  WL.importState(save && save.wlOn);               // the channels a Wireless Remote switched on
   M.afterLoad();                                   // pairs teleporter pads and restarts timed doors and buttons
   clearDecor();
   redstoneDirty = true;
@@ -4420,6 +4453,8 @@ function startWorld(meta, save) {
   lastAttacker = '';
   saveT = 0;
   Modes.start(meta, !!meta.multiplayer);
+  PT.startWorld(meta);
+  PT.recheckStart();                            // over the daily limit already? then it stays locked
   paintPauseButtons();
   renderScreen();
   saveWorld();
@@ -4442,14 +4477,14 @@ function saveWorld() {
   const p = player.body.pos;
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
     v: SAVE_VERSION,
-    blocks: exportBlocks(), blockData: exportBlockData(), carts: M.exportCarts(),
+    blocks: exportBlocks(), blockData: exportBlockData(), wlOn: WL.exportState(), carts: M.exportCarts(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(F.packStack),
     armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, eseed: enchSeed,        // fighting gear
     dayCount, insomnia: insomnia.nights, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
-    custom: defOf(characterById(world.charId)) || undefined,
+    custom: defOf(characterById(world.charId)) || undefined, mix: MX.mixDefOf(characterById(world.charId)) || undefined,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
     pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
@@ -4461,6 +4496,7 @@ function saveWorld() {
 
 // Save and Quit to Title, like Minecraft's pause menu.
 function quitToTitle() {
+  PT.stopWorld();
   Modes.stop();
   Store.reset();
   MP.leave();
@@ -4595,7 +4631,7 @@ function initThree() {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (char && !player.dead) tickSurvival(dt);       // furnaces and crops keep going while a screen is open
-    if (char && !player.dead && !screen && !chatOpen) update(dt);
+    if (char && !player.dead && !screen && !chatOpen && !PT.locked()) update(dt);
     if (char) { renderer.render(scene, camera); Gadgets.afterRender(canvas); }
     requestAnimationFrame(frame);
   }
@@ -4919,10 +4955,11 @@ function setupMenu() {
     showCharacter(characterById($('mpCharacter').value), 'mpChar');
   };
   registerAllCustom();
+  MX.registerAllMixes();
   // The Character Maker may use the powers you have unlocked, or all of them in Creative or with cheats.
   const powerPool = every => () => Object.keys(POWERS).filter(k => every() || unlocked.has(k));
-  makePicker($('characterPicker'), $('character'), 'player', { powerPool: powerPool(() => cw.mode === 'Creative' || cw.cheats) });
-  const mpPicker = makePicker($('mpCharacterPicker'), $('mpCharacter'), 'player', { powerPool: powerPool(() => mpW.mode === 'Creative' || mpW.cheats) });
+  makePicker($('characterPicker'), $('character'), 'player', { powerPool: powerPool(() => cw.mode === 'Creative' || cw.cheats), mixLimit: () => MX.memberLimit(false), mixBox: $('charMix') });
+  const mpPicker = makePicker($('mpCharacterPicker'), $('mpCharacter'), 'player', { powerPool: powerPool(() => mpW.mode === 'Creative' || mpW.cheats), mixLimit: () => MX.memberLimit(false), mixBox: $('mpCharMix') });
   $('character').addEventListener('change', showBoth);
   $('mpCharacter').addEventListener('change', showBoth);
   showBoth();
@@ -4939,13 +4976,14 @@ function setupMenu() {
   // Manhunt choices on the Multiplayer screen
   const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];
   const BT = TG.BATTLE_TYPES;
-  const mpOpts = { role: 'player', robot: false, goal: 100, team: 'auto', peace: 2, hf: 'r', bt: 'survive' };   // AI Hunter only if you pick it
+  const mpOpts = { tl: 0, role: 'player', robot: false, goal: 100, team: 'auto', peace: 2, hf: 'r', bt: 'survive' };   // AI Hunter only if you pick it
   const paintMp = () => {
     $('mpRole').textContent = mpOpts.role === 'hunter' ? 'Hunter' : 'Player';
     $('mpRoleDesc').textContent = mpOpts.role === 'hunter'
       ? 'Hunt down the players. A tracker shows which way the nearest one is.'
       : 'Survive, and fight the hunters if they find you.';
     $('mpRobot').textContent = mpOpts.robot ? 'ON' : 'OFF';
+    $('mpLimit').textContent = PTm.limitName(mpOpts.tl);
     $('mpGoal').textContent = `${mpW.play === 'team' ? 'Battle lasts' : 'Survive'} ${mpOpts.goal} day${mpOpts.goal === 1 ? '' : 's'}`;
     $('mpTeam').textContent = mpOpts.team === 'r' ? 'Red' : mpOpts.team === 'b' ? 'Blue' : 'Auto (smaller team)';
     $('mpPeace').textContent = mpOpts.peace ? `${mpOpts.peace} day${mpOpts.peace === 1 ? '' : 's'}` : 'None';
@@ -4965,6 +5003,7 @@ function setupMenu() {
   };
   $('mpRole').addEventListener('click', () => { mpOpts.role = mpOpts.role === 'player' ? 'hunter' : 'player'; paintMp(); mpPicker.setRole(mpOpts.role); });
   $('mpRobot').addEventListener('click', () => { mpOpts.robot = !mpOpts.robot; paintMp(); });
+  $('mpLimit').addEventListener('click', () => { mpOpts.tl = PTm.nextLimit(mpOpts.tl); paintMp(); });
   $('mpGoal').addEventListener('click', () => { mpOpts.goal = GOALS[(GOALS.indexOf(mpOpts.goal) + 1) % GOALS.length]; paintMp(); });
   $('mpTeam').addEventListener('click', () => { mpOpts.team = { auto: 'r', r: 'b', b: 'auto' }[mpOpts.team]; paintMp(); });
   $('mpBt').addEventListener('click', () => { mpOpts.bt = BT[(BT.findIndex(b => b.id === mpOpts.bt) + 1) % BT.length].id; paintMp(); });
@@ -5021,7 +5060,9 @@ function setupMenu() {
 
   const mpJoin = async () => {
     if (!MP.available()) { $('mpStatus').textContent = 'Multiplayer needs the game open on claude.ai while signed in.'; return; }
-    const worldName = $('mpWorld').value.trim();
+    if (!PT.mpAllowed()) { $('mpStatus').textContent = 'Multiplayer is switched off in the grown-up settings.'; return; }
+    const typedWorld = $('mpWorld').value.trim();
+    const worldName = Friends.worldFor(typedWorld);          // the group code as the world name = the group's world
     if (!worldName) { $('mpStatus').textContent = 'Type a world name first.'; return; }
     $('mpStatus').textContent = 'Joining...';
     const c = characterById($('mpCharacter').value);
@@ -5029,7 +5070,7 @@ function setupMenu() {
     const seedText = $('mpSeed').value.trim();
     const mine = {
       mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
-      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt,
+      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt, tl: mpOpts.tl,
       tn: trustSetup().n, tf: trustSetup().foes, tr: trustSetup().roles,
       seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
     };
@@ -5040,7 +5081,8 @@ function setupMenu() {
         if (!inBounds(x, y, z)) return;
         setBlockIn(dim, x, y, z, id);
         const det = data && typeof data === 'object' ? cleanData(id, data) : null;
-        if (id === B.ENDER_CHEST && data && typeof data.code === 'string') setData(x, y, z, { code: TL.cleanCode(data.code) }, dim);
+        if (WLm.isWirelessBlock(id) && data && typeof data === 'object') setData(x, y, z, WLm.cleanWl(data), dim);      // channel and range
+        else if (id === B.ENDER_CHEST && data && typeof data.code === 'string') setData(x, y, z, { code: TL.cleanCode(data.code) }, dim);
         else if (data && typeof data === 'object' && BLOCKS[id].shape && BLOCKS[id].shape !== 'box') setData(x, y, z, cleanShape(data), dim);
         else if (det && (hasData(id) || det.g)) setData(x, y, z, det, dim);
         else if (hasData(id)) setData(x, y, z, initData(id, [0, 0, 1]), dim);
@@ -5054,10 +5096,11 @@ function setupMenu() {
         if (who) M.hear(m[2], { x: who.x, y: who.y, z: who.z });
       },
       notice: text => chatLines([text]),
-      game: (d, peer) => Modes.onGame(d, peer),
+      game: (d, peer) => { if (PT.onGame(d) || WL.onGame(d)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
+      allowChat: Friends.allowChat,
       // a player we hit was defeated: that is a catch (counts for hunter challenges)
       onDied: (by, peer) => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); Modes.onDied(by, peer); },
-      tagPrefix: peer => Modes.tagPrefix(peer),
+      tagPrefix: peer => Friends.tagPrefix(peer) + Modes.tagPrefix(peer),
       peaceHides: peer => Modes.peaceHides(peer),
       onEmp: secs => { if (manhunt && manhunt.role === 'player') fx.empFor(secs); },
       onHit: (dmg, from, name, peer) => {
@@ -5071,11 +5114,12 @@ function setupMenu() {
     };
     let joined = null;
     try { joined = await MP.join(worldName, hooks, mine); } catch (e) { joined = null; }
+    if (joined && !(await Friends.joinOk(joined.host))) { await MP.leave(); $('mpStatus').textContent = 'Safety: this world has no friends of yours in it, so you did not join. (Change it in Options.)'; return; }
     const o = joined ? joined.opts : mine;
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
       mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
-      bonus: mpW.bonus, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr,
+      bonus: mpW.bonus, tl: o.tl || 0, ptHost: joined ? joined.host : true, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr,
       charId: c.id, playerName: o.play === 'trust' ? cleanName($('mpName').value.trim() || c.name) : ($('mpName').value.trim() || c.name).slice(0, 16),     // Who Can You Trust?: 10 letters and numbers
       role: o.play === 'trust' ? 'player' : mpOpts.role, robot: o.play === 'trust' ? false : mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
@@ -5176,7 +5220,7 @@ function setupMenu() {
     e.stopPropagation();
     const role = manhunt ? manhunt.role : 'player';
     if (!pickPicker) {
-      pickPicker = makePicker($('pickBox'), $('pickId'), role);
+      pickPicker = makePicker($('pickBox'), $('pickId'), role, { powerPool: () => Object.keys(POWERS).filter(k => unlocked.has(k) || gamemode === 'creative' || (world && world.cheats)), mixLimit: () => MX.memberLimit(Modes.isCaptain()), mixBox: $('pickMix') });
       $('pickId').addEventListener('change', () => {
         if (!Modes.canRepick()) { toast('🎭 Too late', 'You can only change character in peace time.'); return; }
         const name = commandCtx.setCharacter($('pickId').value);
@@ -5195,6 +5239,7 @@ function setupMenu() {
   $('pauseQuit').addEventListener('click', e => { e.stopPropagation(); quitToTitle(); });
   $('deadQuit').addEventListener('click', quitToTitle);
   $('settingsDone').addEventListener('click', () => { $('settingsPanel').hidden = true; });
+  $('grownUps').addEventListener('click', () => PT.openGrownUps());
   $('toHelp').addEventListener('click', () => { $('helpPanel').hidden = false; });
   $('pauseHelp').addEventListener('click', e => { e.stopPropagation(); $('helpPanel').hidden = false; });
   $('helpDone').addEventListener('click', () => { $('helpPanel').hidden = true; });
@@ -5339,6 +5384,11 @@ setKillListener((key, mob) => {
 });
 setupMenu();
 MP.connect();
+Friends.init({
+  players: MP.players, send: MP.sendGame, active: MP.active, dimension, toast, chat: t => chatLines([t]), name: () => (char ? char.name : 'Player'),
+  safety: () => PT.safety(),               // behind the grown-up PIN (playtimeui.js)
+  lookedAt: () => { const h = MP.raycastPlayers(eyePos(), lookDir(), 12); return h ? h.peer : null; },
+});
 initThree();
 Modes.init({
   get scene() { return scene; },

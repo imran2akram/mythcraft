@@ -20,6 +20,7 @@ import { EXTRA_RECIPES } from './extrasrecipes.js';
 import { STORE_RECIPES } from './storerecipes.js';
 import { BALANCE_RECIPES } from './balancerecipes.js';
 import { OVERMON_RECIPES } from './overmonrecipes.js';
+import { WIRELESS_RECIPES } from './wirelessrecipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
 
@@ -201,6 +202,8 @@ export const RECIPES = [
   ...BALANCE_RECIPES,
   // Catch Orbs
   ...OVERMON_RECIPES,
+  // Wireless Remote
+  ...WIRELESS_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.
