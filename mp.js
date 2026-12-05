@@ -83,7 +83,8 @@ function cleanOpts(o) {
   const tn = Number.isInteger(o.tn) && o.tn >= 4 && o.tn <= 15 ? o.tn : 8;                                  // Who Can You Trust?: players (robot AIs fill empty seats)
   const tf = Number.isInteger(o.tf) && o.tf >= 1 && o.tf <= 7 ? o.tf : 1;                                    // ... Foes
   const tr = typeof o.tr === 'string' ? [...new Set(o.tr.split(''))].filter(c => c === 'd' || c === 'e').join('') : 'de';   // ... special roles: d Death Stalker, e Deafling
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr };
+  const tl = [0, 15, 30, 45, 60, 90].includes(o.tl) ? o.tl : 0;                  // party time limit in minutes (0 = off)
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr, tl };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).

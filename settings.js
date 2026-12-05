@@ -23,6 +23,7 @@ export const SETTINGS = [
     show: v => (v === 4 ? '4 minutes (normal)' : v === 1 ? '1 minute' : `${v} minutes`) },
   { id: 'music',          name: 'Music',             type: 'toggle', def: true },
   { id: 'musicVolume',    name: 'Music Volume',      type: 'range',  min: 0, max: 100, step: 5, def: 30, show: v => `${v}%` },
+  { id: 'breakReminder',   name: 'Break Reminders',   type: 'choice', options: ['Off', 'Every 20 min', 'Every 30 min', 'Every 45 min'], def: 'Every 30 min' },
   { id: 'showControls',   name: 'Show Controls (C)', type: 'toggle', def: true },
 ];
 

@@ -345,6 +345,7 @@
   .player-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 3px 6px; background: rgba(255,255,255,.08); margin-top: 2px; }
   .player-row .hp { color: #ff4d4d; letter-spacing: 1px; }
   #hudGoal { color: #ffd27a; }
+  #hudParty { color: #9be7ff; font-size: 12px; }
   /* controls box: a compact mini box at the bottom right while playing (C hides it) */
   #controlsBox { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: 8px; z-index: 10; pointer-events: none;
     background: rgba(0,0,0,.5); padding: 5px 7px; font-size: 7px; line-height: 1.5; text-shadow: 1px 1px #000; max-width: 250px; }
@@ -523,6 +524,8 @@
         <div class="row2"><span>Deafling role</span><button id="mpTrE" type="button">ON</button></div>
         <div class="note">Anyone in the world presses R to start a round. Names are limited to 10 letters and numbers and there is no free-text chat: meetings use buttons. Foes start as fewer than half of the robots. A Deafling needs 2 or more Foes. Allies win by finishing the jobs or voting out every Foe; Foes win when they are as many as everyone else.</div>
       </div>
+      <div class="row2"><span>Party time limit</span><button id="mpLimit" type="button">Off</button></div>
+      <div class="note">Everyone sees a countdown. When time is up, the game ends for everyone.</div>
       <div class="row2"><span>I am a</span><button id="mpRole" type="button">Player</button></div>
       <div class="note" id="mpRoleDesc"></div>
       <div class="row2"><span>AI Hunter</span><button id="mpRobot" type="button">ON</button></div>
@@ -620,6 +623,7 @@
   <div id="hudWorld"></div>
   <div id="hudPower"></div>
   <div id="hudGoal"></div>
+  <div id="hudParty"></div>
   <div id="hudMagic"></div>
   <div id="hudTools"></div>
   <div id="hudMode"></div>
@@ -810,6 +814,7 @@
     <h2>Options</h2>
     <div id="settingsList"></div>
     <div class="note">Allow Cheats is set for each world when you create it. With cheats on, press T or / in the game and type /help.</div>
+    <button id="grownUps" type="button">Grown-up settings 🔒</button>
     <button id="settingsDone">Done</button>
   </div>
 </div>

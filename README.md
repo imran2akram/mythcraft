@@ -651,10 +651,24 @@ On phones and tablets there is no Shift, so ladders slide down and scaffolding h
 ## Wireless redstone 📡
 
 - Lever: right click to switch it on or off
-- Wireless Transmitter: powers every receiver in the world while a lever next to it is on
-- Wireless Receiver: a lamp that lights up when powered
+- Wireless Transmitter: powers the receivers on its **channel** (inside its **range**) while a lever, button or Redstone Block touches it
+- Wireless Receiver: a lamp that lights up when powered. A lit receiver also powers whatever touches it (doors, lamps, pistons, dust)
+- **Channels:** right click a transmitter or receiver and type a number from 0 to 99. A receiver only turns on from transmitters (and Remotes) on its own channel. Looking at one shows its channel (and range) in the look text. Blocks from old worlds have no channel saved and count as channel 0, which is how it always worked
+- **Range:** sneak + right click a transmitter to cycle 16 blocks, 64 blocks, unlimited (the default). Distance is measured in all three directions
+- **Wireless Remote** (Crafting Table: Ender Pearl or Magic Crystal on top, Iron Ingot, Redstone Dust, Iron Ingot below): right click to switch its channel on and off from anywhere in the same dimension (a remote has no range limit). Sneak + right click picks the Remote's channel (it starts on 0, and forgets it when the page is closed). Each dimension has its own set of switched-on channels
 
-All transmitters and receivers share one channel. Separate frequencies are not built yet.
+Multiplayer: a channel or range change is sent with the block's details (the normal `block` message), and a Remote press goes out as a `gm` message `{ k: 'wlr', c: channel, on: 0|1, dm: dimension }`. Every player works out which receivers are lit by themselves. No new room topic.
+Saved: the transmitters' and receivers' `{ ch, rng }` in `blockData`, and the channels the Remote switched on in the save field `wlOn` (`{ dimension: [channels] }`).
+Code: `wireless.js` (rules and `makeWireless`), `wirelessitems.js`, `wirelessrecipes.js`; item id 1298 (Wireless Remote), no new blocks. `test/wireless.test.mjs` checks channel matching, range, the Remote, old-world defaults, messages, saving and the real redstone machines.
+
+## Play-time limits ⏳
+
+- **Party time limit:** on the Multiplayer screen the host picks Off, 15, 30, 45, 60 or 90 minutes. Everyone sees `⏳ m:ss left` in the HUD, gets a toast at 5 minutes and at 1 minute, and at 0 sees "Time's up! Great game 🎉" and goes back to the title. The limit travels in the world settings (`opts.tl`, minutes); the host sends `gm` `{ k: 'ptl', left: seconds }` every 10 seconds (late joiners and clocks catch up) and `{ k: 'ptd' }` when time is up.
+- **Break reminders:** Options, Break Reminders: Off, every 20, 30 (the default) or 45 minutes of play. A toast says "You've played for 30 minutes — time for a stretch! 🧘". Works alone and in multiplayer; the count restarts when a world starts.
+- **Grown-up settings 🔒** (Options): a grown-up picks a 4-digit PIN the first time. It is kept hashed (salted) in the browser's `localStorage` under `blockRealms.parental`, together with the daily limit (off, 30, 60, 90 or 120 minutes), optional allowed hours (for example 07:00 to 19:00, overnight works too), "allow multiplayer", and the play seconds for each of the last 14 dates. When the limit is reached (or it is outside the allowed hours) the world is saved and a full-screen "That's all for today! See you tomorrow 🌙" stays up. Only the PIN gets past it: it can add 15 minutes or open the settings to change the limit. Starting a world again while over the limit shows it again. Multiplayer off means the Join button says it is switched off.
+- **Please note: this is a gentle limit, not a security control.** It lives in the browser, so a determined person can get around it by clearing the browser data, using another browser or profile, or editing `localStorage`.
+
+Code: `playtime.js` (rules, no browser needed), `playtimeui.js` (screens and timers). `test/playtime.test.mjs` checks the countdown and warnings, break timing, daily tracking across dates, the PIN hash, allowed hours and the limit.
 
 ## Redstone machines ⚙️
 
@@ -1598,7 +1612,7 @@ its ids (`BLOCKS[id]`):
 | Overmon (`overmonitems.js`) | none | 1297 (Catch Orb) |
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
 
-A new feature takes the next free ids (blocks 464 and up, items 1298 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 464 and up, items 1299 and up; 1298 is the Wireless Remote). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1620,6 +1634,7 @@ stays under 4 KiB.
 ## Files 📁
 
 - `index.html`: the menu, hotbar, inventory and page styles
+- `wireless.js`, `playtime.js`, `playtimeui.js`: wireless channels/range/Remote, and the play-time limits (see Wireless redstone and Play-time limits)
 - `main.js`: player, powers (the older ones), mining, inventory, crafting screens, wireless redstone, achievements and the menu
 - `redstone2.js`, `redstoneblocks.js`: Redstone 2 (observers, repeaters, comparators, crafter, dispenser, slime pushing...)
 - `redstone.js`: machine rules (dust power, pistons, rails, hoppers, pads, doors) and the saved `blockData`; `machines.js`: what you see and hear (TNT, minecarts, items, jetpack, sounds); `machineblocks.js`: their blocks and textures
