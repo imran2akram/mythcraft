@@ -189,6 +189,8 @@ export function createTeamBattle(env) {
     elapsed: () => (s.t0 === null ? null : env.now() - s.t0),
     phase: () => (s.over ? 'over' : s.type === 'survive' ? phaseAt(api.elapsed(), s.gd, s.pd) : s.t0 === null ? 'lobby' : 'battle'),
     started: () => s.t0 !== null,
+    // Am I the Captain of my team (Survive battle)? Captains can mix 5 characters (mixes.js).
+    isCaptain: () => !!s.team && s.type === 'survive' && api.roles(s.team).c === env.me(),
     roles: t => rolesOf(members(t), s.ov[t]),
     // 👑 for the Captain, ⭐ for the Deputy.
     tagPrefix(peer) {

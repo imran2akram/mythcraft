@@ -8,6 +8,7 @@ import { CHALLENGES, CHARACTERS, characterById, canPick, progressText, loadUnloc
 import { lookFor, parseLook } from './characters.js';
 import { makePicker, civName, kindName } from './charpicker.js';
 import { presenceFields, registerCustom, registerAllCustom, defOf } from './customchars.js';
+import * as MX from './mixes.js';
 import { createFx } from './powerfx.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import * as Ctl from './controls.js';
@@ -290,8 +291,8 @@ function toast(title, text) {
 
 // A Super Hunter: a human hunter facing more than 5 players is stronger, but has no powers at all.
 const superHunter = () => !!manhunt && manhunt.role === 'hunter' && (manhunt.team || MP.players().filter(o => o.role === 'player').length > 5);     // Team Battle hunters are always Ultra Hunters
-const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyZ'];       // a god can have four powers: E, Q, R, Z (F opens the Recipe Book)
-const SLOT_NAMES = ['E', 'Q', 'R', 'Z'];
+const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyZ', 'KeyN'];       // a god can have four powers: E, Q, R, Z (F opens the Recipe Book); a 5-mix (Team Battle Captain) also has N
+const SLOT_NAMES = ['E', 'Q', 'R', 'Z', 'N'];
 const KIND_ICONS = { creature: '🐾', god: '⚡', hero: '🛡️' };
 // Hunter powers only work for a hunter in a manhunt game.
 const roleAllows = k => !POWERS[k].hunter || (!!manhunt && manhunt.role === 'hunter');
@@ -1079,6 +1080,7 @@ const inWater = () => {
 };
 
 function respawn(announce = true) {
+  if (world && characterById(world.charId).mix) applyCharacter(characterById(world.charId), world.playerName);      // a mix over the member limit is trimmed
   Pets.dropRider();
   XF.Rides.dismount(true);
   End.stop();
@@ -1261,7 +1263,7 @@ function teamRole(role) {
     world.charId = c.id;
     applyCharacter(c, world.playerName);
     toast(`🎭 You are a ${role === 'hunter' ? 'Hunter' : 'Player'}`, `Your character is now ${c.name}. Pick another in peace time (pause screen, Change Character).`);
-  }
+  } else if (cur.mix) applyCharacter(cur, world.playerName);       // a mix is trimmed if you are no longer the Captain
 }
 // Round 2 of a Team Battle: alive again, bag emptied, back at the spawn.
 function newRound() {
@@ -3572,7 +3574,7 @@ function update(dt) {
   PT.tick(dt);                                  // break reminders, party countdown, daily limit (playtimeui.js)
   Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
-  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: presenceFields(characterById(world ? world.charId : 'player')), role: manhunt ? manhunt.role : 'player',
+  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: { ...presenceFields(characterById(world ? world.charId : 'player')), ...MX.presenceFields(characterById(world ? world.charId : 'player')) }, role: manhunt ? manhunt.role : 'player',
     sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra() }, world ? world.charId : 'player') });
   friendsT -= dt;
   if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); Friends.setName(char.name); Friends.tick(); }       // the Friends list
@@ -3861,6 +3863,7 @@ function setupInput() {
     if (!e.repeat && e.code === 'KeyQ') activatePower(1);
     if (!e.repeat && e.code === 'KeyR') activatePower(2);
     if (!e.repeat && e.code === 'KeyZ') activatePower(3);
+    if (!e.repeat && e.code === 'KeyN') activatePower(4);
     if (!e.repeat && e.code === 'KeyF' && !player.dead && !Modes.spectating()) { e.preventDefault(); openScreen('book'); return; }     // the Recipe Book
     if (!e.repeat && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
       const now = performance.now();
@@ -4288,8 +4291,19 @@ function rebuildPlayerModel() {
   scene.add(playerModel.group);
 }
 
+// A mix keeps at most 3 characters, or 5 while you are a Team Battle Captain. Extra ones are dropped (and you are told).
+function fitMix(c) {
+  if (!c || !c.mix) return c;
+  const { def, dropped } = MX.fitToLimit(MX.mixDefOf(c), MX.memberLimit(Modes.isCaptain()));
+  const t = dropped && def ? MX.registerMix(def) : null;
+  if (!t) return c;
+  if (world) world.mix = MX.mixDefOf(t);
+  toast('🧬 Mix trimmed', `Only a Team Battle Captain can mix 5 characters. Your mix is now ${t.name}.`);
+  return t;
+}
 // Become a character: its powers, its look, and the touch buttons for its R and Z powers.
 function applyCharacter(c, playerName) {
+  c = fitMix(c);
   char = { name: playerName || c.name, powers: c.powers };
   lookId = c.id;
   rebuildPlayerModel();
@@ -4307,12 +4321,13 @@ function startWorld(meta, save) {
   minotaurWoken.clear();
   placesSeen = new Set((save && save.places) || []);
   // a custom character comes back from the world itself if the browser storage no longer has it
-  if (!CHARACTERS.some(x => x.id === meta.charId)) registerCustom(meta.custom || (save && save.custom));
+  if (!CHARACTERS.some(x => x.id === meta.charId)) { registerCustom(meta.custom || (save && save.custom)); MX.registerMix(meta.mix || (save && save.mix)); }
   let c = characterById(meta.charId);
   // hunters play hunter characters, players play myths: fix an old save or a mismatch
   if (!canPick(c, meta.role || 'player')) c = characterById(meta.role === 'hunter' ? 'wolf' : 'player');
   meta.charId = c.id;
   meta.custom = defOf(c) || undefined;                   // the world keeps its custom character
+  meta.mix = MX.mixDefOf(c) || undefined;                // ... or its mix
   applyCharacter(c, meta.playerName);
   $('menu').style.display = 'none';
   $('hud').style.display = 'block';
@@ -4469,7 +4484,7 @@ function saveWorld() {
     dayCount, insomnia: insomnia.nights, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
-    custom: defOf(characterById(world.charId)) || undefined,
+    custom: defOf(characterById(world.charId)) || undefined, mix: MX.mixDefOf(characterById(world.charId)) || undefined,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
     pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
@@ -4940,10 +4955,11 @@ function setupMenu() {
     showCharacter(characterById($('mpCharacter').value), 'mpChar');
   };
   registerAllCustom();
+  MX.registerAllMixes();
   // The Character Maker may use the powers you have unlocked, or all of them in Creative or with cheats.
   const powerPool = every => () => Object.keys(POWERS).filter(k => every() || unlocked.has(k));
-  makePicker($('characterPicker'), $('character'), 'player', { powerPool: powerPool(() => cw.mode === 'Creative' || cw.cheats) });
-  const mpPicker = makePicker($('mpCharacterPicker'), $('mpCharacter'), 'player', { powerPool: powerPool(() => mpW.mode === 'Creative' || mpW.cheats) });
+  makePicker($('characterPicker'), $('character'), 'player', { powerPool: powerPool(() => cw.mode === 'Creative' || cw.cheats), mixLimit: () => MX.memberLimit(false), mixBox: $('charMix') });
+  const mpPicker = makePicker($('mpCharacterPicker'), $('mpCharacter'), 'player', { powerPool: powerPool(() => mpW.mode === 'Creative' || mpW.cheats), mixLimit: () => MX.memberLimit(false), mixBox: $('mpCharMix') });
   $('character').addEventListener('change', showBoth);
   $('mpCharacter').addEventListener('change', showBoth);
   showBoth();
@@ -5204,7 +5220,7 @@ function setupMenu() {
     e.stopPropagation();
     const role = manhunt ? manhunt.role : 'player';
     if (!pickPicker) {
-      pickPicker = makePicker($('pickBox'), $('pickId'), role);
+      pickPicker = makePicker($('pickBox'), $('pickId'), role, { powerPool: () => Object.keys(POWERS).filter(k => unlocked.has(k) || gamemode === 'creative' || (world && world.cheats)), mixLimit: () => MX.memberLimit(Modes.isCaptain()), mixBox: $('pickMix') });
       $('pickId').addEventListener('change', () => {
         if (!Modes.canRepick()) { toast('🎭 Too late', 'You can only change character in peace time.'); return; }
         const name = commandCtx.setCharacter($('pickId').value);
