@@ -391,6 +391,22 @@ A world stores its custom character (`custom` in the world list entry and in the
 browser storage is cleared. In multiplayer, presence carries `cl` (look string) and `cp` (power ids); other players
 validate them before drawing the model.
 
+### Character Mixes 🧬
+
+Pick a character and press **Mix** at the top of its details (`mixpicker.js`, rules in `mixes.js`), then tap more characters to add them: the details show the mix with each part removable, and the button reads "Mix full (3/3)" at the limit. Normal players mix up
+to **3**; a **Team Battle Captain** (Survive battle) can mix up to **5**. If you stop being Captain, the extra characters
+are dropped at your next respawn or round and you are told. Hunters mix hunter characters, players mix player characters.
+- **Look:** body colours of the first character; wings, horns, tail, halo and the other parts from all of them (each part
+  once, at most 6 parts).
+- **Powers:** the mix pools its members' powers (each once). You put them on the keys **E Q R Z**, and a 5-mix also gets
+  **N** (the 5th key; X is dance). Only unlocked powers can be slotted (all of them in Creative or with cheats), none twice,
+  and the power caps in `balance.js` still apply when a power runs.
+- **Name:** like "Zeus + Phoenix + Mermaid", shortened when long.
+- **Saving:** `blockRealms.mixes` in localStorage (up to 30, ids like `mx-a1b2c3`, validated on load). A mix is
+  `{ id, name, role, members, look, powers }`. The world keeps it too (`mix` in the world list entry and the save). In
+  multiplayer, presence carries `cl` (look) and `cp` (slotted power ids, up to 5); other players validate both.
+- Tests: `test/mixes.test.mjs`.
+
 Gods come only from ancient religions that few people practise today (Greek, Roman, Egyptian, Norse, Celtic,
 Mesopotamian, Maya, Aztec, Inca and Slavic). For traditions that are still lived today (Indian, Chinese, Japanese,
 Persian, African, Polynesian, Aboriginal Australian, Native American, Korean, Arabian) there are only creatures and

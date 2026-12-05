@@ -9,6 +9,7 @@ import { lookFor, parseLook } from './characters.js';
 import { sizeOfStage } from './upgrades.js';
 import { makeFlag } from './flagmesh.js';
 import { readPresence } from './customchars.js';
+import { readMixPresence } from './mixes.js';
 import { unpackSquad } from './overmonlogic.js';
 import { makeFollowers, updateFollowers } from './overmonmodel.js';
 import { robotLook } from './trustsim.js';        // Who Can You Trust?: everybody is a lightbulb robot
@@ -335,7 +336,7 @@ export function update(dt, me) {
     if (pr.ot === 1) { dropRemote(p.peer); continue; }                              // a spectator (out of a Team Battle): not shown
     const tmNow = pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '';
     const label = `${hooks.tagPrefix ? hooks.tagPrefix(p.peer) : ''}${nameOf(p)}`;       // 👑 Captain, ⭐ Deputy
-    const cp = readPresence(pr);                            // a custom character sends its look (validated)
+    const cp = readPresence(pr) || readMixPresence(pr);                            // a custom character sends its look (validated)
     const lookKey = cp ? pr.cl : '';
     const sk = !cp && charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
     const rb = typeof pr.rb === 'string' && /^[0-9a-f]{6}$/.test(pr.rb) ? pr.rb : '';                  // Who Can You Trust?: a lightbulb robot in this colour
