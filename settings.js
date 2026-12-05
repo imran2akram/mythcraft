@@ -25,6 +25,9 @@ export const SETTINGS = [
   { id: 'musicVolume',    name: 'Music Volume',      type: 'range',  min: 0, max: 100, step: 5, def: 30, show: v => `${v}%` },
   { id: 'breakReminder',   name: 'Break Reminders',   type: 'choice', options: ['Off', 'Every 20 min', 'Every 30 min', 'Every 45 min'], def: 'Every 30 min' },
   { id: 'showControls',   name: 'Show Controls (C)', type: 'toggle', def: true },
+  // Safety (friends.js). Another feature adds a grown-up PIN; these keys can move under it.
+  { id: 'safeChat',       name: 'Safety: Chat with', type: 'choice', options: ['Everyone', 'Friends only', 'Nobody'], def: 'Everyone' },
+  { id: 'safeJoin',       name: 'Safety: Join worlds', type: 'choice', options: ['Any', 'Only with friends present'], def: 'Any' },
 ];
 
 const STORE_KEY = 'blockRealms.settings';

@@ -411,6 +411,7 @@
     <p class="splash">Now with dragons!</p>
     <button id="toSingleplayer" type="button">Singleplayer</button>
     <button id="toMultiplayer" type="button">Multiplayer</button>
+    <button id="toFriends" type="button">Friends 👫</button>
     <button id="toRealms" type="button">Mythcraft Realms</button>
     <div class="pair">
       <button id="openSettings" type="button">Options...</button>
@@ -674,6 +675,7 @@
 <div id="questList" hidden><div class="ql-title">Quests</div><div id="questRows"></div></div>
 <div id="playerList" hidden>
   <div class="pl-title" id="playerCount"></div>
+  <div class="pl-title" style="font-size:8px">Press K for friends</div>
   <div class="pl-title" id="teamScore" style="white-space:pre-line"></div>
   <div id="playerRows"></div>
 </div>
@@ -712,7 +714,7 @@
 
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><p id="hintTip"></p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseUp" type="button" hidden>Upgrades</button><button id="pauseLoad" type="button" hidden>Hunter Loadout</button><button id="pausePick" type="button" hidden>Change Character</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseBook" type="button">Achievements</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><p id="hintTip"></p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseUp" type="button" hidden>Upgrades</button><button id="pauseLoad" type="button" hidden>Hunter Loadout</button><button id="pausePick" type="button" hidden>Change Character</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseBook" type="button">Achievements</button><button id="pauseFriends" type="button">Friends 👫</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
 <div id="modeBig" hidden></div>
 <div id="modeDark" hidden></div>
 <div id="shopPanel" hidden>
@@ -813,6 +815,7 @@
   <div class="box">
     <h2>Options</h2>
     <div id="settingsList"></div>
+    <div class="note">Safety: chat and join choices are above. Blocking players is in the Friends screen (K in a multiplayer world). Another feature adds a grown-up PIN for these.</div>
     <div class="note">Allow Cheats is set for each world when you create it. With cheats on, press T or / in the game and type /help.</div>
     <button id="grownUps" type="button">Grown-up settings 🔒</button>
     <button id="settingsDone">Done</button>
