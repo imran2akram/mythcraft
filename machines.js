@@ -118,7 +118,7 @@ const rnd = () => Math.random() - 0.5;
 // ---------- facing markers: a little nozzle on the front of pistons, cannons, hoppers and droppers ----------
 const markers = new Map();             // "x,y,z" -> mesh
 let markerSeen = '';
-const MARKER_COLOR = { [B.PISTON]: 0xe8c070, [B.STICKY_PISTON]: 0x6fd24a, [B.CANNON]: 0xff5a40, [B.HOPPER]: 0xb0b0ba, [B.DROPPER]: 0xf0f0f0 };
+export const MARKER_COLOR = { [B.PISTON]: 0xe8c070, [B.STICKY_PISTON]: 0x6fd24a, [B.CANNON]: 0xff5a40, [B.HOPPER]: 0xb0b0ba, [B.DROPPER]: 0xf0f0f0 };
 function syncMarkers(force) {
   const sig = `${dimension()}:${R.dataVersion}`;
   if (!force && sig === markerSeen) return;

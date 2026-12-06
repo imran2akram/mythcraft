@@ -21,6 +21,7 @@ import { STORE_RECIPES } from './storerecipes.js';
 import { BALANCE_RECIPES } from './balancerecipes.js';
 import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { WIRELESS_RECIPES } from './wirelessrecipes.js';
+import { TRAP_RECIPES } from './traprecipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
 import { modOn } from './modgate.js';
@@ -211,6 +212,8 @@ export const RECIPES = [
   ...FORGE_RECIPES,
   // Myth Treat, Golden Offering, Hero's Banner
   ...COMPANION_RECIPES,
+  // K2 traps, locks and redstone computer blocks
+  ...TRAP_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

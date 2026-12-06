@@ -429,6 +429,7 @@ const ctfWorld = {
   count: id => ctx.countItem(id), ids: () => ({ ...ctx.ids(), BOW: FI.BOW }),
 };
 export const teamBattle = () => TM;
+export const snowFightOn = () => !!SB && SB.state === 'play';       // K2 turrets do 1 damage in a Snowball Fight
 export const isCaptain = () => !!TM && TM.isCaptain();
 export const scoreLines = () => (TM ? TM.scoreLines() : []);
 // Peace time (or before the start): players may pick another character.

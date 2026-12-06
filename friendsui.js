@@ -25,6 +25,7 @@ export function init(context) {
 
 // ---------- helpers for main.js ----------
 export const myId = () => F.id;
+export const isFriend = id => !!F && F.isFriend(id);        // K2 fingerprint doors
 export const presenceExtra = () => (F ? F.presenceExtra() : {});
 export const worldFor = typed => (F ? partyWorld(typed, F.group() && F.group().code) : typed);
 export const group = () => (F ? F.group() : null);

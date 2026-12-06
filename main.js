@@ -82,6 +82,7 @@ import * as RB from './recipebook.js';             // the Recipe Book on F (reci
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
 import { cleanShape } from './buildblocks.js';
 import * as Myth from './mythcreatures.js';
+import * as KT from './trapgame.js';              // K2 traps, locks, security monitors, robot guards, the maze builder (trapgame.js, traplogic.js)
 import * as Comp from './companions.js';          // Mythic Companions: wild myths, taming, companions that follow, fight and can be ridden (companions.js)
 import * as Overmon from './overmon.js';          // Overmon: wild ones, catching, your squad, Orb Stops and Arenas (overmon.js)
 import * as Gadgets from './gadgetfx.js';          // magic gadgets: paintbrush, rays, portal gun, camera... (gadgetfx.js)
@@ -719,6 +720,27 @@ const compCtx = {
   myTeam: () => { const t = Modes.teamBattle(); return (t && t.team && t.team()) || ''; },
   hitPlayer: (peer, dmg) => hitPlayer(peer, dmg),
   pause: () => gadgetCtx.pauseFor(),
+};
+
+// What the K2 traps (trapgame.js) can use from the game.
+const trapCtx = {
+  get scene() { return scene; },
+  player, eye: () => eyePos(), look: () => lookDir(), dim: () => dimension(),
+  set: (x, y, z, id) => changeBlock(x, y, z, id), rebuild: () => rebuildMesh(),
+  toast: (t, x) => toast(t, x), chat: text => chatLines([text]),
+  addItem: id => addItem(id), consume: () => consumeSelected(), gamemode: () => gamemode,
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  hurt: (n, from) => damage(n, 'trap', from),
+  teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  enemies: () => enemyPlayers(), hitPlayer: (peer, dmg) => hitPlayer(peer, dmg),
+  remotePlayers: () => R2.playerPresence(MP.players(), dimension()),
+  myId: () => { try { return Friends.myId() || ''; } catch (e) { return ''; } },
+  myTeam: () => { const t = Modes.teamBattle(); return (t && t.team && t.team()) || ''; },
+  isFriend: id => { try { return Friends.isFriend(id); } catch (e) { return false; } },
+  snowFight: () => Modes.snowFightOn(),
+  anyInput: () => mouseLeft || mouseRight || Object.values(keys).some(Boolean),
+  health: () => player.health,
+  share: (x, y, z, id) => MP.sendBlock(x, y, z, id, dimension(), getData(x, y, z)),
 };
 
 // What Overmon (overmon.js) can use from the game.
@@ -1800,6 +1822,7 @@ function placeBlock() {
   if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id) || !Build.canPlace(buildCtx, x, y, z, id)) return;
   changeBlock(x, y, z, id, EX.placedData(inv[slot], hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined));      // an enchanted block keeps its enchantments
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
+  KT.placed(x, y, z, id, lookDir());     // gate facing, lock owners, keypad code (trapgame.js)
   Tg.placed(x, y, z, id);                // an Ender Chest asks for its code (toolgame.js)
   const look = lookDir(), aimY = eyePos().y + look.y * hit.t;
   Build.placed(buildCtx, x, y, z, id, { look, top: hit.ny === -1 || (hit.ny === 0 && aimY - Math.floor(aimY) >= 0.5) });   // stairs, slabs and doors face the right way
@@ -1840,6 +1863,8 @@ function useBlock() {
   const hit = reachHit(eyePos(), lookDir(), REACH);
   if (WL.useBlock(hit, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // a transmitter or receiver: channel and range
   if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
+  if (KT.useItem(held, hit, lookDir())) return true;       // Robot Guard, Maze Builder
+  if (KT.use(hit)) { rebuildMesh(); return true; }         // keypads, monitors, fingerprint doors, trap chests, guards
   if (held === I.TREEHOUSE_KIT) { useTreehouse(hit); return true; }
   if (XF.useItem(held, hit, lookDir())) return true;                // go-kart, balloon, submarine, coaster cart, zip handle, rocket
   if (held >= ITEM_BASE && Store.useHeld(inv[slot], hit)) return true;      // backpack, store wands, biome seeds
@@ -3381,7 +3406,7 @@ function update(dt) {
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
   if (!Modes.canSprint()) sprinting = false;              // Team Battle Babies can't sprint
-  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
+  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * KT.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -3413,7 +3438,7 @@ function update(dt) {
   { const g = playerModel.group; if (g.userData.base === undefined) g.userData.base = g.scale.x; g.scale.setScalar(g.userData.base * Modes.bodySize()); }     // Babies are small
   if (Modes.spectating()) { player.flying = true; player.invuln = 1; attackQueued = false; mouseLeft = false; mouseRight = false; }   // out of a Team Battle: watch only
   { const tf = Modes.trustFlies(); if (tf) { player.flying = true; player.invuln = 1; trustFlew = true; } else if (trustFlew) { trustFlew = false; player.flying = false; } }     // Who Can You Trust?: ghosts and half-dead robots fly
-  const frz = Modes.frozen();                  // race countdown, the seeker's 30 seconds, viewing builds
+  const frz = Modes.frozen() || KT.viewing();                  // race countdown, the seeker's 30 seconds, viewing builds
   if (frz) { wx = 0; wz = 0; attackQueued = false; }
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
@@ -3435,6 +3460,7 @@ function update(dt) {
   Creatures.update(dt, crCtx);
   Myth.update(dt, crCtx);                      // Mythcraft creatures (mythcreatures.js)
   Overmon.update(dt, ovCtx);                   // wild Overmon, your squad, arenas (overmon.js)
+  KT.update(dt);                               // traps, lasers, motion sensors, guards, turrets, the camera view (trapgame.js)
   if (riding || seated) {
     body.vel.set(0, 0, 0);
   } else if (hook) {
@@ -3579,6 +3605,7 @@ function update(dt) {
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
   }
   Store.cameraFx(camera, bobT + performance.now() / 1000);       // Upside-Down Camera, Dizzy World
+  KT.cameraView(camera);                                          // looking through a security camera
   if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   playerModel.group.visible = view3;
   playerModel.group.position.set(body.pos.x, body.pos.y, body.pos.z);
@@ -3678,6 +3705,7 @@ function update(dt) {
     p.lastMineKey = null;
   }
   if (!lookTarget && blockHit && WLm.isWirelessBlock(getBlock(blockHit.x, blockHit.y, blockHit.z))) lookTarget = WL.lookText(blockHit.x, blockHit.y, blockHit.z);   // channel (and range)
+  if (!lookTarget && blockHit) lookTarget = KT.lookText(blockHit);                 // counters, gates, locks, monitors
   if (!lookTarget && inv[slot]) lookTarget = Modes.radarHint(inv[slot].id);      // Radar Compass
   if (!lookTarget) lookTarget = SX.heldHint(inv[slot], player.body.pos);      // a Treasure Map shows where the X is
   attackQueued = false;
@@ -4503,6 +4531,7 @@ function startWorld(meta, save) {
   if (save && save.blockData) importBlockData(save.blockData);
   WL.importState(save && save.wlOn);               // the channels a Wireless Remote switched on
   M.afterLoad();                                   // pairs teleporter pads and restarts timed doors and buttons
+  KT.reset(); KT.importState(save && save.traps);  // K2: collapsed floors and trap water come back, robot guards return to their posts
   clearDecor();
   redstoneDirty = true;
   builtSeed = meta.seed;
@@ -4618,7 +4647,7 @@ function saveWorld() {
   const p = player.body.pos;
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
     v: SAVE_VERSION,
-    blocks: exportBlocks(), blockData: exportBlockData(), wlOn: WL.exportState(), carts: M.exportCarts(),
+    blocks: exportBlocks(), blockData: exportBlockData(), wlOn: WL.exportState(), traps: KT.exportState(), carts: M.exportCarts(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(F.packStack),
     armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, eseed: enchSeed,        // fighting gear
@@ -4646,6 +4675,7 @@ function quitToTitle() {
   if (chatOpen) closeChat();
   saveWorld();
   M.reset();
+  KT.reset();
   hideMap();
   hideWeather();
   world = null;
@@ -4732,6 +4762,7 @@ function initThree() {
   initFx(scene);
   initWeather(scene);
 
+  KT.init(trapCtx);
   M.init({
     scene, player, keys, inv,
     set: changeBlock, rebuild: rebuildMesh, toast, addItem, consumeSelected, changed: renderHotbar,
@@ -5227,6 +5258,7 @@ function setupMenu() {
         setBlockIn(dim, x, y, z, id);
         const det = data && typeof data === 'object' ? cleanData(id, data) : null;
         if (WLm.isWirelessBlock(id) && data && typeof data === 'object') setData(x, y, z, WLm.cleanWl(data), dim);      // channel and range
+        else if (KT.isTrapBlock(id) && data && typeof data === 'object') setData(x, y, z, KT.cleanData(id, data), dim);      // K2: lock owners, codes, facing
         else if (id === B.ENDER_CHEST && data && typeof data.code === 'string') setData(x, y, z, { code: TL.cleanCode(data.code) }, dim);
         else if (data && typeof data === 'object' && BLOCKS[id].shape && BLOCKS[id].shape !== 'box') setData(x, y, z, cleanShape(data), dim);
         else if (det && (hasData(id) || det.g || det.ench)) setData(x, y, z, det, dim);
