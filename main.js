@@ -83,6 +83,7 @@ import * as Build from './buildlogic.js';        // stairs, doors, campfires, co
 import { cleanShape } from './buildblocks.js';
 import * as Myth from './mythcreatures.js';
 import * as Comp from './companions.js';          // Mythic Companions: wild myths, taming, companions that follow, fight and can be ridden (companions.js)
+import * as K4 from './k4.js';                          // baby farm animals, breeding, the Fish Bowl's goldfish (k4.js, k4logic.js)
 import * as Animals from './animals.js';              // real animals: elephants, lions, sharks... (animals.js, animallogic.js)
 import * as AnimalBook from './animalbook.js';        // the Animal Book screen (key Y)
 import * as Overmon from './overmon.js';          // Overmon: wild ones, catching, your squad, Orb Stops and Arenas (overmon.js)
@@ -1856,6 +1857,7 @@ function useBlock() {
   if (Legends.useMob(eyePos(), lookDir(), hit ? hit.t : Infinity)) return;      // the goblin's shop and friendly ghosts
   if (SX.useEntity(eyePos(), lookDir(), hit ? hit.t : Infinity)) return true;      // a villager or the Wandering Trader: trade
   if (Creatures.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;   // buckets, hives, seeds, allays, mermaids, the trident
+  if (K4.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity }, crCtx)) return;                 // feed a cow, pig, sheep, chicken or panda: a baby
   if (Animals.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;         // read a fact about a real animal
   if (Myth.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;         // mushroom people, fairies, the mimic chest...
   if (Overmon.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, ovCtx)) return;       // catch an Overmon with an orb, Orb Stops
@@ -3444,6 +3446,7 @@ function update(dt) {
   Creatures.update(dt, crCtx);
   Myth.update(dt, crCtx);                      // Mythcraft creatures (mythcreatures.js)
   Animals.update(dt, crCtx);                   // real animals (animals.js)
+  K4.update(dt, crCtx);                        // baby farm animals and pandas, goldfish in Fish Bowls (k4.js)
   Overmon.update(dt, ovCtx);                   // wild Overmon, your squad, arenas (overmon.js)
   if (riding || seated) {
     body.vel.set(0, 0, 0);
@@ -4279,7 +4282,13 @@ const commandCtx = {
   creature: sub => Creatures.command(sub, crCtx),
   myth: sub => Myth.command(sub, crCtx),
   companion: (sub, rest) => Comp.command(sub, compCtx, rest[0]),
-  animals: sub => Animals.command(sub, crCtx),
+  animals: sub => {
+    const m = /^baby\s+(\w+)/.exec(sub || '');           // /animals baby <animal>: a baby next to you (cheats)
+    if (!m) return Animals.command(sub, crCtx);
+    const bp = player.body.pos, k = m[1], at = { x: bp.x + 2, y: bp.y + 1, z: bp.z + 2 };
+    if (K4.babyCommand(scene, k, bp) || Animals.summonBaby(scene, k, at)) return [`A baby ${k} (grows up in 10 minutes)`];
+    return ['Babies: cow, pig, sheep, chicken, panda and any land animal (not water or tiny ones)'];
+  },
   overmon: (sub, rest) => Overmon.command(sub, ovCtx, rest),
   locateOvermon: kind => { const p = player.body.pos; return Overmon.locate(kind, p.x, p.z); },
   locateKingdom: () => { const p = player.body.pos; return findMermaidKingdom(p.x, p.z); },
@@ -4578,6 +4587,7 @@ function startWorld(meta, save) {
   Creatures.clear(scene);
   Myth.clear(scene);
   Animals.clear(scene);
+  K4.clear(scene);
   Overmon.clear(scene);
   respawn(false);
   if (save && save.pos) {
@@ -4687,6 +4697,7 @@ function quitToTitle() {
   Myth.clear(scene);
   Comp.clear(scene);
   Animals.clear(scene);
+  K4.clear(scene);
   Overmon.clear(scene);
   Gadgets.clear();
   XF.reset();

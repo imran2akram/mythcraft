@@ -9,6 +9,7 @@ import { itemName } from './items.js';
 import * as L from './animallogic.js';
 import { animalParts } from './animalmodels.js';
 import * as Pets from './pets.js';
+import * as K4 from './k4logic.js';
 
 const { KINDS } = L;
 const GRAVITY = 26, REACH = 4.5, LIVE_RANGE = 64, DESPAWN_RANGE = 96, SEEN_RANGE = 24;
@@ -74,13 +75,14 @@ function addAnimal(rec, x, y, z, yaw = 0) {
   const def = KINDS[rec.kind];
   const group = buildModel(rec);
   sceneRef.add(group);
+  const bs = rec.baby ? K4.BABY.scale : 1;
   group.position.set(x, y, z);
   const c = {
-    rec, def, group, pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), half: def.w / 2, height: def.h,
+    rec, def, group, pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), half: def.w / 2 * bs, height: def.h * bs,
     onGround: false, bumpX: false, bumpZ: false, yaw, animT: rnd() * 10, speedNow: 0, wanderT: 0, wx: 0, wz: 0, wy: 0, hopT: 0,
     hurtT: 0, hitCd: 0, atkCd: 0, angry: 0, fleeT: 0, homeX: x, homeY: y, homeZ: z, voidT: 0,
     eatT: 0, eatCd: 6 + rnd() * 10, beatT: 0, beatCd: 4 + rnd() * 6, hideT: 0, fishT: 0, fishCd: 10 + rnd() * 10, target: null,
-    damT: 8 + rnd() * 15, logs: 0, loot: 0, keepT: 0, curlT: 0, noteT: 5 + rnd() * 10, tilt: 0, rear: 0,
+    damT: 8 + rnd() * 15, logs: 0, loot: 0, keepT: 0, curlT: 0, noteT: 5 + rnd() * 10, tilt: 0, rear: 0, love: 0, cd: 0, fan: 0, fanCd: 4 + rnd() * 8,
   };
   animals.push(c);
   return c;
@@ -217,11 +219,22 @@ function think(c, dt, ctx, hd, night) {
   c.hitCd = Math.max(0, c.hitCd - dt); c.atkCd = Math.max(0, c.atkCd - dt); c.fleeT = Math.max(0, c.fleeT - dt); c.angry = Math.max(0, c.angry - dt);
   const dx = p.x - c.pos.x, dz = p.z - c.pos.z, tx = hd > 0.01 ? dx / hd : 0, tz = hd > 0.01 ? dz / hd : 0;
   const inWater = waterAt(p.x, p.y + 0.8, p.z);
-  if (L.hunts(kind, { hd, night, peaceful, angry: c.angry, playerInWater: inWater })) { attackAI(c, dt, ctx, hd, tx, tz); return; }
+  if (!c.rec.baby && L.hunts(kind, { hd, night, peaceful, angry: c.angry, playerInWater: inWater })) { attackAI(c, dt, ctx, hd, tx, tz); return; }       // babies never bite
   // shy animals bolt when you come close
   if (!def.water && (def.fast || kind === 'cheetah') && hd < 8 && c.fleeT <= 0 && !c.curlT) c.fleeT = 3;
   if (c.fleeT > 0 && kind !== 'hedgehog' && kind !== 'monkey') { fleeAI(c, dt, tx, tz); return; }
+  if (c.rec.baby && babyAI(c, dt)) return;
   switch (kind) {
+    case 'peacock': peacockAI(c, dt, hd, tx, tz); break;
+    case 'flamingo': wander(c, dt, def.speed, false, 10, true, 0.7); break;
+    case 'platypus': wander(c, dt, def.speed, false, 8, true, 0.45); break;
+    case 'butterfly': flyAI(c, dt, 1.2, 4); break;
+    case 'firefly': flyAI(c, dt, 1, 3); break;
+    case 'hummingbird': flyAI(c, dt, 1.5, 4); break;
+    case 'pterodactyl': flyAI(c, dt, 10, 18); break;
+    case 'ladybird': case 'snail': wander(c, dt, def.speed, false, 5, false, 0.6); break;
+    case 'blue_whale': whaleAI(c, dt, hd); break;
+    case 'narwhal': case 'manta_ray': aquaAI(c, dt, def.speed); break;
     case 'giraffe': giraffeAI(c, dt); break;
     case 'gorilla': gorillaAI(c, dt, hd, tx, tz); break;
     case 'meerkat': meerkatAI(c, dt, hd, tx, tz); break;
@@ -403,6 +416,61 @@ function crabAI(c, dt, hd) {
   c.clawsUp = hd < 4;
 }
 
+// ---------- K4: peacock, babies and breeding ----------
+// The peacock fans out its tail for a while when you come near (or now and then, to show off), then folds it again.
+function peacockAI(c, dt, hd, tx, tz) {
+  c.fanCd -= dt;
+  if (c.fan > 0) {
+    c.fan -= dt; c.yaw = Math.atan2(-tx, -tz);                // turns its tail to you, so the fan faces away from you
+    landStep(c, dt, 0, 0, 0, false);
+    return;
+  }
+  if (c.fanCd <= 0 && hd < 14) { c.fan = 4 + rnd() * 3; c.fanCd = 16 + rnd() * 14; return; }
+  wander(c, dt, c.def.speed, false, 12);
+}
+// A baby follows the nearest grown-up of its kind (when it is more than 3 blocks away) and otherwise scampers about faster.
+// Returns false for flyers and swimmers (they act as usual).
+function babyAI(c, dt) {
+  const def = c.def;
+  if (def.fly || def.water) return false;
+  const items = animals.filter(o => o.rec.kind === c.rec.kind).map(o => ({ o, kind: o.rec.kind, baby: !!o.rec.baby, x: o.pos.x, z: o.pos.z }));
+  const me = { kind: c.rec.kind, x: c.pos.x, z: c.pos.z };
+  const par = K4.nearestParent(me, items);
+  const sp = def.speed * K4.BABY.speedMul;
+  if (par) {
+    const dx = par.x - c.pos.x, dz = par.z - c.pos.z, d = Math.hypot(dx, dz);
+    if (d > K4.BABY.stayNear) { landStep(c, dt, dx / d, dz / d, sp, !!def.hop); return true; }
+  }
+  wander(c, dt, sp, !!def.hop, 12, false, 0.3);
+  return true;
+}
+const BABY_PUFF = 0xff7fb0;
+// Grow up, love and breeding: called each frame for every animal.
+function babyTick(c, dt, ctx) {
+  K4.tickLove({ get love() { return c.love; }, set love(v) { c.love = v; }, get cd() { return c.cd; }, set cd(v) { c.cd = v; } }, dt);
+  if (c.rec.baby && K4.growUp(c.rec, dt)) {                  // 10 minutes: a grown-up
+    c.half = c.def.w / 2; c.height = c.def.h;
+    puff({ x: c.pos.x, y: c.pos.y + c.height * 0.6, z: c.pos.z }, 0xffe14a, 8, 0.7, 1.2);
+    if (ctx && c.pos.distanceTo(ctx.player.body.pos) < 20) ctx.toast('🌱 Grown up!', `Your baby ${c.def.name} is all grown up.`);
+  }
+  if (c.love > 0) {
+    c.heartT = (c.heartT || 0) - dt;
+    if (c.heartT <= 0) { c.heartT = 1.2; puff({ x: c.pos.x, y: c.pos.y + c.height + 0.2, z: c.pos.z }, BABY_PUFF, 2, 0.3, 0.8, 0.1, 0.9); }
+    for (const o of animals) {
+      if (o === c || o.love <= 0 || o.rec.kind !== c.rec.kind) continue;
+      const a = { kind: c.rec.kind, baby: !!c.rec.baby, love: c.love, cd: c.cd, x: c.pos.x, z: c.pos.z };
+      const b = { kind: o.rec.kind, baby: !!o.rec.baby, love: o.love, cd: o.cd, x: o.pos.x, z: o.pos.z };
+      if (!K4.canBreed(a, b)) continue;
+      K4.bred(a, b); c.love = o.love = 0; c.cd = o.cd = a.cd;
+      const baby = spawnAnimal(sceneRef, c.rec.kind, { x: (c.pos.x + o.pos.x) / 2, y: Math.max(c.pos.y, o.pos.y) + 0.1, z: (c.pos.z + o.pos.z) / 2 }, { baby: true, keep: c.rec.keep || o.rec.keep, variant: c.rec.variant });
+      baby.homeX = c.homeX; baby.homeZ = c.homeZ;
+      puff(baby.pos, BABY_PUFF, 8, 0.8, 1.4);
+      if (ctx) ctx.toast('💕 A baby!', `A baby ${c.def.name} was born.`);
+      break;
+    }
+  }
+}
+
 // ---------- the update loop ----------
 export function update(dt, ctx) {
   sceneRef = ctx.scene; lastCtx = ctx;
@@ -422,6 +490,8 @@ export function update(dt, ctx) {
     if (d > LIVE_RANGE) continue;                              // too far away to bother
     c.animT += dt;
     if (d < SEEN_RANGE) markSeen(c.rec.kind, ctx.toast);
+    c.glowOn = night;
+    babyTick(c, dt, ctx);
     think(c, dt, ctx, d, night);
     animate(c, dt);
   }
@@ -436,7 +506,8 @@ function animate(c, dt) {
   const moving = Math.min(1, c.speedNow / 2);
   const air = c.def.fly && !(kind === 'owl' && c.speedNow < 0.1);
   for (const l of u.legs) l.g.rotation.x = Math.sin(t * 9 + l.phase * Math.PI) * 0.7 * moving;
-  for (const w of u.wings) w.g.rotation.z = air ? w.s * Math.sin(t * 14) * 0.8 : w.s * 0.15;
+  const flap = kind === 'hummingbird' ? 40 : kind === 'pterodactyl' ? 5 : kind === 'butterfly' ? 10 : 14;
+  for (const w of u.wings) w.g.rotation.z = air ? w.s * Math.sin(t * flap) * 0.8 : w.s * 0.15;
   for (const tl of u.tails) tl.rotation.y = Math.sin(t * 5) * (0.2 + 0.4 * moving);
   for (const f of u.flips) f.m.rotation.z = f.s * Math.sin(t * 6) * 0.35;
   for (const s of u.segs) s.m.position.x = s.bx + Math.sin(t * 5 - s.i * 0.9) * 0.14 * (0.4 + moving);
@@ -470,10 +541,13 @@ function animate(c, dt) {
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   c.group.rotation.y += diff * Math.min(1, dt * 8);
   c.group.rotation.x = tilt;
-  c.group.scale.set(1, sy, 1);
+  const bs = c.rec.baby ? K4.BABY.scale : 1;
+  c.group.scale.set(bs, sy * bs, bs);
+  for (const f of u.tagged.fan || []) f.node.visible = c.fan > 0;          // the peacock's fan
   const hurt = c.hurtT > 0;
   if (hurt) c.hurtT -= dt;
   c.group.traverse(o => { if (o.isMesh && o.material.emissive) o.material.emissive.setHex(hurt ? 0x550000 : 0); });
+  if (u.tagged.glow) for (const g of u.tagged.glow) g.node.material.emissive.setHex(c.glowOn ? (Math.sin(t * 3 + c.homeX) > -0.3 ? 0xffee55 : 0x665a22) : 0x000000);   // fireflies shine at night
 }
 
 // ---------- spawning ----------
@@ -520,8 +594,13 @@ function spawnTick(dt, ppos, ctx, dim, night) {
       else { const sy = surfaceY(x, z); if (sy < SEA || getBlock(x, sy + 1, z) !== B.AIR || waterAt(x, sy, z)) continue; y = sy + 1; }
     }
     if (kind === 'whale') y = SEA - 5;
-    const c = spawnAnimal(ctx.scene, kind, { x: x + 0.5, y: def.fly ? y + 3 : y, z: z + 0.5 }, { variant: Math.floor(rnd() * 4) });
+    if (kind === 'blue_whale') y = SEA - 7;
+    const c = spawnAnimal(ctx.scene, kind, { x: x + 0.5, y: def.fly ? y + (def.high ? 14 : def.ambient ? 1.5 : 3) : y, z: z + 0.5 }, { variant: Math.floor(rnd() * 4) });
     c.homeX = s.x + 0.5; c.homeZ = s.z + 0.5;
+    if (K4.spawnsBaby(def, 1, rnd)) {                          // sometimes a baby stays close to its parent
+      const bb = spawnAnimal(ctx.scene, kind, { x: x + 0.5 + (rnd() - 0.5) * 1.5, y: y + (def.fly ? 3 : 0), z: z + 0.5 + (rnd() - 0.5) * 1.5 }, { variant: Math.floor(rnd() * 4), baby: true, age: rnd() * 200 });
+      bb.homeX = c.homeX; bb.homeZ = c.homeZ;
+    }
   }
 }
 
@@ -559,7 +638,21 @@ export function use(info, ctx) {
   if (!hit || hit.t > Math.min(info.blockT, solidDist(info.eye, info.dir, REACH + 2))) return false;
   const c = hit.c, b = L.BOOK[c.rec.kind];
   markSeen(c.rec.kind, ctx.toast);
+  if (feedAnimal(c, ctx)) return true;
   ctx.toast(`🐾 ${c.def.name}`, b ? b.fact : 'A real animal.');
+  return true;
+}
+// Hold its food and right-click an adult: it falls in love (hearts). Two in love close together have a baby (babyTick).
+function feedAnimal(c, ctx) {
+  const held = ctx.held && ctx.held();
+  if (!held || !K4.eats(c.rec.kind, held.id) || c.def.water || c.def.ambient) return false;
+  if (c.rec.baby) { ctx.toast(`🍼 ${c.def.name}`, 'Too little to eat that yet. It will grow up soon!'); return true; }
+  if (c.cd > 0) { ctx.toast(`💤 ${c.def.name}`, 'Resting after having a baby.'); return true; }
+  if (c.love > 0) return true;
+  c.love = K4.BABY.love;
+  if (ctx.consume) ctx.consume();
+  puff({ x: c.pos.x, y: c.pos.y + c.height + 0.2, z: c.pos.z }, BABY_PUFF, 5, 0.5, 1);
+  ctx.toast(`💕 ${c.def.name}`, 'It loves that! Feed another one nearby for a baby.');
   return true;
 }
 function hurtAnimal(c, dmg, from, ctx) {
@@ -572,7 +665,7 @@ function hurtAnimal(c, dmg, from, ctx) {
   rec.hp -= dmg;
   if (rec.hp > 0) return;
   const names = [];
-  for (const { id, n } of L.lootFor(kind, rnd)) { let got = 0; for (let i = 0; i < n; i++) if (ctx.addItem(id)) got++; if (got) names.push(`${got} ${itemName(id)}`); }
+  for (const { id, n } of (rec.baby ? [] : L.lootFor(kind, rnd))) { let got = 0; for (let i = 0; i < n; i++) if (ctx.addItem(id)) got++; if (got) names.push(`${got} ${itemName(id)}`); }
   giveLoot(c, ctx);
   puff({ x: c.pos.x, y: c.pos.y + c.height / 2, z: c.pos.z }, 0xffffff, 8, 0.8, 1.5);
   if (names.length) ctx.toast(`✨ ${c.def.name}`, `You got ${names.join(', ')}.`);
@@ -620,11 +713,19 @@ export function summon(scene, kind, pos) {
   markSeen(kind, announce);
   return c;
 }
+// /animals baby <animal>: a kept baby (grows up in 10 minutes). Only land animals can be babies.
+export function summonBaby(scene, kind, pos) {
+  if (!KINDS[kind] || !K4.canBeBaby(KINDS[kind])) return null;
+  const c = spawnAnimal(scene, kind, pos, { keep: true, baby: true, variant: Math.floor(rnd() * 4) });
+  markSeen(kind, announce);
+  return c;
+}
 export function summonSpot(kind, x, z, ground, py) {
   const def = KINDS[kind];
   if (kind === 'whale' && getBlock(x, SEA - 1, z) === B.WATER) return SEA - 5;
+  if (kind === 'blue_whale' && getBlock(x, SEA - 1, z) === B.WATER) return SEA - 7;
   if (def.water && getBlock(x, SEA - 1, z) === B.WATER) return SEA - 2;
-  if (def.fly) return Math.max(ground, py) + 2;
+  if (def.fly) return Math.max(ground, py) + (def.high ? 12 : 2);
   return ground;
 }
 // /animals list | clear | book   (cheats, to try things out)
@@ -636,7 +737,7 @@ export function command(sub, ctx) {
     for (const c of animals) n[c.rec.kind] = (n[c.rec.kind] || 0) + 1;
     return [`${animals.length} real animals: ` + (Object.entries(n).map(([k, v]) => `${KINDS[k].name} x${v}`).join(', ') || 'none') + `. Animal Book: ${seen.size}/${L.BOOK_KEYS.length} seen.`];
   }
-  return ['Usage: /animals list | clear | book'];
+  return ['Usage: /animals list | clear | book | baby <animal>'];
 }
 export const KEYS = L.ANIMAL_KEYS;
 export const animalCount = () => animals.length;

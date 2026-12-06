@@ -2,6 +2,7 @@
 // its KINDS, and pets.js draws them with animalPetParts (so they tame, follow, ride, save and spawn like the other pets).
 // No Three.js here, so Node tests can load it.
 import { PET_I as P, MEAT } from './petitems.js';
+import { K4_PET_KINDS } from './k4logic.js';
 
 const meat = n => Object.fromEntries(MEAT.map(id => [id, n]));
 // biome numbers: 0 Plains, 19 Savanna
@@ -20,5 +21,6 @@ export const ANIMAL_PET_KINDS = {
   // A tamed cub grows into this after 10 minutes as your pet (or 20 meat): it fights for you, guards you and brings you food.
   lion_pet: { name: 'Lion', w: 1.1, h: 1.2, group: 'pet', speed: 6.5, jump: 9, follows: true, attacks: true, dmg: 6, tame: 'item',
     tameItems: { ...meat(0.34) }, hp: 40, hunts: true },
+  ...K4_PET_KINDS,      // hamster and guinea pig (k4logic.js)
 };
 export const ANIMAL_PET_KEYS = Object.keys(ANIMAL_PET_KINDS);

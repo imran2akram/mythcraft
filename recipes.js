@@ -22,6 +22,7 @@ import { BALANCE_RECIPES } from './balancerecipes.js';
 import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { WIRELESS_RECIPES } from './wirelessrecipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
+import { K4_RECIPES } from './k4recipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
@@ -209,6 +210,7 @@ export const RECIPES = [
   // Wireless Remote
   ...WIRELESS_RECIPES,
   ...FORGE_RECIPES,
+  ...K4_RECIPES,          // Fish Bowl (k4recipes.js)
   // Myth Treat, Golden Offering, Hero's Banner
   ...COMPANION_RECIPES,
 ];

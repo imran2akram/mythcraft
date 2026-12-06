@@ -1610,6 +1610,35 @@ Boots, the cloak, skates and the magnet work while they are anywhere in your hot
 
 Saved with the world: `gadgets` (`paint`, `brush`). Photos live in localStorage.
 
+## K4 Creatures 🦋🐼🦣
+
+More animals, **baby animals** and a goldfish bowl (`k4logic.js` rules, `k4models.js` models, `k4.js` game side, `pandaplay.js`, `k4blocks.js`, `k4recipes.js`; hooks in `animals.js`, `animallogic.js`, `animalmodels.js`, `animalpets.js`, `mobs.js`, `blocks.js`, `recipes.js`, `main.js`, `commands.js`). Test: `test/k4.test.mjs`. They are all in the Animal Book (53 entries now, each with one real fact) and `/summon <name>` works for them.
+
+**New wild animals** (the same spawn system as the real animals; `/summon` names in brackets):
+
+| Where | Animals |
+| --- | --- |
+| Meadows, plains, forests, jungle (day) | **Butterfly**, **Ladybird**, **Hummingbird** (tiny; they do not use up the wild cap) |
+| Forests, meadows, jungle (night) | **Firefly** (tiny, it glows) |
+| Damp woods | **Snail** (very slow) |
+| Jungle, savanna | **Peacock** (spreads its tail like a fan when you come near) |
+| Shores (savanna, mangrove, desert...) | **Flamingo** (herds of 2 to 5); rivers and lakes: **Platypus** (`platypus`) |
+| Bamboo jungle (a few in forests and taiga) | **Red Panda** (`red_panda`) |
+| Frozen ocean | **Narwhal**; warm ocean: **Manta Ray** (`manta_ray`); deep ocean: **Blue Whale** (`blue_whale`: rarer and bigger than the whale, cap 1) |
+| **Ice Age / Prehistoric** (rare) | **Woolly Mammoth** (`mammoth`, snow; neutral, charges if you hit it), **Sabre-tooth Tiger** (`sabre_tooth`, taiga and snow; neutral), **Pterodactyl** (flies high over mountains and the jungle, by day) |
+
+Mammoths drop leather, peacocks and flamingos feathers. No bite does more than 2 hearts (the same rules as the other real animals).
+
+**Baby animals.** Every land animal (the real animals, cows, pigs, sheep, chickens and pandas) can be a baby: **half size**, a bit **faster**, it **follows a grown-up of its kind** and never bites. About one in five wild animals spawns with a baby, and **after 10 minutes** it grows up. Water animals and the tiny ones have no babies. **Breeding:** hold the animal's food and right-click two grown-ups close together (30 seconds of hearts): they have a baby, then rest for 5 minutes. Food: cow and sheep Wheat, pig Carrot, chicken Seeds, panda Bamboo; deer, giraffes and the other plant eaters Wheat, Carrot or Apple; lions, bears and the other hunters raw meat; penguins, seals and flamingos Raw Fish; toucans and peacocks Seeds. Cheat: `/animals baby <animal>`.
+
+**Pets: Hamster and Guinea Pig** (plains and meadows): give seeds or a carrot (2 each) and they follow you like the other small pets.
+
+**Fish Bowl** (block 465): 5 Glass round a Raw Fish (`G.G / GFG / .G.`). A glass bowl with a goldfish that swims round and round.
+
+**Pandas that play:** besides eating bamboo and rolling, pandas now sneeze (a jump back) and play with a bamboo stick, tossing it up and catching it.
+
+**Saves:** no new world save field. A baby that was summoned (or born from kept animals) is saved in `animals.list[].b` (its age in seconds); wild babies and farm babies come and go like the other wild animals. Block id 465 (Fish Bowl); no new items.
+
 ## Ids (for developers) 🔢
 
 Every block and item has a number. **Blocks are 1 to 999** and **items start at `ITEM_BASE`, 1000**
@@ -1646,6 +1675,7 @@ its ids (`BLOCKS[id]`):
 | Balance (`balance.js`, `balancerecipes.js`, `FIRST_ITEM`) | none | 1269-1276 (Gold Sword, Gold Axe, 6 Battle Axes) |
 | Overmon (`overmonitems.js`) | none | 1297 (Catch Orb) |
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
+| K4 Creatures (`k4blocks.js`, `FIRST_ID`) | 465 (Fish Bowl) | |
 | Material Forge (`forgeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 464 (Material Forge) | 1299-1307 (Material Helmet, Chestplate, Leggings, Boots, Sword, Pickaxe, Axe, Shovel, Battle Axe: the material is `mat` on the stack) |
 
 A new feature takes the next free ids (blocks 465 and up, items 1311 and up; 1308-1310 are the Companion offerings; 1298 is the Wireless Remote; 464 and 1299-1307 are the Material Forge). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
@@ -1751,6 +1781,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
   cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
 - `creatures.test.mjs`: spawn tables and caps, tadpole growth, buckets, hives, trading, the Trident, saves, and the Mermaid Kingdom (same place and blocks for a seed; the world checks need `THREE_MODULE`).
 - `mythcreatures.test.mjs`: spawn tables per biome and dimension and caps, loot, mushroom trades, the worm's burrow cycle, the goblin's flight, the shadow cat's fade, saves, models, the myth pets (taming, riding, night and biome spawns) and ids (the id checks need `THREE_MODULE`).
+- `k4.test.mjs`: K4 creatures: spawn tables per biome, no copies of existing animals, caps and ambient animals, baby growth, following and breeding (food, love, rest), Animal Book entries, models, pets, the Fish Bowl, the panda's games and the baby save (the id and block checks need `THREE_MODULE`).
 - `animals.test.mjs`: real animals: spawn tables per biome and caps, no copies of animals that already exist, predator rules (lions at night, crocodiles, sharks, hippos), taming items (elephant apples, lion cub meat, zebra and ostrich saddles), loot, the monkey's pick, the Animal Book and its seen-list save (the id and biome checks need `THREE_MODULE`).
 - `overmon.test.mjs`: Overmon (see Overmon; the recipe, id, biome and place checks need `THREE_MODULE`).
 - `extras.test.mjs`: the fun extras: ids and recipes, day length, skin strings, seasons, eggs and presents, coaster, slide, trampoline and zip line maths, fireworks, Mars (same every time, red blocks), the arcade games, tunes and the treehouse ghost.
