@@ -268,7 +268,7 @@ const koalaParts = () => {
 };
 
 const MODELS = {
-  elephant: elephantParts, lion: lionParts, lion_cub: cubParts, giraffe: giraffeParts, zebra: zebraParts, rhino: rhinoParts, hippo: hippoParts,
+  elephant: elephantParts, lion: lionParts, lion_pet: lionParts, lion_cub: cubParts, giraffe: giraffeParts, zebra: zebraParts, rhino: rhinoParts, hippo: hippoParts,
   cheetah: cheetahParts, ostrich: ostrichParts, meerkat: meerkatParts, tiger: tigerParts, gorilla: gorillaParts, monkey: monkeyParts, sloth: slothParts,
   toucan: toucanParts, snake: snakeParts, crocodile: crocParts, brown_bear: bearParts, deer: deerParts, moose: mooseParts, owl: owlParts,
   hedgehog: hedgehogParts, beaver: beaverParts, emperor_penguin: emperorParts, arctic_fox: arcticFoxParts, walrus: walrusParts, seal: sealParts,

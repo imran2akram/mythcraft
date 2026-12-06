@@ -59,12 +59,13 @@ check('the total wild cap stops all spawning', L.pickAnimal(some(), { lion: 18, 
 check('every cap and herd size is sane', L.ANIMAL_KEYS.every(k => { const d = L.KINDS[k]; return d.cap >= 1 && d.cap <= 6 && d.group[0] >= 1 && d.group[1] >= d.group[0] && d.group[1] <= d.cap; }));
 check('a herd never goes past the cap', L.groupSize('lion', 3, () => 0.99) === 1 && L.groupSize('lion', 4, () => 0.5) === 0 && L.groupSize('deer', 0, () => 0.99) === 4 && L.groupSize('whale', 0) === 1);
 check('wild animals in all: cap sum stays reasonable', L.WILD_CAP <= 40);
-check('about 30 new animals: 32 wild kinds and 4 pets/rides, 36 in the book', L.ANIMAL_KEYS.length === 32 && AP.ANIMAL_PET_KEYS.length === 4 && L.BOOK_KEYS.length === 36);
+check('about 30 new animals: 32 wild kinds and 4 pets/rides (+ the grown-up tamed lion), 36 in the book', L.ANIMAL_KEYS.length === 32 && AP.ANIMAL_PET_KEYS.filter(k => k !== 'lion_pet').length === 4 && L.BOOK_KEYS.length === 36);
+check('a tamed lion cub grows into a lion that fights', AP.ANIMAL_PET_KINDS.lion_cub.growsInto === 'lion_pet' && AP.ANIMAL_PET_KINDS.lion_pet.attacks && !AP.ANIMAL_PET_KINDS.lion_pet.wild);
 
 // ---- nothing copied from what already exists ----
 const existingPet = Object.keys(PL.KINDS).filter(k => !AP.ANIMAL_PET_KEYS.includes(k) && !PL.KINDS[k].vehicle);
 const existing = [...existingPet, ...CL.CREATURE_KEYS, ...ML.MYTH_KEYS];
-const mine = [...L.ANIMAL_KEYS, ...AP.ANIMAL_PET_KEYS];
+const mine = [...L.ANIMAL_KEYS, ...AP.ANIMAL_PET_KEYS.filter(k => k !== 'lion_pet')];      // the grown tamed lion is the same animal as the wild lion
 check('no new animal key is already used by another list', mine.every(k => !existing.includes(k)) && new Set(mine).size === mine.length);
 const already = ['cow', 'pig', 'sheep', 'chicken', 'horse', 'wolf', 'cat', 'fox', 'ocelot', 'polar_bear', 'panda', 'bee', 'rabbit', 'goat', 'dolphin', 'turtle', 'parrot', 'frog', 'axolotl', 'cod', 'salmon', 'tropical', 'squid', 'glow_squid', 'armadillo', 'camel', 'llama', 'bat', 'mooshroom', 'sniffer'];
 check('none of the animals that already exist was added again', mine.every(k => !already.includes(k)) && already.some(k => existing.includes(k)));
@@ -106,7 +107,7 @@ check('zebra is ridden like a horse: it needs a saddle once tame', K.zebra.tame 
 check('ostrich is rideable and fast', K.ostrich.ride === 'ground' && K.ostrich.speed > K.horse.speed && PL.canRide(Object.assign(PL.newPet('ostrich', { tamed: true }), { saddled: true })).ok);
 check('savanna spawns elephants, zebras, ostriches and lion cubs; other biomes do not', ['elephant', 'zebra', 'ostrich', 'lion_cub'].every(k => { let hit = false; for (let i = 0; i < 400; i++) if (PL.pickWild(19, false, false, Math.random) === k) hit = true; return hit; })
   && (() => { for (let i = 0; i < 400; i++) { const k = PL.pickWild(BIO.DESERT, false, false); if (['elephant', 'ostrich', 'lion_cub'].includes(k)) return false; } return true; })());
-check('pet caps are small', AP.ANIMAL_PET_KEYS.every(k => K[k].wild.cap >= 1 && K[k].wild.cap <= 4));
+check('pet caps are small', AP.ANIMAL_PET_KEYS.filter(k => K[k].wild).every(k => K[k].wild.cap >= 1 && K[k].wild.cap <= 4));
 const saved = PL.unpackPet(JSON.parse(JSON.stringify(PL.packPet(Object.assign(PL.newPet('elephant', { tamed: true }), { name: 'Dumbo' }), { x: 1, y: 22, z: 3 }, 1)))).rec;
 check('a tamed elephant is saved with its name; wild ones are not', saved.kind === 'elephant' && saved.tamed && saved.name === 'Dumbo' && PL.saveWorthy(saved) && !PL.saveWorthy(PL.newPet('elephant')));
 

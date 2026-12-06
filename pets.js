@@ -681,6 +681,8 @@ function updateOne(p, dt, input, ctx) {
     else if (def.rest) groundStep(p, dt, 0, 0, 0);       // cars, planes...: settle on the ground when nobody drives
   } else if ((rec.tamed && def.follows) || rec.led) {
     if (rec.kind === 'pet_dragon') updateDragonAge(p, dt, ctx);
+    if (def.growsInto && rec.tamed && L.growDragon(rec, dt)) growInto(p, ctx);
+    if (def.hunts && rec.tamed && !rec.sit) lionHunt(p, dt, ctx);
     followAI(p, dt, player);
     if (def.scaresCreepers) catAura(p, dt);
     if (def.miner) robotAI(p, dt, player, ctx);
@@ -695,6 +697,28 @@ function updateOne(p, dt, input, ctx) {
 function updateDragonAge(p, dt, ctx) {
   if (L.growDragon(p.rec, dt)) grewUp(p, ctx);
   else if (Math.abs(p.scale - L.dragonScale(p.rec)) > 0.02) syncLook(p);
+}
+// A tamed cub becomes its grown-up kind (lion cub -> lion): same name, health topped up, new model.
+function growInto(p, ctx) {
+  const to = p.def.growsInto, nd = KINDS[to];
+  if (!nd) return;
+  const keepName = p.rec.name && p.rec.name !== p.def.name ? p.rec.name : nd.name;
+  sceneRef.remove(p.group);
+  p.rec.kind = to; p.rec.name = keepName; p.rec.hp = nd.hp;
+  p.def = nd;
+  p.group = buildModel(p.rec);
+  sceneRef.add(p.group);
+  syncLook(p);
+  puff(p.pos, 0xffd24a, 14, 1.2, 2, 0.2, 1);
+  ctx.toast(`🦁 ${keepName} grew up!`, 'Your lion now fights monsters for you, guards you and sometimes brings you meat. Right-click to make it sit or follow.');
+}
+// A grown lion now and then catches you a meal (raw meat into your bag), every 4 minutes or so.
+function lionHunt(p, dt, ctx) {
+  p.huntT = (p.huntT ?? 240) - dt;
+  if (p.huntT > 0) return;
+  p.huntT = 200 + rnd() * 80;
+  const meatId = MEAT[0];
+  if (meatId && ctx.addItem(meatId)) said(ctx, `🦁 ${p.rec.name || 'Your lion'} brought you food!`, 'It caught you some raw meat.');
 }
 function grewUp(p, ctx) {
   syncLook(p);
@@ -883,6 +907,11 @@ function interact(p, ctx) {
         said(ctx, r.tamed ? `💖 ${rec.name} is tame!` : def.name, r.msg);
         return true;
       }
+    } else if (def.growsInto && rec.tamed && MEAT.includes(id)) {         // feed a tamed cub to help it grow up
+      ctx.consume();
+      puff({ x: p.pos.x, y: p.pos.y + p.height, z: p.pos.z }, 0xff7be8, 4, 0.8, 1.5);
+      if (L.feedDragon(rec)) growInto(p, ctx); else said(ctx, `🦁 ${rec.name || def.name} loved that!`, `Meat eaten: ${rec.meat} of ${L.MEAT_TO_GROW}. It grows up after 10 minutes with you, or 20 meat.`);
+      return true;
     } else if (rec.kind === 'pet_dragon' && MEAT.includes(id)) {
       ctx.consume();
       const grew = L.feedDragon(rec);

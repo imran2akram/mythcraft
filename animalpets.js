@@ -16,6 +16,9 @@ export const ANIMAL_PET_KINDS = {
     tame: 'mount', tameItems: { [P.APPLE]: 0.5 }, hp: 14, wild: { biomes: [19], weight: 0.3, cap: 3 } },
   // The cub follows you once you feed it raw meat (3 pieces).
   lion_cub: { name: 'Lion Cub', w: 0.6, h: 0.65, group: 'pet', speed: 5, jump: 8, follows: true, tame: 'item', tameItems: { ...meat(0.34) }, hp: 12,
-    wild: { biomes: [19], weight: 0.12, cap: 1 } },
+    wild: { biomes: [19], weight: 0.12, cap: 1 }, growsInto: 'lion_pet' },
+  // A tamed cub grows into this after 10 minutes as your pet (or 20 meat): it fights for you, guards you and brings you food.
+  lion_pet: { name: 'Lion', w: 1.1, h: 1.2, group: 'pet', speed: 6.5, jump: 9, follows: true, attacks: true, dmg: 6, tame: 'item',
+    tameItems: { ...meat(0.34) }, hp: 40, hunts: true },
 };
 export const ANIMAL_PET_KEYS = Object.keys(ANIMAL_PET_KINDS);
