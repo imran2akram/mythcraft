@@ -191,12 +191,12 @@ export function createFx(game) {
   };
 
   // Run every part of a power. Returns true if anything happened (then the cooldown starts).
-  function use(k) {
-    const p = POWERS[k];
+  function useList(list) {
     let did = false;
-    for (const part of p.fx) did = PARTS[part.kind](capFx(part)) || did;       // balance.js: no power goes over the caps
+    for (const part of list) did = PARTS[part.kind](capFx(part)) || did;       // balance.js: no power goes over the caps
     return did;
   }
+  const use = k => useList(POWERS[k].fx);
 
   // Every frame.
   function update(dt) {
@@ -212,7 +212,7 @@ export function createFx(game) {
   }
 
   return {
-    use, update, radarLines,
+    use, useList, update, radarLines,
     // While leaping, main.js uses this instead of walking velocity.
     lungeVel: () => (S.lungeT > 0 ? { x: S.lunge.x * S.lunge.speed, z: S.lunge.z * S.lunge.speed } : null),
     reset() { for (const s of S.shots) g.scene.remove(s.mesh); S = fresh(); },

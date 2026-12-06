@@ -17,6 +17,7 @@ import { GI, GADGET_ITEMS, drawGadgetItem } from './gadgetitems.js';
 import { STORE_I, STORE_ITEMS, STORE_TOOLS } from './storeblocks.js';
 import { BAL_I } from './balance.js';
 import { FORGE_I } from './forgeblocks.js';
+import { K8_I, K8_ITEMS } from './k8items.js';
 import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
 import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
 import { CP_I, CP_ITEMS } from './companionitems.js';
@@ -64,6 +65,7 @@ Object.assign(I, STORE_I);        // vehicles and store-mod items (storeblocks.j
 Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (balance.js)
 Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
 Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
+Object.assign(I, K8_I);          // magic: scrolls, runes, potions, broomstick (k8items.js)
 Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
 Object.assign(I, CP_I);           // Myth Treat, Golden Offering, Hero's Banner (companionitems.js)
 
@@ -159,6 +161,7 @@ Object.assign(ITEMS, EXTRA_ITEMS);
 Object.assign(ITEMS, STORE_ITEMS);
 Object.assign(ITEMS, OVERMON_ITEMS);
 Object.assign(ITEMS, WIRELESS_ITEMS);
+Object.assign(ITEMS, K8_ITEMS);
 Object.assign(ITEMS, CP_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };

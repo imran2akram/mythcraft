@@ -18,6 +18,7 @@ import * as TRG from './trustgame.js';
 import * as HK from './hunterkit.js';
 import * as CL from './mclike.js';
 import * as BAL from './balance.js';
+import * as K8 from './k8.js';                // Magic Carpet Race and Wizard Duel need a few magic hooks (k8modes.js)
 import { HIT_CAP, HI, SLOW_MUL, MAX_SLOW } from './hunteritems.js';
 import { BLOCKS } from './blocks.js';
 import { loadGold } from './storelogic.js';
@@ -348,6 +349,7 @@ function startMini() {
     trophy: key => { S.awardTrophy('wins', key); markDirty(); },
     send, players: () => ctx.players(), countItem: id => ctx.countItem(id),
     spawnMob: (key, x, y, z) => ctx.spawnMob(key, x, y, z), mobCount: key => ctx.mobCount(key),
+    k8: { carpet: () => K8.carpet(), kit: () => K8.duelKit(), onCast: fn => K8.setCastListener(fn) },
   });
   MG.start();
   ctx.rebuild();
