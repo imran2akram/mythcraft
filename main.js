@@ -816,6 +816,20 @@ const ovCtx = {
   sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
   pause: () => gadgetCtx.pauseFor(),
   noFight: () => !!(world && world.cl),                  // Classic Minecraft rules: no Overmon battles or squad fights
+  // squad orders (Battle!, Mine!)
+  raycast: (o, d, r) => raycast(o, d, r),
+  raycastPlayers: (o, d, r) => MP.raycastPlayers(o, d, r),
+  enemyPlayers: () => enemyPlayers(),
+  hitPlayer: (peer, dmg) => hitPlayer(peer, dmg),
+  isFriend: peer => { const o = MP.players().find(p => p.peer === peer); return !!o && Friends.isFriend(o.fid); },
+  needTier: id => NEEDS_PICKAXE[id] || 0,
+  unbreakable: id => UNBREAKABLE.has(id),
+  minable: id => !!id && !!BLOCKS[id] && id !== B.WATER && id !== B.LAVA && id !== B.NETHER_PORTAL && id !== B.END_PORTAL && !hasData(id),
+  mineBlock: (x, y, z) => petCtx.mineBlock(x, y, z),
+  // Overmon Orbs in the bag
+  inventory: () => inv,
+  cursor: () => cursorItem,
+  addStack: stack => { const i = inv.findIndex(s => !s); if (i < 0) return false; inv[i] = stack; return true; },
 };
 
 // The Animal Book (animalbook.js): the animals you have seen. Key J, the touch button or /animals book.
@@ -1506,6 +1520,7 @@ function die(reason, force) {
 // Team Battle: you are out. Everything you carried is gone (chests in your base keep their things), and you fly around
 // and watch. Nothing you do touches the world; other players can't see or hurt you.
 function clearAllItems() {
+  Overmon.orbsLost([...inv, cursorItem]);                 // Overmon Orbs in the bag: their Overmon go to the Overmon box
   for (let i = 0; i < inv.length; i++) inv[i] = null;
   loadout.armor = [null, null, null, null];
   loadout.off = null;
@@ -2072,6 +2087,7 @@ function useBlock() {
     }
   }
   if (useHeld(hit)) return true;
+  if (inv[slot] && Overmon.useOrbItem(inv[slot], ovCtx)) return true;       // an Overmon Orb: send it out or recall it
   if (inv[slot] && Modes.useItem(inv[slot].id)) return true;      // snowball, apple, clue scroll
   if (inv[slot] && inv[slot].id === I.EYE_OF_ENDER) { useEye(); return; }
   if (useMagicItem()) return;
@@ -4194,6 +4210,7 @@ function setupInput() {
     if (freeMode() && code.startsWith('Arrow')) { arrowKeys[code] = true; e.preventDefault(); return; }   // arrows turn the camera
     if (!e.repeat && (code === 'KeyR' || code === 'KeyB' || code === 'KeyU' || code === 'KeyL') && Modes.key(code)) return;     // start a round / the shop
     if (!e.repeat && code === 'KeyY' && !player.dead && !spectating()) { openAnimalBook(); return; }     // the Animal Book (J is the Companion Book)
+    if (!e.repeat && code === 'Period' && !MUI.typing() && !player.dead && !spectating()) { Overmon.giveOrder('auto', { eye: eyePos(), dir: lookDir() }, ovCtx); return; }     // Period: Overmon Battle! / Mine! at what you point at (at nothing it toggles Follow/Stay)
     if (!e.repeat && code === 'KeyO' && !player.dead && !spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
     if (!e.repeat && code === 'KeyJ' && !player.dead && !spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
     if (!e.repeat && code === 'KeyM' && !player.dead && !spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
