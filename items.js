@@ -21,6 +21,7 @@ import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
 import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
 import { CP_I, CP_ITEMS } from './companionitems.js';
 import { K1_I, K1_ITEMS } from './k1blocks.js';
+import { K3_I, K3_ITEMS, K3_MELEE } from './k3items.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -68,6 +69,7 @@ Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
 Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
 Object.assign(I, K1_I);           // Sculptor Chisel, Wallpaper Roll (k1blocks.js)
 Object.assign(I, CP_I);           // Myth Treat, Golden Offering, Hero's Banner (companionitems.js)
+Object.assign(I, K3_I);           // K3 weapons and armour: Boomerang, Whip, Space Suit, Wizard Robe... (k3items.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -163,6 +165,7 @@ Object.assign(ITEMS, OVERMON_ITEMS);
 Object.assign(ITEMS, WIRELESS_ITEMS);
 Object.assign(ITEMS, CP_ITEMS);
 Object.assign(ITEMS, K1_ITEMS);
+Object.assign(ITEMS, K3_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
@@ -170,6 +173,7 @@ for (const [id, t] of Object.entries(TOOLS)) {
 TOOLS[TI.MACE] = { kind: 'sword', tier: 4 };         // the Mace hits like a diamond sword (and smashes after a fall: tools.js)
 // Hunter Loadout weapons (hunterkit.js has their Team Battle numbers); the Netherite Battle Axe is balance.js's
 for (const id of [HI.SPEAR, HI.SCYTHE, HI.WAR_HAMMER, HI.TWIN_DAGGERS]) TOOLS[id] = { kind: 'sword', tier: 5 };
+for (const id of K3_MELEE) TOOLS[id] = { kind: 'sword', tier: 3 };      // Whip, Lance, Shockwave Hammer, Ice Sword, Lightning Spear count as swords (their numbers are in balance.js)
 TOOLS[CI.TRIDENT] = { kind: 'sword', tier: 4 };      // the Trident hits like a diamond sword
 for (const [id, [kind, tier]] of Object.entries(STORE_TOOLS)) TOOLS[id] = { kind, tier };      // gem tools, Mega Hammer, Excavator
 // Gold tools mine like wood and hit like wood swords; Battle Axes chop like axes but swing slowly and hit harder (balance.js).

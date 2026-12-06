@@ -24,6 +24,7 @@ import { WIRELESS_RECIPES } from './wirelessrecipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
 import { K1_RECIPES } from './k1recipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
+import { K3_RECIPES } from './k3recipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
 
@@ -214,6 +215,8 @@ export const RECIPES = [
   ...K1_RECIPES,
   // Myth Treat, Golden Offering, Hero's Banner
   ...COMPANION_RECIPES,
+  // K3 weapons and armour
+  ...K3_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

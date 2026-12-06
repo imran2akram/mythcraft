@@ -1653,6 +1653,39 @@ Boots, the cloak, skates and the magnet work while they are anywhere in your hot
 
 Saved with the world: `gadgets` (`paint`, `brush`). Photos live in localStorage.
 
+## K3 Weapons and armour 🗡️🛡️
+Ten new weapons and ten costume or suit armour sets, all kept under the balance caps (nothing hits harder than the Netherite Sword's 8, specials are small and have cooldowns). Files: `k3items.js` (ids 1313 to 1346, the numbers and drawings, no imports), `k3logic.js` (the rules, no Three.js; tested by `test/k3.test.mjs`), `k3.js` (thrown things, melee tricks, what the suits do), `k3recipes.js`; small hooks in `main.js`, `items.js`, `recipes.js`, `fighting.js`, `balance.js`, `mobs.js`, `pets.js`. All have crafting recipes (so they are in the Recipe Book).
+
+**Weapons** (right-click to use; most wear out like other gear):
+| Item | What it does |
+| --- | --- |
+| Boomerang | Flies out 12 blocks, hits monsters on the way (4), and comes back to you. One at a time, 1.5 s cooldown |
+| Slingshot | Shoots a pebble (costs 1 Cobblestone), 3 damage |
+| Water Gun | Hold right-click: a stream that pushes monsters and puts them (and a wall fire beside you) out. 0 damage, never wears out |
+| Snowball Cannon | 3 snowballs in a fan from 1 Snowball, 1 damage each but a big knockback, 1.2 s cooldown |
+| Ninja Star | Thrown and used up, 3 damage, stacks to 16 (the recipe makes 4) |
+| Whip | 4 damage, reaches half a block further, pulls the monster toward you a bit |
+| Lance | 5 damage on foot; charging on a mount adds up to 3 more by speed (8 at most) |
+| Shockwave Hammer | 7 damage, slow swing; a hit also sends a shockwave (3 damage, radius 3.5) every 4 s. It is not the Hunter War Hammer |
+| Ice Sword | 6 damage; slows the monster to half speed for 3 s |
+| Lightning Spear | Right-click: throws a spear for 6 damage and a small lightning flash where it lands (no fire), 3 s cooldown; melee 6 |
+
+**Armour** (modest points, never more than iron's 15 a set; bonuses are small):
+| Set | Pieces | Bonus |
+| --- | --- | --- |
+| Knight | helmet, chestplate, leggings, boots | resists knockback (8% a piece) |
+| Samurai | 4 pieces | swing up to 15% faster (full set) |
+| Viking Helmet | 1 | +5% melee damage |
+| Pirate Hat | 1 | boats go 25% faster |
+| Wizard Hat and Robe | 2 | wand cooldowns x0.85 with both |
+| Superhero Cape | chestplate slot | slow fall: never sinks faster than 4 blocks a second, no fall damage |
+| Invisibility set | hood, coat, trousers, shoes | the full set: monsters lose track of you beyond 6 blocks (the Invisibility Cloak is 3), not perfect |
+| Jetpack Armour | chestplate slot | hold Jump to rise gently, hold Sneak to hover; 5 seconds of fuel, refills on the ground (made from a Jetpack and an Iron Chestplate) |
+| Diving suit | helmet, suit, flippers | helmet and suit: breathe underwater; each piece swims 10% faster |
+| Space suit | helmet, suit, boots | on the Moon and Mars (no air mechanic there): 15% faster, 15% better jump, no fall damage |
+
+**Save fields:** none (the gear is ordinary inventory and armour stacks with `dur` and `ench`). No new blocks or room topics. Pets: no new ones. Projectiles only hit monsters and animals, not other players.
+
 ## Ids (for developers) 🔢
 
 Every block and item has a number. **Blocks are 1 to 999** and **items start at `ITEM_BASE`, 1000**
@@ -1689,10 +1722,11 @@ its ids (`BLOCKS[id]`):
 | Balance (`balance.js`, `balancerecipes.js`, `FIRST_ITEM`) | none | 1269-1276 (Gold Sword, Gold Axe, 6 Battle Axes) |
 | Overmon (`overmonitems.js`) | none | 1297 (Catch Orb) |
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
+| K3 Weapons and armour (`k3items.js`, `FIRST_ITEM`) | none | 1313-1346 (10 weapons, 24 armour pieces) |
 | Material Forge (`forgeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 464 (Material Forge) | 1299-1307 (Material Helmet, Chestplate, Leggings, Boots, Sword, Pickaxe, Axe, Shovel, Battle Axe: the material is `mat` on the stack) |
 | K1 building (`k1blocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 465-504 (Glass Door ... Room Lamp (on), 16 panes) | 1311-1312 (Chisel, Wallpaper Roll) |
 
-A new feature takes the next free ids (blocks 465 and up, items 1311 and up; 1308-1310 are the Companion offerings; 1298 is the Wireless Remote; 464 and 1299-1307 are the Material Forge). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 505 and up, items 1347 and up; 1308-1310 are the Companion offerings, 1311-1312 the K1 building items, 1313-1346 the K3 weapons and armour; 1298 is the Wireless Remote; 464 and 1299-1307 are the Material Forge). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
