@@ -5922,6 +5922,7 @@ const K6 = createK6({
   inv: () => inv, slot: () => slot, toast, changed: () => renderHotbar(), itemName, getBlock: (x, y, z) => getBlock(x, y, z),
   pos: () => player.body.pos, dimension: () => dimension(), tp: (x, y, z) => commandCtx.tp(x, y, z), puff: (x, y, z) => burst(x, y, z),
   heal: n => heal(n), coins: (n, why) => Modes.giveCoins(n, why), stat: s => Modes.onStat(s, 1), furniture: id => isFurniture(id),
+  closeKey: code => code === 'Escape' || KM.canon(kmap(), code) === 'KeyI',      // Esc or the Inventory key (it follows the key preset)
   openContainer, pause: on => {
     if (on) { chatOpen = true; for (const k of Object.keys(keys)) keys[k] = false; mouseLeft = false; document.exitPointerLock(); $('clickHint').style.display = 'none'; }
     else { chatOpen = false; resume(); }

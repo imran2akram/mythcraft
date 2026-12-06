@@ -22,7 +22,7 @@ export function createK6(c) {
     document.removeEventListener('keydown', onKey, true);
     c.pause(false);
   }
-  function onKey(e) { if (e.code === 'Escape' || e.code === 'KeyE') { e.preventDefault(); e.stopPropagation(); closePanel(); } }
+  function onKey(e) { if (c.closeKey(e.code)) { e.preventDefault(); e.stopPropagation(); closePanel(); } }
   function openPanel(draw) {
     if (panel) closePanel();
     panel = el('div', 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;min-width:min(92vw,420px);max-width:92vw;max-height:80vh;overflow:auto;padding:14px;border-radius:12px;background:#fff6dc;color:#3a2a18;border:4px solid #8a5a2a;font:16px sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)');
