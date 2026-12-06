@@ -1,8 +1,8 @@
-// Items for Overmon: the Catch Orb, and one Overmon Orb item for each species (1311 to 1323, in species order): an Overmon you carry
+// Items for Overmon: the Catch Orb, and one Overmon Orb item for each species (1350 to 1362, in species order): an Overmon you carry
 // in your bag. The stack holds the data: { id, count: 1, name: 'Flarret Lv 4', om: { uid, sp, lvl, xp } }. No Three.js, so tests can load it.
 import { SPECIES, SP } from './overmonlogic.js';
 import { drawMon } from './overmonui.js';
-export const ORB_FIRST = 1311;
+export const ORB_FIRST = 1350;
 export const OVERMON_I = { CATCH_ORB: 1297, ...Object.fromEntries(SPECIES.map((s, i) => ['ORB_' + s.id.toUpperCase(), ORB_FIRST + i])) };
 export const ORB_IDS = Object.fromEntries(SPECIES.map((s, i) => [s.id, ORB_FIRST + i]));
 export const isOrbId = id => Number.isInteger(id) && id >= ORB_FIRST && id < ORB_FIRST + SPECIES.length;

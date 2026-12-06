@@ -184,7 +184,7 @@ check('presence still sends the species and levels only', L.packSquad(cs) === L.
 // ---- Overmon Orbs: Overmon carried as items (overmonorb.js) ----
 const O = await import('../overmonorb.js');
 const OI = await import('../overmonitems.js');
-check('13 Overmon Orb items, ids 1311 to 1323 in species order, each named and drawn', OI.ORB_FIRST === 1311 && L.SPECIES.every((sp, i) => OI.ORB_IDS[sp.id] === 1311 + i && OI.OVERMON_ITEMS[1311 + i].name === sp.name + ' Orb' && typeof OI.OVERMON_ITEMS[1311 + i].draw === 'function') && OI.isOrbId(1323) && !OI.isOrbId(1324) && !OI.isOrbId(1297) && OI.orbSpecies(1311) === 'flarret');
+check('13 Overmon Orb items, ids 1350 to 1362 in species order, each named and drawn', OI.ORB_FIRST === 1350 && L.SPECIES.every((sp, i) => OI.ORB_IDS[sp.id] === 1350 + i && OI.OVERMON_ITEMS[1350 + i].name === sp.name + ' Orb' && typeof OI.OVERMON_ITEMS[1350 + i].draw === 'function') && OI.isOrbId(1362) && !OI.isOrbId(1324) && !OI.isOrbId(1297) && OI.orbSpecies(1350) === 'flarret');
 const os = L.newState(); L.chooseStarter(os, 'flarret'); L.addMon(os, 'zaplet', 4); os.squad = [1];           // (a new Overmon joins the squad when there is room; keep just the starter out here)
 let bag = [null, null, null, null];
 const give = s => { const i = bag.findIndex(x => !x); if (i < 0) return false; bag[i] = s; return true; };
@@ -204,7 +204,7 @@ check('an orb moved into a chest takes its Overmon out of the squad (it is store
 check('a stack held on the mouse still counts as being in the bag', (() => { const keep = [...os.squad]; const m = L.monOf(os, os.squad[0]); const held = bag.findIndex(s => s && s.om.uid === m.uid); const cur = bag[held]; bag[held] = null; O.reconcile(os, [...bag, cur], give); const ok = os.squad.join() === keep.join(); bag[held] = cur; return ok; })());
 check('the orb put back in the bag can be sent out again', (r = O.useOrb(os, moved)).ok && os.squad.includes(moved.om.uid));
 check('orbs track level ups', (() => { const m = L.monOf(os, moved.om.uid); L.addXp(m, 500); O.reconcile(os, [...bag, moved], give); return moved.om.lvl === m.lvl && moved.name.startsWith(`Zaplet Lv ${m.lvl}`); })());
-check('an empty or unknown orb does nothing', O.useOrb(os, { id: 1311, count: 1, om: { uid: 999, sp: 'flarret' } }).action === 'stale' && O.useOrb(os, { id: 1311, count: 1 }).ok === false);
+check('an empty or unknown orb does nothing', O.useOrb(os, { id: 1350, count: 1, om: { uid: 999, sp: 'flarret' } }).action === 'stale' && O.useOrb(os, { id: 1350, count: 1 }).ok === false);
 // full bag: new Overmon stay in the box
 const fb = L.newState(); L.chooseStarter(fb, 'mossnib'); L.addMon(fb, 'zaplet', 2);
 const fullBag = [{ id: 3, count: 1 }]; const give1 = s => { if (fullBag.length >= 2) return false; fullBag.push(s); return true; };
@@ -258,10 +258,10 @@ if (three) {
   check('an Arena has a lantern in the middle and glowing pillar caps', written.get(`${arena.x},${arena.y},${arena.z}`) === BL.SEA_LANTERN && written.get(`${arena.x + 6},${arena.y + 5},${arena.z + 6}`) !== undefined && written.get(`${arena.x + 6},${arena.y + 1},${arena.z + 6}`) === BL.STONE_BRICKS);
   check('the middle plate is clear above for walking in', written.get(`${arena.x + 1},${arena.y + 1},${arena.z + 1}`) === 0 && written.get(`${arena.x + 1},${arena.y + 2},${arena.z}`) === 0);
   const { sameKind } = await import('../enchantx.js');
-  check('two Overmon Orbs of the same kind never stack', !sameKind({ id: 1311, count: 1, om: { uid: 1 } }, { id: 1311, count: 1, om: { uid: 2 } }) && !sameKind(orbStacks()[0], { ...orbStacks()[0] }));
+  check('two Overmon Orbs of the same kind never stack', !sameKind({ id: 1350, count: 1, om: { uid: 1 } }, { id: 1350, count: 1, om: { uid: 2 } }) && !sameKind(orbStacks()[0], { ...orbStacks()[0] }));
   const F = await import('../fighting.js');
   const stack = orbStacks()[0], back = F.unpackStack(JSON.parse(JSON.stringify(F.packStack(stack))), id => id > 0);
-  check('packStack and unpackStack keep the om data and name; a broken om is dropped', back.om.uid === stack.om.uid && back.om.sp === stack.om.sp && back.name === stack.name && back.count === 1 && F.unpackStack({ id: 1311, count: 5, om: 'x' }, id => id > 0).om === undefined);
+  check('packStack and unpackStack keep the om data and name; a broken om is dropped', back.om.uid === stack.om.uid && back.om.sp === stack.om.sp && back.name === stack.name && back.count === 1 && F.unpackStack({ id: 1350, count: 5, om: 'x' }, id => id > 0).om === undefined);
   const { bundleAdd } = await import('../tools.js');
   check('a Bundle refuses an Overmon Orb (it would lose the data)', bundleAdd({ id: 1 }, stack) === 0);
 } else console.log('recipe, id, biome and place checks skipped: set THREE_MODULE to a local three.module.js');
