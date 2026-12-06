@@ -858,6 +858,34 @@ Wheeled vehicles drive like a horse (WASD steers, they hop up one block). **Not 
 (Section J), so they are not duplicated: the `boat` and `magic_carpet` rides were already there. Vehicles run on the riding system in `pets.js` (`ride: 'ground' | 'rail' | 'fly'`);
 their stats and models are in `vehicles.js`.
 
+## K7 Vehicles 🚒🛸
+
+20 more vehicles, all in the normal game (no mod, no fuel). They are data in `k7data.js` (stats, seats, model parts, icons, and the pure rules of their powers, no Three.js); `k7fx.js` draws and runs the powers (sirens, water, snowballs, beam, wind); `k7recipes.js` has the recipes (also in the Recipe Book, F). They run on the vehicle riding of `pets.js` through a few small hooks, so right-click puts one down, right-click it to get in, left-click picks it up, they are saved with the world and `/summon fire_engine` (and the other keys below) works. Test: `test/k7.test.mjs`.
+
+| Vehicle (`/summon` key) | Recipe (hand grid unless noted) | Speed | Notes |
+| --- | --- | --- | --- |
+| Fire Engine (`fire_engine`) | Truck, Water Bucket, Redstone | 10 | right-click while driving sprays water ahead and puts out burning monsters; flashing siren |
+| Police Car (`police_car`) | Blue Car, Redstone, Iron Ingot | 15 | flashing red and blue light |
+| Ambulance (`ambulance`) | Red Car, Wool, Apple | 13 | siren; heals the driver 0.25 HP a second, **never above 7 hearts** (cap 14) |
+| Ice Cream Van (`ice_cream_van`) | Truck, Snowball, Honeycomb | 9 | right-click near an animal sells a scoop for 2 coins (when coins exist; otherwise just a happy customer) |
+| School Bus (`school_bus`) | Bus, Gold Ingot, Coal | 9 | 6 seats |
+| Monster Truck (`monster_truck`) | Truck, 3 Iron Ingots | 8 | hops over 2-block steps (up speed 12, a normal vehicle clears about 1) |
+| Quad Bike (`quad_bike`) | Motorbike, 2 Iron Ingots | 12 | |
+| Skateboard, Scooter, Bicycle (`skateboard`, `scooter`, `bicycle`) | Crafting Table: `PPP`/`C.C` (planks, coal); `.S.`/`.S.`/`CPC`; `.S.`/`CIC`/`C.C` (stick, coal, iron) | 6 / 7 / 8 | small, no fuel, **1.8 times faster on paths** (Dirt Path, Cobblestone, Stone Bricks, Planks) |
+| Sailing Ship (`sailing_ship`) | Boat, 2 Wool, Stick | 6 | big boat on water; the wind slowly turns: with the wind 1.45 times faster, against it 0.55 |
+| Speedboat, Jet Ski (`speedboat`, `jet_ski`) | Boat, Iron, Redstone; Boat, 2 Redstone | 15 / 12 | water only. Aim at water to put them down, like the Boat |
+| Hovercraft (`hovercraft`) | Boat, 2 Iron Ingots, Redstone | 10 | drives on land and on water |
+| Blimp (`blimp`) | Hot-air Balloon, Iron, Redstone | 3.5 | slow flyer: Space up, Shift down |
+| Glider (`glider`) | Crafting Table: `FFF`/`.S.`/`.S.` (feathers, sticks) | 13 | only glides down (about 2 blocks a second): start on a mountain. Shift steers down faster |
+| UFO (`ufo`) | Plane, Ender Pearl, Magic Crystal | 9 | flyer. Right-click above an animal lifts it under the UFO, right-click again (or 6 seconds) sets it gently down: harmless, bosses and monsters are never lifted |
+| Space Shuttle | Rocket Ship, Plane, Iron Ingot | | hold it and right-click: blasts off to the Moon / Mars exactly like the Rocket Ship (it is not placed in the world) |
+| Hot-rod Car (`hot_rod`) | Red Car, Redstone, Gold Ingot | 18 | the fastest car |
+| Tank (`tank`) | Truck, 2 Iron Ingots, Snowball | 5 | left-click shoots a snowball: pushes a monster back, **no damage and no block damage** |
+
+Reused, not duplicated: cars, bus, truck, tractor, motorbike, train, plane, helicopter (`vehicles.js`), Go-kart, Hot-air Balloon, Submarine and Rocket Ship (`extrasrides.js`). **Not done:** other players do not see riders (the existing riding system never did; vehicles are saved with the world). The extra seats of the bus and others are only listed (`seats`): one driver is simulated, so the ambulance heals the driver only. The Space Shuttle has no model on the pad.
+
+**Ids and saves:** items 1311-1330 (Fire Engine, Police Car, Ambulance, Ice Cream Van, School Bus, Monster Truck, Quad Bike, Skateboard, Scooter, Bicycle, Sailing Ship, Speedboat, Jet Ski, Hovercraft, Blimp, Glider, UFO, Space Shuttle, Hot-rod Car, Tank), no blocks. No new save fields: the 19 rides are saved in `pets` like other vehicles. No new room topics.
+
 ## Settings and cheats ⚙️
 
 Press **Settings** in the menu, or on the pause screen. The options are saved in this browser:
@@ -1648,7 +1676,7 @@ its ids (`BLOCKS[id]`):
 | Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
 | Material Forge (`forgeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 464 (Material Forge) | 1299-1307 (Material Helmet, Chestplate, Leggings, Boots, Sword, Pickaxe, Axe, Shovel, Battle Axe: the material is `mat` on the stack) |
 
-A new feature takes the next free ids (blocks 465 and up, items 1311 and up; 1308-1310 are the Companion offerings; 1298 is the Wireless Remote; 464 and 1299-1307 are the Material Forge). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 465 and up, items 1331 and up; 1311-1330 are the K7 vehicles; 1308-1310 are the Companion offerings; 1298 is the Wireless Remote; 464 and 1299-1307 are the Material Forge). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1712,6 +1740,7 @@ stays under 4 KiB.
 - `buildblocks.js`, `buildlogic.js`, `buildrecipes.js`: building blocks (the block list and shapes with no Three.js, placing and using them, the recipes)
 - `mythplaces.js`, `mythloot.js`, `mythdims.js`, `mythblocks.js`, `mythrecipes.js`: the Mythcraft places and the Upside-down, Dream and Crystal dimensions (see above)
 - `extras.js`, `extrasblocks.js`, `extrasitems.js`, `extrasrecipes.js`, `extrasfx.js`, `extrasrides.js`, `extrasui.js`, `extrasaudio.js`: the fun extras. The rules (day length, skins, seasons, eggs, presents, coaster and slide maths, mini-games, Mars, tunes; no Three.js); the blocks, items and recipes; seasons, party, winter event, eggs, fireworks and photo mode; the rides, trampolines and slides; the skin, arcade and launcher screens; the music
+- `k7data.js`, `k7fx.js`, `k7recipes.js`: the K7 vehicles (stats, models, icons and rules; sirens, water, beam, wind; recipes)
 - `storeblocks.js`, `furniture.js`, `vehicles.js`, `storerecipes.js`: the Coin Store update's blocks, items and icons; furniture models and the TV; vehicle stats and models; the recipes
 - `modlist.js`, `storelogic.js`, `storeui.js`, `modpacks.js`, `storegame.js`, `modgate.js`: the 66 store mods, buying and Gold, the shop sections, the pack rules, the packs running in the game, and the "is this mod on" switch
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps

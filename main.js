@@ -620,6 +620,8 @@ const petCtx = {
   },
   toast: (t, x) => toast(t, x),
   heal: n => heal(n),
+  coins: (n, why) => Modes.giveCoins(n, why),                          // ice cream van (k7fx.js)
+  rocket: () => XF.Rides.use(I.ROCKET_SHIP, null, lookDir()),          // space shuttle blast-off (k7fx.js)
   dim: () => dimension(),
   night: () => dayTime > 0.5,
   canHatch: () => endDefeated || !!(world && world.cheats),

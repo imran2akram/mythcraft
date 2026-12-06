@@ -23,6 +23,7 @@ import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { WIRELESS_RECIPES } from './wirelessrecipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
+import { K7_RECIPES } from './k7recipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
 
@@ -211,6 +212,8 @@ export const RECIPES = [
   ...FORGE_RECIPES,
   // Myth Treat, Golden Offering, Hero's Banner
   ...COMPANION_RECIPES,
+  // K7 vehicles: fire engine ... tank
+  ...K7_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.
