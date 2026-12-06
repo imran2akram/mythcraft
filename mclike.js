@@ -45,6 +45,8 @@ export const ACTIONS = [
   A('companionOrders', 'Companion orders', 'Extras', 'KeyM', 'KeyM'),
   A('animalBook', 'Animal Book', 'Extras', 'KeyY', 'KeyY'),
   A('friends', 'Friends (multiplayer)', 'Extras', 'KeyK', 'KeyK'),
+  A('k10Calendar', 'Calendar', 'Extras', 'K10Calendar', 'Backquote'),
+  A('k10Clock', 'Clock on screen (on / off)', 'Extras', 'K10Clock', 'Digit0'),
   A('wave', 'Wave', 'Extras', 'KeyG', 'KeyG', 'Comma'),
   A('dance', 'Dance', 'Extras', 'KeyX', 'KeyX'),
   A('overmonOrder', 'Overmon squad order (Battle! / Mine! / Follow-Stay)', 'Extras', 'Period', 'Period'),
@@ -150,7 +152,7 @@ export function controlGroups(map, preset, extra) {
     ['Building', ['<b>Right</b> place the held block', '<b>Left</b> hold: break it', `<b>${k('shop')}</b> next blueprint (holding one)`]],
     ['Chat', [`<b>${k('chat')}</b> chat`, `<b>${k('command')}</b> chat with a command`, '<b>/g</b> group chat, <b>/t</b> team chat', `<b>${k('players')}</b> hold: player list`]],
     ['Screens', [`<b>${k('shop')}</b> shop`, `<b>${k('overmon')}</b> Overmon, <b>${k('companionBook')}</b> Companion Book, <b>${k('animalBook')}</b> Animal Book`,
-      `<b>${k('companionOrders')}</b> orders for your companions`, `<b>${k('overmonOrder')}</b> Overmon squad order`, `<b>${k('carrySelect')}</b> <b>${k('carryChoose')}</b> <b>${k('carryTurn')}</b> carry a build: select, choose, turn`, `<b>${k('friends')}</b> Friends (multiplayer)`, `<b>${k('upgrades')}</b> Upgrades, <b>${k('loadout')}</b> Hunter Loadout (Team Battle)`, `<b>${k('help')}</b> How to Play`]],
+      `<b>${k('companionOrders')}</b> orders for your companions`, `<b>${k('overmonOrder')}</b> Overmon squad order`, `<b>${k('carrySelect')}</b> <b>${k('carryChoose')}</b> <b>${k('carryTurn')}</b> carry a build: select, choose, turn`, `<b>${k('friends')}</b> Friends (multiplayer)`, `<b>${k('k10Calendar')}</b> Calendar, <b>${k('k10Clock')}</b> clock on screen`, `<b>${k('upgrades')}</b> Upgrades, <b>${k('loadout')}</b> Hunter Loadout (Team Battle)`, `<b>${k('help')}</b> How to Play`]],
     ['Extras', [`<b>${k('wave')}</b> wave, <b>${k('dance')}</b> dance, <b>${k('k9cycle')}</b> next sports arena or ball`, '<b>F2</b> photo mode, <b>P</b> save a photo', `<b>${k('hideHud')}</b> hide the HUD`, `<b>${k('debug')}</b> debug screen`, `<b>${k('controlsBox')}</b> hide this box`]],
   ];
   if (extra && extra.length) g.push(['Who Can You Trust?', extra.map(l => { const [key, what] = l.split('|'); return `<b>${key.trim()}</b>${what}`; })]);

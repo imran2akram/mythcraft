@@ -12,7 +12,7 @@ export const K8_RECIPES = [
   sl(K8_I.RUNE_WATER, [B.STONE, I.RAW_FISH, I.CRYSTAL], 2),
   sl(K8_I.RUNE_EARTH, [B.STONE, B.DIRT, I.CRYSTAL], 2),
   sl(K8_I.RUNE_AIR, [B.STONE, I.FEATHER, I.CRYSTAL], 2),
-  { station: 'crafting', pattern: ['I.I', 'I.I', 'III'], key: { I: I.IRON_INGOT }, out: [K8_B.POTION_CAULDRON, 1] },
+  { station: 'crafting', pattern: ['I.I', 'IGI', 'III'], key: { I: I.IRON_INGOT, G: I.GLASS_BOTTLE }, out: [K8_B.POTION_CAULDRON, 1] },
   { station: 'crafting', pattern: ['CEC', 'SSS'], key: { C: I.CRYSTAL, E: I.ENDER_PEARL, S: B.STONE }, out: [K8_B.TELEPORT_CIRCLE, 2] },
   { station: 'crafting', pattern: ['CBC', 'SSS'], key: { C: I.CRYSTAL, B: I.BLAZE_POWDER, S: B.STONE }, out: [K8_B.SUMMON_CIRCLE, 1] },
   { station: 'crafting', pattern: ['CCC', 'CGC', '.S.'], key: { C: I.CRYSTAL, G: B.GLASS, S: B.STONE }, out: [K8_B.CRYSTAL_BALL, 1] },

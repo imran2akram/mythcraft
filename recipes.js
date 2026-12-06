@@ -28,6 +28,7 @@ import { K1_RECIPES } from './k1recipes.js';
 import { K4_RECIPES } from './k4recipes.js';
 import { K8_RECIPES } from './k8recipes.js';
 import { K9_RECIPES } from './k9recipes.js';
+import { K10_RECIPES } from './k10recipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
 import { K3_RECIPES } from './k3recipes.js';
 import { K7_RECIPES } from './k7recipes.js';
@@ -225,6 +226,8 @@ export const RECIPES = [
   ...K8_RECIPES,                     // magic: Spell Table, cauldron, circles, runes, broomstick (k8recipes.js)
   // K9 sports kit, balls, golf club, sled, skis, kite, paper planes, dance floors, stages, track
   ...K9_RECIPES,
+  // K10 mailbox, shop counter, bank, town hall, land claim, guild hall, plinth, lanterns, newspaper, party hat
+  ...K10_RECIPES,
   // Myth Treat, Golden Offering, Hero's Banner
   ...COMPANION_RECIPES,
   // K3 weapons and armour

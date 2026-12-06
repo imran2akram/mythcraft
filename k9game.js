@@ -216,11 +216,12 @@ export function useBlock(hit, id) {
   if (id === K9_B.TALENT_STAGE) { if (current && current.trick && current.trick()) return true; trick(); return true; }
   return false;
 }
-// The cycle key (. in both key sets): the Sports Kit picks the next arena, the Sports Ball the next sport.
+const key = () => (c && c.keyLabel ? c.keyLabel() : '=');       // the cycle key's name (main.js passes the real, rebindable one)
+// The cycle key (= in both key sets): the Sports Kit picks the next arena, the Sports Ball the next sport.
 export function cycle(held, step = 1) {
   if (!c) return false;
-  if (held === K9_I.SPORTS_KIT) { state.arena = L.nextArena(state.arena, step); toast(`${L.ARENAS[state.arena].icon} ${L.ARENAS[state.arena].name}`, 'Right-click to build it. Press . for the next one.'); return true; }
-  if (held === K9_I.SPORTS_BALL) { const i = L.SPORT_IDS.indexOf(state.sport); state.sport = L.SPORT_IDS[(i + 1) % L.SPORT_IDS.length]; toast(`${L.SPORTS[state.sport].name}`, 'Right-click to put one down. Press . for the next ball.'); return true; }
+  if (held === K9_I.SPORTS_KIT) { state.arena = L.nextArena(state.arena, step); toast(`${L.ARENAS[state.arena].icon} ${L.ARENAS[state.arena].name}`, 'Right-click to build it. Press ' + key() + ' for the next one.'); return true; }
+  if (held === K9_I.SPORTS_BALL) { const i = L.SPORT_IDS.indexOf(state.sport); state.sport = L.SPORT_IDS[(i + 1) % L.SPORT_IDS.length]; toast(`${L.SPORTS[state.sport].name}`, 'Right-click to put one down. Press ' + key() + ' for the next ball.'); return true; }
   if (held === K9_I.PAPER_PLANE || held === K9_I.KITE) { toast('Tip', 'Right-click to launch it!'); return true; }
   if (karaoke) { karaoke = null; if (lyricEl) lyricEl.style.display = 'none'; return true; }
   return false;
@@ -231,7 +232,7 @@ let songIx = -1;
 function singNext() {
   songIx = L.nextSong(songIx);
   karaoke = { song: L.SONGS[songIx], t: 0, lastLine: -1 };
-  toast('🎤 Karaoke!', `"${karaoke.song.name}" (press . to stop)`);
+  toast('🎤 Karaoke!', `"${karaoke.song.name}" (press ${key()} to stop)`);
 }
 const TRICKS = ['Cartwheel!', 'Moonwalk!', 'Magic sparkles!', 'Funny dance!', 'Big bow!', 'Juggling!', 'Silly spin!'];
 let trickN = 0, trickCd = 0;

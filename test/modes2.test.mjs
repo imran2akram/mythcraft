@@ -360,6 +360,8 @@ const stepAll = async (wins, n = 3) => { for (let i = 0; i < n; i++) { for (cons
 
 {
   const MPJ = await import('../mp.js?plays'), MD = await import('../modes.js?plays');
+  check('combined mode list: 29 modes, no repeats, and mp.js PLAYS is exactly the same set', MD.PLAY_IDS.length === 29 && new Set(MD.PLAY_IDS).size === 29 && MPJ.PLAYS.length === 29 && new Set(MPJ.PLAYS).size === 29 && MPJ.PLAYS.every(id => MD.PLAY_IDS.includes(id)));
+  check('the K9, K8 and cooking modes are all in the list', ['cook', 'carpetrace', 'wizardduel'].every(id => MD.PLAY_IDS.includes(id)) && MD.PLAY_IDS.filter(id => !['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust', 'parkour', 'tntrun', 'spleef', 'koth', 'waves', 'bossrush', 'scavenger', 'story', 'cook', 'carpetrace', 'wizardduel'].includes(id)).length === 10);
   check('mp.js PLAYS covers every mode in modes.js (joiners get the right mode)', MD.PLAY_IDS.every(id => MPJ.PLAYS.includes(id)) && MPJ.PLAYS.includes('trust') && MPJ.PLAYS.includes('spleef') && MPJ.PLAYS.includes('koth'));
 }
 

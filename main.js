@@ -54,6 +54,8 @@ import { FORGE_B, FORGE_NEEDS } from './forgeblocks.js';
 import * as K1 from './k1game.js';                 // K1 doors, lifts, belts, bridges, statues, switches, fireplaces (k1game.js)
 import { K1_NEEDS, K1_B } from './k1blocks.js';
 import * as K9 from './k9game.js';                 // K9 sports, balls, sled, skis, kite, planes, dance floors, karaoke (k9game.js)
+import * as K10 from './k10game.js';                // K10 mail, shops, bank, town hall, claims, guild hall, museum, calendar (k10game.js)
+import { K10_NEEDS } from './k10blocks.js';
 import * as ForgeUI from './forgeui.js';
 import { shootArrow, updateArrows, clearArrows } from './arrows.js';
 import {
@@ -450,6 +452,7 @@ function checkChallenges(stat) {
 function record(stat, amount = 1) {
   if (gamemode === 'creative') return;   // Creative doesn't count, like Minecraft's achievements
   Modes.onStat(stat, amount);
+  K10.onStat(stat, amount);               // jobs and group quests
   stats[stat] = (stats[stat] || 0) + amount;
   const now = performance.now() / 1000;
   const list = recent[stat] || (recent[stat] = []);
@@ -489,6 +492,7 @@ const NEEDS_PICKAXE = {
   ...FORGE_NEEDS,
   ...K1_NEEDS,
   ...K8_NEEDS,
+  ...K10_NEEDS,
   ...TOOL_NEEDS,                       // anvil, grindstone, smoker, blast furnace, stonecutter, ender chest                         // emerald ore, prismarine bricks, iron and emerald blocks...
   [B.COPPER_ORE]: 2,
   [B.ANCIENT_DEBRIS]: 4,               // a diamond pickaxe or better
@@ -2032,6 +2036,7 @@ function placeBlock() {
   Tg.placed(x, y, z, id);                // an Ender Chest asks for its code (toolgame.js)
   const look = lookDir(), aimY = eyePos().y + look.y * hit.t;
   K1.placed(x, y, z, id, look);          // belts, platforms, bridge starters, statues and fans remember which way they face
+  K10.placed(x, y, z, id);               // shop owners, the Town Hall spot, lantern festival coins (k10game.js)
   Build.placed(buildCtx, x, y, z, id, { look, top: hit.ny === -1 || (hit.ny === 0 && aimY - Math.floor(aimY) >= 0.5) });   // stairs, slabs and doors face the right way
   if (id === B.SHULKER_BOX) End.boxRestore(x, y, z, inv[slot]);       // put back what the box held
   SX.placed(x, y, z, id);                // a carved pumpkin on snow or iron makes a golem
@@ -2074,6 +2079,7 @@ function useBlock() {
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = reachHit(eyePos(), lookDir(), REACH);
   if (WL.useBlock(hit, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // a transmitter or receiver: channel and range
+  if (K10.useHeld(held)) return true;              // the Newspaper
   if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
   if (KT.useItem(held, hit, lookDir())) return true;       // Robot Guard, Maze Builder
   if (KT.use(hit)) { rebuildMesh(); return true; }         // keypads, monitors, fingerprint doors, trap chests, guards
@@ -2094,6 +2100,7 @@ function useBlock() {
     const id = getBlock(hit.x, hit.y, hit.z);
     if (K9.useBlock(hit, id)) return true;            // karaoke and talent stages
     if (K1.use(hit, id, held, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // statues, wallpaper, switches, secret doors, lifts, bridges, platforms
+    if (K10.use(hit, id, held, !!(keys.ShiftLeft || keys.ShiftRight))) return true;    // Mailbox, Shop Counter, Bank, Town Hall, Land Claim, Guild Hall, Museum Plinth
     if (Build.use(buildCtx, hit.x, hit.y, hit.z, id, held)) return true;     // doors, trapdoors, gates, candles, campfires
     if (Store.useBlock(hit, id)) return true;       // chairs, TVs, teleport stones (storegame.js)
     if (useDecor(hit, id, held)) return;
@@ -3250,6 +3257,7 @@ const BOSS_LOOT = {
 };
 const BOSS_COUNTS_AS = { kraken_boss: 'kraken', hydra_boss: 'hydra' };       // also counts for the normal monster's challenge
 function bossDefeated(key) {
+  K10.event('boss', key);                  // the newspaper
   fire('kill', BOSS_COUNTS_AS[key]);
   for (const [id, n] of BOSS_LOOT[key]) for (let i = 0; i < n; i++) addItem(id);
   if (lairFights.delete(key)) { if (key === 'kraken_boss') krakenDefeated = true; else hydraDefeated = true; saveWorld(); }
@@ -3789,6 +3797,7 @@ function update(dt) {
   } else healBlockT = 0;
   M.update(dt);                              // redstone machines, TNT, minecarts, pads (the rider's position too)
   K9.update(dt);                             // balls, goals, sled, skis, kite, planes, dance floors, karaoke (k9game.js)
+  K10.update(dt, { dim: dimension() });       // clock and town line, festivals, mail delivery, quests (k10game.js)
   K1.update(dt, { gamemode });               // lifts, belts, fireplaces, fountains, statues, fans, bridges, platforms (k1game.js)
   if (board) keepOnLiquid(prevX, prevZ);
   { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
@@ -4283,6 +4292,8 @@ function setupInput() {
     if (!e.repeat && code === 'KeyJ' && !player.dead && !spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
     if (!e.repeat && code === 'KeyM' && !player.dead && !spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
     if (!e.repeat && code === 'K9Cycle' && !MUI.typing() && !player.dead && !spectating() && K9.cycle(inv[slot] ? inv[slot].id : 0)) return;               // next arena / ball (Sports Kit, Sports Ball)
+    if (!e.repeat && code === 'K10Calendar' && !MUI.typing() && !player.dead && !spectating()) { K10.chatCommand('/calendar'); return; }     // the Calendar (K10)
+    if (!e.repeat && code === 'K10Clock' && !MUI.typing() && !player.dead && !spectating()) { K10.chatCommand('/clock'); toast('🕒 Clock', 'Press again to change it.'); return; }
     if (!e.repeat && code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && Social.emoteByKey(code) && !player.dead && !spectating()) { const em = Social.emoteByKey(code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
     if (!e.repeat && code === 'Semicolon' && !player.dead && !spectating()) { Carry.toggleSelect(); return; }      // Select (carry a build)
@@ -4336,7 +4347,7 @@ function setupInput() {
       if (text && !text.startsWith('/') && !Friends.canSendChat()) { chatLines(['💡 Chat is turned off in Options (Safety).']); e.target.value = ''; return; }
       if (text && !text.startsWith('/')) { MP.sendChat(text, false, Friends.chatFlag()); M.hear(text, player.body.pos); }   // (team chat is /t <message>)
       if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
-      chatLines(text.startsWith('/') ? (Friends.chatCommand(text) || Modes.chatCommand(text) || runCommand(text, commandCtx)) : [`<${char.name}> ${text}`]);
+      chatLines(text.startsWith('/') ? (Friends.chatCommand(text) || K10.chatCommand(text) || Modes.chatCommand(text) || runCommand(text, commandCtx)) : [`<${char.name}> ${text}`]);
       e.target.value = '';                      // stay open so you can read the answer
     } else if (e.key === 'Escape') {
       closeChat();
@@ -4943,6 +4954,7 @@ function startWorld(meta, save) {
   if (save && save.myth) Myth.importState(scene, save.myth);                     // summoned Mythcraft creatures
   Comp.importState(scene, save && save.companions);                              // tamed companions: names, levels, orders
   K9.importState(save && save.k9);                                                // arenas built with the Sports Kit and the bests
+  K10.load(world, save && save.k10);                                             // town, bank, claims, news, museum (k10game.js)
   Animals.importState(scene, save && save.animals);                              // summoned real animals and the Animal Book's seen list
   Overmon.importState(scene, save && save.overmon);                              // your Overmon box, squad, powers and Orb Stops
   K8.importState(save && save.k8);                                             // magic schools, cauldrons, circles, daily gifts
@@ -5044,6 +5056,7 @@ function quitToTitle() {
   XF.reset();
   K1.reset();
   K9.reset();
+  K10.reset();
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
@@ -5622,6 +5635,7 @@ function setupMenu() {
         if (WLm.isWirelessBlock(id) && data && typeof data === 'object') setData(x, y, z, WLm.cleanWl(data), dim);      // channel and range
         else if (data && typeof data === 'object' && K1.cleanData(id, data)) setData(x, y, z, K1.cleanData(id, data), dim);      // statues, fans, wallpaper
         else if (KT.isTrapBlock(id) && data && typeof data === 'object') setData(x, y, z, KT.cleanData(id, data), dim);      // K2: lock owners, codes, facing
+        else if (data && typeof data === 'object' && K10.cleanData(id, data)) setData(x, y, z, K10.cleanData(id, data), dim);    // shop shelves, guild halls
         else if (id === B.ENDER_CHEST && data && typeof data.code === 'string') setData(x, y, z, { code: TL.cleanCode(data.code) }, dim);
         else if (data && typeof data === 'object' && BLOCKS[id].shape && BLOCKS[id].shape !== 'box') setData(x, y, z, cleanShape(data), dim);
         else if (det && (hasData(id) || det.g || det.ench)) setData(x, y, z, det, dim);
@@ -5636,7 +5650,7 @@ function setupMenu() {
         if (who) M.hear(m[2], { x: who.x, y: who.y, z: who.z });
       },
       notice: text => chatLines([text]),
-      game: (d, peer) => { if (PT.onGame(d) || WL.onGame(d)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
+      game: (d, peer) => { if (PT.onGame(d) || WL.onGame(d) || K10.onGame(d, peer)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
       allowChat: Friends.allowChat,
       // a player we hit was defeated: that is a catch (counts for hunter challenges)
       onDied: (by, peer) => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); Modes.onDied(by, peer); },
@@ -6038,9 +6052,23 @@ K9.init({
   get scene() { return scene; }, player, toast, rebuild: () => rebuildMesh(),
   held: () => (inv[slot] ? inv[slot].id : 0), consume: consumeSelected, addItem: id => addItem(id),
   eye: eyePos, look: lookDir, mouseLeft: () => mouseLeft, day: () => dayCount, dimension: () => dimension(), dead: () => player.dead,
-  send: m => Modes.sendGm(m),
+  send: m => Modes.sendGm(m), keyLabel: () => keyLabel('k9cycle'),
 });
 
+K10.init({
+  toast, chat: t => chatLines([t]), record: (s, n) => record(s, n),
+  name: () => (char ? char.name : 'Player'), pos: () => player.body.pos, seed: () => builtSeed || 1,
+  day: () => dayCount, dayTime: () => dayTime, bed: () => !!player.spawn, pause: () => gadgetCtx.pauseFor(),
+  coins: () => Modes.coins(), giveCoins: (n, why) => Modes.giveCoins(n, why), spendCoins: n => Modes.spendCoins(n),
+  battle: () => !!Modes.teamBattle(), pets: () => Pets.allPets(), burst: (x, y, z, n, color, speed, life) => fxBurst(x, y, z, n, color, speed, life),
+  players: MP.players, send: MP.sendGame, mpActive: MP.active, safety: () => PT.safety(),
+  setData: (x, y, z, d) => setDecor(x, y, z, d),
+  held: () => inv[slot] || null,
+  takeHeld: n => { const s = inv[slot]; if (!s) return; s.count -= n; if (s.count <= 0) inv[slot] = null; },
+  count: id => inv.reduce((n, s) => n + (s && s.id === id ? s.count : 0), 0),
+  take: (id, n) => { for (let i = 0; i < inv.length && n > 0; i++) { const s = inv[i]; if (s && s.id === id) { const t = Math.min(n, s.count); s.count -= t; n -= t; if (s.count <= 0) inv[i] = null; } } },
+  giveItem: (id, n, extra) => { for (let k = 0; k < n; k++) if (!addItem(id, extra)) { const p = player.body.pos; M.spawnItem(id, n - k, p.x, p.y + 1, p.z, 0, 2, 0); break; } },
+});
 K1.init({
   get scene() { return scene; }, player, keys, toast,
   set: (x, y, z, id, data) => changeBlock(x, y, z, id, data),
