@@ -21,6 +21,8 @@ import * as M from './machines.js';
 import * as RS from './redstone.js';
 import * as PTm from './playtime.js';
 import { initPlaytime } from './playtimeui.js';       // party time limit, break reminders, grown-up daily limit (playtime.js)
+import { createCarry } from './carry.js';            // carry a whole build in your inventory (carry.js, carrylogic.js)
+import { carryLabel } from './carrylogic.js';
 import * as WLm from './wireless.js';             // wireless channels, range and the Remote (wireless.js)
 import { createEndExtras } from './endmain.js';
 import * as Modes from './modes.js';
@@ -130,7 +132,7 @@ const NEIGH = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
 // ---------- state ----------
 const $ = id => document.getElementById(id);
 const keys = {};
-let mouseLeft = false, attackQueued = false;
+let mouseLeft = false, attackQueued = false, carryLong = false;
 let mouseRight = false, rightEat = false, eatT = 0;   // holding right click with food in hand eats it
 let openFurnace = null;              // the furnace whose screen is open: [x, y, z]
 let sleep = null;                    // going to bed: { t, done } while the screen fades and the night passes
@@ -825,7 +827,7 @@ function setSlot(el, item) {
     if (img.dataset.src !== url) { img.src = url; img.dataset.src = url; }
     img.hidden = false;
     em.textContent = item.count > 1 ? item.count : WANDS[item.id] ? (item.left ?? WAND_USES) : '';
-    el.title = [item.name || MF.stackName(item) || itemName(item.id), ...F.enchantLines(item), item.bundle ? `Bundle: ${TL.bundleCount(item)}/${TL.BUNDLE_MAX}` : '', F.hasDurability(item.id, item) ? `Durability ${F.durOf(item)}/${F.maxDurability(item.id, item)}` : MF.isMatArmour(item.id) && item.mat !== undefined && F.armorOfStack(item).unbreakable ? 'Unbreakable' : '', ...(MF.isMatItem(item.id) && item.mat !== undefined && MF.matStats(item.mat) && MF.matStats(item.mat).special ? [MF.matStats(item.mat).special.text] : [])].filter(Boolean).join('\n');   // the name shows when the mouse rests on the slot
+    el.title = [item.carry ? carryLabel(item.carry) : item.name || MF.stackName(item) || itemName(item.id), ...F.enchantLines(item), item.bundle ? `Bundle: ${TL.bundleCount(item)}/${TL.BUNDLE_MAX}` : '', F.hasDurability(item.id, item) ? `Durability ${F.durOf(item)}/${F.maxDurability(item.id, item)}` : MF.isMatArmour(item.id) && item.mat !== undefined && F.armorOfStack(item).unbreakable ? 'Unbreakable' : '', ...(MF.isMatItem(item.id) && item.mat !== undefined && MF.matStats(item.mat) && MF.matStats(item.mat).special ? [MF.matStats(item.mat).special.text] : [])].filter(Boolean).join('\n');   // the name shows when the mouse rests on the slot
     el.classList.toggle('ench', !!item.ench);         // enchanted: a purple shimmer
     setDurBar(el, item);
   } else {
@@ -1839,6 +1841,7 @@ function useBlock() {
   if (Modes.frozen()) return false;
   const held = inv[slot] ? inv[slot].id : 0;
   if (held === I.WIRELESS_REMOTE) return WL.useRemote(!!(keys.ShiftLeft || keys.ShiftRight));      // toggle its channel (sneak: pick the channel)
+  if (held === I.CARRY_BUILD && !Carry.selecting()) return Carry.useHeld(inv[slot], reachHit(eyePos(), lookDir(), REACH), !!(keys.ShiftLeft || keys.ShiftRight));      // a carried build: ghost, then put down
   if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
   if (HUNTER_BOWS[held]) { fireHunterBow(HUNTER_BOWS[held]); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
@@ -2425,6 +2428,14 @@ function updateZoom(dt) {
   camera.fov = settings.fov * zoomK;
   camera.updateProjectionMatrix();
 }
+let Carry = null;                                      // Select / Choose / carried builds
+const carryCtx = {
+  dimension: () => dimension(), gamemode: () => gamemode, getBlock: (x, y, z) => getBlock(x, y, z), getData: (x, y, z) => getData(x, y, z),
+  changeBlock: (x, y, z, id, d) => changeBlock(x, y, z, id, d), rebuild: () => rebuildMesh(), toast: (a, b) => toast(a, b),
+  prompt: (t, h, i, done) => M.prompt(t, h, i, done), hasRoom: () => inv.some(s => !s), addItem: (id, extra) => addItem(id, extra),
+  consume: () => consumeSelected(), inBounds: (x, y, z) => inBounds(x, y, z), canEdit: (x, y, z) => Modes.canEdit(x, y, z),
+  blocksPlayer: (x, y, z, id) => overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false),
+};
 let ghost = null;                                      // the blueprint ghost (a picture only, never in the world)
 let blueprint = null;                                  // { design, door: [x, z], y, face, dim } while a house is shown
 const SPELL_HUD = [['levitate', 'Levitate'], ['night', 'Night Vision'], ['speed', 'Speed']];
@@ -2577,7 +2588,7 @@ function nightVision() {
 // The HUD lines for spells in effect and the blueprint counter.
 function magicLines() {
   const out = SPELL_HUD.filter(([k]) => spells[k] > 0).map(([k, name]) => `${name}: ${Math.ceil(spells[k])}s`);
-  out.push(...fightLines());
+  out.push(...fightLines(), ...Carry.lines());
   if (blueprint) {
     const st = ghost.status();
     out.push(`Blueprint: ${st.filled} of ${st.total} blocks`);
@@ -3353,6 +3364,7 @@ function update(dt) {
   if (spells.night > 0 || (char && char.bonus && char.bonus.night)) nightVision();
   updateFx(scene, dt);
   updateBlueprint();
+  Carry.update(inv[slot], Carry.previewing() ? reachHit(eyePos(), lookDir(), REACH) : null);
   updateRainbow(dt);
   updateItemRain(dt);
   if (fx.nightOn()) ambient.intensity = Math.max(ambient.intensity, 0.9);   // Night Vision
@@ -3638,6 +3650,9 @@ function update(dt) {
     }
     mineProgress = 0;
     p.lastMineKey = null;
+  } else if (Carry.selecting() && blockHit && active() && !frz) {        // Select is on: taps pick blocks instead of mining
+    Carry.frame(dt, blockHit, mouseLeft, attackQueued, carryLong);
+    carryLong = false; mineProgress = 0; p.lastMineKey = null;
   } else if (mouseLeft && blockHit && active() && !frz) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     const mi = mineInfo(id);
@@ -4006,6 +4021,9 @@ function setupInput() {
     if (!e.repeat && e.code === 'KeyM' && !player.dead && !Modes.spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && Social.emoteByKey(e.code) && !player.dead && !Modes.spectating()) { const em = Social.emoteByKey(e.code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
+    if (!e.repeat && e.code === 'Semicolon') { Carry.toggleSelect(); return; }      // Select (carry a build)
+    if (!e.repeat && e.code === 'Quote') { document.exitPointerLock(); Carry.choose(); return; }          // Choose: name it and carry it
+    if (!e.repeat && e.code === 'Comma') { Carry.turn(); return; }          // turn the carried build's ghost
     if (!e.repeat && e.code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
     if (!e.repeat && e.code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
     if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
@@ -4113,7 +4131,9 @@ function setupTouch() {
   const looks = new Map();
   pad.addEventListener('pointerdown', e => {
     capture(pad, e);
-    looks.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, t: performance.now() });
+    const rec = { x: e.clientX, y: e.clientY, moved: 0, t: performance.now(), long: false };
+    looks.set(e.pointerId, rec);
+    setTimeout(() => { if (looks.get(e.pointerId) === rec && rec.moved < 10 && Carry.selecting()) { rec.long = true; carryLong = true; } }, 520);      // long press: pick a whole box
   });
   pad.addEventListener('pointermove', e => {
     const l = looks.get(e.pointerId);
@@ -4127,7 +4147,7 @@ function setupTouch() {
   const padUp = e => {
     const l = looks.get(e.pointerId);
     looks.delete(e.pointerId);
-    if (l && l.moved < 10 && performance.now() - l.t < 300) attackQueued = true;   // a quick tap hits
+    if (l && !l.long && l.moved < 10 && performance.now() - l.t < 300) attackQueued = true;   // a quick tap hits
   };
   pad.addEventListener('pointerup', padUp);
   pad.addEventListener('pointercancel', padUp);
@@ -4162,6 +4182,9 @@ function setupTouch() {
   tap('tCp', () => { if (!screen && !player.dead && !Modes.spectating()) Comp.toggleBook(compCtx); });
   tap('tAnimals', () => { if (!screen && !player.dead && !Modes.spectating()) openAnimalBook(); });
   tap('tOv', () => { if (!screen && !player.dead && !Modes.spectating()) Overmon.openScreen(ovCtx); });
+  tap('tSel', () => { if (!screen && !player.dead && !Modes.spectating()) { Carry.toggleSelect(); $('tSel').classList.toggle('on', Carry.selecting()); } });
+  tap('tChoose', () => { if (!screen && !player.dead && !Modes.spectating()) Carry.choose(); });
+  tap('tTurn', () => { if (!screen && !player.dead) Carry.turn(); });
   tap('tRun', () => { sprinting = !sprinting; });
   tap('tList', () => { listOpen = !listOpen; });
   tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
@@ -4742,6 +4765,7 @@ function initThree() {
   Legends.initSky(scene);
 
   ghost = createGhost(scene);
+  Carry = createCarry(scene, carryCtx);
   const atlas = makeAtlas();
   solidMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
   waterMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false });

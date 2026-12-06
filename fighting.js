@@ -9,6 +9,7 @@ import { VOID_POINTS, VOID_MAX_REDUCTION } from './hunteritems.js';
 import { EXTRA_ENCHANTS, protectionAgainst } from './enchantx.js';
 import { FORGE_I } from './forgeblocks.js';
 import * as MF from './matforge.js';
+import { cleanCarry } from './carrylogic.js';
 import { TI } from './toolitems.js';
 import { CI } from './creatureitems.js';
 import { armourFactor, TOUGHNESS, PROTECTION_PER_LEVEL, TOTAL_CAP, bowDamage, BOW_MAX } from './balance.js';
@@ -307,6 +308,7 @@ export function packStack(it) {
   if (!it) return null;
   const out = { id: it.id, count: it.count, left: it.left };
   if (it.mid) out.mid = it.mid;
+  if (it.carry) out.carry = it.carry;                 // a Carried Build's blocks (carrylogic.js)
   if (it.box) out.box = it.box;                       // a Shulker Box's contents
   if (it.bundle) out.bundle = it.bundle;              // a Bundle's items
   if (typeof it.name === 'string' && it.name) out.name = it.name.slice(0, 24);      // renamed at an Anvil
@@ -326,6 +328,7 @@ export function unpackStack(it, valid) {
   if (!(MF.isMatItem(out.id) && MF.canMake(out.mat))) delete out.mat;
   if (out.bundle && !Array.isArray(out.bundle)) delete out.bundle;
   if (typeof out.name !== 'string') delete out.name;
+  if (out.carry || out.id === I.CARRY_BUILD) { out.carry = cleanCarry(out.carry); if (!out.carry) return null; }       // a Carried Build with no good blocks is dropped
   if (out.box && !Array.isArray(out.box)) delete out.box;      // a Shulker Box's contents must be a list
   return out;
 }

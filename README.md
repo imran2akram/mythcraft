@@ -1610,6 +1610,15 @@ Boots, the cloak, skates and the magnet work while they are anywhere in your hot
 
 Saved with the world: `gadgets` (`paint`, `brush`). Photos live in localStorage.
 
+## Carry a build 📦
+Pick up a whole build, put it in your bag as ONE item, and set it down somewhere else.
+- **Select** (touch button, or `;`): while it is on, tapping or clicking a block picks it (orange outline); tap a picked block to unpick it. Quick box: tap one corner, then hold (half a second) on the opposite corner to pick everything between. Up to 2000 blocks. Bedrock and other unbreakables, portals, water and lava can not be picked. The HUD shows the count.
+- **Choose** (touch button, or `'`): asks for a name (you have to label it: 1 to 24 letters, numbers and spaces), then makes **📦 name (N blocks)**. In Survival the blocks leave the world (you carry them); in Creative they are copied. Chests keep what is inside them.
+- **Put it back**: hold the item and right click / Place. A see-through ghost follows where you aim (blue; red where something is in the way). **Turn** (touch button, or `,`) turns it 90 degrees. Right click again to put it down; if anything is in the way it refuses and shows where. Sneak + right click cancels. Survival uses the item up; Creative keeps it.
+- Block facings (stairs, doors) are copied as they were, they do not turn with the ghost.
+- Data: item id 1311 (`CARRY_BUILD`, unstackable). The stack holds `carry: { name, blocks: [[dx, dy, dz, id, dataOrNull], ...] }`, positions relative to the smallest x, y and z. `packStack`/`unpackStack` keep it (and drop a carry item with no valid blocks); chests, shulker boxes and ender chests copy stacks whole. Block changes go out as ordinary block messages; the item itself is local. No new save fields besides `carry` inside inventory stacks.
+- Code: `carrylogic.js` (rules), `carry.js` (outline, ghost, prompt), `carryitems.js`; `test/carry.test.mjs`.
+
 ## Ids (for developers) 🔢
 
 Every block and item has a number. **Blocks are 1 to 999** and **items start at `ITEM_BASE`, 1000**
@@ -1670,6 +1679,7 @@ stays under 4 KiB.
 ## Files 📁
 
 - `index.html`: the menu, hotbar, inventory and page styles
+- `carry.js`, `carrylogic.js`, `carryitems.js`: carry a build (see Carry a build)
 - `wireless.js`, `playtime.js`, `playtimeui.js`: wireless channels/range/Remote, and the play-time limits (see Wireless redstone and Play-time limits)
 - `main.js`: player, powers (the older ones), mining, inventory, crafting screens, wireless redstone, achievements and the menu
 - `redstone2.js`, `redstoneblocks.js`: Redstone 2 (observers, repeaters, comparators, crafter, dispenser, slime pushing...)
