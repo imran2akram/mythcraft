@@ -1160,10 +1160,10 @@ function wearShield(uses) {
 
 // Shows who or what is hurting you, e.g. "Zombie is hitting you" or "Sam is hitting you with Diamond Sword".
 let hitByT = 0;
-function showHitBy(who, weapon = '') {
+function showHitBy(who, weapon = '', text = '') {
   const el = $('hitBy');
   if (!el) return;
-  el.textContent = weapon ? `⚠️ ${who} is hitting you with ${weapon}` : `⚠️ ${who} is hitting you`;
+  el.textContent = text || (weapon ? `⚠️ ${who} is hitting you with ${weapon}` : `⚠️ ${who} is hitting you`);
   el.hidden = false;
   clearTimeout(hitByT);
   hitByT = setTimeout(() => { el.hidden = true; }, 2500);
@@ -2815,13 +2815,13 @@ function updateFire(dt, lava) {
   if (lava) {
     p.burnT = 6;
     p.lavaT += dt;
-    if (p.lavaT >= 0.5) { p.lavaT = 0; damage(2); showHitBy('Lava', 'heat: get out!'); }
+    if (p.lavaT >= 0.5) { p.lavaT = 0; damage(2); showHitBy('', '', '🔥 You are burning! Get out of the lava!'); }
   } else p.lavaT = 0;
   if (p.burnT > 0) {
     if (inWater() && !lava) { p.burnT = 0; return; }
     p.burnT -= dt;
     p.burnTick += dt;
-    if (p.burnTick >= 1) { p.burnTick = 0; damage(1); showHitBy('Fire', 'flames: find water!'); }
+    if (p.burnTick >= 1) { p.burnTick = 0; damage(1); showHitBy('', '', '🔥 You are burning! Find water!'); }
   }
 }
 
@@ -3287,7 +3287,7 @@ function update(dt) {
     p.air = Math.max(0, p.air - dt);
     if (p.air === 0) {
       p.drownT += dt;
-      if (p.drownT >= 1) { p.drownT = 0; damage(2, 'drown'); showHitBy('Water', 'no air: swim up!'); }
+      if (p.drownT >= 1) { p.drownT = 0; damage(2, 'drown'); showHitBy('', '', '🌊 You are drowning! Swim up for air!'); }
     }
   } else {
     p.air = Math.min(AIR_MAX, p.air + dt * 5);
