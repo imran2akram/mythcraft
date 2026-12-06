@@ -10,6 +10,8 @@ import { hitMob, hostilesWithin, nearestHostile } from './mobs.js';
 import * as L from './petlogic.js';
 import { MEAT } from './petitems.js';
 import { mythPetParts } from './mythpets.js';
+import { animalPetParts } from './animalmodels.js';
+import { spray as animalSpray } from './animals.js';
 import { VEHICLE_PARTS, VEHICLE_OF_ITEM } from './vehicles.js';
 import { STORE_I } from './storeblocks.js';
 import { modOn } from './modgate.js';
@@ -207,7 +209,7 @@ function partsFor(rec) {
     case 'boat': return boatParts();
     case 'magic_carpet': return carpetParts();
     case 'robot_miner': return robotParts();
-    default: return VEHICLE_PARTS[rec.kind] ? VEHICLE_PARTS[rec.kind]() : (mythPetParts(rec) || robotParts());      // vehicles (vehicles.js), Mythcraft pets (mythpets.js)
+    default: return VEHICLE_PARTS[rec.kind] ? VEHICLE_PARTS[rec.kind]() : (mythPetParts(rec) || animalPetParts(rec) || robotParts());      // vehicles (vehicles.js), Mythcraft pets (mythpets.js)
   }
 }
 
@@ -984,6 +986,11 @@ export function useTool(info, kind, text, ctx) {
 export function leftClick(info, ctx) {
   if (riding) return false;
   const hit = raycastPets(info.eye, info.dir, REACH);
+  if (hit && hit.t <= info.blockT && hit.pet.def.spray) {            // an elephant sprays water from its trunk when you hit it
+    const q = hit.pet;
+    animalSpray({ x: q.pos.x, y: q.pos.y + 1.2, z: q.pos.z }, { x: Math.sin(q.yaw || 0), z: Math.cos(q.yaw || 0) });
+    return true;
+  }
   if (!hit || hit.t > info.blockT || !hit.pet.def.item) return false;
   ctx.addItem(hit.pet.def.item);
   removePet(hit.pet);
@@ -1092,6 +1099,7 @@ export function callTamed(pos) {
   }
   return n;
 }
+export const allPets = () => pets;
 export const petsOfKind = kind => pets.filter(p => p.rec.kind === kind);
 export const removePetNow = p => removePet(p);
 export const isRiding = () => !!riding;
