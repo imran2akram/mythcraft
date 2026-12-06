@@ -7,6 +7,7 @@ import { POWERS } from './powers.js';
 import { PLACE_IDS, placeTitle } from './places.js';
 import { LEGEND_IDS, LEGEND_NAMES } from './legends.js';
 import { MYTH_NAMES, MYTH_IDS, mythId } from './mythplaces.js';
+import { K5_NAMES, K5_IDS, k5Id } from './k5places.js';
 import { MYTH_DIMS, MYTH_DIM_TITLES } from './mythdims.js';
 import { LOCATE_NAMES, STRUCT_NAMES } from './structures.js';
 import { BIOME_NAMES, BIOME as BIOME_INDEX } from './world.js';
@@ -61,6 +62,7 @@ export const HELP = [
   '/locate orb_stop|overmon_arena   (Overmon: Orb Stops give Catch Orbs, Arenas are for battles)',
   '/locate ice_dragon|pirate_ship|goblin_shop|haunted_house|slime_arena|moon_base   (the Legends places; moon_base needs /dimension moon)',
   '/locate ' + MYTH_IDS.join('|') + '   (Mythcraft places; space_station is on the Moon)',
+  '/locate ' + K5_IDS.join('|') + '   (towns and landmarks in the Overworld)',
   '/locate mermaid_kingdom   (the nearest sunken Mermaid Kingdom, in the deep ocean)',
   '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
   '/locate biome meadow|mangrove|dark_forest|birch|taiga|savanna|frozen_ocean|coral|peaks|pale_garden|deep_dark   (more Overworld biomes)',
@@ -243,6 +245,13 @@ export function runCommand(text, ctx) {
         const r = ctx.locateMyth(myth);
         return r ? [`The nearest ${MYTH_NAMES[myth]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
           : [`No ${MYTH_NAMES[myth]} found nearby. They are rare, and need Generate Structures (not Superflat).`];
+      }
+      const k5 = k5Id(what);
+      if (k5) {
+        if (ctx.dimension() !== 'overworld') return [`${K5_NAMES[k5]} is in the Overworld. Use /dimension overworld first.`];
+        const r = ctx.locateK5(k5);
+        return r ? [`The nearest ${K5_NAMES[k5]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
+          : [`No ${K5_NAMES[k5]} found nearby. They are rare, and need Generate Structures (not Superflat).`];
       }
       if (what.match(/^(wizard_?)?tower$/)) {
         const w = ctx.locateWizardTower();

@@ -2,6 +2,7 @@
 // tables, caps, predator rules, loot and saves; animalmodels.js the blocky models). Elephant, Zebra, Ostrich and Lion Cub are
 // pets in the pet system (animalpets.js). main.js calls update, use, leftClick, exportState, importState, clear and summon.
 // Right-click any animal to read one real fact about it. Animals you have seen go in the Animal Book (animalbook.js, key J).
+import { penStep } from './k5places.js';
 import * as THREE from 'three';
 import { getBlock, isSolid, moveBody, surfaceY, SEA, H, biomeAt } from './world.js';
 import { B } from './blocks.js';
@@ -422,7 +423,8 @@ export function update(dt, ctx) {
     if (d > LIVE_RANGE) continue;                              // too far away to bother
     c.animT += dt;
     if (d < SEEN_RANGE) markSeen(c.rec.kind, ctx.toast);
-    think(c, dt, ctx, d, night);
+    if (c.rec.pen) penStep(c, dt);                             // zoo and aquarium animals stay in their pen (k5places.js)
+    else think(c, dt, ctx, d, night);
     animate(c, dt);
   }
   seenT -= dt;

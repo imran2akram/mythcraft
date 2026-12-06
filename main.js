@@ -63,7 +63,7 @@ import {
   findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, buildEndGateway, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
   BIOME, findKrakenLair, findHydraLair, krakenLairWithin, findMermaidKingdom, mermaidKingdomWithin,
   H, findBiome, findNetherBiome, netherBastionWithin, findNetherBastion, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
-  getData, setData, exportBlockData, importBlockData, DIM_KITS, FRAME_DIMS, PORTAL_DIMS, findMyth, worldSeed,
+  getData, setData, exportBlockData, importBlockData, DIM_KITS, FRAME_DIMS, PORTAL_DIMS, findMyth, worldSeed, findK5, k5ChestAt, k5PensNear,
 } from './world.js';
 import { MYTH_DIMS, MYTH_DIM_NAMES, MYTH_DIM_TITLES, MYTH_DIM_ICONS, MYTH_DIM_TEXT, MYTH_LOOK, gravityMulOf, DREAM_FALL_SPEED, nearestDreamSpot, UPSIDE_FLOOR } from './mythdims.js';
 import * as Pets from './pets.js';
@@ -82,6 +82,7 @@ import * as RB from './recipebook.js';             // the Recipe Book on F (reci
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
 import { cleanShape } from './buildblocks.js';
 import * as Myth from './mythcreatures.js';
+import { k5Tick, k5Loot, K5_CHEST_TITLE } from './k5crit.js';        // K5 places: zoo and aquarium animals, loot chests (k5places.js)
 import * as Comp from './companions.js';          // Mythic Companions: wild myths, taming, companions that follow, fight and can be ridden (companions.js)
 import * as Animals from './animals.js';              // real animals: elephants, lions, sharks... (animals.js, animallogic.js)
 import * as AnimalBook from './animalbook.js';        // the Animal Book screen (key Y)
@@ -2652,6 +2653,8 @@ function updateBlueprint() {
 
 // Lair chests: the Kraken's Lair (in the ocean) and the Hydra Lair (on land) each hold treasure.
 function openLairChest(x, y, z) {
+  const k5 = k5ChestAt(x, y, z);                  // a chest of the zoo, museum, harbour... (k5places.js)
+  if (k5) { takeLoot(x, y, z, k5Loot(k5.kind, x, y, z), K5_CHEST_TITLE[k5.kind]); return; }
   const r = n => chestRoll(x, y, z, n);
   const sea = [BIOME.OCEAN, BIOME.ICEBERGS, BIOME.CORAL].includes(biomeAt(x, z));
   const loot = [[I.DIAMOND, 3 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 4 + Math.floor(r(2) * 6)], [pickaxeOrSword(r(3)), 1],
@@ -3444,6 +3447,7 @@ function update(dt) {
   Creatures.update(dt, crCtx);
   Myth.update(dt, crCtx);                      // Mythcraft creatures (mythcreatures.js)
   Animals.update(dt, crCtx);                   // real animals (animals.js)
+  k5Tick(dt, scene, dimension(), player.body.pos, k5PensNear);   // zoo and aquarium animals (k5crit.js)
   Overmon.update(dt, ovCtx);                   // wild Overmon, your squad, arenas (overmon.js)
   if (riding || seated) {
     body.vel.set(0, 0, 0);
@@ -4306,6 +4310,7 @@ const commandCtx = {
   },
   locateEndCity: () => End.locateCity(),
   locateLegend: kind => { const p = player.body.pos; return Legends.locate(kind, p.x, p.z); },
+  locateK5: kind => { const p = player.body.pos, s = findK5(kind, p.x, p.z); return s && { x: s.loc.x, y: s.loc.y, z: s.loc.z }; },
   locateMyth: kind => { const p = player.body.pos, s = findMyth(kind, p.x, p.z); return s && { x: s.loc.x, y: s.loc.y, z: s.loc.z }; },
   locateKraken: () => { const p = player.body.pos; return findKrakenLair(p.x, p.z); },
   locateHydra: () => { const p = player.body.pos; return findHydraLair(p.x, p.z); },

@@ -5,6 +5,7 @@ import { shapeBoxes, boxesHit } from './buildblocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
 import { createLegends } from './legends.js';
 import { createMythPlaces } from './mythplaces.js';
+import { createK5 } from './k5places.js';
 import { createOvermonPlaces } from './overmonplaces.js';
 import { MYTH_DIMS, upsideChunk, dreamChunk, crystalChunk } from './mythdims.js';
 import { moonChunk, findMoonBase, moonHeight } from './moon.js';
@@ -715,6 +716,7 @@ function fillOverworld(c, x0, z0, put) {
     }
   }
 
+  k5.writeChunk(x0, z0, CHUNK, put);           // K5 places: zoo, museum, airport... (k5places.js); first of all, so every other structure wins where they meet
   ovPlaces.writeChunk(x0, z0, CHUNK, put);     // Overmon Orb Stops and Arenas (overmonplaces.js); first, so every other structure wins where they meet
   if (STRUCTURES) placeCities(x0, z0, put);
   if (STRUCTURES) placeRuinedPortals(x0, z0, put);
@@ -773,6 +775,11 @@ const myth = createMythPlaces({
 export const findMyth = (kind, x, z) => myth.find(kind, x, z);
 export const mythChestAt = (x, y, z) => myth.chestAt(DIM, x, y, z);
 export const mythSiteIn = (kind, rx, rz) => myth.siteIn(kind, rx, rz);
+// K5 places (k5places.js): zoo, aquarium, museum, airport, harbour, castle town... in the Overworld.
+const k5 = createK5({ seed: () => SEED, col: columnInfo, hash: hash2, enabled: () => STRUCTURES && TYPE !== 'flat' && DIM === 'overworld' });
+export const findK5 = (kind, x, z) => k5.find(kind, x, z);
+export const k5ChestAt = (x, y, z) => k5.chestAt(x, y, z);
+export const k5PensNear = (x, z, r) => k5.pensNear(x, z, r);
 // The nearest Moon Base (only on the Moon).
 export const findMoonBaseNear = (x, z) => (DIM === 'moon' ? findMoonBase(SEED, x, z) : null);
 
@@ -1792,6 +1799,7 @@ export function generateWorld(seed = 1, opts = {}) {
   places.clear();
   legends.clear();
   myth.clear();
+  k5.clear();
   ovPlaces.clear();
   structs.clear();
   lairCache.clear();
