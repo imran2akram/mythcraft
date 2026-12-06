@@ -26,6 +26,7 @@ import { FORGE_RECIPES } from './forgerecipes.js';
 import { K1_RECIPES } from './k1recipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
 import { K3_RECIPES } from './k3recipes.js';
+import { K7_RECIPES } from './k7recipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
 
@@ -220,6 +221,8 @@ export const RECIPES = [
   ...K3_RECIPES,
   // K2 traps, locks and redstone computer blocks
   ...TRAP_RECIPES,
+  // K7 vehicles: fire engine ... tank
+  ...K7_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.
