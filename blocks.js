@@ -11,6 +11,7 @@ import { TOOL_B, TOOL_BLOCKS, TOOL_TILE_NAMES, TOOL_COLORS, paintToolTile } from
 import { MCP_B, MCP_BLOCKS, MCP_TILE_NAMES, MCP_COLORS, paintMcpTile } from './mcplacesblocks.js';
 import { RB, RS_BLOCKS, RS_TILE_NAMES, RS_COLORS, paintRsTile } from './redstoneblocks.js';
 import { MYTH_B, MYTH_BLOCKS, MYTH_TILE_NAMES, MYTH_COLORS, paintMythTile } from './mythblocks.js';
+import { K6_B, K6_BLOCKS, K6_TILE_NAMES, K6_COLORS, paintK6Tile } from './k6blocks.js';
 import { STORE_B, STORE_BLOCKS, STORE_TILE_NAMES, STORE_COLORS, FURNITURE_ICONS, FURNITURE, paintStoreTile } from './storeblocks.js';
 import { FORGE_B, FORGE_BLOCKS, FORGE_TILE_NAMES, FORGE_COLORS, paintForgeTile } from './forgeblocks.js';
 import { MB, MACHINE_BLOCKS, MACHINE_TILES, MACHINE_COLORS, paintMachineTile } from './machineblocks.js';
@@ -62,7 +63,8 @@ Object.assign(B, MCP_B);
 Object.assign(B, RB);           // Redstone 2 blocks (redstoneblocks.js)
 Object.assign(B, MYTH_B);       // Mythcraft places blocks (mythblocks.js): dimension portals, beanstalk
 Object.assign(B, EXTRA_B);      // fun extras blocks (extrasblocks.js)
-Object.assign(B, STORE_B);      // furniture, Wardrobe, Tech Pack machines (storeblocks.js)
+Object.assign(B, STORE_B);
+Object.assign(B, K6_B);         // kitchen appliances, Fridge, Shop Counter, Picnic Blanket (k6blocks.js)      // furniture, Wardrobe, Tech Pack machines (storeblocks.js)
 Object.assign(B, FORGE_B);      // the Material Forge (forgeblocks.js)
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
@@ -198,6 +200,7 @@ BLOCKS.push(...MYTH_BLOCKS);
 BLOCKS.push(...EXTRA_BLOCKS);
 BLOCKS.push(...STORE_BLOCKS);
 BLOCKS.push(...FORGE_BLOCKS);
+BLOCKS.push(...K6_BLOCKS);       // ids 465 and up: must stay after the Forge's
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
 // Blocks that hide the faces of their neighbours. Glass is solid but see-through, so it does not.
@@ -241,6 +244,7 @@ TILE_NAMES.push(...MYTH_TILE_NAMES);
 TILE_NAMES.push(...EXTRA_TILE_NAMES);
 TILE_NAMES.push(...STORE_TILE_NAMES);
 TILE_NAMES.push(...FORGE_TILE_NAMES);
+TILE_NAMES.push(...K6_TILE_NAMES);
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
 const COLORS = {
@@ -292,6 +296,7 @@ Object.assign(COLORS, MYTH_COLORS);
 Object.assign(COLORS, EXTRA_COLORS);
 Object.assign(COLORS, STORE_COLORS);
 Object.assign(COLORS, FORGE_COLORS);
+Object.assign(COLORS, K6_COLORS);
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
@@ -371,6 +376,7 @@ function paintTile(ctx, ox, oy, name, r) {
   if (paintExtraTile(ctx, ox, oy, name, r)) return;
   if (paintStoreTile(ctx, ox, oy, name, r)) return;
   if (paintForgeTile(ctx, ox, oy, name, r)) return;
+  if (paintK6Tile(ctx, ox, oy, name, r)) return;
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);

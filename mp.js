@@ -72,7 +72,7 @@ const MODES = ['survival', 'hardcore', 'creative'];
 const DIFFICULTIES = ['Peaceful', 'Easy', 'Normal', 'Hard'];
 const TYPES = ['default', 'flat', 'amplified', 'large'];
 // Every game mode the multiplayer create screen can pick (must match modes.js PLAY_IDS: test/modes2.test.mjs checks).
-export const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust', 'parkour', 'tntrun', 'spleef', 'koth', 'waves', 'bossrush', 'scavenger', 'story'];
+export const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust', 'parkour', 'tntrun', 'spleef', 'koth', 'waves', 'bossrush', 'scavenger', 'story', 'cook'];
 const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];     // Team Battle length in days (same as the goal choices on the screens)
 // Settings from another player are checked before use.
 function cleanOpts(o) {

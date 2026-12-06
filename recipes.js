@@ -21,6 +21,7 @@ import { STORE_RECIPES } from './storerecipes.js';
 import { BALANCE_RECIPES } from './balancerecipes.js';
 import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { WIRELESS_RECIPES } from './wirelessrecipes.js';
+import { K6_RECIPES } from './k6recipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
 import { modOn } from './modgate.js';
@@ -208,6 +209,8 @@ export const RECIPES = [
   ...OVERMON_RECIPES,
   // Wireless Remote
   ...WIRELESS_RECIPES,
+  // Food and cooking: flour, sugar, sushi, kitchen appliances
+  ...K6_RECIPES,
   ...FORGE_RECIPES,
   // Myth Treat, Golden Offering, Hero's Banner
   ...COMPANION_RECIPES,

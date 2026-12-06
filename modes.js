@@ -343,7 +343,7 @@ function startMini() {
     chat: t => ctx.chat(t), toast: (a, b) => ctx.toast(a, b),
     giveCoins: (n, why) => giveCoins(n, why),
     trophy: key => { S.awardTrophy('wins', key); markDirty(); },
-    send, players: () => ctx.players(), countItem: id => ctx.countItem(id),
+    send, players: () => ctx.players(), countItem: id => ctx.countItem(id), addItem: id => ctx.addItem(id),
     spawnMob: (key, x, y, z) => ctx.spawnMob(key, x, y, z), mobCount: key => ctx.mobCount(key),
   });
   MG.start();
@@ -1059,6 +1059,7 @@ export function key(code) {
 }
 // Digits 1-5 vote while viewing a plot. Returns true when used (so the hotbar slot does not change).
 export function digit(n) {
+  if (MG && MG.digit && MG.digit(n)) return true;          // Cooking Competition votes
   if (!BC || BC.state !== 'view' || !mp || n > 5) return false;
   vote(n);
   return true;

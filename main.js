@@ -33,6 +33,7 @@ import * as Store from './storegame.js';
 import { usableMods, loadUnlocked as loadUnlockedMods } from './storelogic.js';
 import { storeFoods } from './modpacks.js';
 import { isFurniture } from './storeblocks.js';
+import { createK6 } from './k6game.js';             // kitchen appliances, Fridge, Shop Counter, Picnic Blanket (k6game.js, k6logic.js)
 import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_CUSTOM, loadMods, saveMods, combineMods,
   loadCustomMods, saveCustomMods, cleanCustomMod, newCustomId } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
@@ -567,6 +568,7 @@ function dropOf(id) {
 function blockDrops(id, x, y, z, gives) {
   const out = [];
   out.push(...Tg.brokenDrops(id, x, y, z));                       // the disc in a jukebox, the book on a lectern
+  out.push(...K6.drops(id, x, y, z, gives));                      // what was in a fridge or shop counter; rice, corn, lemons, cocoa from plants
   if (TL.isAnyFurnace(id) || id === B.ELECTRIC_FURNACE) {
     const f = S.furnaceAt(dimension(), x, y, z);
     if (f) for (const s of f.slots) if (s) for (let n = 0; n < s.count; n++) out.push(s.id);
@@ -1839,6 +1841,7 @@ function useBlock() {
   if (Modes.frozen()) return false;
   const held = inv[slot] ? inv[slot].id : 0;
   if (held === I.WIRELESS_REMOTE) return WL.useRemote(!!(keys.ShiftLeft || keys.ShiftRight));      // toggle its channel (sneak: pick the channel)
+  if (K6.use(reachHit(eyePos(), lookDir(), REACH), held, !!(keys.ShiftLeft || keys.ShiftRight))) return true;      // appliances, fridge, shop counter, picnic blanket, recipe cards
   if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
   if (HUNTER_BOWS[held]) { fireHunterBow(HUNTER_BOWS[held]); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
@@ -3701,6 +3704,7 @@ function update(dt) {
     if (eatT >= S.EAT_TIME) {
       eatT = 0;
       S.eat(p.hunger, foodItem.id);
+      K6.onEat();                                  // a bonus heart on a picnic blanket
       consumeSelected();
     }
   } else {
@@ -3709,6 +3713,7 @@ function update(dt) {
   updateFishing(dt);
   updateFighting(dt, eye);
   Tg.update(dt);
+  K6.update(dt, active());
   updateZoom(dt);
   if (bedRest > 0) {                       // multiplayer: waiting for everyone else to get into bed
     bedRest -= dt;
@@ -4567,6 +4572,7 @@ function startWorld(meta, save) {
   if (!save || !save.pos) { dayCount = 0; insomnia = M2.newInsomnia(); }
   importMaps(save && save.maps);
   Tg.importState(save && save.tools, isValidId);
+  K6.importState(save && save.k6);                // fridges, shop counters, dishes cooked
   toolSpawn = null;
   resetWeather();
   weatherQuiet = 2;
@@ -4651,6 +4657,7 @@ function saveWorld() {
     pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), companions: Comp.exportState(), animals: Animals.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     tools: Tg.exportState(),                                                      // ender chest and last death
+    k6: K6.exportState(),                                                         // fridges, shop counters, dishes cooked
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
@@ -4684,6 +4691,7 @@ function quitToTitle() {
   Pets.clearPets(scene);
   Creatures.clear(scene);
   Tg.stopAll();
+  K6.stop();
   Myth.clear(scene);
   Comp.clear(scene);
   Animals.clear(scene);
@@ -5597,6 +5605,17 @@ Modes.init({
 });
 // The Legends update (legendgame.js): Ice Dragon, pirates, goblin shop, ghosts, slime arena, the Moon.
 Object.assign(S.FOODS, LEGEND_FOODS);                 // Moon Cheese can be eaten
+// Food and cooking (k6game.js): what it needs from the game.
+const K6 = createK6({
+  inv: () => inv, slot: () => slot, toast, changed: () => renderHotbar(), itemName, getBlock: (x, y, z) => getBlock(x, y, z),
+  pos: () => player.body.pos, dimension: () => dimension(), tp: (x, y, z) => commandCtx.tp(x, y, z), puff: (x, y, z) => burst(x, y, z),
+  heal: n => heal(n), coins: (n, why) => Modes.giveCoins(n, why), stat: s => Modes.onStat(s, 1), furniture: id => isFurniture(id),
+  openContainer, pause: on => {
+    if (on) { chatOpen = true; for (const k of Object.keys(keys)) keys[k] = false; mouseLeft = false; document.exitPointerLock(); $('clickHint').style.display = 'none'; }
+    else { chatOpen = false; resume(); }
+  },
+});
+Object.assign(S.FOODS, K6.foods());                 // Food and cooking: the 20 new dishes
 Object.assign(S.FOODS, storeFoods());                 // Cooking Plus dishes (they can only be crafted while the mod is on)
 Legends.init({
   get scene() { return scene; }, player, playerModel: () => playerModel,
