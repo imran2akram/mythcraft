@@ -1495,7 +1495,7 @@ The family's own game **Overmon Win**, brought into Mythcraft (`overmon.js` the 
 - **13 Overmon, 5 elements.** Ember > Bloom > Stone > Volt > Tide > Ember: a hit on the element it beats does x1.4, on the element that beats it x0.75. 5 common (Flarret, Puddlup,
   Mossnib, Zaplet, Pebblor), 5 uncommon (Glimmoth, Frostusk, Thornox, Magmaw, Boulderam) and 3 rare (Solarynx, Aurorak, Tidalune). Each has HP, Atk, speed and a range (melee or ranged). A level adds 12% of the base
   stats; a level needs 30 x level XP.
-- **First time:** press **O** (or right-click a wild Overmon, or walk into an Arena) and choose a starter: Flarret, Puddlup or Mossnib, at level 2. `/overmon open` does the same.
+- **First time:** a few seconds after a new world starts (singleplayer or a new multiplayer world) the "Choose your first Overmon" screen opens by itself ("Not now" to choose later); or press **O** (or right-click a wild Overmon, or walk into an Arena) and choose a starter: Flarret, Puddlup or Mossnib, at level 2. `/overmon open` does the same.
 - **Wild Overmon** spawn near you by place: Ember in desert, badlands, volcano and the Nether; Tide in oceans (floating on the sea), on beaches and in snowy or swampy places; Bloom in forest, jungle, cherry grove, meadow and plains;
   Volt on mountains and jagged peaks and in thunderstorms; Stone in caves, deepslate and on mountains. Rarity 65% common, 28% uncommon, 7% rare. Their level is 1 up to one above your squad's top level. They are not saved and never hurt you.
 - **Catch Orbs** (item 1297): 2 from 4 Iron Ingots and a Magic Crystal (or an Amethyst Shard) in the crafting grid, or from **Orb Stops**. Right-click a wild Overmon holding an orb: a ring shrinks on screen; throw (click, Space or the button)

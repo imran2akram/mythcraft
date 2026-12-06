@@ -23,7 +23,7 @@ const wilds = [];                         // wild Overmon in the world
 const squad = [];                         // your squad's bodies: { uid, f (fighter), ... }
 const fighters = new Map();               // uid -> { hp, max, faint } (kept while the squad changes)
 const shots = [];                         // little bolts flying to a target
-let orbT = 0, order = 'follow', target = null, mineQ = [], mineT = 0, mineWait = 0, mined = 0, armed = null, animalsOk = false, prevPP = null, snapNext = true, checkT = 0;
+let orbT = 0, offerT = 3, order = 'follow', target = null, mineQ = [], mineT = 0, mineWait = 0, mined = 0, armed = null, animalsOk = false, prevPP = null, snapNext = true, checkT = 0;
 let sceneRef = null, spawnT = 3, lastDim = null, squadKey = '', arenaLock = null, arenaT = 0, ctxRef = null;
 
 // ---------- bodies ----------
@@ -497,6 +497,7 @@ export function update(dt, ctx) {
   const dim = ctx.dim(), ppos = ctx.player.body.pos;
   const dimChanged = lastDim !== null && dim !== lastDim;
   if (dim !== lastDim) { for (const w of [...wilds]) removeWild(w); lastDim = dim; }
+  if (!st.started && offerT > 0 && !UI.isOpen() && !ctx.dead() && (offerT -= dt) <= 0) UI.openStarter(uiFor(ctx), () => changed(ctx));       // a new world: offer the first Overmon (Not now to choose later)
   orbT -= dt;
   if (orbT <= 0) { orbT = 0.5; reconcileOrbs(ctx); }
   syncSquad(ctx);
@@ -549,7 +550,7 @@ export function exportState() { return L.exportState(st); }
 export function importState(scene, raw) {
   sceneRef = scene;
   st = L.importState(raw);
-  squadKey = ''; snapNext = true; prevPP = null; order = 'follow'; target = null; mineQ = []; armed = null;
+  squadKey = ''; snapNext = true; prevPP = null; order = 'follow'; target = null; mineQ = []; armed = null; offerT = 3;
   fighters.clear();
 }
 export function clear(scene) {
@@ -561,7 +562,7 @@ export function clear(scene) {
   for (const s of shots) { scene.remove(s.mesh); }
   shots.length = 0;
   fighters.clear();
-  squadKey = ''; arenaLock = null; lastDim = null; snapNext = true; prevPP = null; order = 'follow'; target = null; mineQ = []; armed = null;
+  squadKey = ''; arenaLock = null; lastDim = null; snapNext = true; prevPP = null; order = 'follow'; target = null; mineQ = []; armed = null; offerT = 3;
   st = L.newState();
 }
 // The presence field other players use to draw your squad (main.js adds it to the presence message).
