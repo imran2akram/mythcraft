@@ -12,6 +12,22 @@ export function lsSet(k, v) { try { window.localStorage.setItem(k, v); return tr
 let uid = 0;
 export const newId = () => 's' + Date.now().toString(36) + (uid++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 
+// Old projects used a single "turn" block with a left/right menu. Map it to the two new turn blocks.
+export function migrateCode(code) {
+  const fix = (o) => {
+    if (Array.isArray(o)) o.forEach(fix);
+    else if (o && typeof o === 'object') {
+      if (o.type === 'bl_turn') {
+        o.type = o.fields && o.fields.DIR === 'LEFT' ? 'bl_turn_left' : 'bl_turn_right';
+        delete o.fields;
+      }
+      for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') fix(o[k]);
+    }
+  };
+  fix(code);
+  return code;
+}
+
 export function newProject(name) {
   return { name: name || 'My First Game', sprites: defaultSprites().map((s) => ({ ...s, id: newId(), code: null })) };
 }
@@ -22,7 +38,7 @@ export function toData(p) {
     v: 1,
     name: p.name,
     sprites: p.sprites.map((s) => ({
-      name: s.name, x: s.x, y: s.y, code: s.code || null,
+      name: s.name, x: s.x, y: s.y, dir: s.dir, size: s.size, visible: s.visible, code: s.code || null,
       costumes: s.costumes.map((c) => ({ name: c.name, size: c.size, px: c.px.map((n) => n.toString(16)).join('') })),
     })),
   };
@@ -41,7 +57,13 @@ export function fromData(d) {
     if (!costumes.length) costumes.push({ name: 'costume 1', size: 16, px: new Array(256).fill(0) });
     const code = s.code && typeof s.code === 'object' && s.code.blocks ? s.code : null;
     const num = (v) => (Number.isFinite(v) ? Math.max(-240, Math.min(240, v)) : 0);
-    return { id: newId(), name: str(s.name, 24, 'Sprite ' + (i + 1)), x: num(s.x), y: num(s.y), costumes, code };
+    if (code) migrateCode(code);
+    return {
+      id: newId(), name: str(s.name, 24, 'Sprite ' + (i + 1)), x: num(s.x), y: num(s.y), costumes, code,
+      dir: Number.isFinite(s.dir) ? ((s.dir % 360) + 360) % 360 : 90,
+      size: Number.isFinite(s.size) ? Math.max(10, Math.min(500, s.size)) : 100,
+      visible: s.visible !== false,
+    };
   });
   return { name: str(d.name, 40, 'Shared game'), sprites };
 }

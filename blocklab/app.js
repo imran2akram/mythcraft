@@ -2,19 +2,20 @@
 import { el } from './dom.js';
 import { newProject, saveProject, deleteProject, loadAll, loadProject, getCurrentId, setCurrentId, makeProjectId, exportCode, importCode, newId, lsGet, lsSet } from './store.js';
 import { blankCostume, costumeCanvas } from './spritedata.js';
-import { registerBlocks, registerGenerators, makeToolbox, setSpriteNamesProvider, lineCodeFromWorkspace, lineCodeFromJson } from './blocks.js';
+import { registerBlocks, registerGenerators, makeToolbox, variablesFlyout, setSpriteNamesProvider, lineCodeFromWorkspace, lineCodeFromJson, CATS } from './blocks.js';
 import { createSpritesTab } from './sprites.js';
 import { Player } from './player.js';
 import { extractMod } from './extract.js';
 import { describeProject } from './summary.js';
 import { encodeMod, modIsEmpty } from './modcode.js';
+import { WorldView } from './worldview.js';
 
 const $ = (s) => document.querySelector(s);
 const B = window.Blockly;
 
 const app = {
-  project: null, projectId: null, selected: 0, tab: 'code', ws: null, loading: false, lineText: '',
-  changed() { scheduleSave(); },
+  project: null, projectId: null, selected: 0, tab: 'code', ws: null, loading: false, lineText: '', view: '2d',
+  changed() { scheduleSave(); scheduleBar(); },
   select(i) { selectSprite(i); },
   addSprite, renameSprite, deleteSprite,
 };
@@ -58,23 +59,61 @@ function afterThemeChange() {
 let themeLight = null; let themeDark = null;
 function makeThemes() {
   if (!B) return;
+  const st = (c) => ({ colourPrimary: c, colourSecondary: shade(c, 0.12), colourTertiary: shade(c, -0.12) });
+  const C = Object.fromEntries(CATS.map((c) => [c.id, c.colour]));
+  const blockStyles = {
+    math_blocks: st(C.operators), logic_blocks: st(C.operators), text_blocks: st(C.operators),
+    loop_blocks: st(C.control), variable_blocks: st(C.variables), variable_dynamic_blocks: st(C.variables),
+  };
   const base = (bg, tb, fg, fly) => ({
     base: B.Themes.Classic,
+    blockStyles,
+    fontStyle: { family: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', weight: '600', size: 12 },
     componentStyles: {
       workspaceBackgroundColour: bg, toolboxBackgroundColour: tb, toolboxForegroundColour: fg,
       flyoutBackgroundColour: fly, flyoutForegroundColour: fg, flyoutOpacity: 1, scrollbarColour: '#8a93a0',
       insertionMarkerColour: '#ffffff', insertionMarkerOpacity: 0.3, scrollbarOpacity: 0.45, cursorColour: '#9aa3ae',
     },
   });
-  themeLight = B.Theme.defineTheme('blocklab-light', base('#f4f6f9', '#e6eaf0', '#2a2f36', '#dde3ea'));
-  themeDark = B.Theme.defineTheme('blocklab-dark', base('#1d2127', '#262b33', '#e2e5e9', '#2e343d'));
+  themeLight = B.Theme.defineTheme('blocklab-light', base('#f4f6f9', '#e6eaf0', '#2a2f36', '#e3e8ef'));
+  themeDark = B.Theme.defineTheme('blocklab-dark', base('#1d2127', '#262b33', '#e2e5e9', '#2b3139'));
+}
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))));
+  return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => f(v).toString(16).padStart(2, '0')).join('');
 }
 
 // ---------- players ----------
 const players = [];
-const mainPlayer = new Player($('#stage'), $('#gameLog'));
-const previewPlayer = new Player($('#pvStage'), $('#pvLog'));
+// chat lines and toasts sit on top of the stage (both views)
+let toastTimer = 0;
+function chatLine(text) {
+  const box = $('#chat');
+  const d = el('div', { text });
+  box.append(d);
+  while (box.children.length > 5) box.firstChild.remove();
+  setTimeout(() => d.classList.add('fade'), 6000);
+  setTimeout(() => d.remove(), 7500);
+}
+function toast(text) {
+  const t = $('#toast');
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3000);
+}
+const mainPlayer = new Player($('#stage'), {
+  onChat: chatLine, onToast: toast,
+  onAsk: (q) => {
+    const f = $('#askBar');
+    f.hidden = q === null;
+    if (q !== null) { $('#askQ').textContent = q; $('#askInput').value = ''; setTimeout(() => $('#askInput').focus(), 0); }
+  },
+});
+const previewPlayer = new Player($('#pvStage'), { logEl: $('#pvLog') });
 players.push(mainPlayer, previewPlayer);
+const worldView = new WorldView($('#world'), mainPlayer.world);
+mainPlayer.worldView = worldView;
 
 // ---------- project / sprites ----------
 const spriteNames = () => (app.project ? app.project.sprites.map((s) => s.name) : []);
@@ -102,22 +141,62 @@ function setProject(project, id) {
   $('#projectName').textContent = project.name;
   spritesTab.resetCostume();
   loadCode(); renderSpriteBar(); spritesTab.refresh();
+  reloadStage();
+  setView(usesMythcraft(project) ? 'world' : '2d');
 }
+function usesMythcraft(p) { return p.sprites.some((s) => s.code && JSON.stringify(s.code).includes('"type":"mc_')); }
+// the stage always shows the sprites as they start; a new run starts from the saved state
+function reloadStage() { mainPlayer.load(app.project); refreshInfo(true); }
 
+let barTimer = 0;
+function scheduleBar() { clearTimeout(barTimer); barTimer = setTimeout(renderSpriteBar, 200); }
 function renderSpriteBar() {
   const bar = $('#spriteBar');
   bar.textContent = '';
   app.project.sprites.forEach((s, i) => {
-    const cv = el('canvas', { width: 36, height: 36, class: 'thumb' });
-    const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(costumeCanvas(s.costumes[0]), 0, 0, 36, 36);
-    bar.append(el('button', { class: 'sprite-chip', type: 'button', 'aria-current': String(i === app.selected), onclick: () => selectSprite(i) }, cv, s.name));
+    const cv = el('canvas', { width: 40, height: 40, class: 'thumb' });
+    const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(costumeCanvas(s.costumes[0]), 0, 0, 40, 40);
+    bar.append(el('button', { class: 'sprite-chip', type: 'button', 'aria-current': String(i === app.selected), onclick: () => selectSprite(i) }, cv, el('span', { text: s.name })));
   });
+  bar.append(el('button', { class: 'sprite-chip add', type: 'button', 'aria-label': 'Add a sprite', title: 'Add a sprite', onclick: () => addSprite() }, '+'));
 }
+
+// ---------- the selected sprite's fields ----------
+const F = { name: $('#spName'), x: $('#spX'), y: $('#spY'), size: $('#spSize'), dir: $('#spDir') };
+function liveSprite() {
+  const def = app.project && app.project.sprites[app.selected];
+  const I = mainPlayer.interp;
+  return def && I ? I.sprites.find((s) => s.def === def && !s.isClone) || null : null;
+}
+function refreshInfo(force) {
+  const def = app.project && app.project.sprites[app.selected];
+  if (!def) return;
+  const sp = liveSprite() || { x: def.x, y: def.y, size: def.size == null ? 100 : def.size, dir: def.dir == null ? 90 : def.dir, visible: def.visible !== false };
+  const put = (k, v) => { if (force || document.activeElement !== F[k]) F[k].value = String(v); };
+  put('name', def.name); put('x', Math.round(sp.x)); put('y', Math.round(sp.y)); put('size', Math.round(sp.size)); put('dir', Math.round(sp.dir));
+  $('#spShow').setAttribute('aria-pressed', String(!!sp.visible)); $('#spHide').setAttribute('aria-pressed', String(!sp.visible));
+}
+function setSpriteProp(k, v) {
+  const def = app.project.sprites[app.selected];
+  const sp = liveSprite();
+  if (sp) sp[k] = v;
+  if (!mainPlayer.running) def[k] = v; // while running only the live sprite changes
+  scheduleSave();
+}
+const clampN = (v, lo, hi, d) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+F.name.addEventListener('change', () => renameSprite(app.selected, F.name.value));
+F.x.addEventListener('change', () => { setSpriteProp('x', clampN(parseFloat(F.x.value), -2000, 2000, 0)); refreshInfo(true); });
+F.y.addEventListener('change', () => { setSpriteProp('y', clampN(parseFloat(F.y.value), -2000, 2000, 0)); refreshInfo(true); });
+F.size.addEventListener('change', () => { setSpriteProp('size', clampN(parseFloat(F.size.value), 10, 500, 100)); refreshInfo(true); });
+F.dir.addEventListener('change', () => { const d = parseFloat(F.dir.value); setSpriteProp('dir', Number.isFinite(d) ? ((d % 360) + 360) % 360 : 90); refreshInfo(true); });
+$('#spShow').addEventListener('click', () => { setSpriteProp('visible', true); refreshInfo(true); });
+$('#spHide').addEventListener('click', () => { setSpriteProp('visible', false); refreshInfo(true); });
+setInterval(() => { if (app.project && !document.hidden) refreshInfo(false); }, 250);
 
 function selectSprite(i) {
   syncCode();
   app.selected = Math.max(0, Math.min(i, app.project.sprites.length - 1));
-  loadCode(); renderSpriteBar(); spritesTab.resetCostume(); spritesTab.refresh();
+  loadCode(); renderSpriteBar(); spritesTab.resetCostume(); spritesTab.refresh(); refreshInfo(true);
 }
 function addSprite() {
   syncCode();
@@ -126,6 +205,7 @@ function addSprite() {
   const names = spriteNames();
   let name = 'Sprite ' + n; for (let k = n; names.includes(name); k++) name = 'Sprite ' + (k + 1);
   app.project.sprites.push({ id: newId(), name, x: 0, y: 0, costumes: [blankCostume(16, 'costume 1')], code: null });
+  reloadStage();
   selectSprite(app.project.sprites.length - 1);
   scheduleSave();
 }
@@ -145,7 +225,7 @@ function renameSprite(i, raw) {
     }
   };
   app.project.sprites.forEach((sp) => fix(sp.code));
-  loadCode(); renderSpriteBar(); spritesTab.refresh(); scheduleSave();
+  loadCode(); renderSpriteBar(); spritesTab.refresh(); reloadStage(); scheduleSave();
 }
 function deleteSprite(i) {
   if (app.project.sprites.length <= 1) return;
@@ -161,7 +241,24 @@ function deleteSprite(i) {
     }
   };
   app.project.sprites.forEach((sp) => fix(sp.code));
-  loadCode(); renderSpriteBar(); spritesTab.resetCostume(); spritesTab.refresh(); scheduleSave();
+  loadCode(); renderSpriteBar(); spritesTab.resetCostume(); spritesTab.refresh(); reloadStage(); scheduleSave();
+}
+
+// ---------- round category buttons (they drive Blockly's toolbox) ----------
+function setupCategoryButtons() {
+  const col = $('#catCol');
+  col.textContent = '';
+  const toolbox = app.ws.getToolbox();
+  CATS.forEach((c, i) => {
+    col.append(el('button', { class: 'cat', type: 'button', 'aria-pressed': 'false', 'data-cat': c.id, onclick: () => {
+      const sel = toolbox.getSelectedItem();
+      if (sel && toolbox.getToolboxItems().indexOf(sel) === i) toolbox.clearSelection(); else toolbox.selectItemByPosition(i);
+    } }, el('span', { class: 'dot', style: 'background:' + c.colour, text: c.icon }), c.name));
+  });
+  app.ws.addChangeListener((e) => {
+    if (e.type !== B.Events.TOOLBOX_ITEM_SELECT) return;
+    for (const b of col.children) b.setAttribute('aria-pressed', String(b.dataset.cat === (CATS.find((c) => c.name === e.newItem) || {}).id));
+  });
 }
 
 // ---------- Blockly ----------
@@ -177,11 +274,14 @@ function setupBlockly() {
     sounds: false,
     media: 'https://cdn.jsdelivr.net/npm/blockly@10.4.3/media/',
     trashcan: true,
-    zoom: { controls: true, wheel: false, startScale: 1, maxScale: 2, minScale: 0.5, scaleSpeed: 1.2 },
+    zoom: { controls: true, wheel: false, startScale: 1.2, maxScale: 2, minScale: 0.5, scaleSpeed: 1.2 },
     move: { scrollbars: true, drag: true, wheel: true },
     grid: { spacing: 28, length: 2, colour: 'rgba(128,138,150,.25)', snap: false },
   });
   window.__blocklabWs = app.ws; // handy for tests and debugging
+  app.ws.registerToolboxCategoryCallback('BL_VARIABLES', variablesFlyout);
+  setupCategoryButtons();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { try { B.svgResize(app.ws); } catch (e) { /* ignore */ } }).observe($('#blocklyDiv'));
   app.ws.addChangeListener((e) => {
     if (e.isUiEvent || app.loading) return;
     scheduleSave();
@@ -202,7 +302,7 @@ function loadCode() {
 
 let lineTimer = 0;
 function scheduleLine() { clearTimeout(lineTimer); lineTimer = setTimeout(updateLine, 120); }
-function updateLine() { renderLine(app.ws ? lineCodeFromWorkspace(app.ws) : ''); }
+function updateLine() { if ($('#linePanel').hidden && !app.forceLine) return; renderLine(app.ws ? lineCodeFromWorkspace(app.ws) : ''); }
 function renderLine(text) {
   app.lineText = text;
   const box = $('#lineCode');
@@ -234,14 +334,14 @@ function buildClaudeText() {
 // ---------- tabs ----------
 const spritesTab = createSpritesTab($('#panel-sprites'), app);
 function showTab(name) {
-  if (app.tab === 'play' && name !== 'play') { mainPlayer.stop(); mainPlayer.setVisible(false); }
   if (app.tab === 'code' || app.tab === 'sprites') syncCode();
   app.tab = name;
   for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
-  for (const t of ['code', 'sprites', 'play']) $('#panel-' + t).hidden = t !== name;
+  for (const t of ['code', 'sprites']) $('#panel-' + t).hidden = t !== name;
+  $('#catCol').style.visibility = name === 'code' ? '' : 'hidden';
+  $('#lineBtn').hidden = name !== 'code';
   if (name === 'code') { renderSpriteBar(); if (app.ws) { loadCode(); } }
   if (name === 'sprites') spritesTab.refresh();
-  if (name === 'play') { mainPlayer.load(app.project); mainPlayer.setVisible(true); }
   saveNow();
 }
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -251,20 +351,76 @@ document.querySelectorAll('.tab').forEach((b, i, all) => b.addEventListener('key
   }
 }));
 
+// ---------- stage controls ----------
 $('#playBtn').addEventListener('click', () => { syncCode(); mainPlayer.load(app.project); mainPlayer.play(); });
-$('#stopBtn').addEventListener('click', () => mainPlayer.stop());
-document.querySelectorAll('.keys .key').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); mainPlayer.key(b.dataset.key); }));
+$('#stopBtn').addEventListener('click', () => { mainPlayer.stop(); });
+$('#askBar').addEventListener('submit', (e) => { e.preventDefault(); mainPlayer.submitAnswer($('#askInput').value); });
+document.querySelectorAll('.keys .key').forEach((b) => {
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); mainPlayer.keyDown(b.dataset.key); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => mainPlayer.keyUp(b.dataset.key));
+});
+
+// 2D stage <-> Mythcraft world. The 3D renderer exists only while the world is shown.
+async function setView(v) {
+  app.view = v;
+  mainPlayer.setView(v);
+  $('#view2d').setAttribute('aria-pressed', String(v === '2d'));
+  $('#viewWorld').setAttribute('aria-pressed', String(v === 'world'));
+  $('#stage').hidden = v === 'world';
+  $('#world').hidden = v !== 'world';
+  if (v === 'world') {
+    try { await worldView.show(); } catch (e) {
+      if (app.view === 'world') { note('The 3D world could not load (no internet?). Showing the 2D stage.'); setView('2d'); }
+    }
+  } else worldView.hide();
+}
+$('#view2d').addEventListener('click', () => setView('2d'));
+$('#viewWorld').addEventListener('click', () => setView('world'));
+
+// full-screen stage (falls back to a full-window layout where the browser has no element full screen, like iPhone)
+const stageBox = $('#stageBox');
+function toggleFull() {
+  const fs = document.fullscreenElement === stageBox || stageBox.classList.contains('is-full');
+  if (fs) {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    stageBox.classList.remove('is-full');
+  } else if (stageBox.requestFullscreen) {
+    stageBox.requestFullscreen().catch(() => stageBox.classList.add('is-full'));
+  } else stageBox.classList.add('is-full');
+}
+$('#fullBtn').addEventListener('click', toggleFull);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') stageBox.classList.remove('is-full'); });
+
+// Line code is a toggle under the code area
+function setLine(on) {
+  $('#linePanel').hidden = !on;
+  $('#lineBtn').setAttribute('aria-pressed', String(on));
+  lsSet('blocklab.line', on ? '1' : '0');
+  if (on) updateLine();
+  setTimeout(() => { if (app.ws) try { B.svgResize(app.ws); } catch (e) { /* ignore */ } }, 0);
+}
+$('#lineBtn').addEventListener('click', () => setLine($('#linePanel').hidden));
 
 const KEYMAP = { ' ': 'space', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
-window.addEventListener('keydown', (e) => {
+function keyTarget(e) {
   const t = e.target;
-  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-  const active = $('#previewDlg').open ? previewPlayer : (app.tab === 'play' ? mainPlayer : null);
-  if (!active || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return null;
+  if ($('#previewDlg').open) return previewPlayer;
+  if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return null;
+  return mainPlayer;
+}
+window.addEventListener('keydown', (e) => {
+  const active = keyTarget(e);
+  if (!active) return;
   const k = KEYMAP[e.key] || (e.key.length === 1 ? e.key.toLowerCase() : null);
   if (!k) return;
-  if (KEYMAP[e.key] && !(t && t.tagName === 'BUTTON' && e.key === ' ')) e.preventDefault();
-  if (!e.repeat) active.key(k);
+  const t = e.target;
+  if (KEYMAP[e.key] && active.running && !(t && t.tagName === 'BUTTON' && e.key === ' ')) e.preventDefault();
+  if (!e.repeat) active.keyDown(k);
+});
+window.addEventListener('keyup', (e) => {
+  const k = KEYMAP[e.key] || (e.key.length === 1 ? e.key.toLowerCase() : null);
+  if (k) { mainPlayer.keyUp(k); previewPlayer.keyUp(k); }
 });
 
 // ---------- header buttons ----------
@@ -357,6 +513,9 @@ $('#previewDlg').addEventListener('close', () => { previewPlayer.stop(); preview
   app.project = project; app.projectId = id;
   setupBlockly();
   setProject(project, id);
+  mainPlayer.setVisible(true);
+  if (lsGet('blocklab.line') === '1') setLine(true);
   saveNow();
+  app.player = mainPlayer; app.worldView = worldView;
   window.__blocklab = app; // handy for tests and debugging
 })();

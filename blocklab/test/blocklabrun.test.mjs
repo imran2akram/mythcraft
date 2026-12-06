@@ -5,6 +5,8 @@ import { encodeMod, makeAction, cleanName, PREFIX } from '../modcode.js';
 import { extractMod } from '../extract.js';
 import { Interp } from '../interp.js';
 import { describeProject } from '../summary.js';
+import { WorldModel, blockColor } from '../worldmodel.js';
+import { migrateCode } from '../store.js';
 
 let passed = 0;
 const test = (name, fn) => {
@@ -198,6 +200,250 @@ test('interp: repeat 10 move 10 + say, and forever yields each frame', () => {
   assert.equal(Math.round(J.sprites[0].dir), 190); // 90 + 100 turns, one per frame
   assert.ok(Date.now() - t0 < 1000);
   assert.match(describeProject(q), /forever \[turn right 1 degrees\]/);
+});
+
+// ---- Scratch-style blocks: clones, broadcast, pen, operators, wait until, gravity, world ----
+const txt = (s) => ({ shadow: { type: 'text', fields: { TEXT: s } } });
+const B = (type, inputs, fields) => ({ type, ...(inputs ? { inputs } : {}), ...(fields ? { fields } : {}) });
+const blk = (b) => ({ block: b });
+const vref = (id) => ({ id });
+const setv = (id, value) => B('variables_set', { VALUE: value }, { VAR: vref(id) });
+const getv = (id) => blk(B('variables_get', null, { VAR: vref(id) }));
+const sprite = (name, blocks, x = 0, y = 0) => ({
+  name, x, y, costumes: [{ name: 'c', size: 16, px: new Array(256).fill(1) }],
+  code: { blocks: { languageVersion: 0, blocks }, variables: [{ name: 'a', id: 'va' }, { name: 'b', id: 'vb' }, { name: 'score', id: 'vs' }] },
+});
+const world = (...sprites) => ({ sprites });
+const run = (project, frames, hooks = {}) => {
+  let t = 0;
+  const I = new Interp(project, { now: () => t, random: () => 0.5, ...hooks });
+  I.start();
+  for (let i = 0; i < frames; i++) { t += 1 / 60; I.tick(); }
+  return I;
+};
+const repeat = (n, ...inner) => B('controls_repeat_ext', { TIMES: num(n), DO: blk(chain(inner)) });
+
+test('clones: create/start-as-clone/delete, capped at 50', () => {
+  const p = world(sprite('Hero', [
+    chain([B('bl_when_flag'), B('bl_forever', { DO: blk(B('bl_clone')) })]),
+    chain([B('bl_when_clone'), B('bl_forever', { DO: blk(B('bl_change_y', { DY: num(1) })) })]),
+  ]));
+  const I = run(p, 200);
+  assert.equal(I.sprites.filter((s) => s.isClone).length, 50);
+  assert.equal(I.sprites.length, 51);
+  assert.ok(I.sprites[1].y > 100, 'clones run their own script');
+  // delete this clone removes it and ends its script
+  const q = world(sprite('Hero', [
+    chain([B('bl_when_flag'), repeat(5, B('bl_clone')), B('bl_wait', { SECS: num(100) })]),
+    chain([B('bl_when_clone'), B('bl_wait', { SECS: num(0.5) }), B('bl_delete_clone')]),
+  ]));
+  const J = run(q, 20);
+  assert.equal(J.sprites.length, 6);
+  const K = run(q, 120);
+  assert.equal(K.sprites.length, 1);
+  // delete this clone on the original does nothing
+  const L = run(world(sprite('Hero', [chain([B('bl_when_flag'), B('bl_delete_clone'), B('bl_move', { STEPS: num(5) })])])), 3);
+  assert.equal(L.sprites[0].x, 5);
+});
+
+test('broadcast and when I receive', () => {
+  const p = world(
+    sprite('A', [chain([B('bl_when_flag'), B('bl_broadcast', null, { MSG: 'go' }), B('bl_broadcast', null, { MSG: 'other' })])]),
+    sprite('B', [chain([B('bl_when_receive', null, { MSG: 'go' }), setv('vs', num(7))])]),
+    sprite('C', [chain([B('bl_when_receive', null, { MSG: 'go' }), B('bl_move', { STEPS: num(30) })])]));
+  const I = run(p, 4);
+  assert.equal(I.vars.get('score'), 7);
+  assert.equal(I.sprites[2].x, 30);
+  assert.equal(I.sprites[0].x, 0);
+});
+
+test('pen: draws segments while down, colour and size, erase all', () => {
+  const ev = [];
+  const p = world(sprite('P', [chain([B('bl_when_flag'),
+    B('bl_pen_color', null, { COLOR: '#ff0000' }), B('bl_pen_size', { SIZE: num(4) }), B('bl_pen_down'),
+    repeat(36, B('bl_move', { STEPS: num(10) }), B('bl_turn_right', { DEG: num(10) })), B('bl_pen_up'),
+    B('bl_move', { STEPS: num(50) })])]));
+  const I = run(p, 60, { onPen: (e) => ev.push(e) });
+  const lines = ev.filter((e) => e.x1 !== undefined);
+  assert.equal(lines.length, 37); // a dot plus 36 moves; nothing after pen up
+  assert.equal(lines[5].color, '#ff0000'); assert.equal(lines[5].size, 4);
+  assert.equal(I.penSegs, 37);
+  assert.ok(Math.abs(I.sprites[0].dir - 90) < 1e-6 || Math.abs(I.sprites[0].dir - 450 % 360) < 1e-6);
+  const q = world(sprite('P', [chain([B('bl_when_flag'), B('bl_pen_down'), B('bl_pen_clear')])]));
+  const ev2 = []; run(q, 3, { onPen: (e) => ev2.push(e) });
+  assert.equal(ev2.filter((e) => e.clear).length, 2); // start clears, then erase all
+});
+
+test('operators, strings, variables, rounding', () => {
+  const arith = (op, a, b) => blk(B('math_arithmetic', { A: num(a), B: num(b) }, { OP: op }));
+  const p = world(sprite('O', [chain([B('bl_when_flag'),
+    setv('va', arith('ADD', 2, 3)), setv('vb', arith('MULTIPLY', 4, 5)), setv('vs', arith('DIVIDE', 9, 3)),
+    setv('vs', blk(B('math_arithmetic', { A: getv('vs'), B: arith('MINUS', 10, 4) }, { OP: 'ADD' })))])]));
+  let I = run(p, 3);
+  assert.deepEqual([I.vars.get('a'), I.vars.get('b'), I.vars.get('score')], [5, 20, 9]);
+  const q = world(sprite('O', [chain([B('bl_when_flag'),
+    setv('va', blk(B('bl_join', { A: txt('ab'), B: txt('cd') }))),
+    setv('vb', blk(B('bl_letter_of', { N: num(2), TEXT: txt('hello') }))),
+    setv('vs', blk(B('bl_length_of', { TEXT: txt('hello') }))),
+    B('bl_say_now', { TEXT: blk(B('math_modulo', { DIVIDEND: num(10), DIVISOR: num(4) })) })])]));
+  I = run(q, 3);
+  assert.deepEqual([I.vars.get('a'), I.vars.get('b'), I.vars.get('score')], ['abcd', 'e', 5]);
+  const r = world(sprite('O', [chain([B('bl_when_flag'),
+    setv('va', blk(B('math_round', { NUM: num(2.5) }, { OP: 'ROUND' }))), setv('vb', blk(B('math_round', { NUM: num(2.1) }, { OP: 'ROUNDUP' }))),
+    setv('vs', blk(B('math_random_int', { FROM: num(1), TO: num(10) })))])]));
+  I = run(r, 3);
+  assert.deepEqual([I.vars.get('a'), I.vars.get('b'), I.vars.get('score')], [3, 3, 6]);
+  const cmp = (op, a, b) => blk(B('logic_compare', { A: num(a), B: num(b) }, { OP: op }));
+  const s = world(sprite('O', [chain([B('bl_when_flag'),
+    B('controls_if', { IF0: cmp('GT', 3, 2), DO0: blk(setv('va', num(1))) }),
+    B('controls_if', { IF0: blk(B('logic_negate', { BOOL: cmp('LT', 3, 2) })), DO0: blk(setv('vb', num(2))) }),
+    B('controls_if', { IF0: blk(B('logic_operation', { A: cmp('EQ', 1, 1), B: cmp('EQ', 1, 2) }, { OP: 'OR' })), DO0: blk(setv('vs', num(3))) })])]));
+  I = run(s, 3);
+  assert.deepEqual([I.vars.get('a'), I.vars.get('b'), I.vars.get('score')], [1, 2, 3]);
+});
+
+test('wait until, repeat until, stop all, timer, key, ask', () => {
+  const p = world(sprite('W', [
+    chain([B('bl_when_flag'), B('bl_wait_until', { COND: blk(B('logic_compare', { A: getv('va'), B: num(3) }, { OP: 'GTE' })) }), setv('vb', num(99))]),
+    chain([B('bl_when_flag'), B('bl_repeat_until', { COND: blk(B('logic_compare', { A: getv('va'), B: num(5) }, { OP: 'GTE' })), DO: blk(B('math_change', { DELTA: num(1) }, { VAR: vref('va') })) }), setv('vs', num(1))]),
+  ]));
+  const I = new Interp(p, { now: () => 0 });
+  I.start();
+  I.tick();
+  assert.equal(I.vars.get('vb'), undefined);
+  for (let i = 0; i < 3; i++) I.tick();
+  assert.equal(I.vars.get('b'), 99);
+  for (let i = 0; i < 6; i++) I.tick();
+  assert.equal(I.vars.get('a'), 5); assert.equal(I.vars.get('score'), 1);
+  const q = world(sprite('S', [
+    chain([B('bl_when_flag'), B('bl_forever', { DO: blk(B('bl_change_x', { DX: num(1) })) })]),
+    chain([B('bl_when_flag'), repeat(3, B('bl_wait', { SECS: num(0) })), B('bl_stop_all'), B('bl_move', { STEPS: num(500) })]),
+  ]));
+  const J = run(q, 30);
+  assert.equal(J.running, false); assert.equal(J.threads.length, 0);
+  assert.ok(J.sprites[0].x < 10 && J.sprites[0].x < 500);
+  // timer, key pressed?, mouse, ask and wait with an answer
+  let t = 0;
+  const r = world(sprite('T', [chain([B('bl_when_flag'), B('bl_wait', { SECS: num(2) }), B('bl_reset_timer'),
+    B('bl_ask', { TEXT: txt('name?') }), setv('va', blk(B('bl_answer'))), setv('vb', blk(B('bl_timer')))]),
+    chain([B('bl_when_key', null, { KEY: 'space' }), setv('vs', blk(B('bl_key_pressed', null, { KEY: 'space' })))])]));
+  let asked = null;
+  const K = new Interp(r, { now: () => t, onAsk: (qq) => { asked = qq; } });
+  K.start(); K.keyDown('space'); K.tick();
+  assert.equal(K.vars.get('score'), true); K.keyUp('space'); assert.equal(K.keys.has('space'), false);
+  t = 2.1; K.tick(); K.tick();
+  assert.equal(asked, 'name?');
+  t = 3.0; K.tick(); K.submitAnswer('Sam'); K.tick(); K.tick();
+  assert.equal(K.vars.get('a'), 'Sam'); assert.equal(K.vars.get('b'), 0.9);
+});
+
+test('motion: move direction, x/y, point, bounce, random, front, size, costumes', () => {
+  const p = world(sprite('M', [chain([B('bl_when_flag'),
+    B('bl_move_dir', { STEPS: num(10) }, { DIR: 'LEFT' }), B('bl_move_dir', { STEPS: num(7) }, { DIR: 'UP' }),
+    B('bl_point', { DIR: num(180) }), B('bl_move', { STEPS: num(5) }), B('bl_change_x', { DX: num(3) }), B('bl_set_y', { Y: num(50) }),
+    B('bl_set_size', { SIZE: num(200) }), B('bl_front'), B('bl_think', { TEXT: txt('hm') })])]));
+  const I = run(p, 3);
+  const sp = I.sprites[0];
+  assert.deepEqual([Math.round(sp.x), sp.y, sp.dir, sp.size], [-7, 50, 180, 200]);
+  assert.equal(sp.say.think, true);
+  const q = world(sprite('M', [chain([B('bl_when_flag'), B('bl_set_x', { X: num(239) }), B('bl_point', { DIR: num(90) }), B('bl_move', { STEPS: num(50) }), B('bl_bounce')])]));
+  const J = run(q, 3).sprites[0];
+  assert.ok(J.x + 32 <= 240 + 1e-9 && Math.round(J.dir) === 270, 'bounced: ' + J.x + ' ' + J.dir);
+  const R = run(world(sprite('M', [chain([B('bl_when_flag'), B('bl_goto_random')])])), 3).sprites[0];
+  assert.equal(R.x, 0); // random() = 0.5 -> centre
+});
+
+test('gravity: falls to the floor, jump only when standing, lands on solid sprites', () => {
+  const p = world(sprite('G', [chain([B('bl_when_flag'), B('bl_goto', { X: num(0), Y: num(100) }), B('bl_gravity', null, { ON: 'ON' })])]));
+  let I = run(p, 5);
+  assert.ok(I.sprites[0].y < 100 && I.sprites[0].y > -180, 'falling');
+  assert.equal(I.standing(I.sprites[0]), false);
+  I = run(p, 120);
+  assert.equal(I.sprites[0].y, -180 + 32); // bottom edge of the stage, sprite is 64px tall
+  assert.equal(I.standing(I.sprites[0]), true);
+  // jump: goes up, comes back; mid-air jump does nothing
+  const j = world(sprite('G', [chain([B('bl_when_flag'), B('bl_gravity', null, { ON: 'ON' }), B('bl_wait', { SECS: num(1) }), B('bl_jump', { POWER: num(10) })])]));
+  const ys = []; let t = 0;
+  const J = new Interp(j, { now: () => t }); J.start();
+  for (let i = 0; i < 160; i++) { t += 1 / 60; J.tick(); ys.push(J.sprites[0].y); }
+  const floor = -180 + 32; const peak = Math.max(...ys.slice(70));
+  assert.ok(peak > floor + 60 && peak < floor + 140, 'jumped to ' + peak);
+  assert.equal(ys[ys.length - 1], floor);
+  // solid platform: land on it, not fall through; not solid -> fall through
+  const plat = (solid) => world(
+    sprite('Plat', [chain([B('bl_when_flag'), B('bl_set_solid', null, { SOLID: solid ? 'SOLID' : 'NOT' })])], 0, -100),
+    sprite('Hero', [chain([B('bl_when_flag'), B('bl_goto', { X: num(0), Y: num(100) }), B('bl_gravity', null, { ON: 'ON' }), B('bl_set_gravity', { STR: num(2) })])], 0, 100));
+  I = run(plat(true), 200);
+  assert.equal(I.sprites[1].y, -100 + 32 + 32);
+  assert.equal(I.standing(I.sprites[1]), true);
+  I = run(plat(false), 200);
+  assert.equal(I.sprites[1].y, -180 + 32);
+  // gravity is per sprite and off by default; a fresh start resets everything
+  const other = run(world(sprite('G', [chain([B('bl_when_flag'), B('bl_gravity', null, { ON: 'ON' })])]), sprite('N', [], 0, 50)), 60);
+  assert.equal(other.sprites[1].y, 50);
+  other.start(); assert.equal(other.sprites[0].gravity, false);
+});
+
+test('Mythcraft world model: blocks, gravity, jump, move player, sky, teleport; nothing moves by itself', () => {
+  const w = new WorldModel();
+  w.apply({ do: 'placeBlock', name: 'stone', x: 1, y: 1, z: 1 });
+  w.apply({ do: 'placeBlock', name: 'stone', x: 1, y: 2, z: 1 });
+  w.apply({ do: 'spawnMob', name: 'cow' }); w.apply({ do: 'setTime', time: 'night' });
+  assert.equal(w.blocks.size, 2); assert.equal(w.night, true);
+  const m0 = JSON.stringify(w.mobs); const p0 = JSON.stringify(w.player);
+  for (let i = 0; i < 300; i++) w.step();
+  assert.equal(JSON.stringify(w.mobs), m0); assert.equal(JSON.stringify(w.player), p0);
+  w.apply({ do: 'teleport', x: 1, y: 10, z: 1 });
+  for (let i = 0; i < 300; i++) w.step();
+  assert.equal(w.player.y, 10, 'gravity is off until a block turns it on');
+  w.applyWorld({ do: 'gravity', on: true });
+  for (let i = 0; i < 300; i++) w.step();
+  assert.equal(w.player.y, 2, 'lands on top of the stack (top of block at y=2)');
+  assert.equal(w.onGround(), true);
+  w.applyWorld({ do: 'jump', power: 5 });
+  let peak = 0; for (let i = 0; i < 200; i++) { w.step(); peak = Math.max(peak, w.player.y); }
+  assert.ok(peak > 3.5 && w.player.y === 2);
+  w.applyWorld({ do: 'move', n: 3, dir: 'FORWARD' });
+  assert.equal(w.player.z, -2);
+  for (let i = 0; i < 300; i++) w.step();
+  assert.equal(w.player.y, 0, 'walked off the stack, falls to the ground');
+  w.applyWorld({ do: 'jump', power: 5 }); w.applyWorld({ do: 'jump', power: 5 });
+  assert.equal(blockColor('stone'), '#8d9096'); assert.equal(blockColor('oak_planks'), blockColor('planks')); assert.equal(blockColor('xyzzy'), '#9a9a9a');
+});
+
+test('world blocks reach the world hooks (and Mythcraft blocks still make actions)', () => {
+  const acts = []; const wacts = [];
+  run(world(sprite('W', [chain([B('bl_when_flag'),
+    B('mc_place', { X: num(1), Y: num(1), Z: num(1) }, { NAME: 'stone' }), B('mc_world_gravity', null, { ON: 'ON' }),
+    B('mc_player_jump', { POWER: num(5) }), B('mc_player_move', { STEPS: num(2) }, { DIR: 'LEFT' })])])), 3,
+  { onMc: (a) => acts.push(a), onWorld: (a) => wacts.push(a) });
+  assert.deepEqual(acts, [{ do: 'placeBlock', name: 'stone', x: 1, y: 1, z: 1 }]);
+  assert.deepEqual(wacts, [{ do: 'gravity', on: true }, { do: 'jump', power: 5 }, { do: 'move', n: 2, dir: 'LEFT' }]);
+  // extractMod ignores them and still makes a valid mod
+  const { mod: m } = extractMod(world(sprite('W', [chain([B('bl_when_flag'), B('mc_world_gravity', null, { ON: 'ON' }), B('mc_chat', { TEXT: txt('hi') })])])));
+  assert.equal(m.t[0].a.length, 1);
+});
+
+test('old projects: the single turn block maps to turn left/right; summary covers every new block', () => {
+  const code = { blocks: { languageVersion: 0, blocks: [chain([B('bl_when_flag'), B('bl_turn', { DEG: num(5) }, { DIR: 'LEFT' }), B('bl_turn', { DEG: num(5) }, { DIR: 'RIGHT' })])] } };
+  migrateCode(code);
+  const chainTypes = []; for (let b = code.blocks.blocks[0]; b; b = b.next && b.next.block) chainTypes.push(b.type);
+  assert.deepEqual(chainTypes, ['bl_when_flag', 'bl_turn_left', 'bl_turn_right']);
+  const I = run(world({ ...sprite('T', []), code }), 3);
+  assert.equal(I.sprites[0].dir, 90);
+  const types = ['bl_move_dir', 'bl_gravity', 'bl_set_gravity', 'bl_jump', 'bl_set_solid', 'bl_goto_random', 'bl_point', 'bl_change_x', 'bl_set_x', 'bl_change_y', 'bl_set_y', 'bl_bounce',
+    'bl_say_now', 'bl_think_for', 'bl_think', 'bl_set_size', 'bl_front', 'bl_note', 'bl_volume', 'bl_broadcast', 'bl_wait_until', 'bl_repeat_until', 'bl_stop_all', 'bl_clone', 'bl_delete_clone',
+    'bl_ask', 'bl_reset_timer', 'bl_show_var', 'bl_hide_var', 'bl_pen_down', 'bl_pen_up', 'bl_pen_color', 'bl_pen_size', 'bl_pen_clear', 'mc_world_gravity', 'mc_player_jump', 'mc_player_move'];
+  const text = describeProject(world(sprite('S', [chain([B('bl_when_receive', null, { MSG: 'go' }), ...types.map((t) => B(t))])])));
+  assert.doesNotMatch(text, /\bbl_|\bmc_/);
+  assert.match(text, /when I receive go/);
+});
+
+test('sound hook: notes are quiet by default and change volume works', () => {
+  const notes = [];
+  run(world(sprite('S', [chain([B('bl_when_flag'), B('bl_note', { NOTE: num(60), BEATS: num(0.5) }), B('bl_volume', { CHANGE: num(-20) }), B('bl_note', { NOTE: num(64), BEATS: num(1) })])])), 120,
+    { onNote: (n, s, v) => notes.push([n, s, v]) });
+  assert.deepEqual(notes, [[60, 0.25, 0.3], [64, 0.5, 0.1]]);
 });
 
 if (!process.exitCode) console.log(`blocklabrun tests passed (${passed})`);

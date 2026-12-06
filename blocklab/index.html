@@ -66,60 +66,89 @@
 <body>
 <div class="page">
   <header class="top">
-    <h1>🧪 Block Lab</h1>
+    <h1><span class="logo" aria-hidden="true"></span>Block Lab</h1>
     <button id="projectBtn" class="btn" type="button" aria-haspopup="dialog">📁 <span id="projectName">My First Game</span></button>
-    <button id="copyClaude" class="btn primary big" type="button">📋 Copy for Claude</button>
+    <span class="spacer"></span>
+    <button id="copyClaude" class="btn primary" type="button">📋 Copy for Claude</button>
     <button id="themeBtn" class="btn icon" type="button" aria-label="Switch light or dark" title="Light / dark">🌓</button>
   </header>
   <p id="note" class="note" role="status" aria-live="polite" hidden></p>
 
-  <nav class="tabs" role="tablist" aria-label="Block Lab sections">
-    <button class="tab" role="tab" id="tab-code" data-tab="code" aria-selected="true" aria-controls="panel-code" type="button">🧩 Code</button>
-    <button class="tab" role="tab" id="tab-sprites" data-tab="sprites" aria-selected="false" aria-controls="panel-sprites" type="button">🎨 Sprites</button>
-    <button class="tab" role="tab" id="tab-play" data-tab="play" aria-selected="false" aria-controls="panel-play" type="button">▶ Play</button>
-  </nav>
+  <div class="main">
+    <nav id="catCol" class="cats" aria-label="Block categories"></nav>
 
-  <main>
-    <section id="panel-code" class="panel" role="tabpanel" aria-labelledby="tab-code">
-      <div id="spriteBar" class="sprite-bar" aria-label="Choose a sprite to code"></div>
-      <div class="code-layout">
+    <section class="editor">
+      <div class="editor-bar">
+        <div class="tabs" role="tablist" aria-label="Block Lab sections">
+          <button class="tab" role="tab" id="tab-code" data-tab="code" aria-selected="true" aria-controls="panel-code" type="button">🧩 Code</button>
+          <button class="tab" role="tab" id="tab-sprites" data-tab="sprites" aria-selected="false" aria-controls="panel-sprites" type="button">🎨 Costumes</button>
+        </div>
+        <button id="lineBtn" class="btn small" type="button" aria-pressed="false" aria-controls="linePanel">⌨ Line code</button>
+      </div>
+
+      <div id="panel-code" class="panel code-panel" role="tabpanel" aria-labelledby="tab-code">
         <div class="blocks-wrap">
           <div id="blocklyDiv" class="blockly-div"></div>
-          <p id="noBlockly" class="card" hidden>Blockly could not load (no internet?). The Sprites and Play tabs still work.</p>
+          <p id="noBlockly" class="card" hidden>Blockly could not load (no internet?). The Costumes tab and the stage still work.</p>
         </div>
-        <aside class="card line-panel">
-          <h2>Line code</h2>
+        <aside id="linePanel" class="card line-panel" hidden>
+          <div class="line-head"><h2>Line code</h2><button id="copyLine" class="btn small" type="button">📋 Copy line code</button></div>
           <div id="lineCode" class="line-code" role="region" aria-label="Line code, read only" tabindex="0"></div>
-          <button id="copyLine" class="btn" type="button">📋 Copy line code</button>
         </aside>
       </div>
+
+      <div id="panel-sprites" class="panel scroll-panel" role="tabpanel" aria-labelledby="tab-sprites" hidden></div>
     </section>
 
-    <section id="panel-sprites" class="panel" role="tabpanel" aria-labelledby="tab-sprites" hidden></section>
-
-    <section id="panel-play" class="panel" role="tabpanel" aria-labelledby="tab-play" hidden>
-      <div class="play-layout">
-        <div class="stage-col">
-          <div class="row">
-            <button id="playBtn" class="btn primary big" type="button" aria-label="Run">▶ Run</button>
-            <button id="stopBtn" class="btn big" type="button" aria-label="Stop">⏹ Stop</button>
+    <aside class="right">
+      <div id="stageBox" class="stage-box">
+        <div class="stage-bar">
+          <button id="playBtn" class="btn go" type="button" aria-label="Run"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 3v18l3-1V4z" fill="currentColor"/><path d="M10 4c3-2 5 2 9 0v9c-4 2-6-2-9 0z" fill="currentColor"/></svg></button>
+          <button id="stopBtn" class="btn stop" type="button" aria-label="Stop"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg></button>
+          <span class="spacer"></span>
+          <div class="seg" role="group" aria-label="Stage view">
+            <button id="view2d" class="btn small" type="button" aria-pressed="true">2D stage</button>
+            <button id="viewWorld" class="btn small" type="button" aria-pressed="false">🌍 Mythcraft world</button>
           </div>
+          <button id="fullBtn" class="btn small icon" type="button" aria-label="Full screen stage" title="Full screen">⛶</button>
+        </div>
+        <div id="stageFrame" class="stage-frame">
           <canvas id="stage" class="stage" width="480" height="360" aria-label="Game stage"></canvas>
-          <div class="keys" aria-label="Touch keys">
-            <button class="btn key" type="button" data-key="left" aria-label="left key">◀</button>
-            <button class="btn key" type="button" data-key="up" aria-label="up key">▲</button>
-            <button class="btn key" type="button" data-key="down" aria-label="down key">▼</button>
-            <button class="btn key" type="button" data-key="right" aria-label="right key">▶</button>
-            <button class="btn key wide" type="button" data-key="space" aria-label="space key">space</button>
+          <div id="world" class="world" hidden></div>
+          <div id="overlay" class="overlay" aria-live="polite"><div id="toast" class="toast" hidden></div><div id="chat" class="chat"></div></div>
+        </div>
+        <form id="askBar" class="ask-bar" hidden>
+          <label id="askQ" for="askInput"></label>
+          <input id="askInput" class="text-input" type="text" maxlength="200" autocomplete="off">
+          <button class="btn small primary" type="submit">OK</button>
+        </form>
+        <div class="keys" aria-label="Touch keys">
+          <button class="btn key" type="button" data-key="left" aria-label="left key">◀</button>
+          <button class="btn key" type="button" data-key="up" aria-label="up key">▲</button>
+          <button class="btn key" type="button" data-key="down" aria-label="down key">▼</button>
+          <button class="btn key" type="button" data-key="right" aria-label="right key">▶</button>
+          <button class="btn key wide" type="button" data-key="space" aria-label="space key">space</button>
+        </div>
+      </div>
+
+      <section class="card sprite-pane" aria-label="Sprites">
+        <div class="sprite-info">
+          <label class="fld grow">Sprite<input id="spName" class="text-input" type="text" maxlength="24"></label>
+          <label class="fld">x<input id="spX" class="text-input num" type="number" step="1"></label>
+          <label class="fld">y<input id="spY" class="text-input num" type="number" step="1"></label>
+          <label class="fld">Size<input id="spSize" class="text-input num" type="number" step="5" min="10" max="500"></label>
+          <label class="fld">Direction<input id="spDir" class="text-input num" type="number" step="15"></label>
+          <div class="fld">Show
+            <div class="seg">
+              <button id="spShow" class="btn small" type="button" aria-pressed="true" aria-label="Show sprite">👁</button>
+              <button id="spHide" class="btn small" type="button" aria-pressed="false" aria-label="Hide sprite">🚫</button>
+            </div>
           </div>
         </div>
-        <aside class="card log-panel">
-          <h2>Game log</h2>
-          <ul id="gameLog" class="game-log" aria-live="polite"></ul>
-        </aside>
-      </div>
-    </section>
-  </main>
+        <div id="spriteBar" class="sprite-bar" aria-label="Choose a sprite"></div>
+      </section>
+    </aside>
+  </div>
 </div>
 
 <dialog id="projectsDlg" class="dlg">
