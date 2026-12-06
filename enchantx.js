@@ -69,7 +69,7 @@ export function brokenStack(id, data) {
 }
 // Stacks that may share a slot: same id, map and material, and exactly the same enchantments.
 export function sameKind(a, b) {
-  if (!a || !b || a.id !== b.id || a.mid !== b.mid || a.mat !== b.mat) return false;
+  if (!a || !b || a.id !== b.id || a.mid !== b.mid || a.mat !== b.mat || a.om || b.om) return false;      // (an Overmon Orb never stacks)
   const ea = a.ench || {}, eb = b.ench || {};
   const ka = Object.keys(ea), kb = Object.keys(eb);
   return ka.length === kb.length && ka.every(k => ea[k] === eb[k]) && !!a.box === !!b.box && !a.box;

@@ -231,7 +231,7 @@ export const BUNDLE_MAX = 64;
 export const bundleCount = b => (b && Array.isArray(b.bundle) ? b.bundle.reduce((s, x) => s + x.count, 0) : 0);
 // Put a stack (id, count) in. Returns how many went in. Things with extras (tools, bundles) are refused.
 export function bundleAdd(b, st) {
-  if (!st || st.id === TI.BUNDLE || F.hasDurability(st.id, st) || F.isGear(st.id) || MF.isMatItem(st.id) || st.mid || st.box) return 0;
+  if (!st || st.id === TI.BUNDLE || F.hasDurability(st.id, st) || F.isGear(st.id) || MF.isMatItem(st.id) || st.mid || st.box || st.om) return 0;
   const room = BUNDLE_MAX - bundleCount(b);
   const n = Math.min(room, st.count);
   if (n <= 0) return 0;

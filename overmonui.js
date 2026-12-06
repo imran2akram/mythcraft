@@ -144,20 +144,30 @@ export function openOvermon(ui, onChange) {
     box.innerHTML = `<h2>Overmon</h2>
       <div class="chips">${chip('Trainer level', L.trainerLevel(st.txp))}${chip('Catch Orbs', ui.orbs())}${chip('Star shards', st.shards)}${chip('Arena wins', st.wins)}</div>
       <p id="ovNote">Your squad (${sq.length} of ${L.SQUAD_MAX}) follows you and fights monsters. Win arena battles for star shards.</p>
+      ${ui.orders ? `<h3>Orders (key P)</h3>
+      <div class="row">${['follow', 'stay', 'battle', 'mine'].map(o => `<button data-ord="${o}" class="${ui.orders.current() === o ? 'go' : ''}">${ui.orders.label(o)}</button>`).join('')}
+        <button id="ovAni">${ui.orders.animals() ? 'Battle animals: on' : 'Battle animals: off'}</button></div>
+      <p class="sub">${ui.orders.help}</p>` : ''}
       <h3>Your Overmon (${st.team.length})</h3>
       <div class="grid">${st.team.map(m => { const sp = SP[m.sp], on = st.squad.includes(m.uid);
         return `<div class="card ${on ? 'on' : ''}"><canvas width="72" height="72" data-sp="${sp.id}"></canvas><div class="info"><strong>${sp.name}</strong>
           <div class="sub">${elTag(sp.el)} Lv ${m.lvl}</div><div class="sub">HP ${L.statOf(m, 'hp')} · Atk ${L.statOf(m, 'atk')}</div>
           <div class="xp" title="XP to next level"><i style="width:${Math.min(100, m.xp / L.xpToNext(m.lvl) * 100)}%"></i></div>
-          <button data-u="${m.uid}" class="${on ? '' : 'go'}">${on ? 'In squad · rest' : 'Add to squad'}</button></div></div>`; }).join('')}</div>
+          <div class="sub">${m.orb === 1 ? (ui.inBag && ui.inBag(m.uid) ? 'In your bag (orb)' : 'Orb is in a chest') : 'In the box'}</div>
+          <button data-u="${m.uid}" class="${on ? '' : 'go'}">${on ? 'In squad · rest' : 'Add to squad'}</button>
+          ${m.orb === 1 && ui.inBag && !ui.inBag(m.uid) ? `<button data-cb="${m.uid}">Call back to box</button>` : ''}${m.orb === 0 && ui.makeOrb ? `<button data-mo="${m.uid}">Make an orb</button>` : ''}</div></div>`; }).join('')}</div>
       <h3>Trainer powers</h3>
       <div class="grid">${L.POWERS.map(p => { const lv = L.powerLevel(st, p.id), cost = L.powerCost(st, p.id);
         return `<div class="card ${lv ? 'on' : ''}" style="flex-direction:column;align-items:stretch"><div class="row" style="justify-content:space-between"><strong>${p.name}</strong><span class="sub">${lv ? 'Level ' + lv : 'Locked'} · ${p.cost} energy</span></div>
           <div class="sub">${p.desc}</div><button data-pw="${p.id}" ${cost === null || st.shards < cost ? 'disabled' : ''}>${cost === null ? 'Fully upgraded' : (lv ? 'Upgrade' : 'Unlock') + ' for ' + cost + ' shards'}</button></div>`; }).join('')}</div>
       <div class="row"><button id="ovX" class="go">Done (O)</button></div>`;
     portraits(box);
-    box.querySelectorAll('[data-u]').forEach(b => { b.onclick = () => { const r = L.toggleSquad(st, +b.dataset.u); if (!r.ok) ui.toast('🐾 Squad', r.reason); ui.save(); if (onChange) onChange(); draw(); }; });
+    box.querySelectorAll('[data-cb]').forEach(b => { b.onclick = () => { ui.callBack(+b.dataset.cb); ui.toast('🐾 Box', 'It is back in your box. The old orb is empty.'); if (onChange) onChange(); draw(); }; });
+    box.querySelectorAll('[data-mo]').forEach(b => { b.onclick = () => { if (!ui.makeOrb(+b.dataset.mo)) ui.toast('🎒 Bag full', 'Make room for the orb first.'); if (onChange) onChange(); draw(); }; });
+    box.querySelectorAll('[data-u]').forEach(b => { b.onclick = () => { const mm = L.monOf(st, +b.dataset.u); if (mm && mm.orb === 1 && ui.inBag && !ui.inBag(mm.uid) && !st.squad.includes(mm.uid)) { ui.toast('🐾 Squad', 'Its orb is not in your bag. Get it back, or call it back to the box.'); return; } const r = L.toggleSquad(st, +b.dataset.u); if (!r.ok) ui.toast('🐾 Squad', r.reason); ui.save(); if (onChange) onChange(); draw(); }; });
     box.querySelectorAll('[data-pw]').forEach(b => { b.onclick = () => { const r = L.buyPower(st, b.dataset.pw); if (!r.ok) ui.toast('⭐ Powers', r.reason); ui.save(); draw(); }; });
+    box.querySelectorAll('[data-ord]').forEach(b => { b.onclick = () => { if (ui.orders.set(b.dataset.ord)) close(); else draw(); }; });
+    const ani = box.querySelector('#ovAni'); if (ani) ani.onclick = () => { ui.orders.setAnimals(!ui.orders.animals()); draw(); };
     box.querySelector('#ovX').onclick = close;
   };
   draw();
