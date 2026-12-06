@@ -573,3 +573,6 @@ export function presenceExtra() {
 }
 export const started = () => st.started;
 export const stateOf = () => st;
+
+// The Block Lab test world does not interrupt with the first-Overmon offer.
+export function skipStarterOffer() { offerT = 0; }

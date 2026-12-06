@@ -32,7 +32,7 @@ export function loadState(worldId) {
   if (!s.dc || typeof s.dc !== 'object') s.dc = { day: s.day, n: 0, done: false };
   return s;
 }
-export const saveState = (worldId, st) => writeJson(WORLD_KEY(worldId), st);
+export const saveState = (worldId, st) => { if (worldId !== 'blocklab-test') writeJson(WORLD_KEY(worldId), st); };      // the Block Lab test world is never saved (modrun.js)
 
 // ---------- coins ----------
 // Coins for defeating a monster: 1 to 5.

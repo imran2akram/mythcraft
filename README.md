@@ -1817,6 +1817,14 @@ Mail, shops, a bank, a town with a mayor, jobs, land claims, a newspaper, festiv
 - **Saves.** World save field `k10: { bank:{c,d}, town:{name,hall,mayor,cands,votes}, job:{j,u,e,d}, claims, news, born, fest, gq, museum, vis, hud, k }`; in multiplayer worlds the same object is kept in `blockRealms.k10.<world id>`. Block details (all with `s: 1`): Shop Counter `{ o, on, st:[{i,n,p}], e }`, Guild Hall `{ g, n, c, o }`, Mailbox, Bank and Town Hall `{ s: 1 }`.
 - **Multiplayer.** No new room topics. `gm` kinds: `k10m` letter, `k10v` run or vote, `k10t` town name, `k10c` claim or release, `k10n` news, `k10q` group quest progress, `k10p` photo entry, `k10pv` photo vote. Every one checks the sender's friend id from presence.
 
+## Mods from Block Lab 🧩
+- `modrun.js` runs mods made in Block Lab (`MC1:` codes, parsed strictly by `blocklabrun.js`). In the chat: `/mod <MC1:code>` runs one (cheats on), `/mod stop` stops it. Only one mod runs at a time.
+- Block, item and mob names come from the game's own lists (same names as `/setblock`, `/give`, `/summon`). `placeBlock` and `teleport` are relative to where you stood when the mod started. Limits: 50 actions a second, 2000 blocks a run, 64 items per `giveItem`, blocks only inside the world height.
+- Actions: placeBlock, giveItem, spawnMob, setTime, chat (shown as "🧩 mod"), teleport, plus setGravity, jump and movePlayer. Triggers: start, key, every N seconds. Keys are ignored while typing, dead or spectating.
+- Test launch: open `index.html#blocklab` with the code in `sessionStorage['mythcraft.blocklabMod']`. The game skips the menus and plays a temporary creative flat world "Block Lab Test" that is never saved. A parent page can send `{type:'blocklab-mod', code}` or `{type:'blocklab-stop'}` (same origin only); the pause menu has "📨 Send to Claude" which posts `{type:'blocklab-send'}` to the parent.
+- Cows are called Florence: hit one and she talks (bubble, chat line, a moo and a voice; `florence.js`).
+- Tests: `test/modrun.test.mjs`.
+
 ## Ids (for developers) 🔢
 
 Every block and item has a number. **Blocks are 1 to 999** and **items start at `ITEM_BASE`, 1000**

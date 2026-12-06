@@ -13,7 +13,10 @@ import { createFx } from './powerfx.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
 import * as Ctl from './controls.js';
 import { createAimBox } from './aimfx.js';
-import { runCommand } from './commands.js';
+import { runCommand, modNames } from './commands.js';
+import { moo } from './extrasaudio.js';
+import { speakFlorence, setFlorenceVolume } from './florence.js';
+import * as ModRun from './modrun.js';           // mods made in Block Lab (modrun.js)
 import { cleanSetup, cleanName } from './trustsim.js';          // Who Can You Trust? (trustgame.js)
 import { placeTitle } from './places.js';
 import * as MP from './mp.js';
@@ -119,7 +122,7 @@ import { initFx, fxSpawn, fxBurst, fxUpdate, fxClear } from './fx.js';
 import { initWeather, updateWeather, weatherLook, setWeather, getWeather, resetWeather, hideWeather, nextWeather } from './weather.js';
 import { newMapId, showMap, hideMap, exportMaps, importMaps, setGroupMarks } from './maps.js';
 import {
-  mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
+  mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, setCowTalkListener, clearMobs, blastMobs, setKillListener, raiseAllies,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots, igniteMob,
   spawnMob, mobsOfKey, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
 } from './mobs.js';
@@ -3687,7 +3690,7 @@ function update(dt) {
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
-  const gravity = GRAVITY * mods.gravityMul * planetGravity(dimension()) * gravityMulOf(dimension()) * K8.gravityMul();        // the Moon pulls 0.3 times as hard
+  const gravity = (modGravity ? 1 : 0) * GRAVITY * mods.gravityMul * planetGravity(dimension()) * gravityMulOf(dimension()) * K8.gravityMul();        // the Moon pulls 0.3 times as hard
   const sneak = !!(keys.ShiftLeft || keys.ShiftRight);
   const climb = p.flying || p.dashT > 0 || hook || board ? 0 : climbing();
   const prevX = body.pos.x, prevZ = body.pos.z;
@@ -4201,6 +4204,7 @@ function paintPauseButtons() {
   $('pauseUp').hidden = !Modes.upgradesOn();
   $('pausePick').hidden = !Modes.canRepick() || !!(world && world.cl);
   $('pauseLoad').hidden = !Modes.canLoadout();
+  $('pauseSend').hidden = !(ModRun.isTempWorld(world) && window.parent !== window);      // Block Lab test: send the code to Claude
 }
 
 function setupInput() {
@@ -4342,7 +4346,8 @@ function setupInput() {
     e.stopPropagation();
     if (e.key === 'Enter') {
       // "command powers" works the same as "/powers"
-      const text = e.target.value.trim().replace(/^command\s+/i, '/');
+      let text = e.target.value.trim().replace(/^command\s+/i, '/');
+      if (!text.startsWith('/')) text = text.slice(0, 120);      // chat lines stay short; only commands (like /mod <code>) may be long
       if (text && !text.startsWith('/') && Modes.chatMuted()) { chatLines(['💡 Chat is off in Who Can You Trust? Use the buttons in meetings.']); e.target.value = ''; return; }
       if (text && !text.startsWith('/') && !Friends.canSendChat()) { chatLines(['💡 Chat is turned off in Options (Safety).']); e.target.value = ''; return; }
       if (text && !text.startsWith('/')) { MP.sendChat(text, false, Friends.chatFlag()); M.hear(text, player.body.pos); }   // (team chat is /t <message>)
@@ -4549,6 +4554,7 @@ const commandCtx = {
   startRaid: () => SX.giveOmen(),
   summonTrader: () => SX.spawnTrader(player.body.pos.x, player.body.pos.z),
   setTime: t => { dayTime = t; },
+  mod: code => modCommand(code),
   setHunger: n => { player.hunger.food = n; },
   skipTime: sec => { dayTime = (dayTime + sec / dayLen()) % 1; stepSurvival(sec, true); },
   playerPos: () => player.body.pos,
@@ -4766,6 +4772,7 @@ function applySettings() {
   for (const id of ['hud', 'hotbar', 'hearts', 'bossbar', 'debugInfo', 'chat']) $(id).style.zoom = gui;
   if (settings.difficulty === 'Peaceful') clearHostiles(scene);
   XF.applySettings(settings);
+  setFlorenceVolume(settings.music, settings.musicVolume);
   document.body.classList.toggle('free-mouse', freeMode());
   document.body.classList.toggle('big-crosshair', !!settings.bigCrosshair);
   if (freeMode() !== wasFree) { wasFree = freeMode(); freePlaying = false; syncHint(); }      // switching the mouse mode pauses (Options is only open while paused)
@@ -4822,7 +4829,7 @@ function applyCharacter(c, playerName) {
 
 // Start playing a world. `save` is its saved state, or null for a brand new world.
 function startWorld(meta, save) {
-  if (!settings.mcAsked && !TOUCH) { askControlsOnce(() => startWorld(meta, save)); return; }
+  if (!settings.mcAsked && !TOUCH && !ModRun.isTempWorld(meta)) { askControlsOnce(() => startWorld(meta, save)); return; }
   world = meta;
   migrateSave(save);
   refreshMods();
@@ -4991,7 +4998,7 @@ function giveBonusChest() {
 
 // Save the world being played (blocks, inventory, where you are). Hardcore worlds that ended are not saved.
 function saveWorld() {
-  if (!world || world.gameOver || world.multiplayer) return;   // multiplayer worlds live with their players
+  if (!world || world.gameOver || world.multiplayer || ModRun.isTempWorld(world)) return;   // the Block Lab test world is never saved   // multiplayer worlds live with their players
   world.lastPlayed = Date.now();
   world.rules = WR.changedRules(WR.rules());        // Game Rules that differ from the defaults (/gamerule changes them)
   const p = player.body.pos;
@@ -5168,7 +5175,7 @@ function initThree() {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (char && !player.dead) tickSurvival(dt);       // furnaces and crops keep going while a screen is open
-    if (char && !player.dead && !screen && !chatOpen && !PT.locked()) update(dt);
+    if (char && !player.dead && !screen && !chatOpen && !PT.locked()) { update(dt); modTick(dt); }
     if (char) { renderer.render(scene, camera); Gadgets.afterRender(canvas); }
     requestAnimationFrame(frame);
   }
@@ -5791,6 +5798,11 @@ function setupMenu() {
   $('pauseRound').addEventListener('click', e => { e.stopPropagation(); Modes.startRound(); resume(); });
   $('openSettings').addEventListener('click', openSettings);
   $('pauseSettings').addEventListener('click', e => { e.stopPropagation(); openSettings(); });
+  $('pauseSend').addEventListener('click', e => {
+    e.stopPropagation();
+    try { window.parent.postMessage({ type: 'blocklab-send' }, location.origin); } catch (err) { /* no parent to tell */ }
+    toast('📨 Sending your code to Claude…', '');
+  });
   $('pauseQuit').addEventListener('click', e => { e.stopPropagation(); quitToTitle(); });
   $('deadQuit').addEventListener('click', quitToTitle);
   $('settingsDone').addEventListener('click', () => { $('settingsPanel').hidden = true; });
@@ -6090,6 +6102,74 @@ Store.init({
 setupSlots();
 setupInput();
 if (TOUCH) setupTouch();
+// ---------- mods from Block Lab (modrun.js) ----------
+// Mod coordinates are relative to where the player stood when the mod started.
+let modGravity = true;                  // a mod can switch gravity off (setGravity)
+const modHost = {
+  whitelist: () => ModRun.makeWhitelist(modNames()),
+  origin: () => { const p = player.body.pos; return { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }; },
+  inBounds: (x, y, z) => inBounds(x, y, z),
+  setBlock: (name, x, y, z) => { const id = modNames().idOf(name); return id !== undefined && id < ITEM_BASE && commandCtx.setBlock(x, y, z, id); },
+  give: (name, n) => commandCtx.give(modNames().idOf(name), n),
+  summon: name => commandCtx.summon(name, ''),
+  setTime: t => { dayTime = t === 'night' ? 0.55 : 0.1; },
+  chat: text => chatLines([`🧩 mod: ${text}`]),
+  tp: (x, y, z) => commandCtx.tp(x, y, z),
+  setGravity: on => { modGravity = on; player.fallPeak = player.body.pos.y; },
+  jump: power => { player.body.vel.y = Math.min(30, power * 1.8); player.fallPeak = player.body.pos.y; },       // power 5 is a normal jump
+  move: (n, dir) => {
+    const f = forwardFlat(), yaw = player.yaw;
+    const v = { forward: [f.x, f.z], back: [-f.x, -f.z], right: [Math.cos(yaw), -Math.sin(yaw)], left: [-Math.cos(yaw), Math.sin(yaw)] }[dir];
+    const pos = player.body.pos, sign = Math.sign(n);
+    for (let i = 0; i < Math.abs(Math.round(n)) && v; i++) {                   // one block at a time, stop at a wall
+      const nx = pos.x + v[0] * sign, nz = pos.z + v[1] * sign, bx = Math.floor(nx), bz = Math.floor(nz), by = Math.floor(pos.y);
+      if (isSolid(bx, by, bz) || isSolid(bx, by + 1, bz)) break;
+      pos.x = nx; pos.z = nz;
+    }
+  },
+};
+const modMgr = ModRun.createModManager(modHost);
+function modTick(dt) {
+  modMgr.tick(dt);
+  if (!modGravity) player.fallPeak = player.body.pos.y;           // floating is not falling
+}
+// Run a mod code. Returns chat lines.
+function runModCode(code) {
+  const r = modMgr.start(code);
+  return [r.ok ? `🧩 Mod running (${r.actions} actions). /mod stop stops it.` : `🧩 Mod not started: ${r.error}`];
+}
+function modCommand(code) {
+  if (code === 'stop') return [modMgr.stop() ? '🧩 Mod stopped.' : '🧩 No mod is running.'];
+  if (!code) return ['Usage: /mod <MC1:code>   or   /mod stop'];
+  return runModCode(code);
+}
+document.addEventListener('keydown', e => {
+  if (!char || e.repeat || chatOpen || screen || MUI.typing() || player.dead || spectating()) return;
+  if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
+  modMgr.onKey(e.code);
+});
+// Block Lab test launch: index.html#blocklab with the code in sessionStorage skips the menus and plays a temporary world.
+function blocklabTestLaunch() {
+  const code = ModRun.testLaunchCode(location.hash, (() => { try { return sessionStorage; } catch (e) { return null; } })());
+  if (!code) return;
+  settings.controlPreset = 'Mythcraft';                          // in memory only, nothing is saved
+  startWorld(ModRun.testWorldMeta(), null);
+  Overmon.skipStarterOffer();
+  const bar = document.createElement('div');
+  bar.id = 'modBanner';
+  bar.textContent = '🧩 Testing your code. Press Esc for the menu';
+  bar.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;background:rgba(0,0,0,.65);color:#fff;font:600 13px sans-serif;padding:4px 12px;border-radius:12px;pointer-events:none';
+  document.body.appendChild(bar);
+  paintPauseButtons();
+  chatLines(runModCode(code));
+  window.addEventListener('message', e => {
+    const m = ModRun.parseParentMessage(e, location.origin);
+    if (!m || !world || !world.temp) return;
+    chatLines(m.type === 'stop' ? modCommand('stop') : runModCode(m.code));
+  });
+}
+setCowTalkListener(t => { chatLines([t]); try { moo(); } catch (e) { /* no sound */ } speakFlorence(window); });      // Florence the cow
+blocklabTestLaunch();                  // (needs everything above to be set up, so it runs last)
 // Test hook: with ?debug in the address, a script can drive the game (used by the browser checks).
 if (location.search.includes('debug')) {
   window.mythcraftDebug = { openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };

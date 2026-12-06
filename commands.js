@@ -35,7 +35,14 @@ ID_OF.fish_bucket = I.COD_BUCKET;
 ID_OF.pearl = I.PEARL;
 ID_OF.honey = I.HONEY_BOTTLE;
 
+// The names a Block Lab mod may use: the game's own blocks, items and summonable mobs (same names as /give and /summon).
+export function modNames() {
+  const mobs = [...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS, ...ANIMAL_KEYS, ...OV_KEYS];
+  return { blocks: Object.keys(ID_OF).filter(n => ID_OF[n] < ITEM_BASE), items: Object.keys(ID_OF), mobs, idOf: n => ID_OF[n] };
+}
+
 export const HELP = [
+  '/mod <MC1:code>   (run a mod made in Block Lab; /mod stop stops it)',
   '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
   '/gamemode survival|creative|spectator   (spectator: fly through blocks, touch nothing)',
   '/gamerule <rule> [true|false|number]   (' + visibleRules().join(', ') + ')',
@@ -117,6 +124,7 @@ export function runCommand(text, ctx) {
       return [`Set your game mode to ${mode[0].toUpperCase() + mode.slice(1)} Mode`];
     }
     case 'gamerule': return gameruleCommand(parts);
+    case 'mod': return ctx.mod((parts[0] || '').trim() === 'stop' ? 'stop' : parts.join(''));
     case 'give': {
       const name = slug((parts[0] || '').replace(/^minecraft:/, ''));
       const id = ID_OF[name];

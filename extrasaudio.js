@@ -87,3 +87,18 @@ export function bang(vol = 0.3) {
   src.connect(lp); lp.connect(g); g.connect(a.destination);
   src.start();
 }
+
+// A short low "moo": a sine that slides down. Played before Florence speaks.
+export function moo() {
+  const a = audio();
+  if (!a || a.state !== 'running' || !enabled || volume <= 0) return;
+  const t = a.currentTime + 0.01, o = a.createOscillator(), g = a.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(170, t);
+  o.frequency.exponentialRampToValueAtTime(95, t + 0.35);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(Math.min(0.5, volume), t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+  o.connect(g); g.connect(a.destination);
+  o.start(t); o.stop(t + 0.45);
+}

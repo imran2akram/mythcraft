@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { florenceReady, FLORENCE_SAY, FLORENCE_CHAT, FLORENCE_SHOWN } from './florence.js';
 import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt, biomeAt, BIOME } from './world.js';
 import { fxSpawn } from './fx.js';
 import { B } from './blocks.js';
@@ -43,7 +44,7 @@ export const MOBS = {
 
   // Farm animals: they wander, run away for a few seconds when hit, and drop food. They spawn on grass by day.
   // (`animal` mobs are never counted as monsters: powers, allies and Peaceful leave them alone.)
-  cow:     { name: 'Cow',     animal: true, w: 0.9, h: 1.4, hp: 10, speed: 1.5, jump: true, parts: [
+  cow:     { name: 'Florence',     animal: true, w: 0.9, h: 1.4, hp: 10, speed: 1.5, jump: true, parts: [
     [0.8, 0.7, 1.3, 0, 0.95, 0, 0x4a3226], [0.4, 0.3, 0.02, -0.2, 1.1, 0.66, 0xf0f0f0], [0.3, 0.4, 0.02, 0.41, 1.0, -0.1, 0xf0f0f0],
     [0.6, 0.55, 0.5, 0, 1.2, 0.85, 0x5a3e30], [0.32, 0.2, 0.1, 0, 1.1, 1.12, 0xd8b8a0],
     [0.08, 0.2, 0.08, -0.25, 1.55, 0.85, 0xe8e0c0], [0.08, 0.2, 0.08, 0.25, 1.55, 0.85, 0xe8e0c0],
@@ -204,6 +205,27 @@ function nameTag(text) {
   sprite.position.y = 2.35;
   return sprite;
 }
+
+// A speech bubble above a mob's head that goes away by itself.
+function sayBubble(mob, text, secs) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,0.92)';
+  g.fillRect(0, 0, 512, 64);
+  g.fillStyle = '#222';
+  g.font = '34px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 34);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sprite.scale.set(2.4, 0.3, 1);
+  sprite.position.y = (mob.def.h || 1.4) + 0.6;
+  mob.group.add(sprite);
+  setTimeout(() => { mob.group.remove(sprite); sprite.material.map.dispose(); sprite.material.dispose(); }, secs * 1000);
+}
+let onCowTalk = () => {};
+export function setCowTalkListener(fn) { onCowTalk = typeof fn === 'function' ? fn : () => {}; }
 
 function buildModel(def, tint) {
   const group = new THREE.Group();
@@ -1082,6 +1104,10 @@ export function hitMob(mob, dmg, from) {
   if (mob.def.shulker && mob.sh && mob.sh.open < 0.5) dmg *= 0.3;           // a closed Shulker's shell takes most of the blow
   if (mob.def.invulnerable) return;              // goblins, friendly ghosts and moon bunnies can't be hurt
   mob.hp -= dmg;
+  if (florenceReady(mob, performance.now() / 1000)) {            // cows are called Florence
+    try { sayBubble(mob, FLORENCE_SAY, FLORENCE_SHOWN); } catch (e) { /* no canvas: skip the bubble */ }
+    onCowTalk(FLORENCE_CHAT);
+  }
   if (mob.heads && hydraHit(mob.heads, dmg)) mob.headsDirty = true;      // a head may fall off
   mob.hurt = 0.25;
   mob.playerHit = 5;
