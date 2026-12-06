@@ -1158,12 +1158,24 @@ function wearShield(uses) {
   }
 }
 
+// Shows who or what is hurting you, e.g. "Zombie is hitting you" or "Sam is hitting you with Diamond Sword".
+let hitByT = 0;
+function showHitBy(who, weapon = '') {
+  const el = $('hitBy');
+  if (!el) return;
+  el.textContent = weapon ? `⚠️ ${who} is hitting you with ${weapon}` : `⚠️ ${who} is hitting you`;
+  el.hidden = false;
+  clearTimeout(hitByT);
+  hitByT = setTimeout(() => { el.hidden = true; }, 2500);
+}
+
 // A monster (or its arrow) hit you from `from`.
-function mobHurt(n, from) {
+function mobHurt(n, from, who = 'A monster') {
   lastAttacker = '';
   const before = player.health;
   Pets.playerHurt(player.body.pos);      // tamed wolves defend you
   const blocked = damage(n, 'mob', from);
+  if (player.health < before) showHitBy(who);
   if ((player.health < before || blocked) && from) knockPlayer(from, 8);
 }
 const mobDmgMul = () => mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT;
@@ -1300,7 +1312,7 @@ function revive() {
 // ---------- generic powers (powerfx.js) ----------
 // Hit another player. A hunter's hits count for the hunter challenges.
 function hitPlayer(peer, dmg) {
-  MP.sendHit(peer, dmg);
+  MP.sendHit(peer, dmg, inv[slot] ? itemName(inv[slot].id) : 'their fist');
   if (manhunt && manhunt.role === 'hunter') record('hunt:hit');
 }
 // The players on the other side of a manhunt (empty when there is no manhunt).
@@ -2803,13 +2815,13 @@ function updateFire(dt, lava) {
   if (lava) {
     p.burnT = 6;
     p.lavaT += dt;
-    if (p.lavaT >= 0.5) { p.lavaT = 0; damage(2); }
+    if (p.lavaT >= 0.5) { p.lavaT = 0; damage(2); showHitBy('Lava', 'heat: get out!'); }
   } else p.lavaT = 0;
   if (p.burnT > 0) {
     if (inWater() && !lava) { p.burnT = 0; return; }
     p.burnT -= dt;
     p.burnTick += dt;
-    if (p.burnTick >= 1) { p.burnTick = 0; damage(1); }
+    if (p.burnTick >= 1) { p.burnTick = 0; damage(1); showHitBy('Fire', 'flames: find water!'); }
   }
 }
 
@@ -3275,7 +3287,7 @@ function update(dt) {
     p.air = Math.max(0, p.air - dt);
     if (p.air === 0) {
       p.drownT += dt;
-      if (p.drownT >= 1) { p.drownT = 0; damage(2, 'drown'); }
+      if (p.drownT >= 1) { p.drownT = 0; damage(2, 'drown'); showHitBy('Water', 'no air: swim up!'); }
     }
   } else {
     p.air = Math.min(AIR_MAX, p.air + dt * 5);
@@ -3636,7 +3648,7 @@ function update(dt) {
   Legends.updateSky(camera, dt);
   updateArrows(scene, dt, {
     player: { x: body.pos.x, y: body.pos.y, z: body.pos.z },
-    hurtPlayer: (d, from) => mobHurt(d * mobDmgMul(), from),
+    hurtPlayer: (d, from) => mobHurt(d * mobDmgMul(), from, 'An arrow'),
     enemies: () => enemyPlayers().map(o => ({ peer: o.peer, x: o.x, y: o.y, z: o.z })),
     hitPeer: (peer, d) => hitPlayer(peer, Math.min(F.ARROW_PVP_CAP, d)),
     canPickUp: () => gamemode !== 'creative' && inv.some(st => !st || (st.id === I.ARROW && st.count < STACK)),
@@ -5104,11 +5116,12 @@ function setupMenu() {
       tagPrefix: peer => Friends.tagPrefix(peer) + Modes.tagPrefix(peer),
       peaceHides: peer => Modes.peaceHides(peer),
       onEmp: secs => { if (manhunt && manhunt.role === 'player') fx.empFor(secs); },
-      onHit: (dmg, from, name, peer) => {
+      onHit: (dmg, from, name, peer, weapon) => {
         if (Modes.onPvpHit(dmg, from, name, peer)) return;     // Hide and Seek, Snowball Fight
         lastAttacker = name;
         const before = player.health;
         const blocked = damage(dmg, dmg > HIT_CAP ? 'legend' : 'pvp', from);       // a Legend's fist (over 9 damage) cuts through armour
+        if (player.health < before) showHitBy(name || 'A player', weapon);
         if (player.health < before || blocked) knockPlayer(from, 8);
       },
       maxBlockId: BLOCKS.length - 1,

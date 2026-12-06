@@ -257,7 +257,7 @@ function shoot(scene, m, player, r) {
   if (r.arrow) mesh.lookAt(player.pos.x, player.pos.y + 0.9, player.pos.z);
   scene.add(mesh);
   from.addScaledVector(dir, m.def.w / 2 + r.size);        // start just outside the shooter
-  fireballs.push({ mesh, pos: from, vel: dir.multiplyScalar(r.speed), life: 6, dmg: r.dmg, big: !!r.big, size: r.size, arrow: !!r.arrow });
+  fireballs.push({ mesh, pos: from, vel: dir.multiplyScalar(r.speed), life: 6, dmg: r.dmg, big: !!r.big, size: r.size, arrow: !!r.arrow, owner: m.def.name });
 }
 
 // The Fire Wand's fireball: flies from `from` along `dir`, hurts the first monster it meets and never breaks blocks.
@@ -310,7 +310,7 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
     if (f.ball) {                                       // a cannonball: a small thump where it lands, never breaks blocks, never sets you on fire
       if (callbacks.onBallLand) callbacks.onBallLand(f.pos);
       const d = Math.hypot(f.pos.x - player.pos.x, f.pos.y - (player.pos.y + 0.9), f.pos.z - player.pos.z);
-      if (d < 2.2) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos);
+      if (d < 2.2) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos, f.owner ? (f.owner.startsWith('The ') || f.owner.startsWith('A ') ? f.owner : f.owner + (f.arrow ? "'s arrow" : "'s fireball")) : (f.arrow ? 'An arrow' : 'A fireball'));
       continue;
     }
     if (f.volcano) {
@@ -319,7 +319,7 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
     }
     if (f.life <= 0 && !near) continue;
     if (f.big) { if (callbacks.onBoom) callbacks.onBoom(bx, by, bz); }
-    else if (near) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos);
+    else if (near) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos, f.owner ? (f.owner.startsWith('The ') || f.owner.startsWith('A ') ? f.owner : f.owner + (f.arrow ? "'s arrow" : "'s fireball")) : (f.arrow ? 'An arrow' : 'A fireball'));
     if (near && callbacks.onIgnite && !f.arrow) callbacks.onIgnite();
   }
 }
@@ -331,7 +331,7 @@ export function launchFireball(scene, from, vel, opts = {}) {
   mesh.position.copy(from);
   scene.add(mesh);
   if (opts.ball) mesh.material.color.setHex(0x2a2a32);
-  fireballs.push({ mesh, pos: from.clone(), vel: vel.clone(), life: 8, dmg: opts.dmg || 6, big: false, size, g: opts.g || 22, volcano: !!opts.volcano, ball: !!opts.ball });
+  fireballs.push({ mesh, pos: from.clone(), vel: vel.clone(), life: 8, dmg: opts.dmg || 6, big: false, size, owner: opts.owner || (opts.volcano ? 'The volcano' : opts.ball ? 'A cannon' : ''), g: opts.g || 22, volcano: !!opts.volcano, ball: !!opts.ball });
 }
 
 function makeMob(scene, key, pos, opts = {}) {
@@ -810,7 +810,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       }
     } else if (!def.kraken && !def.hydraBoss && chase && m.atkCd <= 0 && hd < def.w / 2 + 0.5 && Math.abs(dy) < def.h + 1) {
       m.atkCd = 1;
-      callbacks.onHurt(def.dmg * (opts.dmgMul || 1), m.pos);
+      callbacks.onHurt(def.dmg * (opts.dmgMul || 1), m.pos, def.name);
     }
 
     // face movement direction and sync
@@ -973,7 +973,7 @@ function bossActs(m, dt, hd, dy, dist, chase, callbacks, opts) {
     if (chase && m.atkCd <= 0 && hd < m.half + 3.2 && Math.abs(dy) < m.def.h + 2) {       // tentacle slam
       m.atkCd = 2.2;
       m.slamT = 0.6;
-      callbacks.onHurt(m.def.dmg * mul, m.pos);
+      callbacks.onHurt(m.def.dmg * mul, m.pos, m.def.name);
     }
     if (chase && dist < 18 && hd > m.half && callbacks.onPull) callbacks.onPull(m.pos.x, m.pos.z, 2.5, dt);   // a gentle pull
     if (chase && m.inkCd <= 0 && dist < 24 && callbacks.onInk) { m.inkCd = 12; callbacks.onInk(); }

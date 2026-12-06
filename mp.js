@@ -144,7 +144,8 @@ export async function join(worldName, gameHooks, myOpts) {
     const from = world.peers().find(p => p.peer === msg.peer);
     const pr = (from && from.presence) || {};
     if (cleanDim(pr.dm) !== myDim) return;                  // can't be hit from another dimension
-    hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from), msg.peer);
+    const w = typeof msg.data.w === 'string' ? msg.data.w.replace(/[^\p{L}\p{N} '\-]/gu, '').slice(0, 32) : '';     // what they hit you with
+    hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from), msg.peer, w);
   });
   // game mode messages (topic "gm"): small { k: kind, ... } objects, handled in modes.js
   world.on('gm', msg => {
@@ -264,9 +265,9 @@ export function raycastPlayers(o, d, maxD) {
   return best;
 }
 
-export function sendHit(peer, dmg) {
+export function sendHit(peer, dmg, weapon = '') {
   if (!world) return;
-  world.emit('hit', { target: peer, dmg }).catch(() => {});
+  world.emit('hit', { target: peer, dmg, w: String(weapon).slice(0, 32) }).catch(() => {});
   const r = remotes.get(peer);
   if (r) r.flashT = 0.3;                // show the hit straight away
 }
