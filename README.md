@@ -2012,7 +2012,7 @@ No bite does more than 2 hearts, nothing attacks in Peaceful, and animals never 
 Cook real dishes in kitchen appliances, store food in a Fridge, sell it at a Shop Counter and eat it on a picnic blanket.
 Files: `k6blocks.js` (9 blocks and their textures), `k6items.js` (46 items), `k6logic.js` (dishes, recipes, cooking, counters, saves; no Three.js), `k6recipes.js` (crafting recipes), `k6game.js` (right-click rules, the cook and shop screens, villager visits), `k6cook.js` (the Cooking Competition mode), small hooks in `blocks.js`, `items.js`, `recipes.js`, `recipebook.js`, `shop.js`, `minigames.js`, `modes.js`, `mp.js` and `main.js`. Test: `test/k6.test.mjs`.
 
-- **Ids:** blocks 465-473 (Pizza Oven, Ice Cream Machine, BBQ Grill, Toaster, Microwave, Popcorn Maker, Fridge, Shop Counter, Picnic Blanket). Items 1311-1356: ingredients 1311-1316 (Flour, Sugar, Rice, Corn, Cocoa Beans, Lemon), dishes 1317-1336, Recipe Cards 1337-1356 (one per dish, in the same order).
+- **Ids:** blocks 567-575 (Pizza Oven, Ice Cream Machine, BBQ Grill, Toaster, Microwave, Popcorn Maker, Fridge, Shop Counter, Picnic Blanket). Items 1384-1429: ingredients 1384-1389 (Flour, Sugar, Rice, Corn, Cocoa Beans, Lemon), dishes 1390-1409, Recipe Cards 1410-1429 (one per dish, in the same order).
 - **Ingredients:** Flour = Wheat; Sugar = Apple (1) or Honeycomb (3); Rice and Corn drop from grass now and then; Lemons (a tree fruit) and Cocoa Beans drop from leaves now and then. All are in the coin shop too.
 - **Appliances** (right-click: a small cook screen, or hold an ingredient and right-click to cook the dish that uses it; the first time you make a dish you also get its Recipe Card):
 

@@ -14,9 +14,9 @@ export const K6_RECIPES = [
   { station: 'crafting', pattern: ['III', 'ISI', 'III'], key: { I: I.IRON_INGOT, S: I.SNOWBALL }, out: [K6_B.ICE_CREAM_MACHINE, 1] },
   { station: 'crafting', pattern: ['III', '.C.', 'S.S'], key: { I: I.IRON_INGOT, C: I.COAL, S: I.STICK }, out: [K6_B.BBQ_GRILL, 1] },
   { station: 'crafting', pattern: ['III', 'IRI'], key: { I: I.IRON_INGOT, R: I.REDSTONE }, out: [K6_B.TOASTER, 1] },
-  { station: 'crafting', pattern: ['III', 'IGI', 'III'], key: { I: I.IRON_INGOT, G: B.GLASS }, out: [K6_B.MICROWAVE, 1] },
+  { station: 'crafting', pattern: ['III', 'IGR', 'III'], key: { I: I.IRON_INGOT, G: B.GLASS, R: I.REDSTONE }, out: [K6_B.MICROWAVE, 1] },
   { station: 'crafting', pattern: ['GGG', 'IRI', 'PPP'], key: { G: B.GLASS, I: I.IRON_INGOT, R: I.REDSTONE, P: B.PLANKS }, out: [K6_B.POPCORN_MAKER, 1] },
   { station: 'crafting', pattern: ['III', 'ICI', 'III'], key: { I: I.IRON_INGOT, C: B.CHEST }, out: [K6_B.FRIDGE, 1] },
-  { station: 'crafting', pattern: ['WWW', 'PPP'], key: { W: B.WOOL, P: B.PLANKS }, out: [K6_B.SHOP_COUNTER, 1] },
-  { station: 'crafting', pattern: ['WW'], key: { W: B.WOOL }, out: [K6_B.PICNIC_BLANKET, 2] },
+  { station: 'crafting', pattern: ['PPP', 'WWW'], key: { W: B.WOOL, P: B.PLANKS }, out: [K6_B.SHOP_COUNTER, 1] },
+  { station: 'crafting', pattern: ['WWW'], key: { W: B.WOOL }, out: [K6_B.PICNIC_BLANKET, 3] },
 ];
