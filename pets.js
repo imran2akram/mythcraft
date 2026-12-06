@@ -595,13 +595,15 @@ function dismount(ctx, thrown) {
 }
 
 // A ridden mount moves with the player's keys. input: { wx, wz, jump, sneak, sprint }.
+let boatMulFn = () => 1;
+export const setBoatMul = f => { boatMulFn = f; };
 function rideStep(p, dt, input, ctx) {
   const def = p.def;
   p.atkCd = Math.max(0, p.atkCd - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   p.dashT = Math.max(0, p.dashT - dt);
   if (def.dash && input.sprint && (input.wx || input.wz) && p.dashCd <= 0 && p.dashT <= 0) { p.dashT = 1.5; p.dashCd = 6; }
-  const speed = def.speed * (p.dashT > 0 ? 2.4 : 1);
+  const speed = def.speed * (p.dashT > 0 ? 2.4 : 1) * (def.ride === 'boat' ? boatMulFn() : 1);      // (the Pirate Hat: faster boats)
   if (def.ride === 'ground') {
     if (input.jump && p.onGround) p.vel.y = def.jump;
     groundStep(p, dt, input.wx, input.wz, speed);

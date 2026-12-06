@@ -82,6 +82,7 @@ import * as RB from './recipebook.js';             // the Recipe Book on F (reci
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
 import { cleanShape } from './buildblocks.js';
 import * as Myth from './mythcreatures.js';
+import * as K3 from './k3.js';                 // K3 weapons and armour: boomerang, slingshot, water gun, whip, lance, suits and costumes (k3.js)
 import * as Comp from './companions.js';          // Mythic Companions: wild myths, taming, companions that follow, fight and can be ridden (companions.js)
 import * as Animals from './animals.js';              // real animals: elephants, lions, sharks... (animals.js, animallogic.js)
 import * as AnimalBook from './animalbook.js';        // the Animal Book screen (key Y)
@@ -673,6 +674,15 @@ const gadgetCtx = {
     $('clickHint').style.display = 'none';
     return () => { chatOpen = false; resume(); };
   },
+};
+
+// What K3 weapons and armour (k3.js) can use from the game.
+const k3Ctx = {
+  held: () => inv[slot], gamemode: () => gamemode, toast: (t, x) => toast(t, x), active: () => active() && !screen,
+  eyePos: () => eyePos(), lookDir: () => lookDir(), body: () => player.body, player: () => player, dimension: () => dimension(),
+  worn: () => loadout.armor, mouseRight: () => mouseRight,
+  takeItem: id => crCtx.takeItem(id),
+  wearHeld: n => { const st = inv[slot]; if (st && gamemode !== 'creative' && F.wear(st, n)) { inv[slot] = null; toast('💥 It broke!', 'Craft a new one.'); } },
 };
 
 // What the creatures (fish, frogs, allays, bees, mermaids, buckets...) can use from the game.
@@ -1843,6 +1853,7 @@ function useBlock() {
   if (HUNTER_BOWS[held]) { fireHunterBow(HUNTER_BOWS[held]); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
+  if (K3.use(held)) return true;                    // boomerang, slingshot, water gun, snowball cannon, ninja stars, lightning spear
   if (Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = reachHit(eyePos(), lookDir(), REACH);
@@ -2448,7 +2459,7 @@ function castWand(it) {
   if (w.kind === 'fire') shootPlayerFireball(scene, eye, dir, FIRE_DAMAGE, FIRE_SPEED);
   else if (w.kind === 'ice') castIce(eye, dir);
   else { heal(HEAL_AMOUNT); flashSphere(scene, new THREE.Vector3(eye.x, eye.y - 0.8, eye.z), 1.6, 0x7dff9a); toast('💚 Healing Wand', 'You feel better.'); }
-  player.cd[key] = w.cd;
+  player.cd[key] = w.cd * K3.spellCdMul();       // the Wizard Hat and Robe
   if (gamemode === 'creative') return;
   it.left = (it.left ?? WAND_USES) - 1;
   if (it.left <= 0) { inv[slot] = null; toast('✨ Your wand crumbles', `It had ${WAND_USES} spells in it. Find more Magic Crystals!`); }
@@ -3350,6 +3361,7 @@ function update(dt) {
   fxUpdate(dt);
   updateSpells(dt);
   Gadgets.update(dt);
+  K3.update(dt);
   if (spells.night > 0 || (char && char.bonus && char.bonus.night)) nightVision();
   updateFx(scene, dt);
   updateBlueprint();
@@ -3390,7 +3402,7 @@ function update(dt) {
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
   if (!Modes.canSprint()) sprinting = false;              // Team Battle Babies can't sprint
-  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
+  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * K3.walkMul(inWater()) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -3398,7 +3410,7 @@ function update(dt) {
   // Breath: runs out while your head is underwater, then you lose a heart every second.
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
   if (headUnder && Creatures.breathing() && !p.kingToast) { p.kingToast = true; toast('🫧 Air bubbles!', 'You can breathe in the Mermaid Kingdom.'); }
-  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0 && !(char && char.bonus && char.bonus.water) && !Creatures.breathing() && !XF.Rides.inSub()) {
+  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0 && !(char && char.bonus && char.bonus.water) && !Creatures.breathing() && !K3.waterBreathing() && !XF.Rides.inSub()) {
     p.air = Math.max(0, p.air - dt / (1 + 0.5 * F.enchLevel(loadout.armor[0], 'respiration')));       // Respiration: longer breath
     if (p.air === 0) {
       p.drownT += dt;
@@ -3439,6 +3451,7 @@ function update(dt) {
   const compRide = Comp.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, compCtx);       // companions follow, fight and carry you (companions.js)
   const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx) || compRide
     || XF.Rides.update(dt, { thr: Math.max(-1, Math.min(1, thr)), steer: Math.max(-1, Math.min(1, steer)), wx, wz, sneak });   // karts, balloons, coasters... (extrasrides.js)
+  K3.noteRiding(riding);                                  // the Lance charges while you ride
   const seated = !riding && Store.sitStep(body, { wx, wz, jump: !!keys.Space, sneak });      // sitting on a chair (storegame.js)
   Store.update(dt, { x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   Creatures.update(dt, crCtx);
@@ -3493,7 +3506,7 @@ function update(dt) {
       if (dimension() === 'dream') body.vel.y = Math.max(body.vel.y, -DREAM_FALL_SPEED);       // slow falling in the Dream World
       const glideKey = SLOT_KEYS[char.powers.indexOf('glide')];
       if ((hasPower('glide') && keys[glideKey] || fx.floating()) && body.vel.y < -3) body.vel.y = -3;
-      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul() * Modes.jumpMul(); jumped = true; }
+      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul() * Modes.jumpMul() * K3.jumpMul(); jumped = true; }
       levitate(body);
     }
   }
@@ -3501,6 +3514,7 @@ function update(dt) {
   if (!riding) XF.Rides.slide(dt, body);       // water slides push you along
   M.jetpackThrust(dt);
   Gadgets.move(dt, gravity, !!keys.Space && !frz);       // Gravity and Rocket Boots, the Umbrella
+  K3.move(dt, !!keys.Space && !frz, sneak);               // Superhero Cape (slow fall), Jetpack Armour, Space Suit
   const vyBefore = body.vel.y;
   const leap = fx.lungeVel();
   if (leap) { body.vel.x = leap.x; body.vel.z = leap.z; }   // a leap keeps its speed
@@ -3604,9 +3618,9 @@ function update(dt) {
   if (attackQueued && Creatures.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;   // hit a fish or a frog
   if (attackQueued && Animals.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;       // hit a lion, a deer...
   if (attackQueued && Myth.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;         // hit a goblin, a mimic, a worm...
-  if (attackQueued && attackCd <= 0 && Modes.scytheSweep()) { attackCd = Modes.swingCd(swingTime()); attackQueued = false; }      // Scythe: hits everyone in front
+  if (attackQueued && attackCd <= 0 && Modes.scytheSweep()) { attackCd = Modes.swingCd(swingTime()) * K3.swingMul(); attackQueued = false; }      // Scythe: hits everyone in front
   const blockHit = reachHit(eye, dir, REACH);
-  const mobHit = raycastMobs(eye, dir, REACH - 1);
+  const mobHit = raycastMobs(eye, dir, REACH - 1 + K3.reachBonus());
   const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1 + Modes.reachBonus()) : null;      // Spear: a block more
   if (aimBox) aimBox.show(active() && !hudHidden && !XF.photoActive() && blockHit && !(mobHit && mobHit.t < blockHit.t) ? blockHit : null);   // outline on the targeted block
   lookTarget = '';
@@ -3618,7 +3632,7 @@ function update(dt) {
       // hunters and players can hit each other; players on the same side can't
       if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
       else if (manhunt && isEnemyOf(playerHit)) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(HIT_CAP, meleeBase() * fx.strMul() * strengthMul()));
-      attackCd = Modes.swingCd(swingTime());
+      attackCd = Modes.swingCd(swingTime()) * K3.swingMul();
     }
     mineProgress = 0;
     p.lastMineKey = null;
@@ -3628,13 +3642,14 @@ function update(dt) {
       Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
       const sword = heldTool();
       const smash = inv[slot] && inv[slot].id === TI.MACE && !p.body.onGround ? TL.maceBonus(p.fallPeak - p.body.pos.y) : 0;      // Mace: smash after a fall
-      const swing = (meleeBase(!smash) + smash) * fx.strMul() * strengthMul();
+      const swing = (meleeBase(!smash) + smash + K3.meleeAdd()) * K3.meleeMul() * fx.strMul() * strengthMul();
       hitMob(mobHit.mob, swing, eye);   // Minecraft numbers; falling = critical x1.5
       afterMeleeHit(mobHit.mob, swing, inv[slot]);       // Knockback, Lifesteal, Sweeping Edge, TNT swords
+      K3.afterMelee(mobHit.mob, inv[slot] ? inv[slot].id : 0, eye);      // Whip pull, Ice Sword slow, Shockwave Hammer
       if (smash) { p.fallPeak = p.body.pos.y; toast('💥 Smash!', `+${smash} damage from the fall.`); }
       if (inv[slot] && inv[slot].id === TI.MACE && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Mace broke!', 'Craft a new one.'); }
       if (sword && sword.kind === 'sword' && F.fireAspectSeconds(inv[slot]) > 0) igniteMob(mobHit.mob, F.fireAspectSeconds(inv[slot]));   // Fire Aspect
-      attackCd = Modes.swingCd(swingTime());
+      attackCd = Modes.swingCd(swingTime()) * K3.swingMul();
     }
     mineProgress = 0;
     p.lastMineKey = null;
@@ -3775,7 +3790,7 @@ function update(dt) {
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
+  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0 || K3.invisible(), invisRange: p.invisT > 0 ? 3 : K3.invisRange(), friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
   if (endVictory) { endVictory = false; finishDragon(); }
   Legends.update(dt);
   XF.update(dt, { dim, night: dayTime > 0.5, day: dayCount, seed: builtSeed || 1 });    // seasons, party, eggs, fireworks, music (extrasfx.js)
@@ -4689,6 +4704,7 @@ function quitToTitle() {
   Animals.clear(scene);
   Overmon.clear(scene);
   Gadgets.clear();
+  K3.clear();
   XF.reset();
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
@@ -4751,6 +4767,8 @@ function initThree() {
   initRender(scene, solidMat, waterMat, glowMat, portalMat);
   initDecor(scene);
   Gadgets.init(scene, gadgetCtx);
+  K3.init(scene, k3Ctx);
+  Pets.setBoatMul(() => K3.boatMul());
   initFx(scene);
   initWeather(scene);
 

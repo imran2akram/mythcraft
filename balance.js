@@ -2,6 +2,7 @@
 // No Three.js, so tests can load it alone. New items: Gold Sword, Gold Axe and six Battle Axes (ids follow on from the Coin Store).
 import { TI } from './toolitems.js';
 import { CI } from './creatureitems.js';
+import { K3_DMG, K3_CD } from './k3items.js';          // the K3 weapons have their own numbers
 
 export const FIRST_ITEM = 1269;
 const N = FIRST_ITEM;
@@ -33,6 +34,7 @@ export const matOf = t => (t ? t.mat || MATS.filter(m => m !== 'gold')[t.tier - 
 // Damage of a held thing: `id` and its tool entry `t` (or null for a fist). No enchantments, no crit.
 export function weaponDamage(id, t) {
   if (FIXED[id] !== undefined) return FIXED[id];
+  if (K3_DMG[id] !== undefined) return K3_DMG[id];
   if (!t) return FIST;
   const m = matOf(t);
   if (t.kind === 'sword') return SWORD_DMG[m] ?? FIST;
@@ -41,6 +43,7 @@ export function weaponDamage(id, t) {
 }
 export function swingCooldown(id, t) {
   if (id === TI.MACE) return SWING_COOLDOWN.mace;
+  if (K3_CD[id] !== undefined) return K3_CD[id];
   if (!t) return SWING_COOLDOWN.fist;
   return t.battle ? SWING_COOLDOWN.battle : t.kind === 'axe' ? SWING_COOLDOWN.axe : SWING_COOLDOWN.sword;
 }
