@@ -10,6 +10,7 @@ import { sizeOfStage } from './upgrades.js';
 import { makeFlag } from './flagmesh.js';
 import { readPresence } from './customchars.js';
 import { cleanId, cleanCode } from './friends.js';       // friends and groups: presence fields fid (device id) and gc (group code)
+import { cleanClassic } from './mclike.js';
 import { readMixPresence } from './mixes.js';
 import { unpackSquad } from './overmonlogic.js';
 import { makeFollowers, updateFollowers } from './overmonmodel.js';
@@ -88,7 +89,7 @@ function cleanOpts(o) {
   const tf = Number.isInteger(o.tf) && o.tf >= 1 && o.tf <= 7 ? o.tf : 1;                                    // ... Foes
   const tr = typeof o.tr === 'string' ? [...new Set(o.tr.split(''))].filter(c => c === 'd' || c === 'e').join('') : 'de';   // ... special roles: d Death Stalker, e Deafling
   const tl = [0, 15, 30, 45, 60, 90].includes(o.tl) ? o.tl : 0;                  // party time limit in minutes (0 = off)
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr, tl };
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr, tl, cl: cleanClassic(o.cl) };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).

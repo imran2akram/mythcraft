@@ -280,8 +280,9 @@
     text-align: right; text-shadow: 2px 2px #000; font-size: 8px; line-height: 1.8; }
 
   /* chat and commands */
-  #chatLog { position: fixed; left: 12px; bottom: 120px; z-index: 12; pointer-events: none; font-size: 9px;
+  #chatLog { position: fixed; left: 280px; bottom: 120px; z-index: 12; pointer-events: none; font-size: 9px;
     line-height: 1.8; max-width: min(560px, 90vw); max-height: calc(100vh - 220px); overflow: hidden; }
+  @media (max-width: 760px) { #chatLog { left: 190px; } }
   #chatLog div { background: rgba(0,0,0,.5); padding: 2px 6px; margin-top: 2px; }
   #chatLog div.old { display: none; }
   body.chatting #chatLog { pointer-events: auto; max-height: calc(100vh - 220px); overflow-y: auto; }
@@ -358,8 +359,12 @@
   #hudGoal { color: #ffd27a; }
   #hudParty { color: #9be7ff; font-size: 12px; }
   /* controls box: a compact mini box at the bottom right while playing (C hides it) */
-  #controlsBox { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: 8px; z-index: 10; pointer-events: none;
-    background: rgba(0,0,0,.5); padding: 5px 7px; font-size: 7px; line-height: 1.5; text-shadow: 1px 1px #000; max-width: 250px; }
+  #controlsBox { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: 8px; z-index: 10; pointer-events: auto;
+    background: rgba(0,0,0,.5); padding: 5px 7px; font-size: 7px; line-height: 1.5; text-shadow: 1px 1px #000; width: 250px;
+    max-height: 45vh; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  #controlsBox .cb-title { grid-column: 1 / -1; }
+  #controlsBox .cb-g { min-width: 0; }
+  @media (max-width: 760px) { #controlsBox { grid-template-columns: 1fr; width: 170px; } }
   #controlsBox b { color: #9fe68a; font-weight: normal; }
   #controlsBox u { display: block; text-decoration: none; color: #ffcf6a; font-size: 6px; margin-top: 2px; }
   body.free-mouse #crosshair { display: none !important; }
@@ -527,6 +532,8 @@
       <input id="mpSeed" maxlength="40" placeholder="Leave blank: the world name is the seed" autocomplete="off">
       <div class="row2"><span>Generate Structures</span><button id="mpStructures" type="button">ON</button></div>
       <div class="row2"><span>Bonus Chest</span><button id="mpBonus" type="button">OFF</button></div>
+      <div class="row2"><span>Classic Minecraft rules</span><button id="mpClassic" type="button">OFF</button></div>
+      <div class="note">Classic rules: no character powers, no mods, gadgets or upgrades, and Team Battle loadouts with only Minecraft gear.</div>
       <div class="note" style="margin-top:8px">The first player in a world picks these. If friends are already playing there, you join their world as it is.</div>
       <div class="row2"><span>Mode</span><button id="mpPlay" type="button">Normal</button></div>
       <div class="note" id="mpPlayDesc"></div>
@@ -775,6 +782,8 @@
 <div id="helpPanel" hidden>
   <div class="box">
     <h2>How to Play</h2>
+    <div class="note">Keys: the two tables are the Mythcraft and Minecraft controls (Options, Controls to switch, Change keys to rebind). The list under them describes the Mythcraft keys.</div>
+    <div class="help-grid" id="helpKeys"></div>
     <div class="help-grid">
       <div class="panel">
         <h3>💻 Computer</h3>

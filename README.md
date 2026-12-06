@@ -475,6 +475,35 @@ Invisibility), Kitsune (Invisibility, Blink).
 
 Progress is saved in this browser only. "Wipe progress" in the menu starts over.
 
+## Minecraft players 🎮
+
+For people who know real Minecraft (`mclike.js`, `keysui.js`, tested by `test/mclike.test.mjs`).
+
+- **Control presets** (Options, Controls): **Mythcraft** (the old keys) or **Minecraft**. Minecraft turns Free Mouse off (locked mouse), sets sensitivity to 100%, and the mouse wheel scrolls the hotbar. Mythcraft is Free Mouse at 60%. Settings keys: `controlPreset`, `keyBinds` (your own changes, `{ action: code }`), `mcAsked`.
+- **First start:** the first time you press Play a box asks "Do you play Minecraft?" (Yes: Minecraft controls / No: Mythcraft controls). `mcAsked` remembers the answer.
+- **Change keys** (Options, Change keys...): click an action, press a key (Esc cancels). Rows that share a key turn red. "Reset to preset" clears your changes. Fixed keys that can not be given away: Esc, F2, P, the arrows, Enter.
+- **Controls box:** bottom left, lists every control for the current preset (and your rebinds), scrolls if tall, and the toggle key hides it. How to Play shows both maps.
+- Q drops one held item (Ctrl+Q the whole stack) as a pickup. Enchanted or special items can not be dropped yet. F swaps with the off-hand. E also closes a table screen.
+
+| Action | Mythcraft | Minecraft |
+|---|---|---|
+| Walk, jump, sneak, sprint | WASD, Space, Shift, Ctrl / 2xW | same |
+| Hotbar | 1-9 | 1-9 and the wheel |
+| Inventory | I | E |
+| Drop / off-hand | Backspace / \ | Q / F |
+| Recipe Book | F | V |
+| Camera view | V | F5 |
+| Powers 1-4 (5th) | E Q R Z (N) | R G Z C (N) |
+| Chat / command | T / / | T / / |
+| Player list, hide HUD, debug | Tab, F1, F3 | Tab, F1, F3 |
+| Controls box / How to Play | C / H | H / F4 |
+| Shop, Overmon, Friends, Upgrades, Loadout | B O K U L | B O K U L |
+| Wave / dance | G / X | , / X |
+
+Z (power 3) also starts a round. Who Can You Trust? keeps the Mythcraft keys while it is on. Keys the other features add (J, M, Y) are kept free in both presets.
+
+- **Classic Minecraft rules** (multiplayer screen toggle, world option `cl`, checked by `cleanClassic` in `mp.js`): everyone is the plain Minecraft Player (no powers), no mods, gadgets or upgrades, and the Team Battle Hunter Loadout has only Minecraft gear: leather to netherite armour; iron, diamond and netherite swords, netherite axe, trident; bow or crossbow; shield, golden apples, potions or ender pearls. Damage numbers come from `balance.js`. Mythic Companions do not fight and there are no Overmon arena battles or squad fights in a Classic world (`noFight` in the companion and Overmon contexts); the companion, Overmon and forge items still work otherwise.
+
 ## Controls 🕹️
 
 Press **How to Play** on the title or pause screen (or **H** in the game) for the full list. A compact controls box shows at the bottom right while you play on a computer, listing every key in groups; **C** hides or shows it. The code for the mouse rules is in `controls.js` (pure maths, tested by `test/controls.test.mjs`) and `aimfx.js` (the block outline).
@@ -1697,7 +1726,7 @@ stays under 4 KiB.
 - `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
 - `overmon.js`, `overmonlogic.js`, `overmonui.js`, `overmonmodel.js`, `overmonplaces.js`, `overmonitems.js`, `overmonrecipes.js`: Overmon (see Overmon)
-- `balance.js`, `balancerecipes.js`: Minecraft damage numbers, the armour formula, power caps, Gold tools and Battle Axes; `peace.js`: Team Battle (Survive) peace time rules (hidden enemies, no following); `teamgames.js`, `flagmesh.js`: Team Battle Capture the Flag and Hide and Seek (teams); `recipebook.js`: the Recipe Book on F; `controls.js`, `aimfx.js`: Free Mouse maths and the aim outline
+- `balance.js`, `balancerecipes.js`: Minecraft damage numbers, the armour formula, power caps, Gold tools and Battle Axes; `peace.js`: Team Battle (Survive) peace time rules (hidden enemies, no following); `teamgames.js`, `flagmesh.js`: Team Battle Capture the Flag and Hide and Seek (teams); `recipebook.js`: the Recipe Book on F; `controls.js`, `aimfx.js`: Free Mouse maths and the aim outline; `mclike.js`, `keysui.js`: control presets, rebinding, Classic Minecraft rules
 - `teambattle.js`, `upgrades.js`, `hunterkit.js`, `hunteritems.js`: Team Battle (teams, rounds, Captain and Deputy, no Three.js), the Baby upgrades, the Hunter Loadout, and the hunter items (Void, Shadow, Storm and Frost Armour, the hunter bows, Spear, Scythe, War Hammer, Twin Daggers, Radar Compass); `minigames.js`: Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt and the Story; `social.js`: the Achievement Book, Friends list and Emotes
 - `fighting.js`: armour maths, durability, enchantments, bows, shields, potions, the totem and the bedrock rule (no Three.js beyond the item tables); `fightitems.js`, `fightblocks.js`, `fightrecipes.js`: their items, blocks and recipes; `arrows.js`: arrows in flight
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes

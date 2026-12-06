@@ -10,6 +10,10 @@ export const SETTINGS = [
   { id: 'aimAssist',      name: 'Aim Assist',        type: 'toggle', def: true },
   { id: 'bigCrosshair',   name: 'Big Crosshair (locked mouse)', type: 'toggle', def: false },
   { id: 'invertMouse',    name: 'Invert Mouse',      type: 'toggle', def: false },
+  { id: 'controlPreset',  name: 'Controls',          type: 'choice', options: ['Mythcraft', 'Minecraft'], def: 'Mythcraft' },     // key presets (mclike.js)
+  { id: 'changeKeys',     name: 'Change keys',       type: 'action', label: 'Change keys...' },
+  { id: 'keyBinds',       type: 'hidden', def: {} },      // the player's own key changes: { action: code }
+  { id: 'mcAsked',        type: 'hidden', def: false },   // the first-start "Do you play Minecraft?" was answered
   { id: 'renderDistance', name: 'Render Distance',   type: 'range',  min: 2, max: 8, step: 1, def: 5, show: v => `${v} chunks` },
   { id: 'brightness',     name: 'Brightness',        type: 'range',  min: 0, max: 100, step: 5, def: 50,
     show: v => (v === 0 ? 'Moody' : v === 100 ? 'Bright' : `${v}%`) },
@@ -55,6 +59,7 @@ export function saveSettings(values) {
 export function buildSettingsUI(container, values, onChange) {
   container.innerHTML = '';
   for (const s of SETTINGS) {
+    if (s.type === 'hidden') continue;
     const row = document.createElement('div');
     row.className = 'setting';
     const label = document.createElement('label');
@@ -77,6 +82,13 @@ export function buildSettingsUI(container, values, onChange) {
         onChange(s.id, v);
       });
       row.append(input, out);
+    } else if (s.type === 'action') {
+      const btn = document.createElement('button');
+      btn.id = `set-${s.id}`;
+      btn.type = 'button';
+      btn.textContent = s.label;
+      btn.addEventListener('click', () => onChange(s.id, true));
+      row.appendChild(btn);
     } else if (s.type === 'toggle') {
       const btn = document.createElement('button');
       btn.id = `set-${s.id}`;

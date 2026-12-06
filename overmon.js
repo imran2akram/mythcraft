@@ -159,6 +159,7 @@ function updateShots(dt) {
 }
 function updateSquad(dt, ctx) {
   const pp = ctx.player.body.pos;
+  const noFight = !!(ctx.noFight && ctx.noFight());
   for (const s of squad) {
     s.animT += dt;
     const sp = SP[s.m.sp], f = s.f, ranged = L.isRanged(sp);
@@ -170,8 +171,8 @@ function updateSquad(dt, ctx) {
     if (flat(s.pos, pp) > L.TELEPORT_DIST || Math.abs(s.pos.y - pp.y) > 20) { s.pos.set(pp.x + (rnd() - 0.5) * 2, pp.y, pp.z + (rnd() - 0.5) * 2); s.vel.set(0, 0, 0); }
     s.atkCd = Math.max(0, s.atkCd - dt);
     // a monster near me or near you: fight it
-    let foe = Mobs.nearestHostile(s.pos, L.AGGRO_RANGE);
-    if (!foe) foe = Mobs.nearestHostile(pp, L.AGGRO_RANGE - 2);
+    let foe = noFight ? null : Mobs.nearestHostile(s.pos, L.AGGRO_RANGE);
+    if (!foe && !noFight) foe = Mobs.nearestHostile(pp, L.AGGRO_RANGE - 2);
     let wx = 0, wz = 0, speed = 2.4 + sp.spd / 40;
     if (foe) {
       const dx = foe.pos.x - s.pos.x, dz = foe.pos.z - s.pos.z, d = Math.hypot(dx, dz) || 1, reach = ranged ? 7 : 1.7;
@@ -310,7 +311,7 @@ function arenaTick(dt, ctx, dim, ppos) {
   arenaT -= dt;
   if (arenaT > 0) return;
   arenaT = 0.5;
-  if (dim !== 'overworld' || UI.isOpen() || ctx.dead()) return;
+  if (dim !== 'overworld' || UI.isOpen() || ctx.dead() || (ctx.noFight && ctx.noFight())) return;     // Classic Minecraft rules: no Overmon battles
   const near = overmonPlacesWithin('overmon_arena', ppos.x, ppos.z, 12);
   if (arenaLock && !near.some(s => s.x === arenaLock.x && s.z === arenaLock.z && flat(s, ppos) < 8)) arenaLock = null;     // you walked away: it can ask again
   for (const s of near) {

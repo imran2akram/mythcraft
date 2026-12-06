@@ -214,7 +214,8 @@ function crewAI(e, dt, ctx) {
   // look for something to use the power on
   const centre = state === 'guard' && rec.gx ? { x: rec.gx, y: rec.gy, z: rec.gz } : e.pos;
   const range = L.ATTACK_RANGE[state];
-  const target = nearestHostile(centre, range);
+  const noFight = !!(ctx.noFight && ctx.noFight());                       // Classic Minecraft rules: companions do not fight
+  const target = noFight ? null : nearestHostile(centre, range);
   const pw = e.power, reach = reachOf(pw);
   const td = target ? Math.hypot(target.pos.x - e.pos.x, target.pos.y - e.pos.y, target.pos.z - e.pos.z) : Infinity;
   if (e.powerCd <= 0 && (state !== 'stay' || td <= 4)) {
@@ -224,7 +225,7 @@ function crewAI(e, dt, ctx) {
       const res = castOnMobs(e, ctx, target, lvl);
       e.powerCd = L.cooldownOf(pw);
       if (res.hit) gainXp(rec, res.hit + res.kills * 3, ctx);
-    } else if (castOnPlayers(e, ctx, lvl)) {
+    } else if (!noFight && castOnPlayers(e, ctx, lvl)) {
       e.powerCd = L.cooldownOf(pw);
     }
   }
@@ -468,7 +469,7 @@ export function leftClick(info, ctx) {
   sceneRef = ctx.scene;
   if (riding) {                                          // a ridden companion uses its power on the nearest monster
     const e = riding, pw = e.power;
-    if (e.powerCd > 0 || pw.heal) return false;
+    if (e.powerCd > 0 || pw.heal || (ctx.noFight && ctx.noFight())) return false;
     const t = nearestHostile(e.pos, Math.min(14, reachOf(pw) + 2));
     if (!t) return false;
     const res = castOnMobs(e, ctx, t, L.levelOf(e.rec.xp));
