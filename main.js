@@ -4837,7 +4837,7 @@ function startWorld(meta, save) {
   minotaurWoken.clear();
   placesSeen = new Set((save && save.places) || []);
   // a custom character comes back from the world itself if the browser storage no longer has it
-  if (!CHARACTERS.some(x => x.id === meta.charId)) { registerCustom(meta.custom || (save && save.custom)); MX.registerMix(meta.mix || (save && save.mix)); }
+  if (!CHARACTERS.some(x => x.id === meta.charId)) { registerCustom(meta.custom || (save && save.custom)); MX.registerMix(MX.autofillMix(meta.mix || (save && save.mix))); }
   let c = characterById(meta.charId);
   // hunters play hunter characters, players play myths: fix an old save or a mismatch
   if (!canPick(c, meta.role || 'player') || meta.cl) c = characterById(meta.role === 'hunter' && !meta.cl ? 'wolf' : 'player');      // Classic Minecraft rules: everyone is the plain Player (no powers)
