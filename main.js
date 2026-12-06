@@ -83,6 +83,8 @@ import * as Build from './buildlogic.js';        // stairs, doors, campfires, co
 import { cleanShape } from './buildblocks.js';
 import * as Myth from './mythcreatures.js';
 import * as Overmon from './overmon.js';          // Overmon: wild ones, catching, your squad, Orb Stops and Arenas (overmon.js)
+import * as KM from './mclike.js';              // control presets, key rebinding, Classic Minecraft rules (mclike.js, keysui.js)
+import { openKeysScreen, askMinecraftControls } from './keysui.js';
 import * as Gadgets from './gadgetfx.js';          // magic gadgets: paintbrush, rays, portal gun, camera... (gadgetfx.js)
 import { PET_KEYS } from './petlogic.js';
 import {
@@ -173,6 +175,19 @@ let runBest = {};                    // best height/depth since pressing Play (r
 let runTime = 0;                     // seconds since pressing Play
 let statsDirty = false, statsSaveT = 0;
 let settings = loadSettings();
+settings.keyBinds = KM.cleanBinds(settings.keyBinds);
+settings.controlPreset = KM.cleanPreset(settings.controlPreset);
+// The keys in use: the preset plus the player's own changes (Who Can You Trust? keeps the Mythcraft keys, it owns them).
+const MYTH_MAP = KM.presetMap('Mythcraft');
+let kmapSig = '', kmapVal = MYTH_MAP;
+function kmap() {
+  if (Modes.controlLines()) return MYTH_MAP;
+  const sig = settings.controlPreset + JSON.stringify(settings.keyBinds);
+  if (sig !== kmapSig) { kmapSig = sig; kmapVal = KM.effectiveMap(settings.controlPreset, settings.keyBinds); }
+  return kmapVal;
+}
+const isMcPreset = () => settings.controlPreset === 'Minecraft';
+const keyLabel = id => KM.keyName(kmap()[id]);
 let gamemode = 'survival';           // 'survival' or 'creative'
 let lastSpace = 0;                   // double-tap Space to fly in Creative
 // Manhunt: players try to survive `goalDays` days; hunters (or an AI Hunter) try to defeat them.
@@ -244,7 +259,7 @@ let mods = combineMods(activeMods, customMods);
 let unlockedMods = loadUnlockedMods();            // store mods you bought (storelogic.js)
 // Of the mods that are switched on, the ones that work: free ones, bought ones, and all of them in Creative or with cheats.
 const freeAllMods = () => gamemode === 'creative' || !!(world && world.cheats);
-const workingMods = () => usableMods(activeMods, unlockedMods, freeAllMods());
+const workingMods = () => (world && world.cl ? new Set() : usableMods(activeMods, unlockedMods, freeAllMods()));     // Classic Minecraft rules: no mods
 function refreshMods(bump = false) {
   unlockedMods = loadUnlockedMods();
   const working = workingMods();
@@ -298,7 +313,7 @@ function toast(title, text) {
 // A Super Hunter: a human hunter facing more than 5 players is stronger, but has no powers at all.
 const superHunter = () => !!manhunt && manhunt.role === 'hunter' && (manhunt.team || MP.players().filter(o => o.role === 'player').length > 5);     // Team Battle hunters are always Ultra Hunters
 const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyZ', 'KeyN'];       // a god can have four powers: E, Q, R, Z (F opens the Recipe Book); a 5-mix (Team Battle Captain) also has N
-const SLOT_NAMES = ['E', 'Q', 'R', 'Z', 'N'];
+const slotName = i => keyLabel(`power${i + 1}`);      // the key for power 1-5 (depends on the controls preset)
 const KIND_ICONS = { creature: '🐾', god: '⚡', hero: '🛡️' };
 // Hunter powers only work for a hunter in a manhunt game.
 const roleAllows = k => !POWERS[k].hunter || (!!manhunt && manhunt.role === 'hunter');
@@ -380,7 +395,7 @@ function unlockPower(power, title, text) {
   const name = POWERS[power].name;
   let how;
   if (char && char.powers.includes(power)) {
-    how = `You can use it now: press ${SLOT_NAMES[char.powers.indexOf(power)]}.`;
+    how = `You can use it now: press ${slotName(char.powers.indexOf(power))}.`;
   } else {
     const who = CHARACTERS.filter(c => c.powers.includes(power)).map(c => c.name);
     const list = who.length > 4 ? `${who.slice(0, 4).join(', ')} or ${who.length - 4} more` : who.join(' or ');
@@ -600,6 +615,24 @@ function consumeSelected() {
   if (!s) return;
   s.count--;
   if (s.count <= 0) inv[slot] = null;
+}
+
+// Q (Minecraft keys): drop one of the held item in front of you (Ctrl+Q: the whole stack). Anyone nearby can pick it up.
+// Items with extra details (enchantments, wear, a Material Forge material, a map) are kept: they can not be dropped yet.
+function dropHeld(all) {
+  const st = inv[slot];
+  if (!st || player.dead || Modes.spectating()) return;
+  if (Object.keys(st).some(k => k !== 'id' && k !== 'count')) { toast('🖐️ Keep it safe', 'This special item cannot be dropped. Put it in a chest instead.'); return; }
+  const n = all ? st.count : 1, d = lookDir(), e = eyePos();
+  M.spawnItem(st.id, n, e.x + d.x * 0.6, e.y - 0.4, e.z + d.z * 0.6, d.x * 3.5, d.y * 3.5 + 1.5, d.z * 3.5);
+  st.count -= n;
+  if (st.count <= 0) inv[slot] = null;
+}
+// F (Minecraft keys): swap the held item with the off-hand (the slot next to the armour).
+function swapOffhand() {
+  if (player.dead || Modes.spectating() || (!inv[slot] && !loadout.off)) return;
+  [inv[slot], loadout.off] = [loadout.off, inv[slot]];
+  toast('🖐️ Off-hand', loadout.off ? `${MF.stackName(loadout.off) || itemName(loadout.off.id)} is in your off-hand.` : 'Your off-hand is empty.');
 }
 
 // What the rides-and-pets code can use from the game.
@@ -886,7 +919,7 @@ function renderFurnace() {
 // The Recipe Book (F): what it needs from the game. `near` looks for a station block within reach.
 let bookShown = false;
 const bookCtx = {
-  inv, bookKey: 'KeyF',
+  inv, get bookKey() { return kmap().book; },
   iconURL: id => { if (!iconURLs[id]) iconURLs[id] = itemIcon(id).toDataURL(); return iconURLs[id]; },
   near: ids => {
     const p = player.body.pos, R = RB.REACH;
@@ -1000,7 +1033,7 @@ function giveBack(s) {
 function clickGear(i) {
   if (cursorItem && i < 4) {
     const a = F.armorOfStack(cursorItem);
-    if (!a || a.slot !== i) { toast('🛡️ Wrong slot', `This slot is for ${F.ARMOR_SLOT_NAMES[i].toLowerCase()}.`); return; }
+    if (!a || a.slot !== i) { toast('🛡️ Wrong slot', `This slot is for ${F.ARMOR_slotName(i).toLowerCase()}.`); return; }
   }
   if (i < 4) clickIn(loadout.armor, i);
   else { const box = [loadout.off]; clickIn(box, 0); loadout.off = box[0]; }
@@ -1816,7 +1849,7 @@ function useBlock() {
   if (HUNTER_BOWS[held]) { fireHunterBow(HUNTER_BOWS[held]); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
-  if (Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
+  if (!(world && world.cl) && Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = reachHit(eyePos(), lookDir(), REACH);
   if (WL.useBlock(hit, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // a transmitter or receiver: channel and range
@@ -3771,7 +3804,7 @@ function powerLine(i) {
   const k = char.powers[i];
   if (!k) return '';
   const p = POWERS[k];
-  const key = SLOT_NAMES[i];
+  const key = slotName(i);
   let state;
   if (!unlocked.has(k)) state = '🔒 locked';
   else if (!roleAllows(k)) state = 'hunters only';
@@ -3866,6 +3899,7 @@ function updateHud() {
   $('debugInfo').textContent = info.join('\n');
   $('hudGoal').textContent = manhuntLine();
   $('hudParty').textContent = PT.hudText();
+  renderControlsBox();
   $('controlsBox').hidden = !settings.showControls;
   renderQuests();
   const lv = levelInfo(player.xp);
@@ -3887,7 +3921,7 @@ function updateHud() {
 function paintPauseButtons() {
   $('pauseRound').hidden = !Modes.needsStart();
   $('pauseUp').hidden = !Modes.upgradesOn();
-  $('pausePick').hidden = !Modes.canRepick();
+  $('pausePick').hidden = !Modes.canRepick() || !!(world && world.cl);
   $('pauseLoad').hidden = !Modes.canLoadout();
 }
 
@@ -3929,7 +3963,7 @@ function setupInput() {
   document.addEventListener('mousedown', e => {
     if (freeMode()) {
       // clicks on menus and panels are not for the game: only the canvas (and the HUD over it) counts
-      if (screen || !active() || e.target.closest('button, input, #chat, #menu, [id$="Panel"]')) return;
+      if (screen || !active() || e.target.closest('button, input, #chat, #menu, #controlsBox, [id$="Panel"]')) return;
       if (e.button === 0) { mouseLeft = true; attackQueued = true; }
       if (e.button === 2) { rightDown = { t: performance.now(), moved: 0, state: 'wait' }; setTimeout(decideRight, Ctl.DRAG_MS + 5); }
       return;
@@ -3949,53 +3983,69 @@ function setupInput() {
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
+    if (/^F([13-9])$/.test(e.code)) e.preventDefault();               // F1, F3-F9 are the game's (F5 is the camera view in the Minecraft keys)
+    if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text'))) return;      // typing in a box
+    const code = KM.canon(kmap(), e.code);                             // the key's action, as the code the game knows
+    if (!code) return;
     if (screen === 'book') { RB.onKey(bookCtx, e); return; }      // the Recipe Book handles its own keys (typing, Y, F, Esc)
-    if (e.code === 'Tab') { e.preventDefault(); listOpen = true; return; }
-    if (e.code === 'KeyK' && !e.repeat && MP.active()) { e.preventDefault(); Friends.toggle(); return; }       // the Friends screen
+    if (code === 'Tab') { e.preventDefault(); listOpen = true; return; }
+    if (code === 'KeyK' && !e.repeat && MP.active()) { e.preventDefault(); Friends.toggle(); return; }       // the Friends screen
     if (XF.keyDown(e)) return;                       // F2 photo mode, P saves a photo
-    if (e.code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
-    if (e.code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
-    if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
-    if (screen && e.code === 'Escape') { closeScreen(); return; }
-    if (e.code === 'Escape' && freeMode() && freePlaying && !player.dead) { document.exitPointerLock(); return; }   // Esc pauses in Free Mouse mode
+    if (code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
+    if (code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
+    if (!e.repeat && code === 'KeyI' && !player.dead) { if (screen && screen !== 'hand' && isMcPreset()) closeScreen(); else openScreen('hand'); return; }      // E also closes a table, like Minecraft
+    if (screen && code === 'Escape') { closeScreen(); return; }
+    if (code === 'Escape' && freeMode() && freePlaying && !player.dead) { document.exitPointerLock(); return; }   // Esc pauses in Free Mouse mode
     if (screen || !active()) return;
-    if (!e.repeat && Modes.trustKey(e.code)) return;                  // Who Can You Trust?: Q kill, R report, E use, T Z V H Death Stalker (the mode owns these keys)
-    if (!e.repeat && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {                                       // [ and ] change sensitivity
-      changeSetting('sensitivity', Ctl.stepSensitivity(settings.sensitivity, e.code === 'BracketLeft' ? -1 : 1));
+    if (!e.repeat && code === 'Drop') { e.preventDefault(); dropHeld(e.ctrlKey); return; }               // Q in the Minecraft keys
+    if (!e.repeat && code === 'OffHand') { e.preventDefault(); swapOffhand(); return; }                 // F in the Minecraft keys
+    if (!e.repeat && Modes.trustKey(code)) return;                  // Who Can You Trust?: Q kill, R report, E use, T Z V H Death Stalker (the mode owns these keys)
+    if (!e.repeat && (code === 'BracketLeft' || code === 'BracketRight')) {                                       // [ and ] change sensitivity
+      changeSetting('sensitivity', Ctl.stepSensitivity(settings.sensitivity, code === 'BracketLeft' ? -1 : 1));
       toast('🖱️ Mouse Sensitivity', `${settings.sensitivity}%  ([ slower, ] faster)`);
       return;
     }
-    if (freeMode() && e.code.startsWith('Arrow')) { arrowKeys[e.code] = true; e.preventDefault(); return; }   // arrows turn the camera
-    if (!e.repeat && (e.code === 'KeyR' || e.code === 'KeyB' || e.code === 'KeyU' || e.code === 'KeyL') && Modes.key(e.code)) return;     // start a round / the shop
-    if (!e.repeat && e.code === 'KeyO' && !player.dead && !Modes.spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
-    if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
-    if (!e.repeat && Social.emoteByKey(e.code) && !player.dead && !Modes.spectating()) { const em = Social.emoteByKey(e.code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
-    if (!e.repeat && e.code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
-    if (!e.repeat && e.code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
-    if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
-    if (!e.repeat && e.code === 'KeyE') activatePower(0);
-    if (!e.repeat && e.code === 'KeyQ') activatePower(1);
-    if (!e.repeat && e.code === 'KeyR') activatePower(2);
-    if (!e.repeat && e.code === 'KeyZ') activatePower(3);
-    if (!e.repeat && e.code === 'KeyN') activatePower(4);
-    if (!e.repeat && e.code === 'KeyF' && !player.dead && !Modes.spectating()) { e.preventDefault(); openScreen('book'); return; }     // the Recipe Book
-    if (!e.repeat && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
+    if (freeMode() && code.startsWith('Arrow')) { arrowKeys[code] = true; e.preventDefault(); return; }   // arrows turn the camera
+    if (!e.repeat && (code === 'KeyR' || code === 'KeyB' || code === 'KeyU' || code === 'KeyL') && Modes.key(code)) return;     // start a round / the shop
+    if (!e.repeat && code === 'KeyO' && !player.dead && !Modes.spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
+    if (!e.repeat && code === 'KeyV') { view3 = !view3; return; }
+    if (!e.repeat && Social.emoteByKey(code) && !player.dead && !Modes.spectating()) { const em = Social.emoteByKey(code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
+    if (!e.repeat && code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
+    if (!e.repeat && code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
+    if (!e.repeat && code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
+    if (!e.repeat && code === 'KeyE') activatePower(0);
+    if (!e.repeat && code === 'KeyQ') activatePower(1);
+    if (!e.repeat && code === 'KeyR') activatePower(2);
+    if (!e.repeat && code === 'KeyZ') activatePower(3);
+    if (!e.repeat && code === 'KeyN') activatePower(4);
+    if (!e.repeat && code === 'KeyF' && !player.dead && !Modes.spectating()) { e.preventDefault(); openScreen('book'); return; }     // the Recipe Book
+    if (!e.repeat && (code === 'KeyW' || code === 'ArrowUp')) {
       const now = performance.now();
       if (now - lastForward < 300) sprinting = true;
       lastForward = now;
     }
-    if (!e.repeat && (e.code === 'KeyT' || e.code === 'Slash')) { e.preventDefault(); openChat(e.code === 'Slash' ? '/' : ''); return; }
-    if (!e.repeat && e.code === 'Space' && gamemode === 'creative') {
+    if (!e.repeat && (code === 'KeyT' || code === 'Slash')) { e.preventDefault(); openChat(code === 'Slash' ? '/' : ''); return; }
+    if (!e.repeat && code === 'Space' && gamemode === 'creative') {
       const now = performance.now();
       if (now - lastSpace < 300) { player.flying = !player.flying; player.body.vel.set(0, 0, 0); }
       lastSpace = now;
     }
-    const m = /^Digit([1-9])$/.exec(e.code);
+    const m = /^Digit([1-9])$/.exec(code);
     if (m && !Modes.digit(Number(m[1]))) slot = Number(m[1]) - 1;     // 1-5 vote while viewing builds
-    keys[e.code] = true;
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
+    keys[code] = true;
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
   });
-  document.addEventListener('keyup', e => { Modes.trustKeyUp(e.code); keys[e.code] = false; arrowKeys[e.code] = false; if (e.code === 'Tab') listOpen = false; });
+  document.addEventListener('keyup', e => {
+    const code = KM.canon(kmap(), e.code);
+    Modes.trustKeyUp(code || e.code); keys[e.code] = false; if (code) keys[code] = false; arrowKeys[e.code] = false;
+    if (code === 'Tab') listOpen = false;
+  });
+  // The mouse wheel scrolls the hotbar in the Minecraft controls.
+  document.addEventListener('wheel', e => {
+    if (!char || chatOpen || screen || !active() || !isMcPreset() || !e.deltaY) return;
+    if (e.target.closest && e.target.closest('input, #chat, [id$="Panel"]')) return;
+    slot = (slot + (e.deltaY > 0 ? 1 : 8)) % 9;
+  }, { passive: true });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in arrowKeys) arrowKeys[k] = false; rightDown = null; mouseLeft = false; mouseRight = false; });
   $('respawn').addEventListener('click', revive);
   $('invClose').addEventListener('click', () => closeScreen());
@@ -4182,7 +4232,7 @@ const commandCtx = {
   powers: () => {
     const lines = [`Powers unlocked: ${unlocked.size} of ${CHALLENGES.length}`];
     if (char.powers.length === 0) lines.push(`${char.name} has no powers of its own.`);
-    char.powers.forEach((k, i) => lines.push(`${SLOT_NAMES[i]}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ you can use it' : '🔒 locked'}`));
+    char.powers.forEach((k, i) => lines.push(`${slotName(i)}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ you can use it' : '🔒 locked'}`));
     lines.push('Still locked:');
     for (const ch of CHALLENGES) if (!unlocked.has(ch.power)) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
     if (unlocked.size === CHALLENGES.length) lines.push('Nothing. You unlocked them all! 🎉');
@@ -4351,15 +4401,49 @@ function changeSetting(id, value) {
     return;
   }
   if (id === 'difficulty' && world) world.difficulty = value;
+  if (id === 'changeKeys') { openKeys(); return; }
   settings[id] = value;
+  if (id === 'controlPreset') Object.assign(settings, KM.presetSettings(value));        // Minecraft: locked mouse, 100%; Mythcraft: Free Mouse, 60%
   saveSettings(settings);
   applySettings();
+  if (id === 'controlPreset') buildSettingsUI($('settingsList'), settings, changeSetting);
   const btn = $(`set-${id}`);
   if (btn && btn.tagName === 'BUTTON') btn.textContent = typeof value === 'boolean' ? (value ? 'ON' : 'OFF') : value;
 }
 
+// Options > Controls > Change keys: click an action, press a key.
+function openKeys() {
+  openKeysScreen({
+    preset: () => settings.controlPreset, binds: () => settings.keyBinds,
+    setBinds: b => { settings.keyBinds = KM.cleanBinds(b); saveSettings(settings); renderControlsBox(); },
+  });
+}
+// The first time someone presses Play: "Do you play Minecraft?" Yes picks the Minecraft keys (changeable in Options).
+function askControlsOnce(then) {
+  if (settings.mcAsked || TOUCH) { then(); return; }
+  askMinecraftControls(yes => {
+    settings.mcAsked = true;
+    if (yes) { settings.controlPreset = 'Minecraft'; Object.assign(settings, KM.presetSettings('Minecraft')); }
+    saveSettings(settings);
+    applySettings();
+    then();
+  });
+}
+// The controls box (bottom right) shows the keys in use.
+let cbMap = null;
+function renderControlsBox() {
+  const map = kmap();
+  if (map === cbMap) return;
+  cbMap = map;
+  $('controlsBox').innerHTML = KM.controlsHtml(map, settings.controlPreset, Modes.controlLines());
+  const hk = $('helpKeys');
+  if (hk) hk.innerHTML = KM.helpKeysHtml(settings.controlPreset, settings.keyBinds);
+}
+if ($('helpKeys')) $('helpKeys').innerHTML = KM.helpKeysHtml(settings.controlPreset, settings.keyBinds);
 function applySettings() {
   if (!camera) return;
+  cbMap = null;
+  renderControlsBox();
   setViewRadius(settings.renderDistance);
   const far = CHUNK * settings.renderDistance;
   fogFar = far;
@@ -4428,6 +4512,7 @@ function applyCharacter(c, playerName) {
 
 // Start playing a world. `save` is its saved state, or null for a brand new world.
 function startWorld(meta, save) {
+  if (!settings.mcAsked && !TOUCH) { askControlsOnce(() => startWorld(meta, save)); return; }
   world = meta;
   migrateSave(save);
   refreshMods();
@@ -4438,7 +4523,7 @@ function startWorld(meta, save) {
   if (!CHARACTERS.some(x => x.id === meta.charId)) { registerCustom(meta.custom || (save && save.custom)); MX.registerMix(meta.mix || (save && save.mix)); }
   let c = characterById(meta.charId);
   // hunters play hunter characters, players play myths: fix an old save or a mismatch
-  if (!canPick(c, meta.role || 'player')) c = characterById(meta.role === 'hunter' ? 'wolf' : 'player');
+  if (!canPick(c, meta.role || 'player') || meta.cl) c = characterById(meta.role === 'hunter' && !meta.cl ? 'wolf' : 'player');      // Classic Minecraft rules: everyone is the plain Player (no powers)
   meta.charId = c.id;
   meta.custom = defOf(c) || undefined;                   // the world keeps its custom character
   meta.mix = MX.mixDefOf(c) || undefined;                // ... or its mix
@@ -4450,7 +4535,7 @@ function startWorld(meta, save) {
   $('crosshair').style.display = 'block';
   $('clickHint').querySelector('p').textContent = TOUCH
     ? `${meta.name}: playing as ${char.name}. Tap to start. Left stick walks, drag on the right to look.`
-    : `${meta.name}: playing as ${char.name}. Click to start. I = inventory, V = third person.`;
+    : `${meta.name}: playing as ${char.name}. Click to start. ${keyLabel('inventory')} = inventory, ${keyLabel('view')} = camera view.`;
   touchPlaying = false;
   freePlaying = false;
   syncHint();
@@ -4829,7 +4914,7 @@ function showCharacter(c, p = 'char') {
   c.powers.forEach((k, i) => {
     const li = document.createElement('li');
     const only = POWERS[k].hunter ? ' (hunters only)' : '';
-    li.textContent = `${SLOT_NAMES[i]}: ${POWERS[k].name}${only}. ${POWERS[k].desc} ${unlocked.has(k) ? '✅ unlocked' : '🔒 locked'}`;
+    li.textContent = `${slotName(i)}: ${POWERS[k].name}${only}. ${POWERS[k].desc} ${unlocked.has(k) ? '✅ unlocked' : '🔒 locked'}`;
     list.appendChild(li);
   });
 }
@@ -5141,7 +5226,7 @@ function setupMenu() {
   $('mpTrD').addEventListener('click', () => { mpT.d = !mpT.d; paintMpWorld(); });
   $('mpTrE').addEventListener('click', () => { mpT.e = !mpT.e; paintMpWorld(); });
   // the same world settings as Create New World
-  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10 };
+  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10, classic: false };
   const paintMpWorld = () => {
     const hardcore = mpW.mode === 'Hardcore';
     $('mpMode').textContent = mpW.mode;
@@ -5153,6 +5238,7 @@ function setupMenu() {
     $('mpType').textContent = TYPE_NAMES[mpW.type];
     $('mpStructures').textContent = mpW.structures ? 'ON' : 'OFF';
     $('mpBonus').textContent = mpW.bonus ? 'ON' : 'OFF';
+    $('mpClassic').textContent = mpW.classic ? 'ON' : 'OFF';
     const pl = Modes.PLAYS.find(x => x.id === mpW.play);
     $('mpPlay').textContent = pl.name;
     $('mpPlayDesc').textContent = pl.desc;
@@ -5166,6 +5252,7 @@ function setupMenu() {
   $('mpType').addEventListener('click', () => { mpW.type = cyc(['default', 'flat', 'amplified', 'large'], mpW.type); paintMpWorld(); });
   $('mpStructures').addEventListener('click', () => { mpW.structures = !mpW.structures; paintMpWorld(); });
   $('mpBonus').addEventListener('click', () => { mpW.bonus = !mpW.bonus; paintMpWorld(); });
+  $('mpClassic').addEventListener('click', () => { mpW.classic = !mpW.classic; paintMpWorld(); });
   $('mpPlay').addEventListener('click', () => {
     mpW.play = cyc(Modes.PLAY_IDS, mpW.play);
     if (mpW.play === 'trust') mpW.difficulty = 'Peaceful';           // no monsters on the spaceship
@@ -5187,7 +5274,7 @@ function setupMenu() {
     const seedText = $('mpSeed').value.trim();
     const mine = {
       mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
-      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt, tl: mpOpts.tl,
+      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt, tl: mpOpts.tl, cl: mpW.classic,
       tn: trustSetup().n, tf: trustSetup().foes, tr: trustSetup().roles,
       seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
     };
@@ -5237,7 +5324,7 @@ function setupMenu() {
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
       mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
-      bonus: mpW.bonus, tl: o.tl || 0, ptHost: joined ? joined.host : true, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr,
+      bonus: mpW.bonus, tl: o.tl || 0, ptHost: joined ? joined.host : true, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr, cl: o.cl === true,
       charId: c.id, playerName: o.play === 'trust' ? cleanName($('mpName').value.trim() || c.name) : ($('mpName').value.trim() || c.name).slice(0, 16),     // Who Can You Trust?: 10 letters and numbers
       role: o.play === 'trust' ? 'player' : mpOpts.role, robot: o.play === 'trust' ? false : mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),

@@ -16,6 +16,8 @@ import * as UP from './upgrades.js';
 import * as MGL from './minigames.js';
 import * as TRG from './trustgame.js';
 import * as HK from './hunterkit.js';
+import * as CL from './mclike.js';
+import * as BAL from './balance.js';
 import { HIT_CAP, HI, SLOW_MUL, MAX_SLOW } from './hunteritems.js';
 import { BLOCKS } from './blocks.js';
 import { loadGold } from './storelogic.js';
@@ -252,6 +254,7 @@ let seed = 0, mp = false, worldId = '', spawn = null, meta = null;
 let dirty = false, saveT = 0;
 let popText = '', popT = 0;  // "+5" next to the coin counter
 let T = null, R = null, HS = null, BC = null, SB = null, TM = null, MG = null, TR = null;
+const classicOn = () => !!meta && meta.cl === true;       // Classic Minecraft rules (mclike.js)
 let LO = HK.defaultChoice(), loGiven = false;   // the Hunter Loadout picks, and whether this round's gear was handed out
 let U = UP.newUpgrades(), upDay = 0;       // Team Battle upgrades (players only) and the last day points were given for   // one per mode: only the one in use is set
 const projectiles = [], particles = [];
@@ -446,7 +449,8 @@ export const jumpMul = () => { const e = eff(); return e ? e.jumpMul : 1; };
 export const legendHit = () => { const e = eff(); return e && e.legend ? e.meleeDamage : 0; };
 export const regen = () => { const e = eff(); return e ? e.regen : 0; };
 export const bodySize = () => { const e = eff(); return e ? e.size : 1; };
-export const upgradesOn = () => survive();
+export const classic = classicOn;
+export const upgradesOn = () => survive() && !classicOn();
 function addPoints(base) {
   if (eff() && !TM.isOut() && TM.phase() !== 'over') UP.earn(U, base);
 }
@@ -466,7 +470,7 @@ export function shootPlayer(peer, dmg) {
 }
 // ----- Hunter Loadout: hunters pick their gear in peace time; it is handed out when peace time ends -----
 // The special of the armour set this hunter wears (Shadow, Storm, Frost), once the gear has been handed out.
-const gearSpecial = () => (TM && TM.role() === 'hunter' && loGiven ? HK.specialOf(LO.armor) : {});
+const gearSpecial = () => (TM && TM.role() === 'hunter' && loGiven && !classicOn() ? HK.specialOf(LO.armor) : {});
 let slowT = 0;                                  // seconds of slowness left (Frost armour, Ice Bow)
 export const slowed = () => slowT > 0;
 const sendSlow = (peer, secs) => { if (peer) send({ k: 'sl', to: peer, t: secs }); };
@@ -474,8 +478,9 @@ export const slowPeer = sendSlow;
 export const quietMul = () => gearSpecial().visible || 1;
 // Weapon numbers for what a hunter holds (hunterkit.js); other players and modes use the normal ones.
 const gearOn = () => !!TM && play === 'team' && TM.role() === 'hunter';
-export const swingCd = base => (gearOn() ? HK.weaponStats(ctx.heldId()).cd : base);
-export const reachBonus = () => (gearOn() ? HK.weaponStats(ctx.heldId()).reach : 0);
+const heldStats = () => (classicOn() && CL.classicWeaponStats(ctx.heldId(), ctx.ids(), BAL)) || HK.weaponStats(ctx.heldId());
+export const swingCd = base => (gearOn() ? heldStats().cd : base);
+export const reachBonus = () => (gearOn() ? heldStats().reach : 0);
 // Scythe: one swing hits every enemy in front of you in a 90 degree arc (3.5 blocks). True when it hit someone.
 export function scytheSweep() {
   if (!gearOn() || ctx.heldId() !== HI.SCYTHE) return false;
@@ -503,11 +508,11 @@ export function radarHint(id) {
   return `🧭 ${best.name} is ${HK.arrowFor(look, best.x - p.x, best.z - p.z)} ${Math.round(bd)} blocks away`;
 }
 export const canLoadout = () => !!TM && TM.role() === 'hunter' && !loGiven && !TM.isOut();
-export const fireImmune = () => !!TM && TM.started() && TM.role() === 'hunter' && loGiven && LO.armor === 'dragon';
+export const fireImmune = () => !!TM && TM.started() && TM.role() === 'hunter' && loGiven && LO.armor === 'dragon' && !classicOn();
 function updateLoadout() {
   if (!TM.started() || TM.role() !== 'hunter' || TM.isOut() || loGiven || TM.phase() !== 'battle') return;
   loGiven = true;
-  ctx.giveKit(HK.kitFor(LO, ctx.ids()));
+  ctx.giveKit(classicOn() ? CL.classicKit(LO, ctx.ids()) : HK.kitFor(LO, ctx.ids()));
   closeLoadout();
   ctx.toast('🎯 Hunter gear!', 'Peace time is over. Your loadout is in your inventory.');
 }
@@ -524,7 +529,8 @@ function renderLoadout() {
   if (!box) return;
   box.innerHTML = '';
   const show = o => { if (info) info.textContent = o ? `${o.name}: ${o.desc}` : 'Pick one in each column. Move the mouse over an option to read about it. Netherite tools and 16 steaks are always included. You get everything when peace time ends.'; };
-  for (const slot of HK.SLOTS) {
+  if (classicOn()) LO = CL.cleanClassicChoice(LO);
+  for (const slot of classicOn() ? CL.CLASSIC_SLOTS : HK.SLOTS) {
     const col = document.createElement('div');
     col.className = 'col';
     const h = document.createElement('div');
@@ -1052,7 +1058,7 @@ export function useItem(id) {
 export function key(code) {
   if (!ctx || !st) return false;
   if (code === 'KeyB') { openShop(); return true; }
-  if (code === 'KeyU' && survive()) { openUpgrades(); return true; }
+  if (code === 'KeyU' && upgradesOn()) { openUpgrades(); return true; }
   if (code === 'KeyL' && survive()) { openLoadout(); return true; }
   if (code === 'KeyR' && needsStart()) { startRound(); return true; }
   return false;
@@ -1102,7 +1108,7 @@ export function attackPlayer(target) {
   if (play === 'team' && TM) {                                   // no friendly fire, no fighting in peace time
     const lh = legendHit();                                      // a Legend's fist is the one hit above the 9 damage cap
     if (TM.mayHit(target.peer)) {
-      const w = gearOn() ? HK.weaponStats(ctx.heldId()) : null;
+      const w = gearOn() ? heldStats() : null;
       const smash = w && w.smash && ctx.smashBonus() > 0 ? w.smash : 0;
       const dmg = w ? (w.dmg + smash) * ctx.pvpMul(!smash) : ctx.pvpDamage();       // Strength and a falling crit (balance.js) count too
       ctx.sendHit(target.peer, lh || Math.min(HIT_CAP, dmg));
