@@ -5,6 +5,7 @@ import { B } from './blocks.js';
 import { I } from './items.js';
 import { SHOP as K6_SHOP } from './k6logic.js';
 import { addGold, goldForTrophy } from './storelogic.js';
+import { K9_TROPHIES } from './k9modes.js';
 
 const WORLD_KEY = id => `blockRealms.modes.${id}`;
 export const TROPHY_KEY = 'blockRealms.trophies';
@@ -141,6 +142,7 @@ export const TROPHY_WINS = [
   ['cook', 'Cooking Competition'],
   ['carpetrace', 'Magic Carpet Race: finished'], ['wizardduel', 'Wizard Duel: won'],
 ];
+TROPHY_WINS.push(...K9_TROPHIES);       // K9 games (k9modes.js)
 
 export const loadTrophies = () => {
   const t = readJson(TROPHY_KEY, {});

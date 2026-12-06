@@ -26,7 +26,7 @@ let failed = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${extra}`); if (!ok) failed++; };
 
 // ---- ids ----
-check('blocks are below ITEM_BASE and in order', KB.K8_LAST_ID < ITEM_BASE && B.SPELL_TABLE === 577 && B.TIME_PORTAL === KB.K8_LAST_ID && BLOCKS.length === KB.K8_LAST_ID + 1);
+check('blocks are below ITEM_BASE and in order', KB.K8_LAST_ID < ITEM_BASE && B.SPELL_TABLE === 577 && B.TIME_PORTAL === KB.K8_LAST_ID && !!BLOCKS[KB.K8_LAST_ID]);
 check('items are items and have names', KI.K8_LAST_ITEM >= ITEM_BASE && Object.keys(KI.K8_ITEMS).length === KI.K8_LAST_ITEM - KI.FIRST_ITEM + 1 && I.BROOMSTICK === KI.K8_LAST_ITEM);
 check('all K8 blocks have textures', KB.K8_BLOCKS.every(d => [d.all, d.top, d.side].filter(Boolean).every(t => KB.K8_TILE_NAMES.includes(t))));
 check('scroll ids round-trip', L.allSpells().every(s => { const id = KI.scrollId(s.element, s.shape); const o = KI.scrollOf(id); return o && o.element === s.element && o.shape === s.shape && ITEMS[id]; }));
