@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Lab</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eceff3;
+    --panel: #ffffff;
+    --panel2: #f3f5f8;
+    --text: #2a2f36;
+    --muted: #667080;
+    --line: #d3d9e1;
+    --accent: #4f7fa8;
+    --accent-text: #ffffff;
+    --danger: #b5594f;
+    --stage: #e2e8ef;
+    --code-bg: #f1f3f6;
+    --bubble: #ffffff;
+    --bubble-text: #2a2f36;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1a1d22;
+      --panel: #23272e;
+      --panel2: #2a2f38;
+      --text: #e2e5e9;
+      --muted: #9aa3ae;
+      --line: #3a404b;
+      --accent: #6f9fc8;
+      --accent-text: #10161c;
+      --danger: #d9877d;
+      --stage: #2b323c;
+      --code-bg: #1e2227;
+      --bubble: #e9edf1;
+      --bubble-text: #23272e;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1a1d22;
+    --panel: #23272e;
+    --panel2: #2a2f38;
+    --text: #e2e5e9;
+    --muted: #9aa3ae;
+    --line: #3a404b;
+    --accent: #6f9fc8;
+    --accent-text: #10161c;
+    --danger: #d9877d;
+    --stage: #2b323c;
+    --code-bg: #1e2227;
+    --bubble: #e9edf1;
+    --bubble-text: #23272e;
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  body { background: var(--bg); color: var(--text); }
+</style>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/blockly_compressed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/blocks_compressed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/javascript_compressed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/msg/en.js"></script>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <h1>🧪 Block Lab</h1>
+    <button id="projectBtn" class="btn" type="button" aria-haspopup="dialog">📁 <span id="projectName">My First Game</span></button>
+    <button id="copyClaude" class="btn primary big" type="button">📋 Copy for Claude</button>
+    <button id="themeBtn" class="btn icon" type="button" aria-label="Switch light or dark" title="Light / dark">🌓</button>
+  </header>
+  <p id="note" class="note" role="status" aria-live="polite" hidden></p>
+
+  <nav class="tabs" role="tablist" aria-label="Block Lab sections">
+    <button class="tab" role="tab" id="tab-code" data-tab="code" aria-selected="true" aria-controls="panel-code" type="button">🧩 Code</button>
+    <button class="tab" role="tab" id="tab-sprites" data-tab="sprites" aria-selected="false" aria-controls="panel-sprites" type="button">🎨 Sprites</button>
+    <button class="tab" role="tab" id="tab-play" data-tab="play" aria-selected="false" aria-controls="panel-play" type="button">▶ Play</button>
+  </nav>
+
+  <main>
+    <section id="panel-code" class="panel" role="tabpanel" aria-labelledby="tab-code">
+      <div id="spriteBar" class="sprite-bar" aria-label="Choose a sprite to code"></div>
+      <div class="code-layout">
+        <div class="blocks-wrap">
+          <div id="blocklyDiv" class="blockly-div"></div>
+          <p id="noBlockly" class="card" hidden>Blockly could not load (no internet?). The Sprites and Play tabs still work.</p>
+        </div>
+        <aside class="card line-panel">
+          <h2>Line code</h2>
+          <div id="lineCode" class="line-code" role="region" aria-label="Line code, read only" tabindex="0"></div>
+          <button id="copyLine" class="btn" type="button">📋 Copy line code</button>
+        </aside>
+      </div>
+    </section>
+
+    <section id="panel-sprites" class="panel" role="tabpanel" aria-labelledby="tab-sprites" hidden></section>
+
+    <section id="panel-play" class="panel" role="tabpanel" aria-labelledby="tab-play" hidden>
+      <div class="play-layout">
+        <div class="stage-col">
+          <div class="row">
+            <button id="playBtn" class="btn primary big" type="button" aria-label="Run">▶ Run</button>
+            <button id="stopBtn" class="btn big" type="button" aria-label="Stop">⏹ Stop</button>
+          </div>
+          <canvas id="stage" class="stage" width="480" height="360" aria-label="Game stage"></canvas>
+          <div class="keys" aria-label="Touch keys">
+            <button class="btn key" type="button" data-key="left" aria-label="left key">◀</button>
+            <button class="btn key" type="button" data-key="up" aria-label="up key">▲</button>
+            <button class="btn key" type="button" data-key="down" aria-label="down key">▼</button>
+            <button class="btn key" type="button" data-key="right" aria-label="right key">▶</button>
+            <button class="btn key wide" type="button" data-key="space" aria-label="space key">space</button>
+          </div>
+        </div>
+        <aside class="card log-panel">
+          <h2>Game log</h2>
+          <ul id="gameLog" class="game-log" aria-live="polite"></ul>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="projectsDlg" class="dlg">
+  <div class="dlg-head"><h2>📁 Projects</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+  <div class="row wrap">
+    <label class="lbl" for="projName">Name</label>
+    <input id="projName" class="text-input" type="text" maxlength="40">
+  </div>
+  <div class="row wrap">
+    <button id="newProj" class="btn" type="button">➕ New project</button>
+    <button id="copyProj" class="btn" type="button">📋 Copy project code</button>
+  </div>
+  <h3>Saved on this device</h3>
+  <ul id="projList" class="proj-list"></ul>
+  <h3>Open a project code</h3>
+  <textarea id="importBox" class="text-area" rows="3" placeholder="Paste a project code that starts with BL1:" aria-label="Project code"></textarea>
+  <div class="row wrap"><button id="importBtn" class="btn" type="button">Open code</button><span id="importMsg" class="muted" role="status"></span></div>
+</dialog>
+
+<dialog id="previewDlg" class="dlg">
+  <div class="dlg-head"><h2 id="previewTitle">Preview</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+  <div class="row"><button id="pvPlay" class="btn primary big" type="button">▶ Run</button><button id="pvStop" class="btn big" type="button">⏹ Stop</button></div>
+  <canvas id="pvStage" class="stage" width="480" height="360" aria-label="Preview stage"></canvas>
+  <ul id="pvLog" class="game-log" aria-live="polite"></ul>
+</dialog>
+
+<dialog id="copyDlg" class="dlg">
+  <div class="dlg-head"><h2>Copy this text</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+  <p class="muted">Your browser did not let me copy by myself. The text is selected: copy it, then paste it to Claude.</p>
+  <textarea id="copyBox" class="text-area tall" readonly aria-label="Text to copy"></textarea>
+  <div class="row"><button id="selectAll" class="btn" type="button">Select all</button></div>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
