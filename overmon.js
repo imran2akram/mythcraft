@@ -326,6 +326,17 @@ function aimedCreature(info, ctx, maxT) {
   if (p && (!best || p.t < best.t)) best = { t: p.t, kind: 'player', peer: p.peer };
   return best;
 }
+// You hit something: your squad joins in (unless told to Stay, busy mining, or fighting is off here).
+// what: { mob } for a monster you hit, or { peer } for an enemy player.
+export function assist(what, ctx) {
+  if (!st.started || !squad.length || order === 'stay' || order === 'mine' || (ctx.noFight && ctx.noFight())) return;
+  const c = what.mob ? (what.mob.def.friendly || what.mob.def.invulnerable || what.mob.def.animal ? null : { kind: 'mob', mob: what.mob })
+    : what.peer ? { kind: 'player', peer: what.peer } : null;
+  if (!c || !CMD.targetOk(c, { animals: animalsOk, enemyIds: ctx.enemyPlayers().map(o => o.peer), friend: ctx.isFriend })) return;
+  if (order === 'battle' && target && (target.mob ? target.mob === c.mob : target.peer === c.peer)) return;   // already on it
+  setOrder('battle', ctx, true); target = c;
+  ctx.toast('⚔️ Squad attack!', 'Your squad attacks what you hit!');
+}
 // Key P (and the screen buttons). kind: 'auto' (what you point at), 'follow', 'stay', 'battle', 'mine'. info: { eye, dir }.
 export function giveOrder(kind, info, ctx) {
   sceneRef = ctx.scene;

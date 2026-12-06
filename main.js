@@ -1628,6 +1628,7 @@ function revive() {
 // Hit another player. A hunter's hits count for the hunter challenges.
 function hitPlayer(peer, dmg) {
   MP.sendHit(peer, dmg, inv[slot] ? itemName(inv[slot].id) : 'their fist');
+  Overmon.assist({ peer }, ovCtx);                     // your Overmon squad joins in
   if (manhunt && manhunt.role === 'hunter') record('hunt:hit');
 }
 // The players on the other side of a manhunt (empty when there is no manhunt).
@@ -3900,6 +3901,7 @@ function update(dt) {
     lookTarget = mobHit.mob.def.name;
     if (attackQueued && attackCd <= 0) {
       Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
+      Overmon.assist({ mob: mobHit.mob }, ovCtx);   // your Overmon squad joins in
       const sword = heldTool();
       const smash = inv[slot] && inv[slot].id === TI.MACE && !p.body.onGround ? TL.maceBonus(p.fallPeak - p.body.pos.y) : 0;      // Mace: smash after a fall
       const swing = (meleeBase(!smash) + smash + K3.meleeAdd()) * K3.meleeMul() * fx.strMul() * strengthMul();

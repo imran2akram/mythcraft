@@ -167,8 +167,13 @@ export function pickSlots(wanted, memberIds, role, unlocked, all = false) {
 // The slotted powers for a mix: keep the wanted ones that are in the member pool, then fill the empty keys from the pool
 // in member order (each once), up to the slot count. No unlock filter: a mix has its members' powers like a plain character does.
 export function fillSlots(wanted, memberIds, role) {
-  const pool = poolOf(memberIds, role), keep = pickSlots(wanted, memberIds, role, null, true);
-  return keep.concat(pool.filter(k => !keep.includes(k))).slice(0, slotCount(memberIds.length));
+  const keep = pickSlots(wanted, memberIds, role, null, true), n = slotCount(memberIds.length);
+  // Take turns between the members (first power of each, then second of each...), so every member brings a power.
+  const lists = memberIds.map(id => poolOf([id], role));
+  const out = keep.slice();
+  for (let i = 0; out.length < n && lists.some(l => i < l.length); i++)
+    for (const l of lists) if (out.length < n && i < l.length && !out.includes(l[i])) out.push(l[i]);
+  return out;
 }
 // An old saved mix with empty or partial powers gets its empty keys filled (null stays null).
 export function autofillMix(def) {

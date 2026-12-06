@@ -118,12 +118,16 @@ for (let i = 0; i < 33; i++) if (MX.upsertMix({ ...def, id: `mx-t${String(i).pad
 check('max 30 saved', n === MX.MAX_MIXES && MX.loadMixes().length === 30);
 check('customs are not mixed in', !MX.makeMix(null, 'player', ['cc-abc123'], []));
 
-// Mix powers need no unlock list (Survival, nothing unlocked): the members' own powers, each once, in member order
+// Mix powers need no unlock list (Survival, nothing unlocked): the members' own powers, each once, members taking turns
 {
   store.clear();
-  const ids2 = [phoenix.id, mermaid.id], want = [...new Set(ids2.flatMap(id => characterById(id).powers))].filter(k => !POWERS[k].hunter).slice(0, MX.slotCount(2));
+  const ids2 = [phoenix.id, mermaid.id], lists = ids2.map(id => MX.poolOf([id], 'player')), want = [];
+  for (let i = 0; want.length < MX.slotCount(2) && lists.some(l => i < l.length); i++)
+    for (const l of lists) if (want.length < MX.slotCount(2) && i < l.length && !want.includes(l[i])) want.push(l[i]);  // members take turns
   const got = MX.fillSlots([], ids2, 'player');
   check('survival, empty unlock list: mix gets both members powers', got.join() === want.join() && mermaid.powers.some(k => got.includes(k)) && phoenix.powers.some(k => got.includes(k)), got.join(','));
+  { const zp = MX.fillSlots([], [zeus.id, phoenix.id], 'player');
+    check('Zeus + Phoenix: both bring powers', zeus.powers.some(k => zp.includes(k)) && phoenix.powers.some(k => zp.includes(k)), zp.join(',')); }
   check('fillSlots keeps wanted, fills the rest, no repeats', (() => { const o = MX.fillSlots([got[1]], ids2, 'player'); return o[0] === got[1] && new Set(o).size === o.length && o.length === got.length; })());
   check('fillSlots ignores powers outside the pool', MX.fillSlots(['not-a-power'], ids2, 'player').join() === got.join());
   // custom-character rule: a custom character is never a member, so its powers are never pooled
