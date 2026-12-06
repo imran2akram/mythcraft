@@ -19,6 +19,7 @@ import { BAL_I } from './balance.js';
 import { FORGE_I } from './forgeblocks.js';
 import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
 import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
+import { MCUI_I, MCUI_ITEMS } from './mcuiitems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -63,6 +64,7 @@ Object.assign(I, STORE_I);        // vehicles and store-mod items (storeblocks.j
 Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (balance.js)
 Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
 Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
+Object.assign(I, MCUI_I);         // the Enchanted Book (mcuiitems.js)
 Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
@@ -157,6 +159,7 @@ Object.assign(ITEMS, EXTRA_ITEMS);
 Object.assign(ITEMS, STORE_ITEMS);
 Object.assign(ITEMS, OVERMON_ITEMS);
 Object.assign(ITEMS, WIRELESS_ITEMS);
+Object.assign(ITEMS, MCUI_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }

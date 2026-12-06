@@ -311,6 +311,7 @@ export function packStack(it) {
   if (it.bundle) out.bundle = it.bundle;              // a Bundle's items
   if (typeof it.name === 'string' && it.name) out.name = it.name.slice(0, 24);      // renamed at an Anvil
   if (Number.isFinite(it.dur)) out.dur = it.dur;
+  if (it.work > 0) out.work = Math.min(6, Math.floor(it.work));                // Anvil uses so far (each makes the next dearer)
   if (MF.isMatItem(it.id) && MF.canMake(it.mat)) out.mat = it.mat;           // Material Forge: the block it is made of
   const e = cleanEnch(it.ench);
   if (e) out.ench = e;
@@ -323,6 +324,7 @@ export function unpackStack(it, valid) {
   const e = cleanEnch(it.ench);
   if (e) out.ench = e; else delete out.ench;
   if (!Number.isFinite(it.dur)) delete out.dur;
+  if (!(out.work > 0)) delete out.work;
   if (!(MF.isMatItem(out.id) && MF.canMake(out.mat))) delete out.mat;
   if (out.bundle && !Array.isArray(out.bundle)) delete out.bundle;
   if (typeof out.name !== 'string') delete out.name;

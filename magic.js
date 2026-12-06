@@ -16,7 +16,7 @@ export const ICE_RADIUS = 4, ICE_SECONDS = 3, ICE_RANGE = 16;
 export const HEAL_AMOUNT = 6;
 
 // Wands wear down one by one, so two never share a stack.
-export const UNSTACKABLE = new Set([...WAND_IDS, I.BLUEPRINT, I.JOKE_BOOK, B.SHULKER_BOX, I.ELYTRA]);     // (a Shulker Box keeps its own contents)
+export const UNSTACKABLE = new Set([...WAND_IDS, I.BLUEPRINT, I.JOKE_BOOK, I.ENCHANTED_BOOK, B.SHULKER_BOX, I.ELYTRA]);     // (a Shulker Box keeps its own contents)
 
 // Spell books: read once for a short effect. `key` names the timer in the game.
 export const SPELL_SECONDS = 30;

@@ -2,6 +2,7 @@
 // Uses the page's `room` capability: players see each other, blocks placed or broken are shared,
 // and chat goes to everyone in the world. Nothing is stored on a server, so a multiplayer world
 // lasts while people are in it; someone joining later gets the changes from the players already there.
+import { SINGLE_BIOMES, rulesFrom, changedRules } from './worldrules.js';
 import * as THREE from 'three';
 import { buildPlayer } from './playermodel.js';
 import { decodeSkin, skinLook } from './extras.js';
@@ -66,9 +67,9 @@ export function markReady() {
   pending.length = 0;
 }
 
-const MODES = ['survival', 'hardcore', 'creative'];
+const MODES = ['survival', 'hardcore', 'creative', 'spectator'];
 const DIFFICULTIES = ['Peaceful', 'Easy', 'Normal', 'Hard'];
-const TYPES = ['default', 'flat', 'amplified', 'large'];
+const TYPES = ['default', 'flat', 'amplified', 'large', 'single'];
 // Every game mode the multiplayer create screen can pick (must match modes.js PLAY_IDS: test/modes2.test.mjs checks).
 export const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust', 'parkour', 'tntrun', 'spleef', 'koth', 'waves', 'bossrush', 'scavenger', 'story'];
 const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];     // Team Battle length in days (same as the goal choices on the screens)
@@ -86,7 +87,9 @@ function cleanOpts(o) {
   const tf = Number.isInteger(o.tf) && o.tf >= 1 && o.tf <= 7 ? o.tf : 1;                                    // ... Foes
   const tr = typeof o.tr === 'string' ? [...new Set(o.tr.split(''))].filter(c => c === 'd' || c === 'e').join('') : 'de';   // ... special roles: d Death Stalker, e Deafling
   const tl = [0, 15, 30, 45, 60, 90].includes(o.tl) ? o.tl : 0;                  // party time limit in minutes (0 = off)
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr, tl };
+  const biome = o.type === 'single' && SINGLE_BIOMES.includes(o.biome) ? o.biome : undefined;       // Single Biome worlds
+  const rules = changedRules(rulesFrom(o.rules));                                                        // Game Rules
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, biome, rules, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr, tl };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).

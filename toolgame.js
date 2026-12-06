@@ -92,6 +92,7 @@ export function createTools(c) {
   // ---------- anvil and grindstone ----------
   function useAnvil() {
     const inv = c.inv(), slot = c.slot(), h = held();
+    if (c.openAnvil && !(h && h.id === TI.NAME_TAG)) { c.openAnvil(); return true; }      // the Anvil screen (mcui.js): two slots, a name box, the cost in levels
     if (!h) { c.toast('⚒️ Anvil', 'Hold a damaged tool or armour to mend it. Hold a Name Tag to rename the item in the next slot.'); return true; }
     if (h.id === TI.NAME_TAG) {
       const t = inv[slot + 1];

@@ -15,6 +15,7 @@ import {
   resetFeatures, volcanoShape, findVolcano, placeCavePockets, placeSkyKingdoms, findSkyKingdom,
 } from './worldfeatures.js';
 import { placeMcpTree } from './mcplacestrees.js';
+import * as WR from './worldrules.js';
 import {
   netherBiomeAt, netherFloorBlock, basaltPillarAt, fungus, placeBastions, findBastion, bastionWithin, clearBastions,
 } from './mcplacesnether.js';
@@ -47,7 +48,7 @@ const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0
 
 // Three dimensions share one set of chunks: only the current one is loaded, and each keeps its own edits.
 export const DIMENSIONS = ['overworld', 'nether', 'end', 'moon', 'mars', ...MYTH_DIMS];
-let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld';
+let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld', SINGLE = 0;     // SINGLE: the biome of a Single Biome world
 const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water, glow, portal }
 const editsByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
 let edits = editsByDim.overworld; // "cx,cz" -> Map("x,y,z" -> block id): every block changed in this dimension
@@ -163,12 +164,12 @@ export function findBiome(x, z, biome, maxR = 2400) {
 
 // Where the nearest volcano crater is (its top and middle), or null.
 export function locateVolcano(x, z) {
-  const v = TYPE === 'flat' ? null : findVolcano(SEED, x, z);
+  const v = TYPE === 'flat' || TYPE === 'single' ? null : findVolcano(SEED, x, z);
   return v && { x: v.x, y: columnInfo(v.x, v.z).h + 1, z: v.z };
 }
 // The volcano whose middle is within r blocks of x, z, or null.
 export function volcanoWithin(x, z, r) {
-  const v = TYPE === 'flat' ? null : findVolcano(SEED, x, z, 1);
+  const v = TYPE === 'flat' || TYPE === 'single' ? null : findVolcano(SEED, x, z, 1);
   return v && Math.hypot(v.x - x, v.z - z) <= r ? { x: v.x, y: columnInfo(v.x, v.z).h + 1, z: v.z } : null;
 }
 
@@ -352,24 +353,23 @@ function volcanoTop(x, z, vol, seed) {
 function columnInfo(x, z) {
   if (TYPE === 'flat') return { h: 3, biome: BIOME.PLAINS, top: B.GRASS, sub: B.DIRT };
   const seed = SEED;
-  const biomeScale = TYPE === 'large' ? 170 : 70;
+  const biomeScale = WR.biomeScale(TYPE);                 // Large Biomes: 4 times wider climate patches
   const n1 = noise2(x / 50, z / 50, seed), n2 = noise2(x / 14, z / 14, seed + 1);
   const n3 = noise2(x / 45, z / 45, seed + 2);
   const t = noise2(x / biomeScale, z / biomeScale, seed + 3), m = noise2(x / biomeScale, z / biomeScale, seed + 4);
-  let h = TYPE === 'amplified'
-    ? 8 + Math.floor(n1 * 20 + n2 * 9) + Math.floor(Math.max(0, n3 - 0.35) * 2 * 32)
-    : 15 + Math.floor(n1 * 12 + n2 * 4) + Math.floor(Math.max(0, n3 - 0.5) * 2 * 20);
-  h = Math.max(4, Math.min(H - 8, h));
+  let h = WR.terrainHeight(TYPE, n1, n2, n3, H);          // Default and Amplified heights (worldrules.js)
+  if (TYPE === 'single' && SINGLE === BIOME.OCEAN) h = Math.min(h, SEA - 4);
   let biome;
-  if (h < SEA - 1) biome = BIOME.OCEAN;
+  if (TYPE === 'single') biome = SINGLE;                    // Single Biome: the whole world is the one you picked
+  else if (h < SEA - 1) biome = BIOME.OCEAN;
   else if (h >= 34) biome = BIOME.MOUNTAINS;
   else if (t > 0.62 && m < 0.42) biome = BIOME.DESERT;
   else if (t < 0.32) biome = BIOME.SNOW;
   else if (t > 0.6 && m > 0.62) biome = BIOME.JUNGLE;
   else if (m > 0.6) biome = BIOME.FOREST;
   else biome = BIOME.PLAINS;
-  biome = subBiome(x, z, h, biome, seed, t);
-  if (biome === BIOME.OCEAN) {                    // rare mushroom islands rise out of the sea
+  if (TYPE !== 'single') biome = subBiome(x, z, h, biome, seed, t);
+  if (biome === BIOME.OCEAN && TYPE !== 'single') {                    // rare mushroom islands rise out of the sea
     const mq = noise2(x / 55, z / 55, seed + 81);
     if (mq > 0.78) { h = SEA + 1 + Math.floor((mq - 0.78) * 25); biome = BIOME.MUSHROOM; }
     else if (t < 0.4) biome = BIOME.ICEBERGS;                    // cold seas freeze over, warm ones grow coral
@@ -383,7 +383,7 @@ function columnInfo(x, z) {
     const mesa = noise2(x / 26, z / 26, seed + 86);
     if (mesa > 0.52) h = Math.max(h, Math.min(H - 8, 24 + 4 * Math.floor((mesa - 0.52) * 10)));
   }
-  const vol = volcanoShape(seed, x, z);
+  const vol = TYPE === 'single' ? null : volcanoShape(seed, x, z);       // (a Single Biome world has no volcanoes)
   const onVolcano = !!vol && (vol.cone > h || vol.d <= 5);
   if (onVolcano) { h = Math.min(H - 8, vol.cone); biome = BIOME.VOLCANO; }
   let top = B.GRASS, sub = B.DIRT;
@@ -1798,6 +1798,7 @@ export function generateWorld(seed = 1, opts = {}) {
   pillarCache = null;
   SEED = seed;
   TYPE = opts.type || 'default';
+  SINGLE = Math.max(0, BIOME_NAMES.indexOf(opts.biome));         // (a Single Biome world: the biome's name, e.g. 'Desert')
   STRUCTURES = opts.structures !== false;
 }
 
