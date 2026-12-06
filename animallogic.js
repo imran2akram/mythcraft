@@ -1,6 +1,7 @@
 // Real animals (animals.js): kinds, spawn tables and caps, rules for predators, loot, the Animal Book facts and the save format.
 // The four animals you can tame or ride (elephant, zebra, ostrich, lion cub) are pets: animalpets.js.
 // No Three.js and no world access, so Node tests can load it.
+import { K4_KINDS, K4_BOOK_KEYS, K4_PET_KEYS, BOOK as K4_BOOK, k4Candidates, spawnsBaby, packBaby, unpackBaby } from './k4logic.js';   // K4 creatures: more kinds, babies
 
 // Biome numbers (the same as BIOME in world.js; test/animals.test.mjs checks them).
 export const BIO = { PLAINS: 0, FOREST: 1, DESERT: 2, SNOW: 3, JUNGLE: 4, MOUNTAINS: 5, OCEAN: 6, ICE_SPIKES: 9, BADLANDS: 10, BAMBOO: 11,
@@ -53,6 +54,7 @@ export const KINDS = {
   kangaroo:  { name: 'Kangaroo', w: 0.8, h: 1.7, hp: 22, speed: 3.2, cap: 4, group: [1, 3], temper: 'neutral', dmg: 2, reach: 2.0, hunt: 14, hop: true, hurtable: true },
   koala:     { name: 'Koala', w: 0.5, h: 0.7, hp: 10, speed: 0.6, cap: 2, group: [1, 1], temper: 'calm', hurtable: true },
 };
+Object.assign(KINDS, K4_KINDS);              // K4 creatures (k4logic.js): butterflies, peacocks, blue whales, mammoths...
 export const ANIMAL_KEYS = Object.keys(KINDS);
 export const isAnimalKind = k => Object.prototype.hasOwnProperty.call(KINDS, k);
 export const WILD_CAP = 36;                  // all wild kinds together (the pets below have their own caps in the pet system)
@@ -63,18 +65,26 @@ export const PET_ANIMALS = ['elephant', 'zebra', 'ostrich', 'lion_cub'];
 export const BOOK_KEYS = ['elephant', 'lion', 'lion_cub', 'giraffe', 'zebra', 'rhino', 'hippo', 'cheetah', 'ostrich', 'meerkat',
   'tiger', 'gorilla', 'monkey', 'sloth', 'toucan', 'snake', 'crocodile',
   'brown_bear', 'deer', 'moose', 'owl', 'hedgehog', 'beaver', 'emperor_penguin', 'arctic_fox', 'walrus', 'seal',
-  'shark', 'whale', 'octopus', 'jellyfish', 'seahorse', 'crab', 'scorpion', 'kangaroo', 'koala'];
+  'shark', 'whale', 'octopus', 'jellyfish', 'seahorse', 'crab', 'scorpion', 'kangaroo', 'koala', ...K4_BOOK_KEYS];
 export const isBookKind = k => BOOK_KEYS.includes(k);
 
 export function newAnimal(kind, opts = {}) {
   if (!isAnimalKind(kind)) throw new Error('unknown animal ' + kind);
-  return { kind, hp: KINDS[kind].hp, variant: opts.variant || 0, keep: !!opts.keep };
+  const rec = { kind, hp: KINDS[kind].hp, variant: opts.variant || 0, keep: !!opts.keep };
+  if (opts.baby) { rec.baby = true; rec.age = opts.age || 0; }       // a baby: half size, grows up after 10 minutes (k4logic.js)
+  return rec;
 }
 
 // ---------- where they spawn ----------
 // c: { dim, biome, day, inWater, depth (blocks of water), surface (top of a water column), cave, outdoors, nearWater, beach (dry,
 //      next to the sea), trees (leaves close by), peaceful }. Returns [[kind, chance], ...] for that spot, in order.
 export function spawnCandidates(c) {
+  const add = (kind, p) => { if (!(c.peaceful && KINDS[kind].temper === 'hostile')) out.push([kind, p]); };
+  const out = baseCandidates(c);
+  for (const [k, p] of k4Candidates(c)) add(k, p);       // K4 creatures come after the older ones
+  return out;
+}
+function baseCandidates(c) {
   const out = [];
   if (c.dim !== 'overworld' || c.cave) return out;
   const add = (kind, p) => { if (!(c.peaceful && KINDS[kind].temper === 'hostile')) out.push([kind, p]); };
@@ -145,7 +155,7 @@ export function spawnCandidates(c) {
 }
 // Pick one kind to spawn, or null. counts: { kind: how many exist }. A kind at its cap is never picked.
 export function pickAnimal(c, counts, rnd = Math.random) {
-  const total = Object.values(counts).reduce((s, n) => s + n, 0);
+  const total = Object.entries(counts).reduce((s, [k, n]) => s + (KINDS[k] && KINDS[k].ambient ? 0 : n), 0);      // tiny ambient ones do not count
   if (total >= WILD_CAP) return null;
   for (const [kind, p] of spawnCandidates(c)) {
     if ((counts[kind] || 0) >= KINDS[kind].cap) continue;
@@ -189,6 +199,10 @@ export const LOOT = {
   crab: [[ID.RAW_FISH, 1, 1, 0.8]],
   shark: [[ID.RAW_FISH, 1, 2, 1]],
   seal: [[ID.RAW_FISH, 1, 2, 0.7]],
+  peacock: [[ID.FEATHER, 1, 2, 0.9]],
+  flamingo: [[ID.FEATHER, 1, 2, 0.8]],
+  mammoth: [[ID.LEATHER, 1, 3, 1]],
+  pterodactyl: [[ID.LEATHER, 1, 1, 0.6]],
 };
 // What an animal drops: a list of { id, n }. The elephant, whales and the like drop nothing. `rnd` returns 0..1.
 export function lootFor(kind, rnd = Math.random) {
@@ -255,15 +269,20 @@ export const BOOK = {
   koala: { habitat: 'Forest trees', fact: 'Koalas sleep for most of the day, and eat leaves from eucalyptus trees.' },
 };
 
+Object.assign(BOOK, K4_BOOK);                // facts for the K4 creatures
+export { spawnsBaby, K4_PET_KEYS };
+
 // ---------- saving ----------
 // Summoned animals ("kept") are saved; wild ones come and go. The Animal Book's seen list is saved too.
 export const saveWorthy = rec => !!rec.keep;
 const r2 = n => Math.round(n * 100) / 100;
-export const packAnimal = (rec, pos, yaw = 0) => ({ k: rec.kind, x: r2(pos.x), y: r2(pos.y), z: r2(pos.z), yw: r2(yaw), v: rec.variant, h: Math.round(rec.hp) });
+export const packAnimal = (rec, pos, yaw = 0) => ({ k: rec.kind, x: r2(pos.x), y: r2(pos.y), z: r2(pos.z), yw: r2(yaw), v: rec.variant, h: Math.round(rec.hp), b: packBaby(rec) });
 export function unpackAnimal(o) {
   if (!o || !isAnimalKind(o.k) || ![o.x, o.y, o.z].every(Number.isFinite)) return null;
   const rec = newAnimal(o.k, { variant: Number.isInteger(o.v) && o.v >= 0 && o.v < 4 ? o.v : 0, keep: true });
   if (Number.isFinite(o.h) && o.h > 0) rec.hp = Math.min(o.h, KINDS[o.k].hp);
+  const age = unpackBaby(o.b);
+  if (age >= 0) { rec.baby = true; rec.age = age; }
   return { rec, pos: { x: o.x, y: o.y, z: o.z }, yaw: Number(o.yw) || 0 };
 }
 // The seen list as saved (only real book kinds, no repeats) and read back (bad data is ignored).

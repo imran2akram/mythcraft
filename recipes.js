@@ -25,6 +25,7 @@ import { TRAP_RECIPES } from './traprecipes.js';
 import { K6_RECIPES } from './k6recipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
 import { K1_RECIPES } from './k1recipes.js';
+import { K4_RECIPES } from './k4recipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
 import { K3_RECIPES } from './k3recipes.js';
 import { K7_RECIPES } from './k7recipes.js';
@@ -218,6 +219,7 @@ export const RECIPES = [
   ...FORGE_RECIPES,
   // K1 doors, lifts, belts, bridges, statues, switches, fireplaces, panes
   ...K1_RECIPES,
+  ...K4_RECIPES,          // Fish Bowl (k4recipes.js)
   // Myth Treat, Golden Offering, Hero's Banner
   ...COMPANION_RECIPES,
   // K3 weapons and armour

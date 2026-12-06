@@ -7,6 +7,7 @@ import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.j
 import { LEGEND_MOBS, legendStep, splitKinds } from './legendmobs.js';
 import { STRUCT_MOB_DEFS } from './structmobdefs.js';
 import { MOBS2, mob2Step, pickMob2, creakingZone, partyNear, phantomCap } from './mobs2.js';
+import * as PandaPlay from './pandaplay.js';       // pandas sneeze and play with bamboo (pandaplay.js)
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
 function humanoid(skin, shirt, pants, arm = skin) {
@@ -834,6 +835,7 @@ function bambooNear(pos) {
 function pandaBehave(m, dt, callbacks) {
   const a = m.act || (m.act = { kind: '', t: 0, cd: 3 + rnd() * 5, face: rnd() * 6, food: null });
   if (m.wanderDir.lengthSq() > 0.01) a.face = Math.atan2(m.wanderDir.x, m.wanderDir.y);
+  if (PandaPlay.tick(m, a, dt)) { m.group.rotation.y = a.face; return; }          // sneezing or playing with a bamboo stick (pandaplay.js)
   if (a.kind === 'eat') {
     m.wanderDir.set(0, 0);
     a.t -= dt;
@@ -847,8 +849,10 @@ function pandaBehave(m, dt, callbacks) {
   } else if ((a.cd -= dt) <= 0) {
     a.cd = 6 + rnd() * 8;
     const food = bambooNear(m.pos);
-    if (food && rnd() < 0.7) { a.kind = 'eat'; a.t = 2.5; a.food = food; }
-    else if (rnd() < 0.5) { a.kind = 'roll'; a.t = 1.6; }
+    const act = PandaPlay.pick(rnd(), rnd(), !!food);
+    if (act === 'eat') { a.kind = 'eat'; a.t = 2.5; a.food = food; }
+    else if (act === 'roll') { a.kind = 'roll'; a.t = 1.6; }
+    else if (act) PandaPlay.start(m, a, act);               // 'sneeze' or 'play'
   }
   m.group.rotation.y = a.face;
 }

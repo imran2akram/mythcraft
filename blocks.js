@@ -16,6 +16,7 @@ import { STORE_B, STORE_BLOCKS, STORE_TILE_NAMES, STORE_COLORS, FURNITURE_ICONS,
 import { FORGE_B, FORGE_BLOCKS, FORGE_TILE_NAMES, FORGE_COLORS, paintForgeTile } from './forgeblocks.js';
 import { K1_B, K1_BLOCKS, K1_TILE_NAMES, K1_COLORS, paintK1Tile } from './k1blocks.js';
 import { TRAP_B, TRAP_BLOCKS, TRAP_TILE_NAMES, TRAP_COLORS, paintTrapTile } from './trapblocks.js';
+import { K4_B, K4_BLOCKS, K4_TILE_NAMES, K4_COLORS, paintK4Tile } from './k4blocks.js';
 import { MB, MACHINE_BLOCKS, MACHINE_TILES, MACHINE_COLORS, paintMachineTile } from './machineblocks.js';
 
 // Ids: blocks are 1..ITEM_BASE-1 (chunks store them as Uint16), items start at ITEM_BASE (see items.js).
@@ -70,6 +71,7 @@ Object.assign(B, FORGE_B);      // the Material Forge (forgeblocks.js)
 Object.assign(B, K1_B);         // K1 doors, lifts, statues, switches, fireplaces... (k1blocks.js)
 Object.assign(B, TRAP_B);       // K2 traps and redstone computer blocks (trapblocks.js)
 Object.assign(B, K6_B);         // kitchen appliances, Fridge, Shop Counter, Picnic Blanket (k6blocks.js)
+Object.assign(B, K4_B);         // the Fish Bowl (k4blocks.js)
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.TREASURE_CHEST, B.END_GATEWAY]);
@@ -207,6 +209,7 @@ BLOCKS.push(...FORGE_BLOCKS);
 BLOCKS.push(...K1_BLOCKS);
 BLOCKS.push(...TRAP_BLOCKS);
 BLOCKS.push(...K6_BLOCKS);       // ids follow the Traps (K2): must stay after them
+BLOCKS.push(...K4_BLOCKS);
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
 // Blocks that hide the faces of their neighbours. Glass is solid but see-through, so it does not.
@@ -253,6 +256,7 @@ TILE_NAMES.push(...FORGE_TILE_NAMES);
 TILE_NAMES.push(...K1_TILE_NAMES);
 TILE_NAMES.push(...TRAP_TILE_NAMES);
 TILE_NAMES.push(...K6_TILE_NAMES);
+TILE_NAMES.push(...K4_TILE_NAMES);
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
 const COLORS = {
@@ -307,6 +311,7 @@ Object.assign(COLORS, FORGE_COLORS);
 Object.assign(COLORS, K1_COLORS);
 Object.assign(COLORS, TRAP_COLORS);
 Object.assign(COLORS, K6_COLORS);
+Object.assign(COLORS, K4_COLORS);
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
@@ -389,6 +394,7 @@ function paintTile(ctx, ox, oy, name, r) {
   if (paintK1Tile(ctx, ox, oy, name, r)) return;
   if (paintTrapTile(ctx, ox, oy, name, r)) return;
   if (paintK6Tile(ctx, ox, oy, name, r)) return;
+  if (paintK4Tile(ctx, ox, oy, name, r)) return;
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);
