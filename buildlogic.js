@@ -17,7 +17,7 @@ export const clear = () => { cooking.length = 0; };
 export const cookResult = id => (id >= 1000 && SMELTS[id] && FOODS[SMELTS[id][0]] ? SMELTS[id][0] : 0);
 
 const NEIGHBOURS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-const doorIds = new Set([B.DOOR]);
+const doorIds = new Set(BLOCKS.map((d, i) => (d && d.shape === 'door' ? i : 0)).filter(Boolean));      // every door block (the Wooden, Glass and Sliding Doors)
 
 // Is there room for this block? (A door needs two free blocks above one another.)
 export function canPlace(ctx, x, y, z, id) {

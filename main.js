@@ -45,6 +45,8 @@ import * as F from './fighting.js';
 import * as MF from './matforge.js';          // Material Forge: armour and tools from any block (matforge.js)
 import * as EX from './enchantx.js';          // enchant everything, enchanted blocks (enchantx.js)
 import { FORGE_B, FORGE_NEEDS } from './forgeblocks.js';
+import * as K1 from './k1game.js';                 // K1 doors, lifts, belts, bridges, statues, switches, fireplaces (k1game.js)
+import { K1_NEEDS, K1_B } from './k1blocks.js';
 import * as ForgeUI from './forgeui.js';
 import { shootArrow, updateArrows, clearArrows } from './arrows.js';
 import {
@@ -453,6 +455,7 @@ const NEEDS_PICKAXE = {
   [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
   ...SX.NEEDS,
   ...FORGE_NEEDS,
+  ...K1_NEEDS,
   ...TOOL_NEEDS,                       // anvil, grindstone, smoker, blast furnace, stonecutter, ender chest                         // emerald ore, prismarine bricks, iron and emerald blocks...
   [B.COPPER_ORE]: 2,
   [B.ANCIENT_DEBRIS]: 4,               // a diamond pickaxe or better
@@ -1746,7 +1749,7 @@ function updateSleep(dt) {
 function bedSpot() {
   if (!player.spawn) return null;
   const [x, y, z] = player.spawn;
-  if (getBlock(x, y, z) !== B.BED) return null;
+  if (getBlock(x, y, z) !== B.BED && getBlock(x, y, z) !== K1_B.BUNK_BED) return null;
   return S.bedSpawnSpot(player.spawn, getBlock, isSolid);
 }
 
@@ -1802,6 +1805,7 @@ function placeBlock() {
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
   Tg.placed(x, y, z, id);                // an Ender Chest asks for its code (toolgame.js)
   const look = lookDir(), aimY = eyePos().y + look.y * hit.t;
+  K1.placed(x, y, z, id, look);          // belts, platforms, bridge starters, statues and fans remember which way they face
   Build.placed(buildCtx, x, y, z, id, { look, top: hit.ny === -1 || (hit.ny === 0 && aimY - Math.floor(aimY) >= 0.5) });   // stairs, slabs and doors face the right way
   if (id === B.SHULKER_BOX) End.boxRestore(x, y, z, inv[slot]);       // put back what the box held
   SX.placed(x, y, z, id);                // a carved pumpkin on snow or iron makes a golem
@@ -1853,6 +1857,7 @@ function useBlock() {
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
+    if (K1.use(hit, id, held, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // statues, wallpaper, switches, secret doors, lifts, bridges, platforms
     if (Build.use(buildCtx, hit.x, hit.y, hit.z, id, held)) return true;     // doors, trapdoors, gates, candles, campfires
     if (Store.useBlock(hit, id)) return true;       // chairs, TVs, teleport stones (storegame.js)
     if (useDecor(hit, id, held)) return;
@@ -3519,6 +3524,7 @@ function update(dt) {
     if (healBlockT >= EX.HEAL_EVERY) { healBlockT = 0; heal(EX.HEAL_AMOUNT); }
   } else healBlockT = 0;
   M.update(dt);                              // redstone machines, TNT, minecarts, pads (the rider's position too)
+  K1.update(dt, { gamemode });               // lifts, belts, fireplaces, fountains, statues, fans, bridges, platforms (k1game.js)
   if (board) keepOnLiquid(prevX, prevZ);
   { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
   checkDreamVoid();
@@ -4668,6 +4674,7 @@ function quitToTitle() {
   Overmon.clear(scene);
   Gadgets.clear();
   XF.reset();
+  K1.reset();
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
@@ -5227,6 +5234,7 @@ function setupMenu() {
         setBlockIn(dim, x, y, z, id);
         const det = data && typeof data === 'object' ? cleanData(id, data) : null;
         if (WLm.isWirelessBlock(id) && data && typeof data === 'object') setData(x, y, z, WLm.cleanWl(data), dim);      // channel and range
+        else if (data && typeof data === 'object' && K1.cleanData(id, data)) setData(x, y, z, K1.cleanData(id, data), dim);      // statues, fans, wallpaper
         else if (id === B.ENDER_CHEST && data && typeof data.code === 'string') setData(x, y, z, { code: TL.cleanCode(data.code) }, dim);
         else if (data && typeof data === 'object' && BLOCKS[id].shape && BLOCKS[id].shape !== 'box') setData(x, y, z, cleanShape(data), dim);
         else if (det && (hasData(id) || det.g || det.ench)) setData(x, y, z, det, dim);
@@ -5618,6 +5626,15 @@ XF.init({
       $('clickHint').style.display = 'none';
     } else { chatOpen = false; resume(); }
   },
+});
+
+K1.init({
+  get scene() { return scene; }, player, keys, toast,
+  set: (x, y, z, id, data) => changeBlock(x, y, z, id, data),
+  setData: (x, y, z, d) => setDecor(x, y, z, d),
+  burst: (x, y, z, n, color, speed, life) => fxBurst(x, y, z, n, color, speed, life),
+  smoke: (x, y, z) => M.smoke(x, y, z), heal: n => heal(n), rebuild: () => rebuildMesh(),
+  look: () => lookDir(), useBed: (x, y, z) => useBed(x, y, z),
 });
 
 // The Coin Store update (storegame.js): furniture, content packs and silly mods.
