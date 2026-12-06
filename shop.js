@@ -3,6 +3,7 @@
 // `blockRealms.modes.<world id>`. Trophies are for every world: `blockRealms.trophies`.
 import { B } from './blocks.js';
 import { I } from './items.js';
+import { SHOP as K6_SHOP } from './k6logic.js';
 import { addGold, goldForTrophy } from './storelogic.js';
 
 const WORLD_KEY = id => `blockRealms.modes.${id}`;
@@ -61,6 +62,8 @@ export const SHOP_ITEMS = [
   { id: I.DIAMOND, n: 1, price: 40 },
   { id: I.DIAMOND_SWORD, n: 1, price: 60 },
 ];
+
+SHOP_ITEMS.push(...K6_SHOP);      // Food and cooking: ingredients, Pizza Oven, Shop Counter, Picnic Blanket
 
 // Try to buy shop item `index` with `coins`. Returns { ok, coins, reason }: `coins` is what is left.
 export function buy(coins, index) {
@@ -135,6 +138,7 @@ export const TROPHY_WINS = [
   ['parkour', 'Parkour: finished'], ['tntrun', 'TNT Run: 1 minute'], ['spleef', 'Spleef: last one standing'], ['koth', 'King of the Hill: won'],
   ['waves', 'Zombie Waves: 5 waves'], ['bossrush', 'Boss Rush: all five'], ['scavenger', 'Scavenger Hunt: found all'], ['story', 'Story Mode: finished'],
   ['easter', 'Easter Egg Hunt: found all 10 golden eggs'],
+  ['cook', 'Cooking Competition'],
 ];
 
 export const loadTrophies = () => {

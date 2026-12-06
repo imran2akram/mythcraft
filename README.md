@@ -1800,6 +1800,7 @@ its ids (`BLOCKS[id]`):
 | Minecraft screens (`mcuiitems.js`) | none | 1347 (Enchanted Book) |
 | K2 Traps and redstone (`trapblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 505-566 (Spike Trap, Falling Floor, Net Trap, Arrow Wall, Flame Jet, Water Trap, Alarm Bell, Laser Emitter (+tripped), Security Camera, Monitor, Motion Sensor (+on), Keypad Lock (+open), Fingerprint Door (+open), Auto Turret, Teleport Trap Chest, Fake Floor, Memory Cell (+on), AND, OR, NOT, XOR gates (+on each), 16 Counters, 16 Number Displays) | 1348-1349 (Robot Guard, Maze Builder) |
 | K7 Vehicles (`k7data.js`, `K7_FIRST_ITEM`) | none | 1364-1383 (20 vehicles: Fire Engine ... Tank) |
+| K6 Food and cooking (`k6blocks.js`, `k6items.js`, `FIRST_ID`, `FIRST_ITEM`) | 567-575 (Pizza Oven, Ice Cream Machine, BBQ Grill, Toaster, Microwave, Popcorn Maker, Fridge, Shop Counter, Picnic Blanket) | 1384-1429 (ingredients, dishes, one Recipe Card per dish) |
 
 A new feature takes the next free ids (blocks 505 and up, items 1348 and up; 1308-1310 are the Companion offerings, 1311-1312 the K1 building items, 1313-1346 the K3 weapons and armour, 1347 the Enchanted Book; 1298 is the Wireless Remote; 464 and 1299-1307 are the Material Forge). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
@@ -1975,3 +1976,29 @@ No bite does more than 2 hearts, nothing attacks in Peaceful, and animals never 
 **Animal Book** (key **Y**, or the Animals button on touch screens, or `/animals book`): every animal you have seen (within 24 blocks, wild, summoned or a pet) with a picture, where it lives and one real fact. Animals you have not met yet are dark shapes with "???". A toast says when a new one is added. Esc or J closes it.
 
 **Save fields:** `animals: { list, seen }` in the world save (`list`: summoned animals `{ k, x, y, z, yw, v, h }`; `seen`: the Animal Book's kinds). The four pets are saved in `pets` like other pets. No new room topics, blocks or items.
+
+## Food and cooking 🍕🍦 (ideas 401-420)
+
+Cook real dishes in kitchen appliances, store food in a Fridge, sell it at a Shop Counter and eat it on a picnic blanket.
+Files: `k6blocks.js` (9 blocks and their textures), `k6items.js` (46 items), `k6logic.js` (dishes, recipes, cooking, counters, saves; no Three.js), `k6recipes.js` (crafting recipes), `k6game.js` (right-click rules, the cook and shop screens, villager visits), `k6cook.js` (the Cooking Competition mode), small hooks in `blocks.js`, `items.js`, `recipes.js`, `recipebook.js`, `shop.js`, `minigames.js`, `modes.js`, `mp.js` and `main.js`. Test: `test/k6.test.mjs`.
+
+- **Ids:** blocks 465-473 (Pizza Oven, Ice Cream Machine, BBQ Grill, Toaster, Microwave, Popcorn Maker, Fridge, Shop Counter, Picnic Blanket). Items 1311-1356: ingredients 1311-1316 (Flour, Sugar, Rice, Corn, Cocoa Beans, Lemon), dishes 1317-1336, Recipe Cards 1337-1356 (one per dish, in the same order).
+- **Ingredients:** Flour = Wheat; Sugar = Apple (1) or Honeycomb (3); Rice and Corn drop from grass now and then; Lemons (a tree fruit) and Cocoa Beans drop from leaves now and then. All are in the coin shop too.
+- **Appliances** (right-click: a small cook screen, or hold an ingredient and right-click to cook the dish that uses it; the first time you make a dish you also get its Recipe Card):
+
+| Appliance | Dishes (hunger) |
+| --- | --- |
+| Pizza Oven | Pizza Pie 12, Veggie Pizza 10, Birthday Cupcakes x2 (6 each) |
+| Ice Cream Machine | Ice Cream 8, Chocolate Ice Cream 10, Apple Smoothie 8, Carrot Smoothie 7, Lemonade 6 |
+| BBQ Grill | Burger 12, Hot Dog 9, Grilled Corn 6 |
+| Toaster | Toast 6, Honey Toast 9 |
+| Microwave | Hot Chocolate 7, Pancake Stack 9, Fries 7, Chocolate Bars x2 (4 each) |
+| Popcorn Maker | Popcorn x2 (4 each), Candy Floss 4 |
+| 2x2 crafting grid | Sushi x2 (8 each) = Raw Fish + Rice |
+
+- **Fridge:** a 27-slot chest. There is no food spoilage in the game, so it is just storage. Breaking it returns what is inside.
+- **Shop Counter** (lemonade stand, bakery or restaurant: it is named from what is on sale): right-click with a dish to put it on sale, or open it to sell, take back and collect coins. A price is half the dish's hunger. Every 40-90 seconds a villager stops by a counter within 40 blocks and buys one portion (chairs and tables near the counter add a tip). Counters are local to your world; other players cannot buy from them.
+- **Picnic Blanket:** a flat walk-over block; right-click to hop on. Eating on or next to it heals one extra heart.
+- **Recipe Cards:** hold one and right-click to read the recipe. All appliance dishes are in the Recipe Book (F) as info cards and sushi is a normal hand recipe.
+- **Cooking Competition** (a game mode, "Cooking Competition" in the mode list): press R, get a basket of food and a little kitchen east of spawn, cook for 5 minutes (new dishes score extra). On your own the judge gives 1-5 stars and coins; in multiplayer every cook is shown in turn and the others vote with keys 1-5 (like the Building Contest); the winner gets 50 coins.
+- **Save fields:** `k6: { fr: [[dim, x, y, z, [[id, count] | 0 x27]]], sh: [[dim, x, y, z, [[id, n]], till]], cooked: [dish keys] }` in the world save (validated on load). Mode messages reuse the `mg` kind of the `gm` topic (`g: "cook"`, `sub`: `score` or `vote`). No new room topics.

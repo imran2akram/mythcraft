@@ -22,6 +22,7 @@ import { BALANCE_RECIPES } from './balancerecipes.js';
 import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { WIRELESS_RECIPES } from './wirelessrecipes.js';
 import { TRAP_RECIPES } from './traprecipes.js';
+import { K6_RECIPES } from './k6recipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
 import { K1_RECIPES } from './k1recipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
@@ -212,6 +213,8 @@ export const RECIPES = [
   ...OVERMON_RECIPES,
   // Wireless Remote
   ...WIRELESS_RECIPES,
+  // Food and cooking: flour, sugar, sushi, kitchen appliances
+  ...K6_RECIPES,
   ...FORGE_RECIPES,
   // K1 doors, lifts, belts, bridges, statues, switches, fireplaces, panes
   ...K1_RECIPES,

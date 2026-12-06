@@ -12,6 +12,7 @@ import { repairMaterial } from './tools.js';
 import { ARMOR_IDS } from './fightrecipes.js';
 import { modOn } from './modgate.js';
 import { FORGE_B } from './forgeblocks.js';
+import { STATION_BLOCKS as K6_SB, STATION_LABEL as K6_SL, bookEntries as k6Book } from './k6logic.js';
 import { PIECES, PIECE_IDS, PIECE_NAMES, FORGE_COST } from './matforge.js';
 
 export const REACH = 5;                       // a table, furnace... counts when it is this close (blocks)
@@ -28,6 +29,8 @@ const STATION_LABEL = {
   ...STATION_NAME, hand: 'Inventory (2x2)', furnace: 'Furnace', smoker: 'Smoker', blast: 'Blast Furnace',
   campfire: 'Campfire', anvil: 'Anvil', cooking: 'Cooking Pot', forge: 'Material Forge',
 };
+Object.assign(STATION_BLOCKS, K6_SB);      // kitchen appliances (Food and cooking, k6logic.js)
+Object.assign(STATION_LABEL, K6_SL);
 export const stationLabel = s => STATION_LABEL[s] || s;
 
 // Group ingredient ids into needs: [{ ids: [id, ...], n }]. Plain ingredients have one id.
@@ -92,6 +95,7 @@ export function collectRecipes() {
   }
   // Material Forge: any block makes any piece (info cards: you pick the block at the Forge itself)
   PIECES.forEach((key, i) => all.push({ ...entry({ station: 'forge', info: true, out: [PIECE_IDS[i], 1], list: [B.STONE], needs: [{ ids: [B.STONE], n: FORGE_COST[key], label: 'any block' }] }), name: `Any-block ${PIECE_NAMES[i]}` }));
+  for (const e of k6Book()) all.push(entry(e));      // Food and cooking: dishes made at the appliances (info cards)
   cache = all;
   return all;
 }

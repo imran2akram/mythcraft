@@ -26,6 +26,7 @@ import { K3_I, K3_ITEMS, K3_MELEE } from './k3items.js';
 import { MCUI_I, MCUI_ITEMS } from './mcuiitems.js';
 import { TRAP_I, TRAP_ITEMS } from './trapblocks.js';
 import { K7_I, K7_ITEMS } from './k7data.js';
+import { K6_I, K6_ITEMS } from './k6items.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -76,6 +77,7 @@ Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each,
 Object.assign(I, K1_I);           // Sculptor Chisel, Wallpaper Roll (k1blocks.js)
 Object.assign(I, TRAP_I);         // Robot Guard, Maze Builder (trapblocks.js)
 Object.assign(I, K7_I);           // K7 vehicles: fire engine ... tank (k7data.js)
+Object.assign(I, K6_I);          // Food and cooking: ingredients, dishes, Recipe Cards (k6items.js)
 Object.assign(I, CP_I);           // Myth Treat, Golden Offering, Hero's Banner (companionitems.js)
 Object.assign(I, K3_I);           // K3 weapons and armour: Boomerang, Whip, Space Suit, Wizard Robe... (k3items.js)
 
@@ -178,6 +180,7 @@ Object.assign(ITEMS, K3_ITEMS);
 Object.assign(ITEMS, MCUI_ITEMS);
 Object.assign(ITEMS, TRAP_ITEMS);
 Object.assign(ITEMS, K7_ITEMS);
+Object.assign(ITEMS, K6_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
