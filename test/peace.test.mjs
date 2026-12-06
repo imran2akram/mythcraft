@@ -17,7 +17,7 @@ const P = await import('../peace.js');
 const TBL = await import('../teambattle.js');
 const { B, BLOCKS } = await import('../blocks.js');
 
-check('the Base Flag is gone: block 464 and the flag tiles do not exist', B.BASE_FLAG === undefined && BLOCKS.length === 464 && !P.inZone && !P.blockedZone && !P.pushOutOfZone && !P.PEACE_BLOCKS);
+check('the Base Flag is gone: block 464 and the flag tiles do not exist', B.BASE_FLAG === undefined && !BLOCKS.some(b => b && /base flag/i.test(b.name)) && !P.inZone && !P.blockedZone && !P.pushOutOfZone && !P.PEACE_BLOCKS);
 check('peace.js still has the no-following rules', typeof P.canSee === 'function' && typeof P.followPush === 'function' && typeof P.trackable === 'function');
 
 // ---- visibility and tracking ----

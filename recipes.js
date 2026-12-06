@@ -21,6 +21,7 @@ import { STORE_RECIPES } from './storerecipes.js';
 import { BALANCE_RECIPES } from './balancerecipes.js';
 import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { WIRELESS_RECIPES } from './wirelessrecipes.js';
+import { FORGE_RECIPES } from './forgerecipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
 
@@ -29,6 +30,7 @@ export const STATION_NAME = {
   hand: 'Inventory', crafting: 'Crafting Table', cartography: 'Cartography Table',
   fletching: 'Fletching Table', smithing: 'Smithing Table',
   brewing: 'Brewing Stand', enchant: 'Enchanting Table', stonecutter: 'Stonecutter', loom: 'Loom',
+  forge: 'Material Forge',
   chest: 'Chest',                    // chests, hoppers and droppers open this screen (it renames itself)
 };
 // Which recipe stations each open screen can use.
@@ -42,6 +44,7 @@ export const SCREEN_STATIONS = {
   stonecutter: ['stonecutter'],
   loom: ['loom'],
   enchant: [],                       // the Enchanting Table has its own screen (no recipes)
+  forge: [],                         // so does the Material Forge (forgeui.js and matforge.js)
   chest: [],
 };
 // Which table block opens which screen.
@@ -204,6 +207,7 @@ export const RECIPES = [
   ...OVERMON_RECIPES,
   // Wireless Remote
   ...WIRELESS_RECIPES,
+  ...FORGE_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

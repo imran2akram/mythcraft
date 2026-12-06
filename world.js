@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOCKS, B, isSolidId, isOpaqueId, tileUV, ATLAS_GRID, BLASTPROOF } from './blocks.js';
+import { ENCH_TINT } from './enchantx.js';
 import { shapeBoxes, boxesHit } from './buildblocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
 import { createLegends } from './legends.js';
@@ -1826,7 +1827,7 @@ export function explode(cx, cy, cz, R) {
   for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy + dz * dz > R * R) continue;
     const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
-    if (y > 0 && y < H && getBlock(x, y, z) !== 0 && !BLASTPROOF.has(getBlock(x, y, z))) { setBlock(x, y, z, 0); changed = true; }
+    if (y > 0 && y < H && getBlock(x, y, z) !== 0 && !BLASTPROOF.has(getBlock(x, y, z)) && !sturdyAt(x, y, z)) { setBlock(x, y, z, 0); changed = true; }
   }
   return changed;
 }
@@ -1933,7 +1934,7 @@ const CORNER_UV = [[0, 0], [0, 1], [1, 1], [1, 0]];
 
 function newBucket() { return { pos: [], nor: [], col: [], uv: [], ind: [], vi: 0 }; }
 
-function addFace(bk, x, y, z, f, id, biome) {
+function addFace(bk, x, y, z, f, id, biome, mul) {
   const def = BLOCKS[id];
   let tileName = def.all;
   if (!tileName) {
@@ -1946,9 +1947,9 @@ function addFace(bk, x, y, z, f, id, biome) {
   if (def.tintTop && f.n[1] === 1) tint = GRASS_TINT[biome];
   if (def.tintAll) tint = LEAF_TINT[biome];
   if (seasonName !== 'summer' && (def.tintTop || def.tintAll) && (def.tintAll || f.n[1] === 1)) tint = seasonTint(seasonName, tint, !!def.tintAll);
-  const r = ((tint >> 16) & 255) / 255 * f.shade;
-  const g = ((tint >> 8) & 255) / 255 * f.shade;
-  const b = (tint & 255) / 255 * f.shade;
+  const r = ((tint >> 16) & 255) / 255 * f.shade * (mul ? mul[0] : 1);
+  const g = ((tint >> 8) & 255) / 255 * f.shade * (mul ? mul[1] : 1);
+  const b = (tint & 255) / 255 * f.shade * (mul ? mul[2] : 1);      // enchanted blocks (details `ench`) are a little purple
   for (let i = 0; i < 4; i++) {
     const o = f.c[i];
     bk.pos.push(x + o[0], y + o[1] * (def.flat || 1), z + o[2]);
@@ -2075,6 +2076,7 @@ function buildChunk(c) {
     const isPortal = def.mesh === 'portal';
     const paint = details.size > 0 && details.get(lidx(lx, y, lz));
     const liquid = def.liquid || isPortal || def.see;    // see-through blocks hide faces against their own kind
+    const mul = paint && paint.ench ? ENCH_TINT : null;
     const bk = isPortal ? portal : def.mesh === 'glow' || (paint && paint.g) ? glow : def.liquid || def.see ? water : solid;
     for (const f of FACES) {
       const nx = lx + f.n[0], ny = y + f.n[1], nz = lz + f.n[2];
@@ -2085,7 +2087,7 @@ function buildChunk(c) {
       if (liquid) {
         if (nb === id || isSolidId(nb)) continue;
       } else if (def.clear ? nb === id || isOpaqueId(nb) : isOpaqueId(nb)) continue;
-      addFace(bk, x, y, z, f, id, biome);
+      addFace(bk, x, y, z, f, id, biome, mul);
     }
   }
   disposeChunk(c);
@@ -2189,6 +2191,8 @@ export function importBlocks(list, dim = 'overworld') {
 }
 
 // ---------- block details (banners, signs, glow paint, ...) ----------
+// A Sturdy enchanted block survives explosions (enchantx.js).
+export const sturdyAt = (x, y, z) => { const d = dataByDim[DIM].get(`${x},${y},${z}`); return !!(d && d.ench && d.ench.sturdy); };
 export const getData = (x, y, z, dim = DIM) => dataByDim[dim].get(`${x},${y},${z}`) || null;
 
 // Set (or with null remove) a block's details. Chunks are only rebuilt when the details change how the block is drawn.
@@ -2198,7 +2202,7 @@ export function setData(x, y, z, obj, dim = DIM) {
   const k = `${x},${y},${z}`;
   const old = m.get(k);
   if (obj) m.set(k, obj); else m.delete(k);
-  const drawn = (old && old.g) || (obj && obj.g) || (dim === DIM && (getBlock(x, y, z) === B.LADDER || !!BLOCKS[getBlock(x, y, z)].shape));
+  const drawn = (old && (old.g || old.ench)) || (obj && (obj.g || obj.ench)) || (dim === DIM && (getBlock(x, y, z) === B.LADDER || !!BLOCKS[getBlock(x, y, z)].shape));
   if (dim === DIM && drawn) markDirty(chunkOf(x), chunkOf(z));
 }
 

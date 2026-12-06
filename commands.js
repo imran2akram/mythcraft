@@ -12,6 +12,7 @@ import { LOCATE_NAMES, STRUCT_NAMES } from './structures.js';
 import { BIOME_NAMES, BIOME as BIOME_INDEX } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
 import { ENCHANTS } from './fighting.js';
+import { parseMaterialGive } from './matforge.js';
 import { KINDS as CREATURE_KINDS, CREATURE_KEYS } from './creaturelogic.js';
 import { KINDS as MYTH_KINDS, MYTH_KEYS } from './mythlogic.js';
 import { OV_KEYS, SP as OV_SPECIES } from './overmonlogic.js';
@@ -34,7 +35,7 @@ ID_OF.honey = I.HONEY_BOTTLE;
 export const HELP = [
   '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
   '/gamemode survival|creative',
-  '/give <item> [count]   e.g. /give diamond 64, /give furnace, /give wheat_seeds, /give cooked_beef 8',
+  '/give <item> [count]   e.g. /give diamond 64, /give furnace, /give wheat_seeds, /give cooked_beef 8, /give bedrock_chestplate, /give dirt_sword',
   '/time set day|noon|night|midnight',
   '/time add <seconds>   (skip ahead: crops grow and furnaces smelt)',
   '/tp <x> <y> <z>   (~ means where you are)',
@@ -111,6 +112,8 @@ export function runCommand(text, ctx) {
     case 'give': {
       const name = slug((parts[0] || '').replace(/^minecraft:/, ''));
       const id = ID_OF[name];
+      const made = !id && parseMaterialGive(parts[0]);          // /give bedrock_chestplate, /give dirt_sword: a Material Forge piece
+      if (made) return [`Gave ${ctx.give(made.id, Math.max(1, Math.min(640, Number(parts[1]) || 1)), made.extra)} [${made.name}]`];
       if (!id) return [`Unknown item: ${parts[0] || '(nothing)'}. Try diamond, crafting_table, obsidian, flint_and_steel.`];
       const n = Math.max(1, Math.min(640, Number(parts[1]) || 1));
       const given = ctx.give(id, n);
