@@ -8,6 +8,7 @@ import { decodeSkin, skinLook } from './extras.js';
 import { lookFor, parseLook } from './characters.js';
 import { sizeOfStage } from './upgrades.js';
 import { makeFlag } from './flagmesh.js';
+import { K9_MODE_IDS } from './k9modes.js';
 import { readPresence } from './customchars.js';
 import { cleanId, cleanCode } from './friends.js';       // friends and groups: presence fields fid (device id) and gc (group code)
 import { cleanClassic } from './mclike.js';
@@ -73,7 +74,7 @@ const MODES = ['survival', 'hardcore', 'creative'];
 const DIFFICULTIES = ['Peaceful', 'Easy', 'Normal', 'Hard'];
 const TYPES = ['default', 'flat', 'amplified', 'large'];
 // Every game mode the multiplayer create screen can pick (must match modes.js PLAY_IDS: test/modes2.test.mjs checks).
-export const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust', 'parkour', 'tntrun', 'spleef', 'koth', 'waves', 'bossrush', 'scavenger', 'story'];
+export const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust', 'parkour', 'tntrun', 'spleef', 'koth', 'waves', 'bossrush', 'scavenger', 'story', ...K9_MODE_IDS];
 const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];     // Team Battle length in days (same as the goal choices on the screens)
 // Settings from another player are checked before use.
 function cleanOpts(o) {

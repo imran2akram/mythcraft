@@ -47,6 +47,7 @@ import * as EX from './enchantx.js';          // enchant everything, enchanted b
 import { FORGE_B, FORGE_NEEDS } from './forgeblocks.js';
 import * as K1 from './k1game.js';                 // K1 doors, lifts, belts, bridges, statues, switches, fireplaces (k1game.js)
 import { K1_NEEDS, K1_B } from './k1blocks.js';
+import * as K9 from './k9game.js';                 // K9 sports, balls, sled, skis, kite, planes, dance floors, karaoke (k9game.js)
 import * as ForgeUI from './forgeui.js';
 import { shootArrow, updateArrows, clearArrows } from './arrows.js';
 import {
@@ -1698,6 +1699,7 @@ function reelIn() {
   if (!caught) { toast('🎣 Nothing yet', 'Wait for the bobber to dip, then reel in.'); return; }
   const item = S.rollCatch();
   addItem(item);
+  K9.fished(item);
   addXp(3);
   toast(`🎣 You caught ${itemName(item)}!`, item === I.RAW_FISH ? 'Cook it in a furnace to eat it.' : 'A little treasure!');
 }
@@ -1877,6 +1879,7 @@ function useBlock() {
   if (sleep) return true;
   if (Modes.frozen()) return false;
   const held = inv[slot] ? inv[slot].id : 0;
+  if (held >= ITEM_BASE && K9.use(held, null, lookDir(), !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // Sports Kit, balls, golf club, sled, skis, kite, paper plane
   if (held === I.WIRELESS_REMOTE) return WL.useRemote(!!(keys.ShiftLeft || keys.ShiftRight));      // toggle its channel (sneak: pick the channel)
   if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
   if (HUNTER_BOWS[held]) { fireHunterBow(HUNTER_BOWS[held]); return; }
@@ -1901,6 +1904,7 @@ function useBlock() {
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
+    if (K9.useBlock(hit, id)) return true;            // karaoke and talent stages
     if (K1.use(hit, id, held, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // statues, wallpaper, switches, secret doors, lifts, bridges, platforms
     if (Build.use(buildCtx, hit.x, hit.y, hit.z, id, held)) return true;     // doors, trapdoors, gates, candles, campfires
     if (Store.useBlock(hit, id)) return true;       // chairs, TVs, teleport stones (storegame.js)
@@ -3430,7 +3434,7 @@ function update(dt) {
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
   if (!Modes.canSprint()) sprinting = false;              // Team Battle Babies can't sprint
-  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
+  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * K9.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -3478,7 +3482,8 @@ function update(dt) {
   const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchMove.x;
   const compRide = Comp.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, compCtx);       // companions follow, fight and carry you (companions.js)
   const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx) || compRide
-    || XF.Rides.update(dt, { thr: Math.max(-1, Math.min(1, thr)), steer: Math.max(-1, Math.min(1, steer)), wx, wz, sneak });   // karts, balloons, coasters... (extrasrides.js)
+    || XF.Rides.update(dt, { thr: Math.max(-1, Math.min(1, thr)), steer: Math.max(-1, Math.min(1, steer)), wx, wz, sneak })   // karts, balloons, coasters... (extrasrides.js)
+    || K9.rideUpdate(dt, { thr: Math.max(-1, Math.min(1, thr)), steer: Math.max(-1, Math.min(1, steer)), sneak });     // the sled (k9game.js)
   const seated = !riding && Store.sitStep(body, { wx, wz, jump: !!keys.Space, sneak });      // sitting on a chair (storegame.js)
   Store.update(dt, { x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   Creatures.update(dt, crCtx);
@@ -3569,6 +3574,7 @@ function update(dt) {
     if (healBlockT >= EX.HEAL_EVERY) { healBlockT = 0; heal(EX.HEAL_AMOUNT); }
   } else healBlockT = 0;
   M.update(dt);                              // redstone machines, TNT, minecarts, pads (the rider's position too)
+  K9.update(dt);                             // balls, goals, sled, skis, kite, planes, dance floors, karaoke (k9game.js)
   K1.update(dt, { gamemode });               // lifts, belts, fireplaces, fountains, statues, fans, bridges, platforms (k1game.js)
   if (board) keepOnLiquid(prevX, prevZ);
   { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
@@ -4052,6 +4058,7 @@ function setupInput() {
     if (!e.repeat && code === 'KeyO' && !player.dead && !Modes.spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
     if (!e.repeat && code === 'KeyJ' && !player.dead && !Modes.spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
     if (!e.repeat && code === 'KeyM' && !player.dead && !Modes.spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
+    if (!e.repeat && code === 'Period' && !player.dead && K9.cycle(inv[slot] ? inv[slot].id : 0)) return;               // next arena / ball (Sports Kit, Sports Ball)
     if (!e.repeat && code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && Social.emoteByKey(code) && !player.dead && !Modes.spectating()) { const em = Social.emoteByKey(code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
     if (!e.repeat && code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
@@ -4692,6 +4699,7 @@ function startWorld(meta, save) {
   SX.importState(save && save.struct);                                    // villages: Bad Omen, Hero of the Village, opened vaults
   if (save && save.myth) Myth.importState(scene, save.myth);                     // summoned Mythcraft creatures
   Comp.importState(scene, save && save.companions);                              // tamed companions: names, levels, orders
+  K9.importState(save && save.k9);                                                // arenas built with the Sports Kit and the bests
   Animals.importState(scene, save && save.animals);                              // summoned real animals and the Animal Book's seen list
   Overmon.importState(scene, save && save.overmon);                              // your Overmon box, squad, powers and Orb Stops
   Gadgets.importState(save && save.gadgets);                                         // painted blocks
@@ -4741,7 +4749,7 @@ function saveWorld() {
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     custom: defOf(characterById(world.charId)) || undefined, mix: MX.mixDefOf(characterById(world.charId)) || undefined,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), companions: Comp.exportState(), animals: Animals.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
+    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), companions: Comp.exportState(), animals: Animals.exportState(), k9: K9.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     tools: Tg.exportState(),                                                      // ender chest and last death
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
@@ -4784,6 +4792,7 @@ function quitToTitle() {
   Gadgets.clear();
   XF.reset();
   K1.reset();
+  K9.reset();
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
@@ -5737,6 +5746,13 @@ XF.init({
       $('clickHint').style.display = 'none';
     } else { chatOpen = false; resume(); }
   },
+});
+
+K9.init({
+  get scene() { return scene; }, player, toast, rebuild: () => rebuildMesh(),
+  held: () => (inv[slot] ? inv[slot].id : 0), consume: consumeSelected, addItem: id => addItem(id),
+  eye: eyePos, look: lookDir, mouseLeft: () => mouseLeft, day: () => dayCount, dimension: () => dimension(), dead: () => player.dead,
+  send: m => Modes.sendGm(m),
 });
 
 K1.init({

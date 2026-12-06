@@ -14,6 +14,8 @@ import { makeFlag } from './flagmesh.js';
 import { FI } from './fightitems.js';
 import * as UP from './upgrades.js';
 import * as MGL from './minigames.js';
+import * as K9G from './k9game.js';
+import { K9_MODES, K9_MODE_IDS } from './k9modes.js';
 import * as TRG from './trustgame.js';
 import * as HK from './hunterkit.js';
 import * as CL from './mclike.js';
@@ -35,6 +37,7 @@ export const PLAYS = [
 ];
 // Modes you can pick: the multiplayer-only ones are left out of Singleplayer.
 PLAYS.push({ id: 'trust', name: 'Who Can You Trust?', mp: true, desc: 'Multiplayer: lightbulb robots on a spaceship. Allies do jobs, Foes secretly kill, Death Stalkers and Deafling are hiding too. Report bodies, meet, vote! Robot AIs fill empty seats.' });
+PLAYS.push(...K9_MODES);                       // K9 games: Football, Basketball, Golf, Bowling, Obstacle Course, Racing, Fishing, Dive, Fireworks, Talent Show (k9game.js)
 PLAYS.push(...MGL.MINI);                       // Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt, Story (minigames.js)
 export const playsFor = multiplayer => PLAYS.filter(p => multiplayer || !p.mp);
 export const CONTEST_MINUTES = [5, 10, 15];
@@ -293,7 +296,7 @@ export function start(m, multiplayer) {
   projectiles.length = 0; particles.length = 0;
   throwCd = 0;
   st.built = st.built || {};
-  ({ treasure: startTreasure, race: startRace, seek: startSeek, contest: startContest, snow: startSnow, team: startTeam, trust: startTrust }[play] || (MGL.MINI_IDS.includes(play) ? startMini : () => {}))();
+  ({ treasure: startTreasure, race: startRace, seek: startSeek, contest: startContest, snow: startSnow, team: startTeam, trust: startTrust }[play] || (MGL.MINI_IDS.includes(play) || K9_MODE_IDS.includes(play) ? startMini : () => {}))();
   markDirty();
   save();
 }
@@ -340,7 +343,7 @@ export function spendCoins(n) {
 
 // ---------- the small game modes (minigames.js) ----------
 function startMini() {
-  MG = MGL.create(play, {
+  MG = (K9_MODE_IDS.includes(play) ? K9G.create : MGL.create)(play, {
     put, flatten, surfaceY, getBlock, hash01: S.hash01, seed, spawn, st, mp, now, me, fmtTime: S.fmtTime,
     tp: (x, y, z) => ctx.tp(x, y, z), pos: () => ctx.pos(), dead: () => ctx.dead(),
     chat: t => ctx.chat(t), toast: (a, b) => ctx.toast(a, b),
@@ -1064,7 +1067,9 @@ export function key(code) {
   return false;
 }
 // Digits 1-5 vote while viewing a plot. Returns true when used (so the hotbar slot does not change).
+export const sendGm = m => send(m);
 export function digit(n) {
+  if (MG && MG.digit && MG.digit(n)) return true;      // K9 contests: vote for another player
   if (!BC || BC.state !== 'view' || !mp || n > 5) return false;
   vote(n);
   return true;
@@ -1215,6 +1220,7 @@ export function onGame(d, peer) {
     case 'sl': if (play === 'team' && d.to === me() && Number.isFinite(d.t)) slowT = Math.max(slowT, Math.min(MAX_SLOW, d.t)); break;
     case 'kb': if (play === 'team' && d.to === me() && Number.isFinite(d.f)) ctx.knock(peer, Math.min(24, Math.max(0, d.f))); break;
     case 'mg': if (MG) MG.handle(d, peer); break;
+    case 'k9b': K9G.remote(d); break;                  // a friend built a sports arena (k9game.js)
     case 'wt': if (TR) TR.handle(d, peer); break;
     case 'sb': if (play === 'snow') beginSnow(); break;
     case 'sh': if (SB && (d.t === 'r' || d.t === 'b')) snowScore(d.t); break;

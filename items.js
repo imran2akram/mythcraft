@@ -21,6 +21,7 @@ import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
 import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
 import { CP_I, CP_ITEMS } from './companionitems.js';
 import { K1_I, K1_ITEMS } from './k1blocks.js';
+import { K9_I, K9_ITEMS } from './k9blocks.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -66,6 +67,7 @@ Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (ba
 Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
 Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
 Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
+Object.assign(I, K9_I);           // Sports Kit, ball, golf club, sled, skis, kite, paper plane (k9blocks.js)
 Object.assign(I, K1_I);           // Sculptor Chisel, Wallpaper Roll (k1blocks.js)
 Object.assign(I, CP_I);           // Myth Treat, Golden Offering, Hero's Banner (companionitems.js)
 
@@ -163,6 +165,7 @@ Object.assign(ITEMS, OVERMON_ITEMS);
 Object.assign(ITEMS, WIRELESS_ITEMS);
 Object.assign(ITEMS, CP_ITEMS);
 Object.assign(ITEMS, K1_ITEMS);
+Object.assign(ITEMS, K9_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }

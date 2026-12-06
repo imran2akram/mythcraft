@@ -23,6 +23,7 @@ import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { WIRELESS_RECIPES } from './wirelessrecipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
 import { K1_RECIPES } from './k1recipes.js';
+import { K9_RECIPES } from './k9recipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
@@ -212,6 +213,8 @@ export const RECIPES = [
   ...FORGE_RECIPES,
   // K1 doors, lifts, belts, bridges, statues, switches, fireplaces, panes
   ...K1_RECIPES,
+  // K9 sports kit, balls, golf club, sled, skis, kite, paper planes, dance floors, stages, track
+  ...K9_RECIPES,
   // Myth Treat, Golden Offering, Hero's Banner
   ...COMPANION_RECIPES,
 ];

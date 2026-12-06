@@ -47,6 +47,7 @@ export const ACTIONS = [
   A('friends', 'Friends (multiplayer)', 'Extras', 'KeyK', 'KeyK'),
   A('wave', 'Wave', 'Extras', 'KeyG', 'KeyG', 'Comma'),
   A('dance', 'Dance', 'Extras', 'KeyX', 'KeyX'),
+  A('k9cycle', 'Next arena / ball / stop the song (Sports Kit, Sports Ball)', 'Extras', 'Period', 'Period'),
 ];
 export const ACTION_IDS = ACTIONS.map(a => a.id);
 const BY_ID = Object.fromEntries(ACTIONS.map(a => [a.id, a]));
@@ -146,7 +147,7 @@ export function controlGroups(map, preset, extra) {
     ['Chat', [`<b>${k('chat')}</b> chat`, `<b>${k('command')}</b> chat with a command`, '<b>/g</b> group chat, <b>/t</b> team chat', `<b>${k('players')}</b> hold: player list`]],
     ['Screens', [`<b>${k('shop')}</b> shop`, `<b>${k('overmon')}</b> Overmon, <b>${k('companionBook')}</b> Companion Book, <b>${k('animalBook')}</b> Animal Book`,
       `<b>${k('companionOrders')}</b> orders for your companions`, `<b>${k('friends')}</b> Friends (multiplayer)`, `<b>${k('upgrades')}</b> Upgrades, <b>${k('loadout')}</b> Hunter Loadout (Team Battle)`, `<b>${k('help')}</b> How to Play`]],
-    ['Extras', [`<b>${k('wave')}</b> wave, <b>${k('dance')}</b> dance`, '<b>F2</b> photo mode, <b>P</b> save a photo', `<b>${k('hideHud')}</b> hide the HUD`, `<b>${k('debug')}</b> debug screen`, `<b>${k('controlsBox')}</b> hide this box`]],
+    ['Extras', [`<b>${k('wave')}</b> wave, <b>${k('dance')}</b> dance, <b>${k('k9cycle')}</b> next sports arena or ball`, '<b>F2</b> photo mode, <b>P</b> save a photo', `<b>${k('hideHud')}</b> hide the HUD`, `<b>${k('debug')}</b> debug screen`, `<b>${k('controlsBox')}</b> hide this box`]],
   ];
   if (extra && extra.length) g.push(['Who Can You Trust?', extra.map(l => { const [key, what] = l.split('|'); return `<b>${key.trim()}</b>${what}`; })]);
   return g;
