@@ -281,7 +281,7 @@ export function boom(cx, cy, cz) {
     const x = Math.floor(cx) + dx, y = Math.floor(cy) + dy, z = Math.floor(cz) + dz;
     if (y <= 0) continue;
     const id = getBlock(x, y, z);
-    if (id === 0 || id === B.WATER || id === B.LAVA || BLASTPROOF.has(id)) continue;
+    if (id === 0 || id === B.WATER || id === B.LAVA || BLASTPROOF.has(id) || (ctx.sturdy && ctx.sturdy(x, y, z))) continue;
     if (id === B.TNT) lit.push([x, y, z]);                     // TNT next to a blast is lit by it
     if (!inWater || id === B.TNT) ctx.set(x, y, z, 0);
   }

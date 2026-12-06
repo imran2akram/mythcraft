@@ -185,6 +185,13 @@
   .eopt { font: inherit; font-size: 8px; padding: 8px 10px; background: #3b2a5a; color: #e8d8ff; border: 2px solid #1a1030; cursor: pointer; text-align: left; min-width: 220px; }
   .eopt:disabled { background: #555; color: #999; cursor: default; }
   #eNote { font-size: 7px; color: #555; max-width: 260px; }
+  #forgeArea { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+  #forgeArea #fSlot { width: 52px; height: 52px; cursor: pointer; border-color: #555 #fff #fff #555; }
+  #fCol { display: flex; flex-direction: column; gap: 6px; }
+  #fOpts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .fopt { font: inherit; font-size: 8px; padding: 6px 8px; background: #5a3b1a; color: #ffe8c8; border: 2px solid #301c08; cursor: pointer; text-align: left; min-width: 150px; }
+  .fopt:disabled { background: #555; color: #999; cursor: default; }
+  #fNote { font-size: 7px; color: #555; max-width: 330px; }
   #invGrid { display: grid; grid-template-columns: repeat(9, 40px); gap: 2px; width: max-content; }
   #invGrid .slot { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
   #invGrid .slot:nth-child(28) { margin-top: 0; }
@@ -703,6 +710,10 @@
     <div id="enchantArea" hidden>
       <div class="slot" id="eSlot"><img alt=""><em></em></div>
       <div id="eCol"><div id="eOpts"></div><div id="eNote"></div></div>
+    </div>
+    <div id="forgeArea" hidden>
+      <div class="slot" id="fSlot"><img alt=""><em></em></div>
+      <div id="fCol"><div id="fOpts"></div><div id="fNote"></div></div>
     </div>
     <div id="creativeArea" hidden>
       <div class="note">Creative: click an item to pick up a full stack.</div>

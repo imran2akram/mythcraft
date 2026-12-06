@@ -104,8 +104,8 @@ export function createTools(c) {
       c.toast('🏷️ Renamed', `It is called ${name} now.`);
       return true;
     }
-    if (!F.hasDurability(h.id)) { c.toast('⚒️ Anvil', 'It mends armour, bows, shields, crossbows, maces, shears and brushes.'); return true; }
-    const other = inv.findIndex((s, k) => k !== slot && s && s.id === h.id);
+    if (!F.hasDurability(h.id, h)) { c.toast('⚒️ Anvil', 'It mends armour, bows, shields, crossbows, maces, shears and brushes.'); return true; }
+    const other = inv.findIndex((s, k) => k !== slot && s && s.id === h.id && s.mat === h.mat);
     if (other >= 0) {                               // two of the same: join them
       if (!pay(T.ANVIL_COST)) return true;
       inv[slot] = T.combine(h, inv[other]);
@@ -113,7 +113,7 @@ export function createTools(c) {
       c.toast('⚒️ Joined!', `${itemName(h.id)} is stronger now.`);
       return true;
     }
-    const max = F.maxDurability(h.id);
+    const max = F.maxDurability(h.id, h);
     if (F.durOf(h) >= max) { c.toast('⚒️ Anvil', 'This is already like new.'); return true; }
     const mat = T.repairMaterial(h.id);
     if (!inv.some(s => s && s.id === mat)) { c.toast('⚒️ Need a material', `Bring ${itemName(mat)} to mend it, or a second ${itemName(h.id)} to join.`); return true; }
@@ -161,7 +161,7 @@ export function createTools(c) {
     }
     const out = T.bundleTake(h);
     if (!out) { c.toast('🎒 Bundle', 'It is empty. Put an item in the next slot, then right-click.'); return true; }
-    inv[next] = { id: out.id, count: out.count };
+    inv[next] = { ...out };
     return true;
   }
 

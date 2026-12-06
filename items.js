@@ -16,6 +16,7 @@ import { MYTH_I, MYTH_ITEMS } from './mythitems.js';
 import { GI, GADGET_ITEMS, drawGadgetItem } from './gadgetitems.js';
 import { STORE_I, STORE_ITEMS, STORE_TOOLS } from './storeblocks.js';
 import { BAL_I } from './balance.js';
+import { FORGE_I } from './forgeblocks.js';
 import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
 import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
 export { ITEM_BASE, isBlock };
@@ -62,6 +63,7 @@ Object.assign(I, STORE_I);        // vehicles and store-mod items (storeblocks.j
 Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (balance.js)
 Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
 Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
+Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -176,6 +178,14 @@ for (const [key, tier, mat, color] of BATTLE) {
   ITEMS[id] = { name: `${key[0] + key.slice(1).toLowerCase()} Battle Axe`, shape: 'battleaxe', color };
 }
 
+// Material Forge pieces (the material is `mat` on the stack; a plain one is a grey, weak piece).
+const FORGE_PIECES = [['MAT_HELMET', 'Helmet', 'helmet'], ['MAT_CHESTPLATE', 'Chestplate', 'chestplate'], ['MAT_LEGGINGS', 'Leggings', 'leggings'], ['MAT_BOOTS', 'Boots', 'boots']];
+for (const [key, name, fight] of FORGE_PIECES) ITEMS[FORGE_I[key]] = { name: `Material ${name}`, fight, color: '#9a9a9a' };
+for (const [key, name, kind, shape] of [['MAT_SWORD', 'Sword', 'sword', 'sword'], ['MAT_PICKAXE', 'Pickaxe', 'pickaxe', 'pickaxe'], ['MAT_AXE', 'Axe', 'axe', 'axe'], ['MAT_SHOVEL', 'Shovel', 'shovel', 'shovel'], ['MAT_BATTLE_AXE', 'Battle Axe', 'axe', 'battleaxe']]) {
+  TOOLS[FORGE_I[key]] = { kind, tier: 1, mat: 'wood', ...(key === 'MAT_BATTLE_AXE' ? { battle: true } : {}) };
+  ITEMS[FORGE_I[key]] = { name: `Material ${name}`, shape, color: '#9a9a9a' };
+}
+
 // False for ids this version does not know (e.g. from a newer save): they are dropped instead of crashing.
 export const isValidId = id => Number.isInteger(id) && id > 0 && (id < ITEM_BASE ? !!BLOCKS[id] : !!ITEMS[id]);
 
@@ -185,22 +195,28 @@ export function itemName(id) {
 }
 
 const cache = {};
+// Icon of a stack: Material Forge pieces are tinted with the colour of their block.
+export function stackIcon(stack, tint) {
+  if (!stack || !tint || !ITEMS[stack.id] || !(FORGE_I && Object.values(FORGE_I).includes(stack.id))) return itemIcon(stack.id);
+  return itemIcon(stack.id, tint);
+}
 // Canvas icon for any id: blocks use the isometric cube, items get a small drawing.
-export function itemIcon(id) {
+export function itemIcon(id, tint) {
   if (id < ITEM_BASE) return blockIcon(id);
-  if (cache[id]) return cache[id];
-  const it = ITEMS[id] || { shape: 'blob', color: '#888888' };
+  const ckey = tint ? `${id}:${tint}` : id;
+  if (cache[ckey]) return cache[ckey];
+  const it = tint ? { ...ITEMS[id], color: tint } : ITEMS[id] || { shape: 'blob', color: '#888888' };
   const c = document.createElement('canvas');
   c.width = 32; c.height = 32;
   const g = c.getContext('2d');
   g.lineCap = 'round';
-  if (it.pet) { drawPetItem(g, it); cache[id] = c; return c; }
-  if (it.draw) { it.draw(g); cache[id] = c; return c; }
-  if (it.fight) { drawFightItem(g, it); cache[id] = c; return c; }
-  if (it.sx) { drawStructItem(g, it); cache[id] = c; return c; }
-  if (it.rs) { drawRsItem(g, it); cache[id] = c; return c; }
-  if (it.cr) { drawCreatureItem(g, it); cache[id] = c; return c; }
-  if (it.gd) { drawGadgetItem(g, it); cache[id] = c; return c; }
+  if (it.pet) { drawPetItem(g, it); cache[ckey] = c; return c; }
+  if (it.draw) { it.draw(g); cache[ckey] = c; return c; }
+  if (it.fight) { drawFightItem(g, it); cache[ckey] = c; return c; }
+  if (it.sx) { drawStructItem(g, it); cache[ckey] = c; return c; }
+  if (it.rs) { drawRsItem(g, it); cache[ckey] = c; return c; }
+  if (it.cr) { drawCreatureItem(g, it); cache[ckey] = c; return c; }
+  if (it.gd) { drawGadgetItem(g, it); cache[ckey] = c; return c; }
   switch (it.shape) {
     case 'stick':
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 4;
@@ -439,6 +455,6 @@ export function itemIcon(id) {
       g.beginPath(); g.moveTo(6, 12); g.lineTo(26, 12); g.moveTo(6, 20); g.lineTo(26, 20); g.stroke();
       break;
   }
-  cache[id] = c;
+  cache[ckey] = c;
   return c;
 }

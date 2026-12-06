@@ -42,6 +42,10 @@ import * as R2 from './redstone2.js';           // plates and tripwires: other p
 import { awardTrophy } from './shop.js';
 import { dayLengthSeconds, planetGravity, nextPlanet } from './extras.js';
 import * as F from './fighting.js';
+import * as MF from './matforge.js';          // Material Forge: armour and tools from any block (matforge.js)
+import * as EX from './enchantx.js';          // enchant everything, enchanted blocks (enchantx.js)
+import { FORGE_B, FORGE_NEEDS } from './forgeblocks.js';
+import * as ForgeUI from './forgeui.js';
 import { shootArrow, updateArrows, clearArrows } from './arrows.js';
 import {
   WANDS, WAND_USES, FIRE_DAMAGE, FIRE_SPEED, ICE_RADIUS, ICE_SECONDS, ICE_RANGE, HEAL_AMOUNT, UNSTACKABLE,
@@ -159,6 +163,7 @@ const loadout = { armor: [null, null, null, null], off: null };
 let effects = F.newEffects();
 let enchSeed = 1;                    // changes after every enchanting, so the three offers change
 let bowT = 0, drinkT = 0, blocking = false;
+let healBlockT = 0;                   // seconds on a Healing block
 let armorKey = '';                   // which armour the player model is showing
 let unlocked = loadUnlocked();       // powers unlocked by challenges
 let stats = loadStats();             // lifetime counters for the challenges
@@ -362,6 +367,7 @@ function addXp(n) {
   if (gamemode === 'creative' || !n) return;
   const before = levelInfo(player.xp).level;
   player.xp += n * mods.xpMul;      // Brainy mod
+  F.mend([...loadout.armor, loadout.off, inv[slot]], n);       // Mending: experience repairs worn gear
   const after = levelInfo(player.xp).level;
   if (after > before) toast(`⭐ Level ${after}!`, after % 10 === 0 ? 'Ten more levels. Amazing!' : 'Keep going!');
 }
@@ -444,6 +450,7 @@ const NEEDS_PICKAXE = {
   [B.STONE_BRICKS]: 1, [B.END_STONE]: 1, [B.PRISMARINE]: 1, [B.MOSSY_BRICKS]: 1,
   [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
   ...SX.NEEDS,
+  ...FORGE_NEEDS,
   ...TOOL_NEEDS,                       // anvil, grindstone, smoker, blast furnace, stonecutter, ender chest                         // emerald ore, prismarine bricks, iron and emerald blocks...
   [B.COPPER_ORE]: 2,
   [B.ANCIENT_DEBRIS]: 4,               // a diamond pickaxe or better
@@ -456,12 +463,12 @@ const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'D
 // What each other tool is good at.
 const AXE_BLOCKS = new Set([B.WARDROBE, B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON, B.DARK_PLANKS]);
 const SHOVEL_BLOCKS = new Set([B.MOON_DUST, B.MYCELIUM, B.FROSTING, B.CHOCOLATE, B.MOSS, B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND, B.FARMLAND]);
-const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
+const heldTool = () => (inv[slot] ? (MF.isMatItem(inv[slot].id) ? MF.toolOfStack(inv[slot]) : toolOf(inv[slot].id)) : null);      // Material Forge tools take their tier from the block
 // Melee damage of what is in your hand (Minecraft numbers: fist 1, swords 4-8, axes 3-7, Battle Axes 5-9) with Sharpness.
 // `crit` (falling) makes it x1.5. Strength and powers are multiplied in by the caller.
 const meleeBase = (crit = true) => {
   const s = inv[slot], t = heldTool(), k = t && (t.kind === 'sword' || t.kind === 'axe');
-  const hit = BAL.weaponDamage(s ? s.id : 0, t) + (k ? F.sharpnessBonus(s) : 0);
+  const hit = (s && MF.isMatItem(s.id) ? MF.weaponDamageOf(s) : BAL.weaponDamage(s ? s.id : 0, t)) + (k ? F.sharpnessBonus(s) : 0);      // a Material Forge weapon: from its block, capped by balance.js
   return hit * (crit ? BAL.critMul(player.body.onGround, player.body.vel.y, !player.flying) : 1);
 };
 const swingTime = () => BAL.swingCooldown(inv[slot] ? inv[slot].id : 0, heldTool());
@@ -488,9 +495,24 @@ function mineInfo(id) {
 // What a broken block gives you. 0 means nothing.
 const isOre = id => id === B.GOLD_ORE || id === B.CRYSTAL_ORE || id === B.COAL || id === B.IRON || id === B.DIAMOND || id === B.REDSTONE_ORE || id === B.NETHER_QUARTZ_ORE || SX.isOre(id);
 
+// What the ground and the armour do to walking: { speed, slip }. A Speedy block is 1.3 times faster; honey armour is slower; ice armour slides.
+function groundEffects() {
+  const sp = MF.wornSpecials(loadout.armor);
+  let speed = sp.slow, slip = sp.slip;
+  const b = player.body;
+  if (b.onGround) {
+    const e = EX.blockEnchants(getData(Math.floor(b.pos.x), Math.floor(b.pos.y - 0.1), Math.floor(b.pos.z)));
+    if (e && e.speedy) speed *= EX.SPEEDY_MUL;
+  }
+  const boots = loadout.armor[3];
+  if (boots && F.enchLevel(boots, 'depth_strider') && getBlock(Math.floor(b.pos.x), Math.floor(b.pos.y + 0.5), Math.floor(b.pos.z)) === B.WATER) speed *= 1 + 0.15 * F.enchLevel(boots, 'depth_strider');
+  if (boots && F.enchLevel(boots, 'soul_speed') && getBlock(Math.floor(b.pos.x), Math.floor(b.pos.y - 0.1), Math.floor(b.pos.z)) === B.SOUL_SAND) speed *= 1 + 0.15 * F.enchLevel(boots, 'soul_speed');
+  return { speed, slip };
+}
+
 // Walking speed: slippery ground (Slippery World) slides toward the wanted speed instead of jumping to it.
-function slideTo(body, tx, tz, dt) {
-  const k = mods.slippery ? Math.min(1, dt * 1.2) : 1;
+function slideTo(body, tx, tz, dt, slip = false) {
+  const k = mods.slippery || slip ? Math.min(1, dt * 1.2) : 1;
   body.vel.x += (tx - body.vel.x) * k;
   body.vel.z += (tz - body.vel.z) * k;
 }
@@ -564,7 +586,8 @@ function blockDrops(id, x, y, z, gives) {
 // `extra` is for items that must stay apart, like a Map (each has its own picture): { mid }.
 function addItem(id, extra) {
   fire('item', id);
-  if (!extra && !UNSTACKABLE.has(id)) for (const s of inv) if (s && s.id === id && !s.mid && s.count < STACK) { s.count++; return true; }
+  const plain = !extra || Object.keys(extra).every(k => k === 'ench' || k === 'mat');       // enchanted blocks stack with the same enchantments
+  if (plain && !UNSTACKABLE.has(id)) for (const s of inv) if (s && s.id === id && !s.mid && s.count < STACK && EX.sameKind(s, { id, ...extra })) { s.count++; return true; }
   const empty = inv.findIndex(s => !s);
   if (empty < 0) return false;
   inv[empty] = { id, count: 1, ...extra };
@@ -702,7 +725,7 @@ function clickIn(arr, i) {
     if (a) { cursorItem = a; arr[i] = null; }
   } else if (!a) {
     arr[i] = cursorItem; cursorItem = null;
-  } else if (a.id === cursorItem.id && a.mid === cursorItem.mid && a.count < STACK && !UNSTACKABLE.has(a.id)) {
+  } else if (EX.sameKind(a, cursorItem) && a.count < STACK && !UNSTACKABLE.has(a.id)) {
     const t = Math.min(STACK - a.count, cursorItem.count);
     a.count += t;
     cursorItem.count -= t;
@@ -728,7 +751,7 @@ function rightClickIn(arr, i, accepts) {
     }
   } else if (!accepts || accepts(cursorItem.id)) {
     if (!a) { arr[i] = { ...cursorItem, count: 1 }; cursorItem.count--; }
-    else if (a.id === cursorItem.id && a.count < STACK && !UNSTACKABLE.has(a.id)) { a.count++; cursorItem.count--; }
+    else if (EX.sameKind(a, cursorItem) && a.count < STACK && !UNSTACKABLE.has(a.id)) { a.count++; cursorItem.count--; }
     if (cursorItem.count <= 0) cursorItem = null;
   }
   renderScreen();
@@ -759,14 +782,22 @@ function iconURL(id) {
   return iconURLs[id];
 }
 
+// Material Forge pieces are tinted with the colour of the block they are made of.
+function stackIconURL(it) {
+  if (!MF.isMatItem(it.id) || it.mat === undefined) return iconURL(it.id);
+  const tint = MF.iconColor(it), key = `${it.id}:${tint}`;
+  if (!iconURLs[key]) iconURLs[key] = itemIcon(it.id, tint).toDataURL();
+  return iconURLs[key];
+}
+
 function setSlot(el, item) {
   const img = el.querySelector('img'), em = el.querySelector('em');
   if (item) {
-    const url = iconURL(item.id);
+    const url = stackIconURL(item);
     if (img.dataset.src !== url) { img.src = url; img.dataset.src = url; }
     img.hidden = false;
     em.textContent = item.count > 1 ? item.count : WANDS[item.id] ? (item.left ?? WAND_USES) : '';
-    el.title = [item.name || itemName(item.id), ...F.enchantLines(item), item.bundle ? `Bundle: ${TL.bundleCount(item)}/${TL.BUNDLE_MAX}` : '', F.hasDurability(item.id) ? `Durability ${F.durOf(item)}/${F.maxDurability(item.id)}` : ''].filter(Boolean).join('\n');   // the name shows when the mouse rests on the slot
+    el.title = [item.name || MF.stackName(item) || itemName(item.id), ...F.enchantLines(item), item.bundle ? `Bundle: ${TL.bundleCount(item)}/${TL.BUNDLE_MAX}` : '', F.hasDurability(item.id, item) ? `Durability ${F.durOf(item)}/${F.maxDurability(item.id, item)}` : MF.isMatArmour(item.id) && item.mat !== undefined && F.armorOfStack(item).unbreakable ? 'Unbreakable' : '', ...(MF.isMatItem(item.id) && item.mat !== undefined && MF.matStats(item.mat) && MF.matStats(item.mat).special ? [MF.matStats(item.mat).special.text] : [])].filter(Boolean).join('\n');   // the name shows when the mouse rests on the slot
     el.classList.toggle('ench', !!item.ench);         // enchanted: a purple shimmer
     setDurBar(el, item);
   } else {
@@ -782,7 +813,7 @@ function setSlot(el, item) {
 // A thin bar under a worn tool, armour piece, bow or shield: green, then yellow, then red.
 function setDurBar(el, item) {
   let bar = el.querySelector('.dur');
-  const max = item ? F.maxDurability(item.id) : 0;
+  const max = item ? F.maxDurability(item.id, item) : 0;
   if (!max || item.dur === undefined || item.dur >= max) { if (bar) bar.hidden = true; return; }
   if (!bar) { bar = document.createElement('u'); bar.className = 'dur'; bar.appendChild(document.createElement('b')); el.appendChild(bar); }
   const f = Math.max(0, item.dur / max);
@@ -875,16 +906,19 @@ function renderScreen() {
   if (bookShown) { bookShown = false; RB.hide(); }
   if (!screen) { overlay.style.display = 'none'; return; }
   overlay.style.display = 'flex';
-  const furnaceScreen = screen === 'furnace', enchantScreen = screen === 'enchant';
+  const furnaceScreen = screen === 'furnace', enchantScreen = screen === 'enchant', forgeScreen = screen === 'forge';
   $('screenTitle').textContent = furnaceScreen ? 'Furnace' : STATION_NAME[screen];
-  $('craftArea').hidden = furnaceScreen || enchantScreen;
+  $('craftArea').hidden = furnaceScreen || enchantScreen || forgeScreen;
   $('furnaceArea').hidden = !furnaceScreen;
   $('enchantArea').hidden = !enchantScreen;
+  $('forgeArea').hidden = !forgeScreen;
 
   if (furnaceScreen) {
     renderFurnace();
   } else if (enchantScreen) {
     renderEnchant();
+  } else if (forgeScreen) {
+    renderForge();
   } else {
     const grid = $('craftGrid');
     const box = screen === 'chest';      // chests, hoppers and droppers show their slots in place of the crafting grid
@@ -964,7 +998,7 @@ function giveBack(s) {
 // Click an armour slot (0-3) or the off-hand (4). Armour only goes in its own slot.
 function clickGear(i) {
   if (cursorItem && i < 4) {
-    const a = F.armorOf(cursorItem.id);
+    const a = F.armorOfStack(cursorItem);
     if (!a || a.slot !== i) { toast('🛡️ Wrong slot', `This slot is for ${F.ARMOR_SLOT_NAMES[i].toLowerCase()}.`); return; }
   }
   if (i < 4) clickIn(loadout.armor, i);
@@ -981,8 +1015,7 @@ function spendLevels(n) {
 }
 
 function clickEnchantSlot() {
-  if (cursorItem && !F.canEnchant(cursorItem.id)) { toast('✨ Cannot enchant', 'Try a tool, a sword, armour, a bow or a shield.'); return; }
-  clickIn(craft, 0);
+  clickIn(craft, 0);                       // anything can be enchanted now (even a stack of dirt)
 }
 
 function renderEnchant() {
@@ -990,21 +1023,20 @@ function renderEnchant() {
   setSlot($('eSlot'), st);
   const level = levelInfo(player.xp).level;
   const free = gamemode === 'creative';
-  const offers = st && st.count === 1 ? F.enchantOffers(st.id, enchSeed) : [];
+  const offers = st ? F.enchantOffers(st.id, enchSeed) : [];
   [...$('eOpts').children].forEach((b, i) => {
     const o = offers[i];
     b.textContent = o ? `${F.enchantName(o.key, o.level)}  (${o.cost} level${o.cost > 1 ? 's' : ''})` : '-';
     b.disabled = !o || (!free && level < o.cost);
   });
-  $('eNote').textContent = !st ? 'Put a tool, sword, armour, bow or shield in the slot.'
-    : st.count > 1 ? 'Put just one item in the slot.'
+  $('eNote').textContent = !st ? 'Put anything in the slot: tools, armour, or even a stack of blocks.'
     : !offers.length ? 'This cannot be enchanted.'
     : free ? 'Creative: enchanting is free.' : `You have level ${level}. Fight monsters and mine ores for more.`;
 }
 
 function doEnchant(i) {
   const st = craft[0];
-  if (!st || st.count !== 1) return;
+  if (!st) return;
   const o = F.enchantOffers(st.id, enchSeed)[i];
   if (!o) return;
   if (gamemode !== 'creative') {
@@ -1013,7 +1045,34 @@ function doEnchant(i) {
   }
   F.applyEnchant(st, o.key, o.level);
   enchSeed++;
-  toast('✨ Enchanted!', `${itemName(st.id)}: ${F.enchantName(o.key, o.level)}`);
+  toast('✨ Enchanted!', `${MF.stackName(st) || itemName(st.id)}${st.count > 1 ? ` x${st.count}` : ''}: ${F.enchantName(o.key, o.level)}`);
+  renderScreen();
+}
+
+// ---------- the Material Forge ----------
+function renderForge() {
+  const st = craft[0] || null;
+  setSlot($('fSlot'), st);
+  const creative = gamemode === 'creative';
+  ForgeUI.showForgeOptions($('fOpts'), MF.forgeOptions(st ? st.id : 0, st ? st.count : 0, creative));
+  $('fNote').textContent = st && MF.canMake(st.id) ? MF.describeMaterial(st.id) : 'Put any block in the slot (dirt, stone, glass, even Bedrock), then pick what to make.';
+}
+
+function doForge(i) {
+  const st = craft[0];
+  if (!st) return;
+  const o = MF.forgeOptions(st.id, st.count, gamemode === 'creative')[i];
+  if (!o || !o.ok) { toast('🔨 Material Forge', o ? `You need ${o.need} blocks.` : 'Nothing to make.'); return; }
+  const made = MF.makeStack(o.key, st.id);
+  if (gamemode !== 'creative') { st.count -= o.need; if (st.count <= 0) craft[0] = null; }
+  if (!addItem(made.id, { mat: made.mat })) { toast('🔨 Material Forge', 'Your inventory is full.'); return; }
+  toast('🔨 Forged!', MF.stackName(made));
+  renderScreen();
+}
+
+function openForge() {
+  openScreen('forge');
+  craft = [null];
   renderScreen();
 }
 
@@ -1123,7 +1182,7 @@ function damage(n, src = '', from = null) {
   n *= Modes.takeMul();                    // Team Battle: Babies take more damage, Durability upgrades less
   const worn = loadout.armor.map((a, i) => (i < Modes.armorSlots() ? a : null));        // Babies can't use armour yet
   n = src === 'legend' ? F.reduceDamage(n, { points: F.armorPoints(worn) * 0.15, protection: 0, src: 'pvp' })       // Legend hits barely feel armour
-    : F.reduceDamage(n, { points: F.armorPoints(worn), toughness: F.armorToughness(worn), protection: F.protectionLevels(worn), src });   // armour like Minecraft
+    : F.reduceDamage(n, { points: F.armorPoints(worn), toughness: F.armorToughness(worn), protection: F.protectionLevels(worn, src), src });   // armour like Minecraft
   n = Math.max(1, Math.round(n * mods.takeMul));   // Iron Skin, Glass Cannon
   n *= fx.shieldMul();                    // Divine Shield and friends
   player.health = Math.max(0, player.health - n);
@@ -1164,6 +1223,10 @@ function mobHurt(n, from) {
   Pets.playerHurt(player.body.pos);      // tamed wolves defend you
   const blocked = damage(n, 'mob', from);
   if ((player.health < before || blocked) && from) knockPlayer(from, 8);
+  if (player.health < before) {                       // Thorns: the attacker takes a little damage
+    const th = loadout.armor.reduce((a, st) => a + EX.thornsDamage(F.enchLevel(st, 'thorns'), Math.random()), 0);
+    if (th > 0 && from) for (const m of hostilesWithin(player.body.pos, 3).slice(0, 1)) hitMob(m, Math.min(4, th), player.body.pos);
+  }
 }
 const mobDmgMul = () => mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT;
 
@@ -1488,12 +1551,12 @@ function useHeld(hit) {
 
 // Right click with armour (wear it), a Glass Bottle (fill it at water). Returns true if it did something.
 function useFightItem(it) {
-  const a = F.armorOf(it.id);
+  const a = F.armorOfStack(it);
   if (a) {
     const old = loadout.armor[a.slot];
     loadout.armor[a.slot] = it;
     inv[slot] = old;                                  // whatever you wore comes into the hand
-    toast('🛡️ Armour on', `${itemName(it.id)}: ${F.armorPoints(loadout.armor)} armour points.`);
+    toast('🛡️ Armour on', `${MF.stackName(it) || itemName(it.id)}: ${F.armorPoints(loadout.armor)} armour points.`);
     return true;
   }
   if (it.id === I.GLASS_BOTTLE && findWater(eyePos(), lookDir(), REACH)) {
@@ -1676,7 +1739,7 @@ function blastBlocks(cx, cy, cz, R) {
   for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy + dz * dz > R * R) continue;
     const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
-    if (y > 0 && inBounds(x, y, z) && getBlock(x, y, z) !== 0 && !UNBREAKABLE.has(getBlock(x, y, z))) changeBlock(x, y, z, 0);
+    if (y > 0 && inBounds(x, y, z) && getBlock(x, y, z) !== 0 && !UNBREAKABLE.has(getBlock(x, y, z)) && !EX.hasBlockEnch(getData(x, y, z), 'sturdy')) changeBlock(x, y, z, 0);
   }
 }
 // What buildlogic.js needs from the game (shared with other players through setDecor and changeBlock).
@@ -1703,7 +1766,7 @@ function placeBlock() {
   if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
   if ((overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false)) || !Modes.canEdit(x, y, z)) return;
   if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id) || !Build.canPlace(buildCtx, x, y, z, id)) return;
-  changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
+  changeBlock(x, y, z, id, EX.placedData(inv[slot], hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined));      // an enchanted block keeps its enchantments
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
   Tg.placed(x, y, z, id);                // an Ender Chest asks for its code (toolgame.js)
   const look = lookDir(), aimY = eyePos().y + look.y * hit.t;
@@ -1764,6 +1827,7 @@ function useBlock() {
     if (Modes.useBlock(hit)) return;               // a treasure chest
     if (Legends.useBlock(hit, id)) return;         // chests of the Ice Dragon, pirate ships, haunted houses, slime arenas, moon bases
     if (id === B.ENCHANTING_TABLE) { openEnchant(); return true; }
+    if (id === FORGE_B.MATERIAL_FORGE) { openForge(); return true; }
     if (SX.useBlock(hit)) return true;             // loot chests of the structures, vaults, the village bell
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
     if (TL.isAnyFurnace(id) || id === B.ELECTRIC_FURNACE) {
@@ -2374,10 +2438,13 @@ function fireBow(t) {
   if (gamemode !== 'creative') {
     const ai = inv.findIndex(st => st && st.id === I.ARROW);
     if (ai < 0) { toast('🏹 No arrows', 'A Fletching Table makes 4 arrows from a stick and coal.'); return; }
-    if (--inv[ai].count <= 0) inv[ai] = null;
+    if (!F.enchLevel(bow, 'infinity') && --inv[ai].count <= 0) inv[ai] = null;        // Infinity: the arrow is not used up
   }
   const dir = lookDir();
-  shootArrow(scene, eyePos().addScaledVector(dir, 0.6), dir, { speed: F.arrowSpeed(power), dmg: F.arrowDamage(power, bow) * strengthMul() });
+  for (const a of F.enchLevel(bow, 'multishot') ? [-0.14, 0, 0.14] : [0]) {          // Multishot: three arrows
+    const d = new THREE.Vector3(dir.x * Math.cos(a) - dir.z * Math.sin(a), dir.y, dir.x * Math.sin(a) + dir.z * Math.cos(a));
+    shootArrow(scene, eyePos().addScaledVector(d, 0.6), d, { speed: F.arrowSpeed(power), dmg: F.arrowDamage(power, bow) * strengthMul(), fire: F.enchLevel(bow, 'flame') ? 5 : 0 });       // Flame sets monsters on fire
+  }
   record('shoot');
   if (gamemode !== 'creative' && F.wear(bow)) { inv[slot] = null; toast('💥 Bow broke!', 'Craft a new one from sticks and string.'); }
 }
@@ -2392,7 +2459,26 @@ function drinkPotion(id) {
   toast(`🧪 Potion of ${pot.name}`, pot.heal ? `You healed ${pot.heal / 2} hearts.` : `For ${pot.secs} seconds.`);
 }
 
+let blastCd = 0;                       // seconds until a TNT sword can blast again
+// Extras of what you hit with: Knockback, Lifesteal (a heart a hit at most), Sweeping Edge and the TNT sword's small no-grief blast.
+function afterMeleeHit(m, dmg, st) {
+  if (!st) return;
+  const kb = F.enchLevel(st, 'knockback');
+  if (kb) { m.kx *= EX.knockbackMul(kb); m.kz *= EX.knockbackMul(kb); }
+  const ls = F.enchLevel(st, 'lifesteal');
+  if (ls && gamemode !== 'creative') heal(EX.lifestealHeal(ls, dmg));
+  const sw = F.enchLevel(st, 'sweeping_edge');
+  if (sw) for (const o of hostilesWithin(m.pos, 2.5)) if (o !== m) hitMob(o, Math.max(1, Math.min(dmg * 0.75, dmg * 0.25 * sw)), player.body.pos);
+  const sp = MF.heldSpecial(st);
+  if (sp && sp.blast && blastCd <= 0) {                // no blocks break
+    blastCd = MF.BLAST_COOLDOWN;
+    for (const o of hostilesWithin(m.pos, MF.BLAST_RADIUS)) hitMob(o, MF.BLAST_DAMAGE, m.pos);
+    fxBurst(m.pos.x, m.pos.y + 0.8, m.pos.z, 16, 0xff7a1a, 4, 0.6);
+  }
+}
+
 function updateFighting(dt, eye) {
+  blastCd = Math.max(0, blastCd - dt);
   const st = inv[slot];
   // Bow: hold right click to draw, let go to shoot. Power comes from how long you held.
   const bowHeld = !!st && st.id === I.BOW && active() && !screen && !player.dead;
@@ -2408,10 +2494,10 @@ function updateFighting(dt, eye) {
     if (drinkT >= F.DRINK_TIME) { drinkT = 0; drinkPotion(st.id); }
   } else drinkT = 0;
   // the armour you wear shows on the player model (third person)
-  const key = loadout.armor.map(a => (a ? a.id : 0)).join(',');
+  const key = loadout.armor.map(a => (a ? `${a.id}:${a.mat ?? ''}` : 0)).join(',');
   if (key !== armorKey && playerModel) {
     armorKey = key;
-    playerModel.setArmor(loadout.armor.map(a => (a && F.armorOf(a.id) ? F.armorOf(a.id).color : null)));
+    playerModel.setArmor(loadout.armor.map(a => { const e = F.armorOfStack(a); return e ? { c: e.color, see: !!(e.special && e.special.see), glow: !!(e.special && e.special.glow) } : null; }));
   }
 }
 
@@ -3271,7 +3357,7 @@ function update(dt) {
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
   if (headUnder && Creatures.breathing() && !p.kingToast) { p.kingToast = true; toast('🫧 Air bubbles!', 'You can breathe in the Mermaid Kingdom.'); }
   if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0 && !Creatures.breathing() && !XF.Rides.inSub()) {
-    p.air = Math.max(0, p.air - dt);
+    p.air = Math.max(0, p.air - dt / (1 + 0.5 * F.enchLevel(loadout.armor[0], 'respiration')));       // Respiration: longer breath
     if (p.air === 0) {
       p.drownT += dt;
       if (p.drownT >= 1) { p.drownT = 0; damage(2, 'drown'); }
@@ -3344,7 +3430,8 @@ function update(dt) {
       p.knockT -= dt;
       body.vel.x = p.kx; body.vel.z = p.kz;
     } else {
-      slideTo(body, wx * WALK * walkMul * waterMul + (p.pullX || 0), wz * WALK * walkMul * waterMul + (p.pullZ || 0), dt);
+      const gm = groundEffects();       // Speedy blocks, honey armour, ice armour
+      slideTo(body, wx * WALK * walkMul * gm.speed * waterMul + (p.pullX || 0), wz * WALK * walkMul * gm.speed * waterMul + (p.pullZ || 0), dt, gm.slip);
     }
     p.pullX = p.pullZ = 0;
     if (climb) {
@@ -3388,6 +3475,15 @@ function update(dt) {
     body.vel.y = bounceV; body.onGround = false; p.fallPeak = body.pos.y;
     fxBurst(body.pos.x, body.pos.y + 0.2, body.pos.z, 10, 0x3a6ad0, 3, 0.5);
   }
+  const underEnch = under ? EX.blockEnchants(getData(Math.floor(body.pos.x), Math.floor(body.pos.y - 0.1), Math.floor(body.pos.z))) : null;       // enchanted block under your feet
+  if (underEnch && underEnch.bouncy && vyBefore < -4 && !p.flying && !(keys.ShiftLeft || keys.ShiftRight)) {      // Bouncy: like a Slime Block
+    body.vel.y = EX.BOUNCE_SPEED; body.onGround = false; p.fallPeak = body.pos.y;
+    fxBurst(body.pos.x, body.pos.y + 0.2, body.pos.z, 8, 0x8fe06a, 2, 0.5);
+  }
+  if (underEnch && underEnch.healing && gamemode !== 'creative' && player.health < EX.HEAL_MAX_HEALTH && !player.dead) {      // Healing: slow regeneration, up to 7 hearts
+    healBlockT += dt;
+    if (healBlockT >= EX.HEAL_EVERY) { healBlockT = 0; heal(EX.HEAL_AMOUNT); }
+  } else healBlockT = 0;
   M.update(dt);                              // redstone machines, TNT, minecarts, pads (the rider's position too)
   if (board) keepOnLiquid(prevX, prevZ);
   { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
@@ -3427,7 +3523,7 @@ function update(dt) {
     const fall = (p.fallPeak - body.pos.y) * (dimension() === 'dream' ? 0 : planetGravity(dimension()));
     if (mods.bouncy && fall > 1.5 && !keys.ShiftLeft && !keys.ShiftRight) body.vel.y = Math.min(16, Math.sqrt(2 * gravity * fall) * 0.8);   // bounce
     else if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2), 'fall'); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
-    else if (fall > 3.5 && !mods.noFall && !fx.noFall()) damage(Math.floor(fall - 3), 'fall');   // same as Minecraft: a heart for every 2 blocks past 3
+    else if (fall > 3.5 && !mods.noFall && !fx.noFall() && !(underEnch && underEnch.featherweight) && !MF.wornSpecials(loadout.armor).noFall && !F.enchLevel(loadout.armor[3], 'featherweight')) damage(Math.floor(fall - 3), 'fall');       // (Featherweight blocks and boots, slime armour: no fall damage)   // same as Minecraft: a heart for every 2 blocks past 3
     p.fallPeak = body.pos.y;
   }
   if (body.onGround) p.fallPeak = body.pos.y;
@@ -3486,7 +3582,9 @@ function update(dt) {
       Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
       const sword = heldTool();
       const smash = inv[slot] && inv[slot].id === TI.MACE && !p.body.onGround ? TL.maceBonus(p.fallPeak - p.body.pos.y) : 0;      // Mace: smash after a fall
-      hitMob(mobHit.mob, (meleeBase(!smash) + smash) * fx.strMul() * strengthMul(), eye);   // Minecraft numbers; falling = critical x1.5
+      const swing = (meleeBase(!smash) + smash) * fx.strMul() * strengthMul();
+      hitMob(mobHit.mob, swing, eye);   // Minecraft numbers; falling = critical x1.5
+      afterMeleeHit(mobHit.mob, swing, inv[slot]);       // Knockback, Lifesteal, Sweeping Edge, TNT swords
       if (smash) { p.fallPeak = p.body.pos.y; toast('💥 Smash!', `+${smash} damage from the fall.`); }
       if (inv[slot] && inv[slot].id === TI.MACE && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Mace broke!', 'Craft a new one.'); }
       if (sword && sword.kind === 'sword' && F.fireAspectSeconds(inv[slot]) > 0) igniteMob(mobHit.mob, F.fireAspectSeconds(inv[slot]));   // Fire Aspect
@@ -3508,13 +3606,16 @@ function update(dt) {
       p.lastMineKey = null;
     } else {
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
+    const sturdy = EX.hasBlockEnch(getData(blockHit.x, blockHit.y, blockHit.z), 'sturdy') ? EX.STURDY_MINE_MUL : 1;       // Sturdy: 3 times longer to mine
     const time = gamemode === 'creative' ? 0.05
-      : mi.time * (hasPower('fastMine') ? 0.25 : 1) * SX.mineMul() / mods.mineMul;
+      : mi.time * sturdy * (hasPower('fastMine') ? 0.25 : 1) * SX.mineMul() / mods.mineMul;
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
     if (mineProgress >= 1) {
       const box = id === B.SHULKER_BOX ? End.boxContents(blockHit.x, blockHit.y, blockHit.z) : null;   // a Shulker Box keeps its contents
+      const enchBack = EX.brokenStack(id, getData(blockHit.x, blockHit.y, blockHit.z));        // an enchanted block drops itself again
+      const silk = F.enchLevel(inv[slot], 'silk_touch') > 0 && mi.drops && !UNBREAKABLE.has(id);       // Silk Touch: the block itself
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
       Build.broken(buildCtx, id, blockHit.x, blockHit.y, blockHit.z);          // the other half of a door
       Creatures.blockBroken(blockHit.x, blockHit.y, blockHit.z, id, crCtx);      // a hive full of bees
@@ -3525,7 +3626,7 @@ function update(dt) {
       const shear = inv[slot] && inv[slot].id === TI.SHEARS && TL.SHEARABLE.has(id);      // Shears keep leaves, cobwebs and wool
       if (shear && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Shears broke!', 'Craft new ones.'); }
       const copies = (isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1) * fortune;       // Double Ores
-      for (let n = 0; n < copies; n++) for (const drop of shear ? [id] : blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : undefined);
+      for (let n = 0; n < (enchBack || silk ? 1 : copies); n++) for (const drop of enchBack || silk || shear ? [id] : blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : enchBack ? { ench: enchBack.ench } : undefined);
       for (const [bx, by, bz] of Store.extraBreaks(inv[slot] ? inv[slot].id : 0, blockHit)) {       // Mega Tools: a 3 x 3 square
         const oid = getBlock(bx, by, bz);
         if (!Modes.canEdit(bx, by, bz) || UNBREAKABLE.has(oid)) continue;
@@ -4075,10 +4176,10 @@ const commandCtx = {
     return lines;
   },
   setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (screen) renderScreen(); },
-  give: (id, n) => {
+  give: (id, n, extra) => {
     let g = 0;
     const pp = player.body.pos;
-    for (let i = 0; i < n; i++) if (addItem(id, id === I.TREASURE_MAP ? SX.mapExtra(pp.x, pp.z) || undefined : undefined)) g++;   // a Treasure Map leads to the nearest buried treasure
+    for (let i = 0; i < n; i++) if (addItem(id, id === I.TREASURE_MAP ? SX.mapExtra(pp.x, pp.z) || undefined : extra ? { ...extra } : undefined)) g++;   // a Treasure Map leads to the nearest buried treasure
     return g;
   },
   locateStructure: kind => {
@@ -4131,10 +4232,10 @@ const commandCtx = {
   // /enchant <name> [level]: put an enchantment on what you hold. Returns a message.
   enchant: (key, level) => {
     const st = inv[slot];
-    if (!st) return 'Hold a tool, armour, a bow or a shield first.';
-    if (!F.enchantsFor(st.id).includes(key)) return `${itemName(st.id)} cannot have ${F.ENCHANTS[key].name}. It fits: ${F.enchantsFor(st.id).map(k => F.ENCHANTS[k].name).join(', ') || 'nothing'}.`;
+    if (!st) return 'Hold something first (anything can be enchanted).';
+    if (!F.enchantsFor(st.id).includes(key)) return `${MF.stackName(st) || itemName(st.id)} cannot have ${F.ENCHANTS[key].name}. It fits: ${F.enchantsFor(st.id).map(k => F.ENCHANTS[k].name).join(', ') || 'nothing'}.`;
     F.applyEnchant(st, key, level);
-    return `Enchanted ${itemName(st.id)} with ${F.enchantName(key, st.ench[key])}`;
+    return `Enchanted ${MF.stackName(st) || itemName(st.id)} with ${F.enchantName(key, st.ench[key])}`;
   },
   locateTrial: () => {
     const p = player.body.pos;
@@ -4374,7 +4475,7 @@ function startWorld(meta, save) {
   if (save && Array.isArray(save.inv)) save.inv.forEach((it, i) => { inv[i] = F.unpackStack(it, isValidId); });
   loadout.armor = [0, 1, 2, 3].map(i => {                        // armour, off-hand and potion effects
     const a = F.unpackStack(save && Array.isArray(save.armor) ? save.armor[i] : null, isValidId);
-    return a && F.armorOf(a.id) && F.armorOf(a.id).slot === i ? a : null;
+    return a && F.armorOfStack(a) && F.armorOfStack(a).slot === i ? a : null;
   });
   loadout.off = F.unpackStack(save && save.off, isValidId);
   effects = F.cleanEffects(save && save.fxe);
@@ -4593,6 +4694,7 @@ function initThree() {
   M.init({
     scene, player, keys, inv,
     set: changeBlock, rebuild: rebuildMesh, toast, addItem, consumeSelected, changed: renderHotbar,
+    sturdy: (x, y, z) => EX.hasBlockEnch(getData(x, y, z), 'sturdy'),        // Sturdy enchanted blocks survive TNT
     heldId: () => (inv[slot] ? inv[slot].id : 0),
     hurt: (n, x, z) => { damage(Math.round(n * DIFFICULTY_DMG[settings.difficulty])); if (n > 0) knockPlayer({ x, z }, 12); },
     look: lookDir, eye: eyePos, gamemode: () => gamemode,
@@ -4656,6 +4758,8 @@ function setupSlots() {
     $('gearCol').appendChild(el);
   });
   $('eSlot').addEventListener('click', clickEnchantSlot);
+  $('fSlot').addEventListener('click', () => clickIn(craft, 0));
+  ForgeUI.buildForgeButtons($('fOpts'), doForge);
   for (let i = 0; i < 3; i++) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'eopt';
@@ -5084,7 +5188,7 @@ function setupMenu() {
         if (WLm.isWirelessBlock(id) && data && typeof data === 'object') setData(x, y, z, WLm.cleanWl(data), dim);      // channel and range
         else if (id === B.ENDER_CHEST && data && typeof data.code === 'string') setData(x, y, z, { code: TL.cleanCode(data.code) }, dim);
         else if (data && typeof data === 'object' && BLOCKS[id].shape && BLOCKS[id].shape !== 'box') setData(x, y, z, cleanShape(data), dim);
-        else if (det && (hasData(id) || det.g)) setData(x, y, z, det, dim);
+        else if (det && (hasData(id) || det.g || det.ench)) setData(x, y, z, det, dim);
         else if (hasData(id)) setData(x, y, z, initData(id, [0, 0, 1]), dim);
         if (dim === dimension()) { meshDirty = true; redstoneDirty = true; }
       },
@@ -5376,6 +5480,7 @@ setKillListener((key, mob) => {
   for (const id of Pets.dropsFor(key)) if (addItem(id)) toast(`✨ ${itemName(id)}`, 'The monster dropped something.');
   if (MOBS[key] && MOBS[key].m2 && !MOBS[key].animal) for (const [id, n] of m2Drops(key)) for (let i = 0; i < n; i++) addItem(id);
   if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
+  if (MOB_DROPS[key]) for (let i = EX.lootingCopies(F.enchLevel(inv[slot], 'looting'), Math.random()); i > 0; i--) addItem(MOB_DROPS[key]);       // Looting
   if (BOSS_LOOT[key]) bossDefeated(key);
   if (key === 'shulker') { addItem(I.SHULKER_SHELL); if (Math.random() < 0.5) addItem(I.SHULKER_SHELL); toast('🟣 Shulker Shell', '2 Shulker Shells and a chest make a Shulker Box.'); }
   Legends.onKill(key);
@@ -5487,5 +5592,5 @@ setupInput();
 if (TOUCH) setupTouch();
 // Test hook: with ?debug in the address, a script can drive the game (used by the browser checks).
 if (location.search.includes('debug')) {
-  window.mythcraftDebug = { player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
+  window.mythcraftDebug = { openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
 }

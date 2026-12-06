@@ -1,11 +1,16 @@
 // Fighting rules (no Three.js, no screen): armour maths, durability, enchanting, bows, shields, potions, the totem
 // and the bedrock rule. main.js does the drawing and the clicking; this file keeps the numbers so tests can check them.
-import { B } from './blocks.js';
+import { B, ITEM_BASE } from './blocks.js';
 import { I, toolOf, TOOLS } from './items.js';
 import { UNSTACKABLE } from './magic.js';
 import { BREWS } from './fightrecipes.js';
 import { TOOL_DURABILITY, TOOL_UNSTACKABLE } from './toolitems.js';
 import { VOID_POINTS, VOID_MAX_REDUCTION } from './hunteritems.js';
+import { EXTRA_ENCHANTS, protectionAgainst } from './enchantx.js';
+import { FORGE_I } from './forgeblocks.js';
+import * as MF from './matforge.js';
+import { TI } from './toolitems.js';
+import { CI } from './creatureitems.js';
 import { armourFactor, TOUGHNESS, PROTECTION_PER_LEVEL, TOTAL_CAP, bowDamage, BOW_MAX } from './balance.js';
 
 // ---------- armour ----------
@@ -24,7 +29,10 @@ export const ARMOR = {};
 for (const [tier, t] of Object.entries(TIERS)) {
   for (let slot = 0; slot < 4; slot++) ARMOR[t.first + slot] = { tier, slot, points: t.points[slot], maxDur: t.dur[slot], color: t.color, knock: t.knock, tough: TOUGHNESS[tier] };
 }
+for (let slot = 0; slot < 4; slot++) ARMOR[FORGE_I.MAT_HELMET + slot] = MF.armourOfStack({ id: FORGE_I.MAT_HELMET + slot });      // Material Forge pieces: the real numbers come from the stack's material
 export const armorOf = id => ARMOR[id] || null;
+// The armour entry of a stack: Material Forge pieces take their stats from the material, the rest from their id.
+export const armorOfStack = s => (s ? (MF.isMatArmour(s.id) ? MF.armourOfStack(s) : ARMOR[s.id] || null) : null);
 export const ARMOR_SLOT_NAMES = ['Helmet', 'Chestplate', 'Leggings', 'Boots'];
 
 export const MAX_REDUCTION = 0.8;            // armour never blocks more than 80% of a hit
@@ -33,21 +41,21 @@ export const REDUCTION_PER_POINT = 0.04;     // each armour point blocks about 4
 // Total armour points of the four worn pieces (stacks or null).
 export function armorPoints(worn) {
   let n = 0;
-  for (const s of worn) if (s && ARMOR[s.id]) n += ARMOR[s.id].points;
+  for (const s of worn) { const a = armorOfStack(s); if (a) n += a.points; }
   return n;
 }
 export const armorReduction = points => Math.min(MAX_REDUCTION, Math.max(0, points) * REDUCTION_PER_POINT);   // the old flat rule (kept for the Legend's armour-piercing maths)
 // Toughness of the four worn pieces added up (diamond 2 a piece, netherite and void 3).
 export function armorToughness(worn) {
   let n = 0;
-  for (const s of worn) if (s && ARMOR[s.id]) n += ARMOR[s.id].tough;
+  for (const s of worn) { const a = armorOfStack(s); if (a) n += a.tough; }
   return n;
 }
 
 // How much knockback you resist from netherite (10% a piece).
 export function knockResist(worn) {
   let k = 0;
-  for (const s of worn) if (s && ARMOR[s.id]) k += ARMOR[s.id].knock;
+  for (const s of worn) { const a = armorOfStack(s); if (a) k += a.knock; }
   return Math.min(0.5, k);
 }
 
@@ -62,6 +70,7 @@ export const ENCHANTS = {
   feather_falling: { name: 'Feather Falling', max: 4, on: 'boots' },
   unbreaking:  { name: 'Unbreaking',   max: 3, on: 'durable' },
   power:       { name: 'Power',        max: 5, on: 'bow' },
+  ...EXTRA_ENCHANTS,                                        // Looting, Thorns, Mending, Bouncy... (enchantx.js)
 };
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 export const enchantName = (key, level) => `${ENCHANTS[key].name} ${ROMAN[level] || level}`;
@@ -69,6 +78,8 @@ export const enchantName = (key, level) => `${ENCHANTS[key].name} ${ROMAN[level]
 // What kind of thing an item is, for deciding which enchantments fit.
 export function itemKinds(id) {
   const kinds = [];
+  kinds.push('any');                                  // the fun enchantments fit everything
+  if (id < ITEM_BASE) kinds.push('block');
   const t = toolOf(id);
   if (t) {
     if (t.kind === 'sword') kinds.push('weapon', 'sword');
@@ -77,15 +88,21 @@ export function itemKinds(id) {
     if (t.kind === 'pickaxe') kinds.push('pickaxe');
   }
   const a = ARMOR[id];
-  if (a) { kinds.push('armor', 'durable'); if (a.slot === 3) kinds.push('boots'); }
+  if (a) { kinds.push('armor', 'durable'); if (a.slot === 3) kinds.push('boots'); if (a.slot === 0) kinds.push('helmet'); if (a.slot === 2) kinds.push('leggings'); }
   if (id === I.BOW) kinds.push('bow', 'durable');
   if (id === I.BATTLE_SHIELD) kinds.push('durable');
+  if (id === TI.CROSSBOW) kinds.push('crossbow', 'durable');
+  if (id === CI.TRIDENT) kinds.push('trident', 'sword');
+  if (id === I.FISHING_ROD) kinds.push('rod');
+  if ((id === TI.MACE || id === TI.SHEARS || id === TI.BRUSH) && !kinds.includes('durable')) kinds.push('durable');
   return kinds;
 }
 export const enchantsFor = id => {
   const kinds = itemKinds(id);
-  return Object.keys(ENCHANTS).filter(k => kinds.includes(ENCHANTS[k].on));
+  return Object.keys(ENCHANTS).filter(k => [].concat(ENCHANTS[k].on).some(o => kinds.includes(o)));
 };
+// The old rule (before everything could be enchanted): is it a tool, weapon, armour, bow or shield?
+export const isGear = id => enchantsFor(id).some(k => !['any', 'block'].some(w => [].concat(ENCHANTS[k].on).includes(w)));
 export const canEnchant = id => enchantsFor(id).length > 0;
 
 // A small stable random generator from a number.
@@ -152,31 +169,45 @@ export function reduceDamage(n, { points = 0, protection = 0, toughness = 0, src
   const cap = points > 21 ? VOID_MAX_REDUCTION : TOTAL_CAP;                // 22+ points is Void Armour: 85% at most
   return Math.max(n * armor * prot, n * (1 - cap));
 }
-export function protectionLevels(worn) {
+export function protectionLevels(worn, src = '') {
   let n = 0;
-  for (const s of worn) if (s) n += enchLevel(s, 'protection');
+  for (const s of worn) if (s) n += enchLevel(s, 'protection') + protectionAgainst(s, src);        // Protection, plus Fire, Blast or Projectile Protection against that kind of hit
   return n;
 }
 
 // ---------- durability ----------
-export function maxDurability(id) {
+export function maxDurability(id, stack) {
+  if (stack && MF.isMatArmour(id)) return armorOfStack(stack).maxDur;          // 0 for bedrock and other unbreakable materials: they never wear out
   if (ARMOR[id]) return ARMOR[id].maxDur;
   if (id === I.BOW) return 385;
   if (id === I.BATTLE_SHIELD) return 336;
   if (TOOL_DURABILITY[id]) return TOOL_DURABILITY[id];
   return 0;
 }
-export const hasDurability = id => maxDurability(id) > 0;
-export const durOf = stack => (stack.dur === undefined ? maxDurability(stack.id) : stack.dur);
+export const hasDurability = (id, stack) => maxDurability(id, stack) > 0;
+export const durOf = stack => (stack.dur === undefined ? maxDurability(stack.id, stack) : stack.dur);
 
 // Wear a stack down by `amount` uses. Unbreaking saves some uses. Returns true when it broke.
 export function wear(stack, amount = 1, rand = Math.random) {
-  if (!stack || !hasDurability(stack.id)) return false;
+  if (!stack || !hasDurability(stack.id, stack)) return false;
   const level = enchLevel(stack, 'unbreaking');
   let cost = 0;
   for (let i = 0; i < amount; i++) if (level <= 0 || rand() < 1 / (level + 1)) cost++;
   stack.dur = durOf(stack) - cost;
   return stack.dur <= 0;
+}
+
+// Mending: experience points repair worn gear. Spreads `xp` over the stacks that have Mending and wear. Returns the XP left over.
+export function mend(stacks, xp) {
+  let left = xp;
+  for (const s of stacks) {
+    if (!s || left <= 0 || !enchLevel(s, 'mending') || !hasDurability(s.id, s) || s.dur === undefined) continue;
+    const max = maxDurability(s.id, s), back = Math.min(max - s.dur, Math.floor(left) * 2);
+    if (back <= 0) continue;
+    s.dur += back;
+    left -= back / 2;
+  }
+  return left;
 }
 
 // Smithing: the netherite piece keeps enchantments and the fraction of durability that was left.
@@ -280,6 +311,7 @@ export function packStack(it) {
   if (it.bundle) out.bundle = it.bundle;              // a Bundle's items
   if (typeof it.name === 'string' && it.name) out.name = it.name.slice(0, 24);      // renamed at an Anvil
   if (Number.isFinite(it.dur)) out.dur = it.dur;
+  if (MF.isMatItem(it.id) && MF.canMake(it.mat)) out.mat = it.mat;           // Material Forge: the block it is made of
   const e = cleanEnch(it.ench);
   if (e) out.ench = e;
   return out;
@@ -291,6 +323,7 @@ export function unpackStack(it, valid) {
   const e = cleanEnch(it.ench);
   if (e) out.ench = e; else delete out.ench;
   if (!Number.isFinite(it.dur)) delete out.dur;
+  if (!(MF.isMatItem(out.id) && MF.canMake(out.mat))) delete out.mat;
   if (out.bundle && !Array.isArray(out.bundle)) delete out.bundle;
   if (typeof out.name !== 'string') delete out.name;
   if (out.box && !Array.isArray(out.box)) delete out.box;      // a Shulker Box's contents must be a list

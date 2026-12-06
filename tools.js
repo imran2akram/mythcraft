@@ -6,6 +6,8 @@ import { I } from './items.js';
 import { TI, DISCS, SHERDS } from './toolitems.js';
 import * as F from './fighting.js';
 import * as B2 from './balance.js';
+import * as MF from './matforge.js';
+import { sameKind } from './enchantx.js';
 
 // ---------- compass and clock ----------
 const CARDS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -164,14 +166,14 @@ export const REPAIR_FRACTION = 0.25;       // of the full life, for each materia
 export const ANVIL_COST = 1;               // levels
 // Repair with one material. Returns the new durability (the stack is changed), or -1 if it is not damaged.
 export function repairWith(stack) {
-  const max = F.maxDurability(stack.id), cur = F.durOf(stack);
+  const max = F.maxDurability(stack.id, stack), cur = F.durOf(stack);
   if (!max || cur >= max) return -1;
   stack.dur = Math.min(max, cur + Math.ceil(max * REPAIR_FRACTION));
   return stack.dur;
 }
 // Combine two of the same item: the life adds up (plus a bonus) and the enchantments merge (the higher level wins).
 export function combine(a, b) {
-  const max = F.maxDurability(a.id);
+  const max = F.maxDurability(a.id, a);
   const out = { ...a };
   if (max) out.dur = Math.min(max, F.durOf(a) + F.durOf(b) + Math.ceil(max * 0.12));
   const ench = { ...(a.ench || {}) };
@@ -229,13 +231,14 @@ export const BUNDLE_MAX = 64;
 export const bundleCount = b => (b && Array.isArray(b.bundle) ? b.bundle.reduce((s, x) => s + x.count, 0) : 0);
 // Put a stack (id, count) in. Returns how many went in. Things with extras (tools, bundles) are refused.
 export function bundleAdd(b, st) {
-  if (!st || st.id === TI.BUNDLE || F.hasDurability(st.id) || F.canEnchant(st.id) || st.mid || st.box) return 0;
+  if (!st || st.id === TI.BUNDLE || F.hasDurability(st.id, st) || F.isGear(st.id) || MF.isMatItem(st.id) || st.mid || st.box) return 0;
   const room = BUNDLE_MAX - bundleCount(b);
   const n = Math.min(room, st.count);
   if (n <= 0) return 0;
   b.bundle = b.bundle || [];
-  const same = b.bundle.find(x => x.id === st.id);
-  if (same) same.count += n; else b.bundle.push({ id: st.id, count: n });
+  const extra = st.ench ? { ench: { ...st.ench } } : {};             // an enchanted block keeps its enchantments in the bundle
+  const same = b.bundle.find(x => sameKind(x, { ...st, ...extra }));
+  if (same) same.count += n; else b.bundle.push({ id: st.id, count: n, ...extra });
   return n;
 }
 // Take the last kind out. Returns { id, count } or null.

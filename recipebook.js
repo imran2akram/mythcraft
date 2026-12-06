@@ -11,6 +11,8 @@ import { TI } from './toolitems.js';
 import { repairMaterial } from './tools.js';
 import { ARMOR_IDS } from './fightrecipes.js';
 import { modOn } from './modgate.js';
+import { FORGE_B } from './forgeblocks.js';
+import { PIECES, PIECE_IDS, PIECE_NAMES, FORGE_COST } from './matforge.js';
 
 export const REACH = 5;                       // a table, furnace... counts when it is this close (blocks)
 export const MAX_CRAFT = 999;
@@ -20,11 +22,11 @@ const STATION_BLOCKS = {
   hand: null, crafting: [B.CRAFTING], cartography: [B.CARTOGRAPHY], fletching: [B.FLETCHING], smithing: [B.SMITHING],
   brewing: [B.BREWING_STAND], stonecutter: [B.STONECUTTER], loom: [B.LOOM],
   furnace: [B.FURNACE, B.FURNACE_LIT], smoker: [TOOL_B.SMOKER], blast: [TOOL_B.BLAST_FURNACE],
-  campfire: [B.CAMPFIRE], anvil: [TOOL_B.ANVIL],
+  campfire: [B.CAMPFIRE], anvil: [TOOL_B.ANVIL], forge: [FORGE_B.MATERIAL_FORGE],
 };
 const STATION_LABEL = {
   ...STATION_NAME, hand: 'Inventory (2x2)', furnace: 'Furnace', smoker: 'Smoker', blast: 'Blast Furnace',
-  campfire: 'Campfire', anvil: 'Anvil', cooking: 'Cooking Pot',
+  campfire: 'Campfire', anvil: 'Anvil', cooking: 'Cooking Pot', forge: 'Material Forge',
 };
 export const stationLabel = s => STATION_LABEL[s] || s;
 
@@ -88,6 +90,8 @@ export function collectRecipes() {
     seen.add(id);
     all.push(entry({ station: 'anvil', info: true, out: [id, 1], list: [id, m], needs: [{ ids: [id], n: 1 }, { ids: [m], n: 1 }] }));
   }
+  // Material Forge: any block makes any piece (info cards: you pick the block at the Forge itself)
+  PIECES.forEach((key, i) => all.push({ ...entry({ station: 'forge', info: true, out: [PIECE_IDS[i], 1], list: [B.STONE], needs: [{ ids: [B.STONE], n: FORGE_COST[key], label: 'any block' }] }), name: `Any-block ${PIECE_NAMES[i]}` }));
   cache = all;
   return all;
 }
@@ -280,7 +284,7 @@ function card(ctx, e, have) {
   el.appendChild(head);
   const st = document.createElement('div');
   st.className = 'rbStation';
-  st.textContent = e.station === 'anvil' ? 'Anvil: repair with the material' : e.info ? `At: ${stationLabel(e.station)} (with fuel)` : `At: ${stationLabel(e.station)}${e.stationItem ? ' (carry it)' : ''}`;
+  st.textContent = e.station === 'anvil' ? 'Anvil: repair with the material' : e.station === 'forge' ? 'At: Material Forge (any block)' : e.info ? `At: ${stationLabel(e.station)} (with fuel)` : `At: ${stationLabel(e.station)}${e.stationItem ? ' (carry it)' : ''}`;
   el.appendChild(st);
   const grid = document.createElement('div');
   grid.className = 'rbGrid';
@@ -300,7 +304,7 @@ function card(ctx, e, have) {
     m.textContent = miss.map(x => `${x.label} ${x.have}/${x.need}`).join(', ');
     el.appendChild(m);
   } else if (e.info) {
-    const m = document.createElement('div'); m.className = 'rbFar'; m.textContent = e.station === 'anvil' ? 'Use an Anvil to repair' : `Info only: use a real ${stationLabel(e.station)} and fuel`; el.appendChild(m);
+    const m = document.createElement('div'); m.className = 'rbFar'; m.textContent = e.station === 'anvil' ? 'Use an Anvil to repair' : e.station === 'forge' ? 'Info only: put any block in a Material Forge and pick this piece' : `Info only: use a real ${stationLabel(e.station)} and fuel`; el.appendChild(m);
   } else if (!ready) {
     const m = document.createElement('div');
     m.className = 'rbFar';
