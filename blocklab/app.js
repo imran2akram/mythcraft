@@ -9,6 +9,7 @@ import { extractMod } from './extract.js';
 import { describeProject } from './summary.js';
 import { encodeMod, modIsEmpty } from './modcode.js';
 import { WorldView } from './worldview.js';
+import { createCollab } from './collabctl.js';
 
 const $ = (s) => document.querySelector(s);
 const B = window.Blockly;
@@ -16,9 +17,12 @@ const B = window.Blockly;
 const app = {
   project: null, projectId: null, selected: 0, tab: 'code', ws: null, loading: false, lineText: '', view: '2d',
   changed() { scheduleSave(); scheduleBar(); },
+  badge(id) { return collab ? collab.badge(id) : null; },
   select(i) { selectSprite(i); },
   addSprite, renameSprite, deleteSprite,
+  readOnly: false, collabOn: false,
 };
+let collab = null; // Code together (created at the end; stays idle when the page has no room / db)
 
 // ---------- little helpers ----------
 function showDialog(d) { if (typeof d.showModal === 'function') { if (!d.open) d.showModal(); } else d.setAttribute('open', ''); }
@@ -120,17 +124,18 @@ const spriteNames = () => (app.project ? app.project.sprites.map((s) => s.name) 
 setSpriteNamesProvider(spriteNames);
 
 function syncCode() {
-  if (app.ws && !app.loading && app.project.sprites[app.selected]) {
+  if (app.ws && !app.loading && !app.readOnly && app.project.sprites[app.selected]) {
     try { app.project.sprites[app.selected].code = B.serialization.workspaces.save(app.ws); } catch (e) { /* keep old code */ }
   }
 }
 let saveTimer = 0;
 let warned = false;
-function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 500); }
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 500); if (collab) collab.changed(); }
 function saveNow() {
   clearTimeout(saveTimer);
   if (!app.project) return;
   syncCode();
+  if (app.collabOn) return; // the shared project lives in the shared doc, not in this device's list
   const ok = saveProject(app.projectId, app.project);
   setCurrentId(app.projectId);
   if (!ok && !warned) { warned = true; note('I could not save on this device (storage is full or blocked). Use "Copy project code" to keep your game.'); }
@@ -156,7 +161,7 @@ function renderSpriteBar() {
   app.project.sprites.forEach((s, i) => {
     const cv = el('canvas', { width: 40, height: 40, class: 'thumb' });
     const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(costumeCanvas(s.costumes[0]), 0, 0, 40, 40);
-    bar.append(el('button', { class: 'sprite-chip', type: 'button', 'aria-current': String(i === app.selected), onclick: () => selectSprite(i) }, cv, el('span', { text: s.name })));
+    bar.append(el('button', { class: 'sprite-chip', type: 'button', 'aria-current': String(i === app.selected), onclick: () => selectSprite(i) }, cv, el('span', { text: s.name }), app.badge(s.id)));
   });
   bar.append(el('button', { class: 'sprite-chip add', type: 'button', 'aria-label': 'Add a sprite', title: 'Add a sprite', onclick: () => addSprite() }, '+'));
 }
@@ -177,6 +182,7 @@ function refreshInfo(force) {
   $('#spShow').setAttribute('aria-pressed', String(!!sp.visible)); $('#spHide').setAttribute('aria-pressed', String(!sp.visible));
 }
 function setSpriteProp(k, v) {
+  if (app.readOnly) return;
   const def = app.project.sprites[app.selected];
   const sp = liveSprite();
   if (sp) sp[k] = v;
@@ -195,8 +201,10 @@ setInterval(() => { if (app.project && !document.hidden) refreshInfo(false); }, 
 
 function selectSprite(i) {
   syncCode();
+  if (collab) collab.beforeSelect();
   app.selected = Math.max(0, Math.min(i, app.project.sprites.length - 1));
   loadCode(); renderSpriteBar(); spritesTab.resetCostume(); spritesTab.refresh(); refreshInfo(true);
+  if (collab) collab.onSelect();
 }
 function addSprite() {
   syncCode();
@@ -210,6 +218,7 @@ function addSprite() {
   scheduleSave();
 }
 function renameSprite(i, raw) {
+  if (app.readOnly && i === app.selected) { refreshInfo(true); return; }
   syncCode();
   const s = app.project.sprites[i];
   let name = String(raw).trim().slice(0, 24) || s.name;
@@ -228,9 +237,10 @@ function renameSprite(i, raw) {
   loadCode(); renderSpriteBar(); spritesTab.refresh(); reloadStage(); scheduleSave();
 }
 function deleteSprite(i) {
-  if (app.project.sprites.length <= 1) return;
+  if (app.project.sprites.length <= 1 || (app.readOnly && i === app.selected)) return;
   syncCode();
   const gone = app.project.sprites[i].name;
+  if (collab) collab.spriteDeleted(app.project.sprites[i].id);
   app.project.sprites.splice(i, 1);
   app.selected = Math.min(app.selected, app.project.sprites.length - 1);
   const fix = (o) => {
@@ -242,6 +252,41 @@ function deleteSprite(i) {
   };
   app.project.sprites.forEach((sp) => fix(sp.code));
   loadCode(); renderSpriteBar(); spritesTab.resetCostume(); spritesTab.refresh(); reloadStage(); scheduleSave();
+}
+
+// ---------- Code together: hooks the collab controller uses ----------
+// Someone else is on this sprite: look but do not touch (blocks locked, block categories, costume editor and sprite fields off).
+function setReadOnly(ro) {
+  app.readOnly = ro;
+  if (app.ws) {
+    app.ws.options.readOnly = ro;
+    if (ro) { try { app.ws.getToolbox().clearSelection(); } catch (e) { /* ignore */ } }
+  }
+  for (const b of $('#catCol').children) b.disabled = ro;
+  for (const k of Object.values(F)) k.disabled = ro;
+  $('#spShow').disabled = ro; $('#spHide').disabled = ro;
+  $('#panel-sprites').classList.toggle('ro', ro);
+  const ec = document.querySelector('#panel-sprites .editor-col');
+  if (ec) ec.inert = ro;
+  document.querySelector('.blocks-wrap').classList.toggle('ro', ro);
+}
+// the project object was replaced with newer parts from other people
+function remoteApplied(info) {
+  $('#projectName').textContent = app.project.name;
+  if (info.selGone) spritesTab.resetCostume();
+  if (info.selChanged) { loadCode(); refreshInfo(true); }
+  renderSpriteBar(); spritesTab.refresh();
+  if (!mainPlayer.running) reloadStage(); // a run that is going keeps going: it is yours
+}
+function saveLocal(copyName) {
+  saveNow();
+  if (copyName) saveProject(makeProjectId(), { name: copyName, sprites: app.project.sprites });
+}
+function leaveShared(localId) {
+  let p = localId ? loadProject(localId) : null;
+  let id = localId;
+  if (!p) { p = newProject(); id = makeProjectId(); }
+  setProject(p, id); setCurrentId(id); showTab('code');
 }
 
 // ---------- round category buttons (they drive Blockly's toolbox) ----------
@@ -343,6 +388,7 @@ function showTab(name) {
   if (name === 'code') { renderSpriteBar(); if (app.ws) { loadCode(); } }
   if (name === 'sprites') spritesTab.refresh();
   saveNow();
+  if (collab) collab.onTab();
 }
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 document.querySelectorAll('.tab').forEach((b, i, all) => b.addEventListener('keydown', (e) => {
@@ -449,6 +495,7 @@ $('#projName').addEventListener('change', () => {
   $('#projectName').textContent = app.project.name; scheduleSave(); renderProjects();
 });
 $('#newProj').addEventListener('click', () => {
+  if (app.collabOn) { note('Turn off Code together to start a different project.'); return; }
   saveNow();
   const p = newProject('New game ' + (loadAll().length + 1));
   const id = makeProjectId();
@@ -457,6 +504,7 @@ $('#newProj').addEventListener('click', () => {
 $('#copyProj').addEventListener('click', async () => { saveNow(); copyOrShow(await exportCode(app.project), 'Copied the project code!'); });
 $('#importBtn').addEventListener('click', async () => {
   const msg = $('#importMsg');
+  if (app.collabOn) { msg.textContent = 'Turn off Code together to open a different project.'; return; }
   try {
     const p = await importCode($('#importBox').value);
     saveNow();
@@ -484,6 +532,7 @@ function renderProjects() {
   }
 }
 function openSaved(id) {
+  if (app.collabOn) { note('Turn off Code together to open a different project.'); return; }
   saveNow();
   const p = loadProject(id);
   if (!p) { note('That project could not be opened.'); return; }
@@ -518,4 +567,9 @@ $('#previewDlg').addEventListener('close', () => { previewPlayer.stop(); preview
   saveNow();
   app.player = mainPlayer; app.worldView = worldView;
   window.__blocklab = app; // handy for tests and debugging
+  // Code together: after the first paint; it only shows up when the page can reach room, db and user
+  collab = createCollab(app, {
+    setProject, saveLocal, leave: leaveShared, syncCode, setReadOnly, renderSpriteBar, remoteApplied, note, showDialog, closeDialog,
+  });
+  collab.init().catch(() => {});
 })();

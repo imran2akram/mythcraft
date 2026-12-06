@@ -69,6 +69,8 @@
     <h1><span class="logo" aria-hidden="true"></span>Block Lab</h1>
     <button id="projectBtn" class="btn" type="button" aria-haspopup="dialog">📁 <span id="projectName">My First Game</span></button>
     <span class="spacer"></span>
+    <div id="peers" class="peers" aria-label="Who is coding together" role="group"></div>
+    <button id="collabBtn" class="btn" type="button" aria-pressed="false" aria-haspopup="dialog" hidden>👥 Code together</button>
     <button id="copyClaude" class="btn primary" type="button">📋 Copy for Claude</button>
     <button id="themeBtn" class="btn icon" type="button" aria-label="Switch light or dark" title="Light / dark">🌓</button>
   </header>
@@ -85,6 +87,8 @@
         </div>
         <button id="lineBtn" class="btn small" type="button" aria-pressed="false" aria-controls="linePanel">⌨ Line code</button>
       </div>
+
+      <p id="roBanner" class="ro-banner" role="status" aria-live="polite" hidden></p>
 
       <div id="panel-code" class="panel code-panel" role="tabpanel" aria-labelledby="tab-code">
         <div class="blocks-wrap">
@@ -173,6 +177,12 @@
   <div class="row"><button id="pvPlay" class="btn primary big" type="button">▶ Run</button><button id="pvStop" class="btn big" type="button">⏹ Stop</button></div>
   <canvas id="pvStage" class="stage" width="480" height="360" aria-label="Preview stage"></canvas>
   <ul id="pvLog" class="game-log" aria-live="polite"></ul>
+</dialog>
+
+<dialog id="collabDlg" class="dlg">
+  <div class="dlg-head"><h2>👥 Code together</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+  <p id="collabText" role="status" aria-live="polite"></p>
+  <div id="collabBtns" class="row wrap"></div>
 </dialog>
 
 <dialog id="copyDlg" class="dlg">

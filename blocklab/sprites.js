@@ -21,6 +21,7 @@ export function createSpritesTab(root, app) {
   const sizeBtns = {};
   const ctx = canvas.getContext('2d');
 
+  const locked = () => !!app.readOnly; // somebody else is coding this sprite (Code together)
   const sprite = () => app.project.sprites[app.selected];
   const costume = () => { const s = sprite(); costumeIdx = Math.max(0, Math.min(costumeIdx, s.costumes.length - 1)); return s.costumes[costumeIdx]; };
 
@@ -53,9 +54,9 @@ export function createSpritesTab(root, app) {
           el('button', { class: 'btn', type: 'button', onclick: dupCostume }, '📄 Duplicate'),
           el('button', { class: 'btn', type: 'button', id: 'delCostume', onclick: delCostume }, '🗑 Delete costume')))));
   nameInput.id = 'spriteName';
-  nameInput.addEventListener('change', () => app.renameSprite(app.selected, nameInput.value));
+  nameInput.addEventListener('change', () => { if (!locked()) app.renameSprite(app.selected, nameInput.value); });
   delBtn.addEventListener('click', () => {
-    if (app.project.sprites.length <= 1) return;
+    if (app.project.sprites.length <= 1 || locked()) return;
     if (!confirmDelete) { confirmDelete = true; renderMisc(); return; }
     confirmDelete = false;
     app.deleteSprite(app.selected);
@@ -81,7 +82,7 @@ export function createSpritesTab(root, app) {
       spriteList.append(el('button', {
         class: 'sprite-card', type: 'button', role: 'listitem', 'aria-current': String(i === app.selected),
         onclick: () => { confirmDelete = false; costumeIdx = 0; undo = []; app.select(i); },
-      }, thumb(s.costumes[0], 48), el('span', { text: s.name })));
+      }, thumb(s.costumes[0], 48), el('span', { text: s.name }), app.badge ? app.badge(s.id) : null));
     });
   }
   function renderCostumes() {
@@ -117,6 +118,7 @@ export function createSpritesTab(root, app) {
   }
   function pushUndo() { const c = costume(); undo.push({ size: c.size, px: c.px.slice() }); if (undo.length > 30) undo.shift(); }
   function doUndo() {
+    if (locked()) return;
     const u = undo.pop(); if (!u) return;
     const c = costume(); c.size = u.size; c.px = u.px; touchCostume(c); app.changed(); refreshAll();
   }
@@ -149,6 +151,7 @@ export function createSpritesTab(root, app) {
   function edited() { touchCostume(costume()); drawCanvas(); app.changed(); }
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (locked()) return;
     const cell = cellAt(e); if (!cell) return;
     e.preventDefault();
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -167,22 +170,26 @@ export function createSpritesTab(root, app) {
   function refreshThumbs() { renderSprites(); renderCostumes(); }
 
   function setSize(s) {
+    if (locked()) return;
     const c = costume(); if (c.size === s) return;
     pushUndo();
     c.px = resample(c.px, c.size, s); c.size = s; touchCostume(c); app.changed(); refreshAll();
   }
   function addCostume() {
+    if (locked()) return;
     const s = sprite(); if (s.costumes.length >= 30) return;
     s.costumes.push(blankCostume(costume().size, 'costume ' + (s.costumes.length + 1)));
     costumeIdx = s.costumes.length - 1; undo = []; app.changed(); refreshAll();
   }
   function dupCostume() {
+    if (locked()) return;
     const s = sprite(); if (s.costumes.length >= 30) return;
     const c = costume();
     s.costumes.splice(costumeIdx + 1, 0, { name: c.name + ' copy', size: c.size, px: c.px.slice() });
     costumeIdx += 1; undo = []; app.changed(); refreshAll();
   }
   function delCostume() {
+    if (locked()) return;
     const s = sprite(); if (s.costumes.length <= 1) return;
     s.costumes.splice(costumeIdx, 1); costumeIdx = Math.max(0, costumeIdx - 1); undo = []; app.changed(); refreshAll();
   }
