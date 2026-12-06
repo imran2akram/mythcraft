@@ -132,6 +132,7 @@ let fishing = null;                  // a cast line: { x, y, z, t, wait, bite, b
 const splashes = [];                 // little water drops from a bite
 let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel, rendererRef = null;
 let char = null, builtSeed = null;
+const extraHp = () => (char && char.bonus && char.bonus.hp) || 0;      // a hybrid's Giant Heart
 let world = null;                    // the world being played: its saved details (name, mode, cheats, ...)
 let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
@@ -1182,7 +1183,7 @@ function knockPlayer(from, force) {
 
 function heal(n) {
   if (player.dead) return;
-  player.health = Math.min(Math.max(20, Modes.maxHealth()), player.health + n);
+  player.health = Math.min(Math.max(20, (Modes.maxHealth() + extraHp())), player.health + n);
 }
 
 // A Totem of Undying in your hand or off-hand: you live on with one heart and regeneration.
@@ -3222,7 +3223,7 @@ function update(dt) {
   fxUpdate(dt);
   updateSpells(dt);
   Gadgets.update(dt);
-  if (spells.night > 0) nightVision();
+  if (spells.night > 0 || (char && char.bonus && char.bonus.night)) nightVision();
   updateFx(scene, dt);
   updateBlueprint();
   updateRainbow(dt);
@@ -3253,7 +3254,7 @@ function update(dt) {
   blocking = mouseRight && !screen && !!shieldStack() && !(inv[slot] && inv[slot].id === I.BOW) && !p.dead;
   p.sinceHurt += dt;
   // you heal on your own, but not while you are starving
-  if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < Math.max(20, Modes.maxHealth()) && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(Math.max(20, Modes.maxHealth()), p.health + dt * (Modes.maxHealth() > 20 ? 2 : 0.5));
+  if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < Math.max(20, (Modes.maxHealth() + extraHp())) && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(Math.max(20, (Modes.maxHealth() + extraHp())), p.health + dt * ((Modes.maxHealth() + extraHp()) > 20 ? 2 : 0.5));
   let jumped = false;
 
   // movement input
@@ -3262,7 +3263,7 @@ function update(dt) {
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
   if (!Modes.canSprint()) sprinting = false;              // Team Battle Babies can't sprint
-  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul();
+  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -3270,7 +3271,7 @@ function update(dt) {
   // Breath: runs out while your head is underwater, then you lose a heart every second.
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
   if (headUnder && Creatures.breathing() && !p.kingToast) { p.kingToast = true; toast('🫧 Air bubbles!', 'You can breathe in the Mermaid Kingdom.'); }
-  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0 && !Creatures.breathing() && !XF.Rides.inSub()) {
+  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0 && !(char && char.bonus && char.bonus.water) && !Creatures.breathing() && !XF.Rides.inSub()) {
     p.air = Math.max(0, p.air - dt);
     if (p.air === 0) {
       p.drownT += dt;
@@ -3290,7 +3291,7 @@ function update(dt) {
     wx += f.x * -touchMove.y + r.x * touchMove.x;
     wz += f.z * -touchMove.y + r.z * touchMove.x;
   }
-  { const mh = Modes.maxHealth(); if (player.health > mh) player.health = mh; if (Modes.regen() > 0 && !player.dead && player.health < mh) player.health = Math.min(mh, player.health + dt * Modes.regen()); }   // Team Battle hearts and Regeneration
+  { const mh = (Modes.maxHealth() + extraHp()); if (player.health > mh) player.health = mh; if (Modes.regen() > 0 && !player.dead && player.health < mh) player.health = Math.min(mh, player.health + dt * Modes.regen()); }   // Team Battle hearts and Regeneration
   { const g = playerModel.group; if (g.userData.base === undefined) g.userData.base = g.scale.x; g.scale.setScalar(g.userData.base * Modes.bodySize()); }     // Babies are small
   if (Modes.spectating()) { player.flying = true; player.invuln = 1; attackQueued = false; mouseLeft = false; mouseRight = false; }   // out of a Team Battle: watch only
   { const tf = Modes.trustFlies(); if (tf) { player.flying = true; player.invuln = 1; trustFlew = true; } else if (trustFlew) { trustFlew = false; player.flying = false; } }     // Who Can You Trust?: ghosts and half-dead robots fly
@@ -3707,7 +3708,7 @@ function updateHud() {
   if (radar) lines.push(radar);
   $('hudPower').textContent = lines.length ? lines.join('\n')
     : `${char.name} has no powers. ${unlocked.size} of ${CHALLENGES.length} powers unlocked: see Power Challenges on the pause screen.`;
-  const mh = Math.max(20, Modes.maxHealth());
+  const mh = Math.max(20, (Modes.maxHealth() + extraHp()));
   const full = mh > 20 ? Math.min(10, Math.ceil(player.health / mh * 10)) : Math.ceil(player.health / 2);       // a Legend (50 hearts): ten hearts show the share left, plus a number
   $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full) + (mh > 20 ? ` ${Math.ceil(player.health / 2)}/${mh / 2}` : '') + (player.burnT > 0 ? ' 🔥' : '');
   // 10 bubbles, shown only while some breath is used up
@@ -4304,7 +4305,7 @@ function fitMix(c) {
 // Become a character: its powers, its look, and the touch buttons for its R and Z powers.
 function applyCharacter(c, playerName) {
   c = fitMix(c);
-  char = { name: playerName || c.name, powers: c.powers };
+  char = { name: c.mix ? c.name : playerName || c.name, powers: c.powers, bonus: c.bonus || null };       // a hybrid shows as its creature name
   lookId = c.id;
   rebuildPlayerModel();
   fx.reset();

@@ -401,10 +401,17 @@ are dropped at your next respawn or round and you are told. Hunters mix hunter c
 - **Powers:** the mix pools its members' powers (each once). You put them on the keys **E Q R Z**, and a 5-mix also gets
   **N** (the 5th key; X is dance). Only unlocked powers can be slotted (all of them in Creative or with cheats), none twice,
   and the power caps in `balance.js` still apply when a power runs.
-- **Name:** like "Zeus + Phoenix + Mermaid", shortened when long.
+- **Creature name:** a mix counts as its **own animal**. It gets a blended name (start of the first name, a syllable of
+  each middle one, end of the last; 3 to 14 letters; Zeus + Phoenix = **Zeunix**), the same every time. You can rename it
+  (letters, numbers and spaces, up to 16). "Made from: Zeus + Phoenix" is a small line under it. The HUD, name tags, scoreboard and chat
+  show the creature name, and in "🧬 My Mixes" it is its own card with a 🧬 badge and its blended colours.
+- **Hybrid:** civilisation label **Mythcraft Hybrids**, a one-line story ("A rare hybrid of Zeus and Phoenix, born when
+  lightning met fire.") and one passive bonus from its members (`bonusFor` in `mixes.js`): a god or giant gives +2 hearts,
+  a flier or runner +10% speed, a sea creature water breathing, a night creature night vision, otherwise +5% speed.
+  Capped by `BONUS_CAPS`. It shows in the details.
 - **Saving:** `blockRealms.mixes` in localStorage (up to 30, ids like `mx-a1b2c3`, validated on load). A mix is
-  `{ id, name, role, members, look, powers }`. The world keeps it too (`mix` in the world list entry and the save). In
-  multiplayer, presence carries `cl` (look) and `cp` (slotted power ids, up to 5); other players validate both.
+  `{ id, name (made-from text), cname (creature name), role, members, look, powers }` (old mixes get a `cname` when loaded). The world keeps it too (`mix` in the world list entry and the save). In
+  multiplayer, presence carries `cl` (look), `cp` (slotted power ids, up to 5) and `cn` (creature name, max 16); other players validate them.
 - Tests: `test/mixes.test.mjs`.
 
 Gods come only from ancient religions that few people practise today (Greek, Roman, Egyptian, Norse, Celtic,

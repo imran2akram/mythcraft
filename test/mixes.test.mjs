@@ -130,5 +130,50 @@ const junk = MX.readMixPresence({ c: def.id, cl: pf.cl, cp: `${pool[0]} ${pool[0
 check('bad powers filtered, no repeats, max 5', junk.powers.every(k => POWERS[k]) && new Set(junk.powers).size === junk.powers.length && junk.powers.length <= 5);
 check('non-string cp tolerated', MX.readMixPresence({ c: def.id, cl: pf.cl, cp: 42 }).powers.length === 0);
 
+// creature name, rename, story, bonus, migration
+{
+  const blend = ns => MX.blendName(ns);
+  check('Zeus + Phoenix = Zeunix', blend(['Zeus', 'Phoenix']) === 'Zeunix', blend(['Zeus', 'Phoenix']));
+  check('blend is deterministic', blend(['Wolf', 'Eagle', 'Shark']) === blend(['Wolf', 'Eagle', 'Shark']) && /^[A-Z][a-z]+$/.test(blend(['Wolf', 'Eagle', 'Shark'])), blend(['Wolf', 'Eagle', 'Shark']));
+  const allNames = players.map(c => c.name);
+  let lenOk = true;
+  for (let i = 0; i < allNames.length - 4; i++) for (const k of [2, 3, 5]) { const b = blend(allNames.slice(i, i + k)); if (b.length < 3 || b.length > 14 || b[0] !== b[0].toUpperCase()) lenOk = false; }
+  check('blend is 3 to 14 letters, capitalised', lenOk && blend(['Al']).length >= 3 && blend(['A', 'B']).length >= 3 && blend([]) === 'Hybrid');
+  const d = MX.makeMix(null, 'player', ids3, []);
+  check('mix gets a creature name', d.cname === blend(ids3.map(id => characterById(id).name)) && d.name === 'Zeus + Phoenix + Mermaid');
+  check('rename keeps valid text', MX.renameMix(d, '  Sparky   Boy 7 ').cname === 'Sparky Boy 7');
+  check('rename strips bad characters', MX.renameMix(d, 'Bo<b>b!').cname === 'Bobb');
+  check('rename max 16', MX.renameMix(d, 'A'.repeat(40)).cname.length === 16 && MX.cleanCname('x'.repeat(50)).length === 16);
+  check('rename with nothing valid refused', MX.renameMix(d, '!!! ') === null && MX.renameMix(d, 42) === null && MX.cleanCname(null) === '');
+  const c = MX.toCharacter(MX.renameMix(d, 'Sparky'));
+  check('character uses creature name, label, story, bonus', c.name === 'Sparky' && c.civLabel === 'Mythcraft Hybrids' && c.madeFrom === d.name && /^A rare hybrid of Zeus, Phoenix and Mermaid, born /.test(c.story) && !!c.bonus.id);
+  check('story for two', MX.storyFor(['zeus', 'phoenix']).startsWith('A rare hybrid of Zeus and Phoenix, born when '), MX.storyFor(['zeus', 'phoenix']));
+  check('story is deterministic', MX.storyFor(ids3) === MX.storyFor(ids3) && MX.storyFor([]) === '');
+  check('god gives +2 hearts', MX.bonusFor(['zeus', 'phoenix']).hp === 4);
+  check('flier or runner gives speed', MX.bonusFor(['pegasus']).speed === 0.1 || MX.bonusFor(['pegasus']).hp === 4);
+  check('sea creature gives water breathing', MX.bonusFor(['kraken', 'troll']).water === true);
+  check('night creature gives night vision', MX.bonusFor(['vampire', 'yeti']).night === true || MX.bonusFor(['vampire']).night === true);
+  check('bonus is deterministic', JSON.stringify(MX.bonusFor(ids5)) === JSON.stringify(MX.bonusFor(ids5)));
+  let capped = true;
+  for (const cc of players) for (const o of [players[0], players[7], players[20]]) { const b = MX.bonusFor([cc.id, o.id]); if ((b.speed || 0) > MX.BONUS_CAPS.speed || (b.hp || 0) > MX.BONUS_CAPS.hp) capped = false; }
+  check('bonuses stay within caps', capped);
+  // presence
+  const pr = MX.presenceFields(c);
+  check('presence sends creature name (max 16)', pr.cn === 'Sparky' && MX.presenceFields({ ...c, name: 'N'.repeat(30) }).cn.length === 16);
+  check('presence name read back', MX.readMixPresence({ c: d.id, cl: pr.cl, cp: '', cn: 'Zeunix' }).cname === 'Zeunix');
+  check('presence name validated', MX.readMixPresence({ c: d.id, cl: pr.cl, cn: '<script>alert(1)</script>' }).cname === 'scriptalert1script'.slice(0, 16) && MX.readMixPresence({ c: d.id, cl: pr.cl, cn: 'y'.repeat(99) }).cname.length === 16
+    && MX.readMixPresence({ c: d.id, cl: pr.cl, cn: 5 }).cname === '' && MX.readMixPresence({ c: d.id, cl: pr.cl }).cname === '');
+  // old mixes (no cname) get one on load; a saved cname is kept
+  store.clear();
+  const { cname, ...old } = d;
+  store.set(MX.MIX_KEY, JSON.stringify([old]));
+  check('old mix gets a generated name on load', MX.loadMixes()[0].cname === d.cname);
+  store.set(MX.MIX_KEY, JSON.stringify([{ ...old, cname: 'Mine 2' }]));
+  check('saved name kept on load', MX.loadMixes()[0].cname === 'Mine 2');
+  const rd2 = MX.registerMix({ ...old, cname: 'Mine 2' });
+  check('world save round trip keeps cname', MX.registerMix(JSON.parse(JSON.stringify(MX.mixDefOf(rd2)))).name === 'Mine 2');
+  store.clear();
+}
+
 console.log(failed ? `${failed} FAILED` : 'all mixes tests passed');
 process.exit(failed ? 1 : 0);

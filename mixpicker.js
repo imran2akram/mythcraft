@@ -3,7 +3,7 @@
 // power keys (E Q R Z, N for a 5-mix) to put the pooled powers on. The mix is saved as you go (see mixes.js).
 import { CHARACTERS } from './progress.js';
 import { POWERS } from './powers.js';
-import { isMemberOk, poolOf, slotCount, pickSlots, makeMix, upsertMix, deleteMix, mixName } from './mixes.js';
+import { isMemberOk, poolOf, slotCount, pickSlots, makeMix, upsertMix, deleteMix, renameMix, loadMixes, MAX_CNAME } from './mixes.js';
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -33,7 +33,8 @@ export function makeMixBar(root, opts) {
     const pool = poolOf(members, role).filter(k => ok.has(k));
     const keep = pickSlots(wanted, members, role, ok);
     const powers = keep.concat(pool.filter(k => !keep.includes(k))).slice(0, slotCount(members.length));
-    const def = makeMix(id, role, members, powers);
+    const old = id ? loadMixes().find(x => x.id === id) : null;
+    const def = makeMix(id, role, members, powers, old && old.cname);       // the name you gave it stays
     if (!def) return 'Something is not right with this mix.';
     const res = upsertMix(def);
     if (res === 'full') return 'You can keep 30 mixes. Delete one first.';
@@ -64,8 +65,13 @@ export function makeMixBar(root, opts) {
     const cur = now();
     const powers = sels.map(s => s.value).filter(Boolean);
     if (new Set(powers).size !== powers.length) { paint('Pick different powers for each key.'); return; }
-    const def = makeMix(cur.mix.id, opts.role(), cur.members, powers);
+    const def = makeMix(cur.mix.id, opts.role(), cur.members, powers, cur.mix.name);
     if (def && upsertMix(def) === 'ok') opts.select(def.id);
+  }
+  function rename(text) {
+    const def = renameMix(loadMixes().find(x => x.id === now().mix.id), text);
+    if (!def) { paint('Use letters, numbers and spaces (up to 16).'); return; }
+    if (upsertMix(def) === 'ok') opts.select(def.id);
   }
 
   function paint(msg = '') {
@@ -89,7 +95,19 @@ export function makeMixBar(root, opts) {
     if (msg) root.appendChild(el('div', 'note', msg));
     if (!cur.mix) return;
     // the current mix, each part removable
-    root.appendChild(el('div', 'maker-label', `Your mix: ${mixName(cur.members.map(m => byId(m).name))}`));
+    const m = cur.mix;
+    root.appendChild(el('div', 'maker-label', `🧬 ${m.name} · ${m.civLabel}`));
+    const nameRow = el('div', 'maker-row'), nameIn = el('input');
+    nameIn.type = 'text';
+    nameIn.maxLength = MAX_CNAME;
+    nameIn.value = m.name;
+    nameIn.setAttribute('aria-label', 'Name of your creature');
+    nameIn.addEventListener('change', () => rename(nameIn.value));
+    nameRow.append(el('span', '', 'Name'), nameIn);
+    root.appendChild(nameRow);
+    root.appendChild(el('div', 'note', `Made from: ${m.members.map(x => byId(x).name).join(' + ')}`));
+    root.appendChild(el('div', 'note', m.story));
+    root.appendChild(el('div', 'note', `⭐ Hybrid bonus: ${m.bonus.name} (${m.bonus.text})`));
     const parts = el('div', 'maker-row');
     for (const m of cur.members) {
       const x = el('button', 'chip', `${byId(m).name} ✕`);

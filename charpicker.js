@@ -113,13 +113,17 @@ export function makePicker(box, input, role = 'player', opts = {}) {
       grid.appendChild(b);
     }
     // saved mixes
-    const mixes = loadMixes().filter(d => d.role === st.role && matches({ name: d.name, civ: 'custom', kind: 'creature', blurb: '' }, st.text));
+    const mixes = loadMixes().filter(d => d.role === st.role && matches({ name: d.cname, civ: 'custom', kind: 'creature', blurb: '' }, st.text));
     if (mixes.length && st.civ === 'all') {
       list.appendChild(el('div', 'picker-head', '🧬 My Mixes'));
       const g = el('div', 'picker-grid');
       for (const d of mixes) {
-        const b = el('button', `pick${d.id === input.value ? ' on' : ''}`, `🧬 ${d.name}`);
+        const b = el('button', `pick${d.id === input.value ? ' on' : ''}`, `🧬 ${d.cname}`);
         b.type = 'button';
+        b.title = `Hybrid · Mythcraft Hybrids · made from ${d.name}`;
+        const lk = d.look.split(' ').slice(0, 3).map(h => `#${h}`);      // the blended body colours
+        b.style.borderLeft = `6px solid ${lk[1] || '#888'}`;
+        b.style.background = `linear-gradient(90deg, ${lk[0]}33, ${lk[2]}33)`;
         b.addEventListener('click', () => { mixBar.stop(); choose(d.id); });
         g.appendChild(b);
       }

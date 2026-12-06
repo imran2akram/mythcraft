@@ -4,6 +4,9 @@
 // - look: body colours of the first member, plus the look parts (wings, horns, ...) of all members, at most MAX_PARTS.
 // - powers: the ones put on the power keys E Q R Z (and N for a 5-mix). Only powers of the members, only unlocked ones
 //   (all in Creative or with cheats), no power twice. The power caps in balance.js apply when a power runs (powerfx.js).
+// - cname: the hybrid's own creature name (blended from the members' names, e.g. Zeus + Phoenix = Zeunix; the player can rename it,
+//   max 16 letters/numbers/spaces). `name` is the "Made from: Zeus + Phoenix" text. A hybrid also has the civilisation label
+//   "Mythcraft Hybrids", a one-line story and one small passive bonus picked from its members (see bonusFor).
 // Saved in localStorage `blockRealms.mixes` (max 30) and in the world save (`mix`); other players get `cl` and `cp` in presence.
 import { parseLook, registerLook, lookFor } from './characters.js';
 import { CHARACTERS } from './progress.js';
@@ -17,6 +20,9 @@ export const MAX_MEMBERS = 3, CAPTAIN_MEMBERS = 5;       // normal players, Team
 export const BASE_SLOTS = 4, MAX_SLOTS = 5;              // E Q R Z, and N for a 5-mix
 export const MAX_PARTS = 6;                              // look parts on one mix model
 export const MAX_NAME = 28;
+export const MAX_CNAME = 16, MIN_BLEND = 3, MAX_BLEND = 14;
+export const HYBRID_CIV = 'Mythcraft Hybrids';
+export const BONUS_CAPS = { speed: 0.1, hp: 4 };          // at most +10% speed and +2 hearts (4 hp); water breathing and night vision are on/off
 const ID_RE = /^mx-[a-z0-9]{4,10}$/;
 export const isMixId = id => typeof id === 'string' && ID_RE.test(id);
 export const newMixId = () => MIX_PREFIX + Math.floor(Math.random() * 36 ** 6).toString(36).padStart(6, '0');
@@ -73,6 +79,71 @@ export function mixName(names, max = MAX_NAME) {
   return names.map(n => n.slice(0, each)).join(' + ').slice(0, max);
 }
 
+// ---- creature name, story and bonus ----
+const lettersOf = n => String(n || '').replace(/[^A-Za-z]/g, '');
+const cap = w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+// Blend the names: the start of the first, a syllable of each middle one, the end of the last (3 to 14 letters, capitalised).
+// Always the same for the same names. Zeus + Phoenix = Zeunix.
+export function blendName(names) {
+  const ws = (names || []).map(lettersOf).filter(Boolean);
+  if (!ws.length) return 'Hybrid';
+  const first = ws[0], last = ws[ws.length - 1];
+  let out = first.slice(0, Math.min(4, Math.ceil(first.length * 0.6)));
+  if (ws.length > 1) {
+    for (const m of ws.slice(1, -1)) out += (m.toLowerCase().match(/^[^aeiou]*[aeiou]+/) || [m.slice(0, 2)])[0].slice(0, 2);
+    out += last.slice(-Math.min(4, Math.max(2, Math.floor(last.length / 2))));
+  }
+  if (out.length < MIN_BLEND) out = (out + first + last).slice(0, MIN_BLEND);
+  return cap(out.slice(0, MAX_BLEND));
+}
+// A player-typed creature name: letters, numbers and spaces only, max 16. '' when nothing valid is left.
+export function cleanCname(s) {
+  if (typeof s !== 'string') return '';
+  return s.replace(/[^A-Za-z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_CNAME).trim();
+}
+// What a member is like, from its kind, name, blurb and look parts.
+export function traitsOf(c) {
+  const t = new Set();
+  if (!c) return t;
+  const text = `${c.id} ${c.name} ${c.blurb || ''}`.toLowerCase();
+  if (/\bwings?\b|winged|\bfl(y|ies|ew|ying)\b|\bbird|eagle|falcon|phoenix|\bsky\b|\bwind/.test(text) || /wings:/.test(lookText(c))) t.add('fly');
+  if (/\bfast|swift|outrun|gallop|\bruns?\b|running|speed|sprint/.test(text)) t.add('run');
+  if (c.kind === 'god' || /giant|gigantic|towering|huge|\bbig\b|strongest/.test(text)) t.add('big');
+  if (/\bsea\b|ocean|water|river|\bfish|nile|\blake|loch|crocodile|kraken|mermaid|\bwaves?\b/.test(text)) t.add('sea');
+  if (/night|\bmoon|\bdark|vampire|\bbat\b|\bowl\b|underworld|shadow/.test(text)) t.add('night');
+  return t;
+}
+// One bonus per hybrid, the first rule that fits any member. Capped by BONUS_CAPS.
+export function bonusFor(memberIds) {
+  const all = new Set();
+  for (const id of memberIds || []) for (const t of traitsOf(byId(id))) all.add(t);
+  const b = all.has('big') ? { id: 'giant', name: 'Giant Heart', text: '+2 hearts', hp: 4 }
+    : all.has('fly') || all.has('run') ? { id: 'swift', name: 'Swift Feet', text: '+10% speed', speed: 0.1 }
+    : all.has('sea') ? { id: 'gills', name: 'Water Breathing', text: 'Breathe underwater', water: true }
+    : all.has('night') ? { id: 'owl', name: 'Night Vision', text: 'See in the dark', night: true }
+    : { id: 'lucky', name: 'Lucky Spark', text: '+5% speed', speed: 0.05 };
+  if (b.speed) b.speed = Math.min(b.speed, BONUS_CAPS.speed);
+  if (b.hp) b.hp = Math.min(b.hp, BONUS_CAPS.hp);
+  return b;
+}
+const ELEMENTS = [[/phoenix|dragon|fire|burn|\bsun\b|flame|forge/, 'fire'], [/thunder|lightning|storm|zeus|thor|jupiter/, 'lightning'],
+  [/\bsea\b|ocean|water|river|mermaid|kraken/, 'the sea'], [/night|\bmoon|vampire|underworld|shadow/, 'moonlight'],
+  [/ice|snow|frost|winter|yeti/, 'ice'], [/stone|golem|mountain/, 'stone'], [/wing|\bfl(y|ies)\b|\bsky\b|wind|bird|eagle/, 'wind']];
+const elementOf = c => {
+  const text = `${c.id} ${c.name} ${c.blurb || ''}`.toLowerCase();
+  const hit = ELEMENTS.find(([re]) => re.test(text));
+  return hit ? hit[1] : c.kind === 'god' ? 'starlight' : c.kind === 'hero' ? 'courage' : 'wild magic';
+};
+const joinNames = ns => (ns.length < 2 ? ns.join('') : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`);
+// One line: "A rare hybrid of Zeus and Phoenix, born when lightning met fire."
+export function storyFor(memberIds) {
+  const cs = (memberIds || []).map(byId).filter(Boolean);
+  if (!cs.length) return '';
+  const els = [...new Set(cs.map(elementOf))];
+  const born = els.length < 2 ? `born from pure ${els[0]}` : `born when ${els[0]} met ${joinNames(els.slice(1))}`;
+  return `A rare hybrid of ${joinNames(cs.map(c => c.name))}, ${born}.`;
+}
+
 // ---- powers ----
 // All the powers of the members, each once, in member order (only those allowed for the role).
 export function poolOf(memberIds, role) {
@@ -112,11 +183,17 @@ export function validateMix(d) {
     if (typeof k !== 'string' || powers.includes(k) || !pool.includes(k)) return null;
     powers.push(k);
   }
-  return { id: d.id, name: mixName(members.map(m => byId(m).name)), role, members, look: mergeLooks(members.map(m => lookText(byId(m)))), powers };
+  const names = members.map(m => byId(m).name);
+  return { id: d.id, name: mixName(names), cname: cleanCname(d.cname) || blendName(names), role, members, look: mergeLooks(members.map(m => lookText(byId(m)))), powers };
 }
 
 // Make a definition from the picker's choices (null if it is not valid).
-export const makeMix = (id, role, members, powers) => validateMix({ id: id || newMixId(), role, members, powers });
+export const makeMix = (id, role, members, powers, cname) => validateMix({ id: id || newMixId(), role, members, powers, cname });
+// Give a mix its own name (null when the typed name has nothing valid in it).
+export function renameMix(def, text) {
+  const cname = cleanCname(text);
+  return def && cname ? validateMix({ ...def, cname }) : null;
+}
 
 // Trim a mix to a member limit (3 when you are not a Captain). Returns { def, dropped } where dropped is the number of members removed.
 export function fitToLimit(def, limit) {
@@ -128,9 +205,9 @@ export function fitToLimit(def, limit) {
 
 // The row used by the game, like a built-in character.
 export function toCharacter(def) {
-  const parts = def.members.map(m => byId(m).name).join(', ');
-  return { id: def.id, name: def.name, kind: 'creature', civ: 'custom', hunter: def.role === 'hunter', powers: def.powers.slice(), look: def.look,
-    blurb: `A mix of ${parts}.`, lore: '', parsedLook: parseLook(def.look), mix: true, members: def.members.slice() };
+  const story = storyFor(def.members);
+  return { id: def.id, name: def.cname, kind: 'creature', civ: 'custom', civLabel: HYBRID_CIV, hunter: def.role === 'hunter', powers: def.powers.slice(), look: def.look,
+    blurb: story, lore: '', parsedLook: parseLook(def.look), mix: true, members: def.members.slice(), madeFrom: def.name, story, bonus: bonusFor(def.members) };
 }
 export function registerMix(def) {
   const clean = validateMix(def);
@@ -142,7 +219,7 @@ export function registerMix(def) {
   return c;
 }
 // The definition of a character if it is a mix (to put in a world save).
-export const mixDefOf = c => (c && c.mix ? { id: c.id, name: c.name, role: c.hunter ? 'hunter' : 'player', members: c.members.slice(), look: c.look, powers: c.powers.slice() } : null);
+export const mixDefOf = c => (c && c.mix ? { id: c.id, cname: c.name, role: c.hunter ? 'hunter' : 'player', members: c.members.slice(), look: c.look, powers: c.powers.slice() } : null);
 
 // ---- localStorage ----
 export function loadMixes() {
@@ -182,8 +259,8 @@ export function deleteMix(id) {
 export function registerAllMixes() { for (const d of loadMixes()) registerMix(d); }
 
 // ---- multiplayer presence ----
-// Same fields as a custom character: `cl` (look string) and `cp` (slotted power ids, up to 5).
-export const presenceFields = c => (c && c.mix ? { cl: c.look, cp: c.powers.join(' ') } : {});
+// Same fields as a custom character: `cl` (look string) and `cp` (slotted power ids, up to 5), plus `cn` (the creature name, max 16).
+export const presenceFields = c => (c && c.mix ? { cl: c.look, cp: c.powers.join(' '), cn: c.name.slice(0, MAX_CNAME) } : {});
 // Read them back from another player's presence: { look (parsed), powers } or null when it is not valid.
 export function readMixPresence(pr) {
   if (!pr || !isMixId(pr.c) || typeof pr.cl !== 'string') return null;
@@ -191,5 +268,5 @@ export function readMixPresence(pr) {
   if (!look) return null;
   const powers = [];
   if (typeof pr.cp === 'string') for (const k of pr.cp.slice(0, 80).split(' ')) if (POWERS[k] && !powers.includes(k) && powers.length < MAX_SLOTS) powers.push(k);
-  return { look: parseLook(look), powers };
+  return { look: parseLook(look), powers, cname: cleanCname(pr.cn) };
 }
