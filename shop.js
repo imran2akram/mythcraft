@@ -139,6 +139,7 @@ export const TROPHY_WINS = [
   ['waves', 'Zombie Waves: 5 waves'], ['bossrush', 'Boss Rush: all five'], ['scavenger', 'Scavenger Hunt: found all'], ['story', 'Story Mode: finished'],
   ['easter', 'Easter Egg Hunt: found all 10 golden eggs'],
   ['cook', 'Cooking Competition'],
+  ['carpetrace', 'Magic Carpet Race: finished'], ['wizardduel', 'Wizard Duel: won'],
 ];
 
 export const loadTrophies = () => {

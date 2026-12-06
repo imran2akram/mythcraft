@@ -6,6 +6,7 @@
 import { B } from './blocks.js';
 import { I } from './items.js';
 import { COOK_MODE, createCookComp } from './k6cook.js';
+import { K8_MINI, createK8Game, K8_IDS } from './k8modes.js';      // Magic Carpet Race and Wizard Duel (k8modes.js)
 
 // ---------- the list (modes.js adds these to its PLAYS) ----------
 export const MINI = [
@@ -17,6 +18,7 @@ export const MINI = [
   { id: 'bossrush', name: 'Boss Rush', mp: false, desc: 'Five tough creatures in a row. Press R to call the first one.' },
   { id: 'scavenger', name: 'Scavenger Hunt', mp: false, desc: 'Find and collect everything on your list. The list is the same for the same world.' },
   { id: 'story', name: 'Story Mode', mp: false, desc: 'A short adventure of 7 quests, from chopping wood to beating a boss.' },
+  ...K8_MINI,
 ];
 MINI.push(COOK_MODE);                           // Cooking Competition (k6cook.js)
 export const MINI_IDS = MINI.map(m => m.id);
@@ -111,6 +113,7 @@ export function storyProgress(s, stat, amount) {
 //        countItem(id), spawnMob(key,x,y,z), mobCount(key), fmtTime(ms), flatten(x0,z0,x1,z1,y,top) }
 export function create(play, env) {
   if (play === 'cook') return createCookComp(env);      // Cooking Competition (k6cook.js)
+  if (K8_IDS.includes(play)) return createK8Game(play, env);
   const g = { play, state: 'idle', t0: 0, msg: '', msgT: 0, extra: {} };
   const say = t => { g.msg = t; g.msgT = 6; };
   const api = {

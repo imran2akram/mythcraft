@@ -124,7 +124,7 @@ const SH = await import('../shop.js');
   const s2 = { i: MGL.QUESTS.length - 1, n: 0 };
   check('story: a boss kill finishes it', MGL.storyProgress(s2, 'kill:hydra', 1) !== null && s2.i === MGL.QUESTS.length);
   check('every new mode has a trophy', MGL.MINI.every(m => SH.TROPHY_WINS.some(w => w[0] === m.id)) && SH.TROPHY_WINS.some(w => w[0] === 'team'));
-  check('spleef and king of the hill are multiplayer only', MGL.MINI.filter(m => m.mp).map(m => m.id).join() === 'spleef,koth');
+  check('spleef and king of the hill are multiplayer only', MGL.MINI.filter(m => m.mp).map(m => m.id).join() === 'spleef,koth,wizardduel');
 }
 
 // ---- Achievement Book, Friends list, Emotes ----

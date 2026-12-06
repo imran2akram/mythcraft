@@ -100,6 +100,8 @@ import * as AnimalBook from './animalbook.js';        // the Animal Book screen 
 import * as Overmon from './overmon.js';          // Overmon: wild ones, catching, your squad, Orb Stops and Arenas (overmon.js)
 import * as KM from './mclike.js';              // control presets, key rebinding, Classic Minecraft rules (mclike.js, keysui.js)
 import { openKeysScreen, askMinecraftControls } from './keysui.js';
+import * as K8 from './k8.js';                 // magic: spell scrolls, potions, circles, brooms, the Spell Table... (k8.js, k8logic.js)
+import { K8_NEEDS, K8_B } from './k8blocks.js';
 import * as Gadgets from './gadgetfx.js';          // magic gadgets: paintbrush, rays, portal gun, camera... (gadgetfx.js)
 import { PET_KEYS } from './petlogic.js';
 import {
@@ -485,6 +487,7 @@ const NEEDS_PICKAXE = {
   ...SX.NEEDS,
   ...FORGE_NEEDS,
   ...K1_NEEDS,
+  ...K8_NEEDS,
   ...TOOL_NEEDS,                       // anvil, grindstone, smoker, blast furnace, stonecutter, ender chest                         // emerald ore, prismarine bricks, iron and emerald blocks...
   [B.COPPER_ORE]: 2,
   [B.ANCIENT_DEBRIS]: 4,               // a diamond pickaxe or better
@@ -586,7 +589,7 @@ function dropOf(id) {
     case B.CHORUS_PLANT: case B.CHORUS_FLOWER: return I.CHORUS_FRUIT;                 // chorus plants drop Chorus Fruit
     case B.END_CITY_CHEST: case B.END_SHIP_CHEST: return B.CHEST;
     case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.MOON_PORTAL: case B.END_PORTAL: case B.END_GATEWAY: return 0;
-    case B.UPSIDE_PORTAL: case B.DREAM_PORTAL: case B.CRYSTAL_PORTAL: return 0;
+    case B.UPSIDE_PORTAL: case B.DREAM_PORTAL: case B.CRYSTAL_PORTAL: case K8_B.TIME_PORTAL: return 0;
     case B.BEDROCK: return gamemode === 'creative' ? id : 0;     // a Netherite Pickaxe breaks it, but it gives nothing
     default: return id;
   }
@@ -839,6 +842,31 @@ const ovCtx = {
   cursor: () => cursorItem,
   addStack: stack => { const i = inv.findIndex(s => !s); if (i < 0) return false; inv[i] = stack; return true; },
 };
+
+// What the magic (k8.js) can use from the game.
+K8.init({
+  get scene() { return scene; },
+  player, get fx() { return fx; },
+  held: () => inv[slot],
+  gamemode: () => gamemode,
+  toast: (t, x) => toast(t, x),
+  consume: () => consumeSelected(),
+  addItem: id => addItem(id),
+  takeItem: id => crCtx.takeItem(id),
+  countItem: id => crCtx.countItem(id),
+  itemName: id => itemName(id),
+  heal: n => heal(n),
+  day: () => dayCount,
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  eyePos: () => eyePos(),
+  lookDir: () => lookDir(),
+  tp: (x, y, z) => commandCtx.tp(x, y, z),
+  setScale: (lvl, secs) => Gadgets.setScale(lvl, secs),
+  locate: kind => commandCtx.locateStructure(kind),
+  hasPet: kind => PET_KEYS.includes(kind),
+  summonPet: (kind, x, y, z) => Pets.summon(scene, kind, { x, y, z }),
+  removePet: p => Pets.removePetNow(p),
+});
 
 // The Animal Book (animalbook.js): the animals you have seen. Key J, the touch button or /animals book.
 function openAnimalBook() { AnimalBook.toggle({ seen: () => Animals.seenSet(), pause: () => gadgetCtx.pauseFor() }); }
@@ -1959,6 +1987,7 @@ function changeBlock(x, y, z, id, data) {
   if (data) setData(x, y, z, data);
   XF.blockChanged(x, y, z, old, id);         // firework launchers and zip line ropes (extrasfx.js)
   MP.sendBlock(x, y, z, id, dimension(), data);
+  K8.blockChanged(x, y, z, id);              // Teleport Circles (k8.js)
   if (old === B.OBSIDIAN && id !== B.OBSIDIAN) unlightPortal(x, y, z);   // breaking the frame puts the portal out
   if (FRAME_DIMS.has(old) && id !== old) unlightPortal(x, y, z, DIM_KITS[FRAME_DIMS.get(old)].portal);   // Moon, Upside-down, Dream and Crystal frames
 }
@@ -2037,6 +2066,7 @@ function useBlock() {
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
   if (K3.use(held)) return true;                    // boomerang, slingshot, water gun, snowball cannon, ninja stars, lightning spear
+  if (K8.isK8Item(held) && K8.useHeld(held)) return true;                    // spell scrolls, magic potions, the Book of Gravity, the Broomstick (k8.js)
   if (!(world && world.cl) && Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = reachHit(eyePos(), lookDir(), REACH);
@@ -2065,6 +2095,7 @@ function useBlock() {
     if (useDecor(hit, id, held)) return;
     if (XF.useBlock(hit, id)) return true;         // arcade machines and firework launchers
     if (Modes.useBlock(hit)) return;               // a treasure chest
+    if (K8.useBlock(hit, id)) return true;         // Spell Table, Potion Cauldron, Wishing Well, Fairy Ring, Crystal Ball, Summoning Circle (k8.js)
     if (Legends.useBlock(hit, id)) return;         // chests of the Ice Dragon, pirate ships, haunted houses, slime arenas, moon bases
     if (id === B.ENCHANTING_TABLE) { openEnchant(); return true; }
     if (id === FORGE_B.MATERIAL_FORGE) { openForge(); return true; }
@@ -3565,6 +3596,7 @@ function update(dt) {
   updateSpells(dt);
   Gadgets.update(dt);
   K3.update(dt);
+  K8.update(dt);
   if (spells.night > 0 || (char && char.bonus && char.bonus.night)) nightVision();
   updateFx(scene, dt);
   updateBlueprint();
@@ -3606,7 +3638,7 @@ function update(dt) {
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
   if (!Modes.canSprint()) sprinting = false;              // Team Battle Babies can't sprint
-  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * K3.walkMul(inWater()) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * KT.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
+  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * K3.walkMul(inWater()) * K8.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * KT.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -3643,7 +3675,7 @@ function update(dt) {
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
-  const gravity = GRAVITY * mods.gravityMul * planetGravity(dimension()) * gravityMulOf(dimension());        // the Moon pulls 0.3 times as hard
+  const gravity = GRAVITY * mods.gravityMul * planetGravity(dimension()) * gravityMulOf(dimension()) * K8.gravityMul();        // the Moon pulls 0.3 times as hard
   const sneak = !!(keys.ShiftLeft || keys.ShiftRight);
   const climb = p.flying || p.dashT > 0 || hook || board ? 0 : climbing();
   const prevX = body.pos.x, prevZ = body.pos.z;
@@ -3713,7 +3745,7 @@ function update(dt) {
       if (dimension() === 'dream') body.vel.y = Math.max(body.vel.y, -DREAM_FALL_SPEED);       // slow falling in the Dream World
       const glideKey = SLOT_KEYS[char.powers.indexOf('glide')];
       if ((hasPower('glide') && keys[glideKey] || fx.floating()) && body.vel.y < -3) body.vel.y = -3;
-      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul() * Modes.jumpMul() * K3.jumpMul(); jumped = true; }
+      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul() * Modes.jumpMul() * K3.jumpMul() * K8.jumpMul(); jumped = true; }
       levitate(body);
     }
   }
@@ -3722,6 +3754,7 @@ function update(dt) {
   M.jetpackThrust(dt);
   Gadgets.move(dt, gravity, !!keys.Space && !frz);       // Gravity and Rocket Boots, the Umbrella
   K3.move(dt, !!keys.Space && !frz, sneak);               // Superhero Cape (slow fall), Jetpack Armour, Space Suit
+  K8.move(dt, !!keys.Space && !frz, !!(keys.ShiftLeft || keys.ShiftRight));       // flying on a Broomstick
   const vyBefore = body.vel.y;
   const leap = fx.lungeVel();
   if (leap) { body.vel.x = leap.x; body.vel.z = leap.z; }   // a leap keeps its speed
@@ -3783,7 +3816,7 @@ function update(dt) {
   if (statsDirty && statsSaveT > 3) { saveStats(stats); statsDirty = false; statsSaveT = 0; }
 
   // fall damage (not when flying, not into water, not with Feather Feet)
-  if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0 || Gadgets.noFall()) p.fallPeak = body.pos.y;
+  if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0 || Gadgets.noFall() || K8.noFall()) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
     const fall = (p.fallPeak - body.pos.y) * (dimension() === 'dream' ? 0 : planetGravity(dimension()));
@@ -4904,6 +4937,7 @@ function startWorld(meta, save) {
   Comp.importState(scene, save && save.companions);                              // tamed companions: names, levels, orders
   Animals.importState(scene, save && save.animals);                              // summoned real animals and the Animal Book's seen list
   Overmon.importState(scene, save && save.overmon);                              // your Overmon box, squad, powers and Orb Stops
+  K8.importState(save && save.k8);                                             // magic schools, cauldrons, circles, daily gifts
   Gadgets.importState(save && save.gadgets);                                         // painted blocks
   XF.importState(save && save.extras);                                    // eggs found, presents, party, firework launchers
   if (save && save.creatures) Creatures.importState(scene, save.creatures);        // kept fish, frogs, allays, sniffers, hives and the Queen
@@ -4952,7 +4986,7 @@ function saveWorld() {
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     custom: defOf(characterById(world.charId)) || undefined, mix: MX.mixDefOf(characterById(world.charId)) || undefined,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), companions: Comp.exportState(), animals: Animals.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
+    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), companions: Comp.exportState(), animals: Animals.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), k8: K8.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     tools: Tg.exportState(),                                                      // ender chest and last death
     k6: K6.exportState(),                                                         // fridges, shop counters, dishes cooked
@@ -4998,6 +5032,7 @@ function quitToTitle() {
   Overmon.clear(scene);
   Gadgets.clear();
   K3.clear();
+  K8.clear();
   XF.reset();
   K1.reset();
   document.exitPointerLock();

@@ -17,6 +17,7 @@ import { GI, GADGET_ITEMS, drawGadgetItem } from './gadgetitems.js';
 import { STORE_I, STORE_ITEMS, STORE_TOOLS } from './storeblocks.js';
 import { BAL_I } from './balance.js';
 import { FORGE_I } from './forgeblocks.js';
+import { K8_I, K8_ITEMS } from './k8items.js';
 import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
 import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
 import { CARRY_I, CARRY_ITEMS } from './carryitems.js';
@@ -73,6 +74,7 @@ Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
 Object.assign(I, CARRY_I);        // the Carried Build (carryitems.js)
 Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
 Object.assign(I, MCUI_I);         // the Enchanted Book (mcuiitems.js)
+Object.assign(I, K8_I);          // magic: scrolls, runes, potions, broomstick (k8items.js)
 Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
 Object.assign(I, K1_I);           // Sculptor Chisel, Wallpaper Roll (k1blocks.js)
 Object.assign(I, TRAP_I);         // Robot Guard, Maze Builder (trapblocks.js)
@@ -174,6 +176,7 @@ Object.assign(ITEMS, STORE_ITEMS);
 Object.assign(ITEMS, OVERMON_ITEMS);
 Object.assign(ITEMS, WIRELESS_ITEMS);
 Object.assign(ITEMS, CARRY_ITEMS);
+Object.assign(ITEMS, K8_ITEMS);
 Object.assign(ITEMS, CP_ITEMS);
 Object.assign(ITEMS, K1_ITEMS);
 Object.assign(ITEMS, K3_ITEMS);
