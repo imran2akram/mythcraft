@@ -5,7 +5,8 @@
 //   { id, name, x, y, dir, size, visible, rev, code: '<Blockly JSON text>' | '', costumes: [{ name, size, px: '<hex>' }] }
 // The code is kept as text because Blockly's nested block objects can be deeper than the database allows (32 levels).
 // `rev` only goes up: the person editing a sprite sets it to max(old + 1, Date.now()), so the newest state always wins.
-import { PALETTE_SIZE } from './spritedata.js';
+import { PALETTE_SIZE, defaultStage } from './spritedata.js';
+import { cleanSounds, soundsForMessage, soundsKey, mergeSounds, cleanVariables, cleanMonitors, monitorsKey } from './projdata.js';
 
 export const DOC_PATH = 'blocklab/shared';
 export const MAX_CODE_BYTES = 200 * 1024; // one sprite's code text
@@ -13,6 +14,7 @@ export const MAX_DOC_BYTES = 240 * 1024; // the whole shared project (the databa
 export const MAX_MSG_BYTES = 3800; // room messages stop at 4 KiB, keep a little spare
 export const MAX_SPRITES = 20;
 export const MAX_COSTUMES = 30;
+export const STAGE_ID = 'stage'; // the Stage is a target like a sprite: its scripts, backdrops and sounds travel the same way
 
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const HEX_RE = /^[0-9a-f]*$/;
@@ -102,20 +104,33 @@ export function cleanSprite(w) {
   const code = cleanCode(w.code);
   const costumes = cleanCostumes(w.costumes);
   const props = cleanProps(w);
-  if (code === null || !costumes || !props) return null;
-  return { id: w.id, ...props, rev: revOf(w.rev), code, costumes };
+  const sounds = cleanSounds(w.sounds, { stub: true });
+  if (code === null || !costumes || !props || !sounds) return null;
+  return { id: w.id, ...props, rev: revOf(w.rev), code, costumes, ...(sounds.length ? { sounds } : {}) };
+}
+// The stage in a shared doc: { id: 'stage', rev, code, backdrops, sounds }
+export function cleanStage(w) {
+  if (!isObj(w)) return null;
+  const code = cleanCode(w.code);
+  const costumes = cleanCostumes(w.backdrops);
+  const sounds = cleanSounds(w.sounds, { stub: true });
+  if (code === null || !costumes || !sounds) return null;
+  return { id: STAGE_ID, rev: revOf(w.rev), code, costumes, ...(sounds.length ? { sounds } : {}) };
 }
 
 // A message heard on the room topic 'bl': the new absolute state of the pieces of one sprite that changed.
 //   { t: 'sprite', sprite, v, code?: '<Blockly JSON text>' | '', costumes?: [...], props?: {...} }   (at least one piece)
 export function validateMsg(msg) {
   if (!isObj(msg) || msg.t !== 'sprite' || typeof msg.sprite !== 'string' || !ID_RE.test(msg.sprite)) return null;
+  const isStage = msg.sprite === STAGE_ID;
   if (!Number.isFinite(msg.v) || msg.v < 0 || msg.v >= 1e15) return null;
   const out = { t: 'sprite', sprite: msg.sprite, v: msg.v };
   if (msg.code !== undefined) { const code = cleanCode(msg.code); if (code === null) return null; out.code = code; }
   if (msg.costumes !== undefined) { const costumes = cleanCostumes(msg.costumes); if (!costumes) return null; out.costumes = costumes; }
-  if (msg.props !== undefined) { const props = cleanProps(msg.props); if (!props) return null; out.props = props; }
-  return out.code === undefined && !out.costumes && !out.props ? null : out;
+  if (msg.props !== undefined && !isStage) { const props = cleanProps(msg.props); if (!props) return null; out.props = props; }
+  // recorded sounds never ride in room messages: only their names and lengths do
+  if (msg.sounds !== undefined) { const sounds = cleanSounds(Array.isArray(msg.sounds) ? msg.sounds.map((x) => (isObj(x) ? { ...x, data: undefined } : x)) : msg.sounds, { stub: true }); if (!sounds) return null; out.sounds = sounds; }
+  return out.code === undefined && !out.costumes && !out.props && !out.sounds ? null : out;
 }
 
 // The shared project doc. Returns a clean copy or null.
@@ -129,8 +144,11 @@ export function validateDoc(doc) {
     seen.add(s.id);
     sprites.push(s);
   }
+  let stage = null;
+  if (doc.stage !== undefined) { stage = cleanStage(doc.stage); if (!stage) return null; }
   return {
-    v: 1, name: text(doc.name, 40, 'Shared game'), sprites,
+    v: 1, name: text(doc.name, 40, 'Shared game'), sprites, ...(stage ? { stage } : {}),
+    variables: cleanVariables(doc.variables), monitors: cleanMonitors(doc.monitors),
     updatedAt: revOf(doc.updatedAt), updatedBy: typeof doc.updatedBy === 'string' && doc.updatedBy.length <= 200 ? doc.updatedBy : '',
   };
 }
@@ -142,11 +160,22 @@ export const codeText = (s) => (s.code && isObj(s.code) && isObj(s.code.blocks) 
 export const costumesKey = (s) => JSON.stringify(s.costumes.map((c) => [c.name, c.size, hexPx(c)]));
 export const propsOf = (s) => ({ name: s.name, x: s.x, y: s.y, dir: s.dir, size: s.size, visible: s.visible !== false });
 export const propsKey = (s) => JSON.stringify(propsOf(s));
+export { soundsKey, soundsForMessage, monitorsKey };
+const varsKey = (list) => JSON.stringify((list || []).map((v) => [v.id, v.name, v.type]));
+export const metaKey = (p) => varsKey(p.variables) + '|' + monitorsKey(p.monitors);
 
 export function spriteToWire(s) {
   return {
     id: s.id, ...propsOf(s), rev: revOf(s.rev), code: codeText(s),
     costumes: s.costumes.map((c) => ({ name: c.name, size: c.size, px: hexPx(c) })),
+    ...(s.sounds && s.sounds.length ? { sounds: s.sounds } : {}),
+  };
+}
+export function stageToWire(s) {
+  return {
+    id: STAGE_ID, rev: revOf(s.rev), code: codeText(s),
+    backdrops: s.costumes.map((c) => ({ name: c.name, size: c.size, px: hexPx(c) })),
+    ...(s.sounds && s.sounds.length ? { sounds: s.sounds } : {}),
   };
 }
 function spriteFromClean(w) {
@@ -154,20 +183,32 @@ function spriteFromClean(w) {
     id: w.id, name: w.name, x: w.x, y: w.y, dir: w.dir, size: w.size, visible: w.visible, rev: w.rev,
     code: w.code ? JSON.parse(w.code) : null,
     costumes: w.costumes.map((c) => ({ name: c.name, size: c.size, px: c.px.split('').map((h) => parseInt(h, 16)) })),
+    ...(w.sounds && w.sounds.length ? { sounds: w.sounds } : {}),
   };
 }
+function stageFromClean(w) {
+  const t = spriteFromClean({ id: STAGE_ID, name: 'Stage', code: w.code, costumes: w.costumes, sounds: w.sounds, rev: w.rev });
+  return { id: STAGE_ID, name: 'Stage', rev: t.rev, code: t.code, costumes: t.costumes, sounds: t.sounds || [] };
+}
 export const docFromProject = (project, by, now) => ({
-  v: 1, name: project.name, sprites: project.sprites.map(spriteToWire), updatedAt: now, updatedBy: by,
+  v: 1, name: project.name, sprites: project.sprites.map(spriteToWire),
+  ...(project.stage ? { stage: stageToWire(project.stage) } : {}),
+  ...(project.variables && project.variables.length ? { variables: project.variables } : {}),
+  ...(project.monitors && project.monitors.length ? { monitors: project.monitors } : {}),
+  updatedAt: now, updatedBy: by,
 });
-export const projectFromDoc = (doc) => ({ name: doc.name, sprites: doc.sprites.map(spriteFromClean) });
+export const projectFromDoc = (doc) => ({
+  name: doc.name, sprites: doc.sprites.map(spriteFromClean),
+  stage: doc.stage ? stageFromClean(doc.stage) : defaultStage(), variables: doc.variables || [], monitors: doc.monitors || [],
+});
 
 // Give every sprite a revision so the first shared doc has them.
 export function withRevs(project, now) {
-  for (const s of project.sprites) if (!Number.isFinite(s.rev)) s.rev = now;
+  for (const s of [...project.sprites, project.stage].filter(Boolean)) if (!Number.isFinite(s.rev)) s.rev = now;
   return project;
 }
 // True when the project has any blocks in it (so joining someone else's would hide real work).
-export const hasWork = (project) => !!project && project.sprites.some((s) => s.code && Array.isArray(s.code.blocks && s.code.blocks.blocks) && s.code.blocks.blocks.length > 0);
+export const hasWork = (project) => !!project && [...project.sprites, project.stage].filter(Boolean).some((s) => s.code && Array.isArray(s.code.blocks && s.code.blocks.blocks) && s.code.blocks.blocks.length > 0);
 // Names, order and the project name: what a sprite add / rename / delete / reorder changes.
 export const structKey = (project) => JSON.stringify([project.name, project.sprites.map((s) => [s.id, s.name])]);
 
@@ -187,15 +228,18 @@ export function applyRemote(project, msg, heldSprite, opts) {
 
   if (msg.t === 'doc') return applyDoc(project, msg.doc, held, deleted);
 
-  const i = project.sprites.findIndex((s) => s.id === msg.sprite);
-  if (i < 0 || msg.sprite === held) return none;
-  const old = project.sprites[i];
+  const isStage = msg.sprite === STAGE_ID;
+  const i = isStage ? 0 : project.sprites.findIndex((s) => s.id === msg.sprite);
+  if ((!isStage && i < 0) || msg.sprite === held || (isStage && !project.stage)) return none;
+  const old = isStage ? project.stage : project.sprites[i];
   if (msg.v <= (old.rev || 0)) return none; // older than what we already have
   const next = { ...old };
   if (msg.code !== undefined) next.code = msg.code ? JSON.parse(msg.code) : null;
   if (msg.costumes) next.costumes = spriteFromClean({ id: old.id, name: old.name, code: '', costumes: msg.costumes }).costumes;
   if (msg.props) Object.assign(next, msg.props);
+  if (msg.sounds) next.sounds = mergeSounds(msg.sounds, old.sounds);
   const differs = !sameSprite(old, next);
+  if (isStage) return { project: { ...project, stage: differs ? { ...next, rev: msg.v } : { ...old, rev: msg.v } }, changed: differs ? [STAGE_ID] : [], added: [], removed: [], renamedProject: false };
   const sprites = project.sprites.slice();
   sprites[i] = differs ? { ...next, rev: msg.v } : { ...old, rev: msg.v };
   return { project: { ...project, sprites }, changed: differs ? [old.id] : [], added: [], removed: [], renamedProject: false };
@@ -203,12 +247,23 @@ export function applyRemote(project, msg, heldSprite, opts) {
 
 function sameSprite(a, b) {
   return a.name === b.name && a.x === b.x && a.y === b.y && a.dir === b.dir && a.size === b.size && (a.visible !== false) === (b.visible !== false)
-    && codeText(a) === codeText(b) && costumesKey(a) === costumesKey(b);
+    && codeText(a) === codeText(b) && costumesKey(a) === costumesKey(b) && soundsKey(a.sounds) === soundsKey(b.sounds);
 }
 
 function applyDoc(project, doc, held, deleted) {
   const local = new Map(project.sprites.map((s) => [s.id, s]));
   const changed = []; const added = []; const removed = [];
+  // the stage merges like a sprite; lists, variables and monitors are shared state: the newer side wins
+  let stage = project.stage;
+  if (doc.stage) {
+    if (!stage) { stage = stageFromClean(doc.stage); changed.push(STAGE_ID); } else if (held !== STAGE_ID && doc.stage.rev >= (stage.rev || 0)) {
+      const theirs = stageFromClean({ ...doc.stage, sounds: mergeSounds(doc.stage.sounds || [], stage.sounds) });
+      if (sameSprite(stage, theirs)) { if (doc.stage.rev !== (stage.rev || 0)) stage = { ...stage, rev: doc.stage.rev }; } else { stage = theirs; changed.push(STAGE_ID); }
+    }
+  }
+  let { variables, monitors } = project;
+  let metaChanged = false;
+  if ((project.metaAt || 0) <= doc.updatedAt && metaKey({ variables: doc.variables, monitors: doc.monitors }) !== metaKey(project)) { variables = doc.variables || []; monitors = doc.monitors || []; metaChanged = true; }
   const out = [];
   const used = new Set();
   for (const w of doc.sprites) {
@@ -216,7 +271,7 @@ function applyDoc(project, doc, held, deleted) {
     used.add(w.id);
     if (mine) {
       if (w.id === held || w.rev < (mine.rev || 0)) { out.push(mine); continue; }
-      const theirs = spriteFromClean(w);
+      const theirs = spriteFromClean({ ...w, sounds: mergeSounds(w.sounds || [], mine.sounds) });
       if (sameSprite(mine, theirs)) { out.push(w.rev === (mine.rev || 0) ? mine : { ...mine, rev: w.rev }); continue; }
       changed.push(w.id);
       out.push(theirs);
@@ -233,9 +288,10 @@ function applyDoc(project, doc, held, deleted) {
     out.splice(Math.min(at, out.length), 0, s);
   });
   if (!out.length) return { project, changed: [], added: [], removed: [], renamedProject: false }; // never end up with no sprites
+  const stageSame = stage === project.stage;
   const orderChanged = out.length !== project.sprites.length || out.some((s, k) => s.id !== project.sprites[k].id);
   const renamedProject = doc.name !== project.name;
   const sameRevs = out.every((s, k) => project.sprites[k] === s);
-  if (!changed.length && !added.length && !removed.length && !orderChanged && !renamedProject && sameRevs) return { project, changed, added, removed, renamedProject };
-  return { project: { ...project, name: doc.name, sprites: out }, changed, added, removed, renamedProject };
+  if (!changed.length && !added.length && !removed.length && !orderChanged && !renamedProject && sameRevs && stageSame && !metaChanged) return { project, changed, added, removed, renamedProject };
+  return { project: { ...project, name: doc.name, sprites: out, stage, variables, monitors }, changed, added, removed, renamedProject, metaChanged };
 }

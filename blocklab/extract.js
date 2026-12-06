@@ -23,6 +23,11 @@ export function extractMod(project) {
         case 'bl_wait': c.t += Math.max(0, Number(I.val(sp, input(b, 'SECS'))) || 0); break;
         case 'bl_glide': c.t += Math.max(0, Number(I.val(sp, input(b, 'SECS'))) || 0); break;
         case 'bl_say': c.t += Math.max(0, Number(I.val(sp, input(b, 'SECS'))) || 0); break;
+        case 'bl_call': {
+          const d = sp.defs && sp.defs.get(String(b.extraState && b.extraState.name));
+          if (d && depth < 12) walk(sp, nextOf(d.block), c, depth + 1);
+          break;
+        }
         case 'controls_repeat_ext': {
           const want = Math.floor(Number(I.val(sp, input(b, 'TIMES'))) || 0);
           if (want > 200) notes.push('A repeat of more than 200 times is sent as 200 times.');

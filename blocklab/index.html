@@ -67,11 +67,16 @@
 <div class="page">
   <header class="top">
     <h1><span class="logo" aria-hidden="true"></span>Block Lab</h1>
-    <button id="projectBtn" class="btn" type="button" aria-haspopup="dialog">📁 <span id="projectName">My First Game</span></button>
+    <nav class="menubar" aria-label="Menus">
+      <button id="fileMenu" class="btn small menu-btn" type="button" aria-haspopup="menu">File</button>
+      <button id="editMenu" class="btn small menu-btn" type="button" aria-haspopup="menu">Edit</button>
+    </nav>
+    <input id="titleInput" class="title-input" type="text" maxlength="40" aria-label="Project title" autocomplete="off" spellcheck="false">
     <span class="spacer"></span>
     <div id="peers" class="peers" aria-label="Who is coding together" role="group"></div>
     <button id="collabBtn" class="btn" type="button" aria-pressed="false" aria-haspopup="dialog" hidden>👥 Code together</button>
-    <button id="copyClaude" class="btn primary" type="button">📋 Copy for Claude</button>
+    <button id="sendClaude" class="btn primary" type="button">📨 Send to Claude</button>
+    <button id="copyClaude" class="btn" type="button">📋 Copy for Claude</button>
     <button id="themeBtn" class="btn icon" type="button" aria-label="Switch light or dark" title="Light / dark">🌓</button>
   </header>
   <p id="note" class="note" role="status" aria-live="polite" hidden></p>
@@ -83,7 +88,8 @@
       <div class="editor-bar">
         <div class="tabs" role="tablist" aria-label="Block Lab sections">
           <button class="tab" role="tab" id="tab-code" data-tab="code" aria-selected="true" aria-controls="panel-code" type="button">🧩 Code</button>
-          <button class="tab" role="tab" id="tab-sprites" data-tab="sprites" aria-selected="false" aria-controls="panel-sprites" type="button">🎨 Costumes</button>
+          <button class="tab" role="tab" id="tab-sprites" data-tab="sprites" aria-selected="false" aria-controls="panel-sprites" type="button">🎨 <span id="tabSpritesLabel">Costumes</span></button>
+          <button class="tab" role="tab" id="tab-sounds" data-tab="sounds" aria-selected="false" aria-controls="panel-sounds" type="button">🔊 Sounds</button>
         </div>
         <button id="lineBtn" class="btn small" type="button" aria-pressed="false" aria-controls="linePanel">⌨ Line code</button>
       </div>
@@ -102,6 +108,7 @@
       </div>
 
       <div id="panel-sprites" class="panel scroll-panel" role="tabpanel" aria-labelledby="tab-sprites" hidden></div>
+      <div id="panel-sounds" class="panel scroll-panel" role="tabpanel" aria-labelledby="tab-sounds" hidden></div>
     </section>
 
     <aside class="right">
@@ -110,10 +117,15 @@
           <button id="playBtn" class="btn go" type="button" aria-label="Run"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 3v18l3-1V4z" fill="currentColor"/><path d="M10 4c3-2 5 2 9 0v9c-4 2-6-2-9 0z" fill="currentColor"/></svg></button>
           <button id="stopBtn" class="btn stop" type="button" aria-label="Stop"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg></button>
           <span class="spacer"></span>
+          <div class="seg" role="group" aria-label="Stage size">
+            <button id="stageSmall" class="btn small icon" type="button" aria-pressed="false" aria-label="Small stage" title="Small stage"></button>
+            <button id="stageLarge" class="btn small icon" type="button" aria-pressed="true" aria-label="Large stage" title="Large stage"></button>
+          </div>
           <div class="seg" role="group" aria-label="Stage view">
             <button id="view2d" class="btn small" type="button" aria-pressed="true">2D stage</button>
             <button id="viewWorld" class="btn small" type="button" aria-pressed="false">🌍 Mythcraft world</button>
           </div>
+          <button id="mythTest" class="btn small" type="button" disabled title="Add a Mythcraft block to test it in the real game">🌍 Test in real Mythcraft</button>
           <button id="fullBtn" class="btn small icon" type="button" aria-label="Full screen stage" title="Full screen">⛶</button>
         </div>
         <div id="stageFrame" class="stage-frame">
@@ -136,7 +148,7 @@
       </div>
 
       <section class="card sprite-pane" aria-label="Sprites">
-        <div class="sprite-info">
+        <div class="sprite-info" id="spriteInfo">
           <label class="fld grow">Sprite<input id="spName" class="text-input" type="text" maxlength="24"></label>
           <label class="fld">x<input id="spX" class="text-input num" type="number" step="1"></label>
           <label class="fld">y<input id="spY" class="text-input num" type="number" step="1"></label>
@@ -149,7 +161,10 @@
             </div>
           </div>
         </div>
-        <div id="spriteBar" class="sprite-bar" aria-label="Choose a sprite"></div>
+        <div class="target-row">
+          <div id="spriteBar" class="sprite-bar" aria-label="Choose a sprite"></div>
+          <button id="stageChip" class="stage-chip" type="button" aria-current="false" aria-label="Stage"></button>
+        </div>
       </section>
     </aside>
   </div>
@@ -157,10 +172,6 @@
 
 <dialog id="projectsDlg" class="dlg">
   <div class="dlg-head"><h2>📁 Projects</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
-  <div class="row wrap">
-    <label class="lbl" for="projName">Name</label>
-    <input id="projName" class="text-input" type="text" maxlength="40">
-  </div>
   <div class="row wrap">
     <button id="newProj" class="btn" type="button">➕ New project</button>
     <button id="copyProj" class="btn" type="button">📋 Copy project code</button>
@@ -191,6 +202,45 @@
   <textarea id="copyBox" class="text-area tall" readonly aria-label="Text to copy"></textarea>
   <div class="row"><button id="selectAll" class="btn" type="button">Select all</button></div>
 </dialog>
+
+<dialog id="promptDlg" class="dlg">
+  <form id="promptForm" method="dialog">
+    <h2 id="promptTitle"></h2>
+    <p id="promptBody" class="muted" hidden></p>
+    <input id="promptInput" class="text-input big-input" type="text" maxlength="60" autocomplete="off" aria-labelledby="promptTitle">
+    <div class="row wrap end">
+      <button id="promptSign" class="btn big" type="button" aria-label="Plus or minus" hidden>± plus / minus</button>
+      <button id="promptCancel" class="btn big" type="button">Cancel</button>
+      <button id="promptOk" class="btn big primary" type="submit">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="blockDlg" class="dlg">
+  <form id="blockForm" method="dialog">
+    <div class="dlg-head"><h2>Make a Block</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+    <label class="lbl" for="blockName">Name of your block</label>
+    <input id="blockName" class="text-input big-input" type="text" maxlength="30" autocomplete="off" placeholder="jump around">
+    <div id="blockParams" class="param-list" aria-label="Inputs"></div>
+    <div class="row wrap">
+      <button id="addNumParam" class="btn" type="button">➕ Add a number input</button>
+      <button id="addTextParam" class="btn" type="button">➕ Add a text input</button>
+    </div>
+    <div class="row wrap end">
+      <button id="blockCancel" class="btn big" type="button">Cancel</button>
+      <button id="blockOk" class="btn big primary" type="submit">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="mythOverlay" class="myth-overlay" role="dialog" aria-label="Real Mythcraft" hidden>
+  <div class="myth-bar">
+    <button id="mythBack" class="btn big" type="button">✕ Back to coding</button>
+    <button id="mythRerun" class="btn big primary" type="button">🔁 Run again</button>
+    <button id="mythSend" class="btn big" type="button">📨 Send to Claude</button>
+  </div>
+  <div id="mythBody" class="myth-body"></div>
+</div>
 
 <script type="module" src="app.js"></script>
 </body>

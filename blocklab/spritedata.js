@@ -47,6 +47,29 @@ const CUBE = art([
 
 export function blankCostume(size, name) { return { name: name || 'costume', size, px: new Array(size * size).fill(0) }; }
 
+// Backdrops are square pixel pictures stretched over the whole stage.
+function scene(kind) {
+  const n = 32; const px = new Array(n * n).fill(0);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let c = kind === 'sky' ? 8 : 15;
+    if (kind === 'sky') {
+      const hill = 21 + Math.round(2 * Math.sin(x / 4));
+      if (y >= 27) c = 7; else if (y >= hill) c = 6;
+      if ((x - 25) * (x - 25) + (y - 5) * (y - 5) <= 9) c = 5;
+      if ((y === 9 && x > 3 && x < 10) || (y === 8 && x > 4 && x < 9) || (y === 10 && x > 4 && x < 8)) c = 2;
+    } else {
+      if (y >= 26) c = 14;
+      if ((x * 7 + y * 13) % 41 === 0 && y < 20) c = 2;
+      if ((x - 24) * (x - 24) + (y - 6) * (y - 6) <= 8) c = 5;
+    }
+    px[y * n + x] = c;
+  }
+  return { name: kind === 'sky' ? 'sunny day' : 'night', size: n, px };
+}
+export const blankBackdrop = (name) => ({ name: name || 'backdrop', size: 32, px: new Array(1024).fill(0) });
+export function defaultBackdrops() { return [scene('sky'), scene('night')]; }
+export function defaultStage() { return { id: 'stage', name: 'Stage', costumes: defaultBackdrops(), code: null, sounds: [] }; }
+
 export function defaultSprites() {
   return [
     { name: 'Block Person', x: -90, y: 0, costumes: [{ name: 'costume 1', size: 16, px: PERSON.slice() }] },

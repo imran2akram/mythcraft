@@ -6,6 +6,9 @@
 //   action  = { do:"placeBlock", name, x, y, z, d? } | { do:"giveItem", name, n, d? }
 //           | { do:"spawnMob", name, d? } | { do:"setTime", time:"day"|"night", d? }
 //           | { do:"chat", text, d? } | { do:"teleport", x, y, z, d? }
+//           | { do:"setGravity", on:true|false, d? }                      (added: world gravity on/off)
+//           | { do:"jump", power:0..20, d? }                              (added: player jump, 5 = a normal jump)
+//           | { do:"movePlayer", n:-100..100, dir:"forward"|"back"|"left"|"right", d? }   (added: n blocks, relative to where the player faces)
 //   d = optional delay in seconds after the trigger fires.
 //
 // Nothing here evals code; the mod is plain data that is validated strictly
@@ -28,7 +31,8 @@ export const MOD_LIMITS = Object.freeze({
   maxName: 40,
 });
 
-export const MOD_ACTIONS = Object.freeze(['placeBlock', 'giveItem', 'spawnMob', 'setTime', 'chat', 'teleport']);
+export const MOD_ACTIONS = Object.freeze(['placeBlock', 'giveItem', 'spawnMob', 'setTime', 'chat', 'teleport', 'setGravity', 'jump', 'movePlayer']);
+export const MOVE_DIRS = Object.freeze(['forward', 'back', 'left', 'right']);
 
 const NAME_RE = /^[a-z][a-z0-9_]{0,39}$/;
 const KEY_RE = /^(?:space|up|down|left|right|[a-z0-9])$/;
@@ -96,6 +100,19 @@ function parseAction(a, wl, where) {
       need('x', (v) => inRange(v, -L.coord, L.coord));
       need('y', (v) => inRange(v, L.yMin, L.yMax));
       need('z', (v) => inRange(v, -L.coord, L.coord));
+      break;
+    case 'setGravity':
+      onlyKeys(a, ['do', 'on', 'd'], where);
+      need('on', (v) => typeof v === 'boolean');
+      break;
+    case 'jump':
+      onlyKeys(a, ['do', 'power', 'd'], where);
+      need('power', (v) => inRange(v, 0, 20));
+      break;
+    case 'movePlayer':
+      onlyKeys(a, ['do', 'n', 'dir', 'd'], where);
+      need('n', (v) => inRange(v, -100, 100), 'steps');
+      need('dir', (v) => MOVE_DIRS.includes(v));
       break;
   }
   if (hasOwn(a, 'd')) {
@@ -179,6 +196,9 @@ function dispatch(api, a) {
       case 'setTime': if (typeof api.setTime === 'function') api.setTime(a.time); break;
       case 'chat': if (typeof api.chat === 'function') api.chat(a.text); break;
       case 'teleport': if (typeof api.teleport === 'function') api.teleport(a.x, a.y, a.z); break;
+      case 'setGravity': if (typeof api.setGravity === 'function') api.setGravity(a.on); break;
+      case 'jump': if (typeof api.jump === 'function') api.jump(a.power); break;
+      case 'movePlayer': if (typeof api.movePlayer === 'function') api.movePlayer(a.n, a.dir); break;
       default: break; // unknown actions are ignored
     }
   } catch (e) {

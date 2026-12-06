@@ -1,6 +1,7 @@
 // Block Lab: projects, saving (localStorage, always in try/catch) and copy/paste project codes.
 import { toBase64Url, fromBase64Url } from './modcode.js';
-import { PALETTE_SIZE, defaultSprites } from './spritedata.js';
+import { PALETTE_SIZE, defaultSprites, defaultStage } from './spritedata.js';
+import { cleanSounds, cleanMonitors, cleanVariables, collectVariables } from './projdata.js';
 
 const KEY = 'blocklab.projects.v1';
 const CUR = 'blocklab.current.v1';
@@ -29,43 +30,59 @@ export function migrateCode(code) {
 }
 
 export function newProject(name) {
-  return { name: name || 'My First Game', sprites: defaultSprites().map((s) => ({ ...s, id: newId(), code: null })) };
+  return { name: name || 'My First Game', sprites: defaultSprites().map((s) => ({ ...s, id: newId(), code: null, sounds: [] })), stage: defaultStage(), monitors: [], variables: [] };
 }
 
 // project <-> plain JSON (pixels become hex strings so codes stay small)
+const packCostumes = (list) => list.map((c) => ({ name: c.name, size: c.size, px: c.px.map((n) => n.toString(16)).join('') }));
 export function toData(p) {
-  return {
+  const out = {
     v: 1,
     name: p.name,
     sprites: p.sprites.map((s) => ({
       name: s.name, x: s.x, y: s.y, dir: s.dir, size: s.size, visible: s.visible, code: s.code || null,
-      costumes: s.costumes.map((c) => ({ name: c.name, size: c.size, px: c.px.map((n) => n.toString(16)).join('') })),
+      costumes: packCostumes(s.costumes), ...(s.sounds && s.sounds.length ? { sounds: s.sounds } : {}),
     })),
   };
+  if (p.stage) out.stage = { backdrops: packCostumes(p.stage.costumes), code: p.stage.code || null, ...(p.stage.sounds && p.stage.sounds.length ? { sounds: p.stage.sounds } : {}) };
+  if (p.monitors && p.monitors.length) out.monitors = p.monitors;
+  if (p.variables && p.variables.length) out.variables = p.variables;
+  return out;
 }
 
 const str = (v, max, d) => (typeof v === 'string' && v.trim() ? v.slice(0, max) : d);
+const unpackCostumes = (list, word) => (Array.isArray(list) ? list : []).slice(0, 30).map((c, j) => {
+  const size = c && c.size === 32 ? 32 : 16;
+  const px = new Array(size * size).fill(0);
+  if (c && typeof c.px === 'string') for (let k = 0; k < px.length; k++) { const n = parseInt(c.px[k] || '0', 16); px[k] = n >= 0 && n < PALETTE_SIZE ? n : 0; }
+  return { name: str(c && c.name, 30, word + ' ' + (j + 1)), size, px };
+});
 export function fromData(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.sprites) || !d.sprites.length) throw new Error('not a Block Lab project');
   const sprites = d.sprites.slice(0, 20).map((s, i) => {
-    const costumes = (Array.isArray(s.costumes) ? s.costumes : []).slice(0, 30).map((c, j) => {
-      const size = c && c.size === 32 ? 32 : 16;
-      const px = new Array(size * size).fill(0);
-      if (c && typeof c.px === 'string') for (let k = 0; k < px.length; k++) { const n = parseInt(c.px[k] || '0', 16); px[k] = n >= 0 && n < PALETTE_SIZE ? n : 0; }
-      return { name: str(c && c.name, 30, 'costume ' + (j + 1)), size, px };
-    });
+    const costumes = unpackCostumes(s.costumes, 'costume');
     if (!costumes.length) costumes.push({ name: 'costume 1', size: 16, px: new Array(256).fill(0) });
     const code = s.code && typeof s.code === 'object' && s.code.blocks ? s.code : null;
     const num = (v) => (Number.isFinite(v) ? Math.max(-240, Math.min(240, v)) : 0);
     if (code) migrateCode(code);
     return {
-      id: newId(), name: str(s.name, 24, 'Sprite ' + (i + 1)), x: num(s.x), y: num(s.y), costumes, code,
+      id: newId(), name: str(s.name, 24, 'Sprite ' + (i + 1)), x: num(s.x), y: num(s.y), costumes, code, sounds: cleanSounds(s.sounds) || [],
       dir: Number.isFinite(s.dir) ? ((s.dir % 360) + 360) % 360 : 90,
       size: Number.isFinite(s.size) ? Math.max(10, Math.min(500, s.size)) : 100,
       visible: s.visible !== false,
     };
   });
-  return { name: str(d.name, 40, 'Shared game'), sprites };
+  // old projects have no stage: they get the default one
+  let stage = defaultStage();
+  if (d.stage && typeof d.stage === 'object') {
+    const backdrops = unpackCostumes(d.stage.backdrops, 'backdrop');
+    const code = d.stage.code && typeof d.stage.code === 'object' && d.stage.code.blocks ? d.stage.code : null;
+    if (code) migrateCode(code);
+    stage = { id: 'stage', name: 'Stage', costumes: backdrops.length ? backdrops : stage.costumes, code, sounds: cleanSounds(d.stage.sounds) || [] };
+  }
+  const project = { name: str(d.name, 40, 'Shared game'), sprites, stage, monitors: cleanMonitors(d.monitors), variables: cleanVariables(d.variables) };
+  project.variables = collectVariables(project);
+  return project;
 }
 
 // ---- saved projects list ----

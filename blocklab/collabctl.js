@@ -4,12 +4,15 @@
 import { el } from './dom.js';
 import {
   DOC_PATH, MAX_DOC_BYTES, MAX_MSG_BYTES, byteLength, pickHolder, togetherPeers, validateMsg, validateDoc, applyRemote, docFromProject,
-  projectFromDoc, withRevs, hasWork, structKey, codeText, costumesKey, propsKey, propsOf,
+  projectFromDoc, withRevs, hasWork, structKey, codeText, costumesKey, propsKey, propsOf, soundsKey, soundsForMessage, metaKey, STAGE_ID,
 } from './collab.js';
+import { shrinkSounds } from './projdata.js';
 
 const WAIT_MS = 10000;
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-const keysOf = (s) => ({ code: codeText(s), costumes: costumesKey(s), props: propsKey(s) });
+const isStageT = (s) => s && s.id === STAGE_ID;
+const keysOf = (s) => ({ code: codeText(s), costumes: costumesKey(s), props: isStageT(s) ? '' : propsKey(s), sounds: soundsKey(s.sounds) });
+const allTargets = (p) => [...p.sprites, ...(p.stage ? [p.stage] : [])];
 const initial = (name, fallback) => (Array.from(name || '')[0] || fallback).toUpperCase();
 const withTimeout = (p, ms) => new Promise((resolve, reject) => {
   const t = setTimeout(() => reject(Object.assign(new Error('timeout'), { timeout: true })), ms);
@@ -29,7 +32,7 @@ export function createCollab(app, ui) {
   const nameOf = (id) => st.names[id] || 'Someone';
 
   // ---------- who holds what ----------
-  const selected = () => (app.project ? app.project.sprites[app.selected] || null : null);
+  const selected = () => (app.project ? app.target() || null : null);
   const heldSprite = () => (st.active && !st.ro ? selected() : null);
   function computeLock() {
     const sel = selected();
@@ -124,10 +127,11 @@ export function createCollab(app, ui) {
     if (res.project === prev) return;
     app.project = res.project;
     let idx = res.project.sprites.findIndex((s) => s.id === selId);
-    const selGone = idx < 0;
+    const selGone = app.stageSel ? false : idx < 0;
     if (selGone) idx = Math.min(app.selected, res.project.sprites.length - 1);
-    app.selected = Math.max(0, idx);
-    for (const id of [...res.changed, ...res.added]) { const s = res.project.sprites.find((x) => x.id === id); if (s) st.last.set(id, keysOf(s)); }
+    if (!app.stageSel) app.selected = Math.max(0, idx);
+    for (const id of [...res.changed, ...res.added]) { const s = allTargets(res.project).find((x) => x.id === id); if (s) st.last.set(id, keysOf(s)); }
+    st.meta = metaKey(res.project);
     for (const id of res.removed) st.last.delete(id);
     if (!st.pendingStruct) st.struct = structKey(res.project);
     const selChanged = selGone || res.changed.includes(selId);
@@ -167,12 +171,13 @@ export function createCollab(app, ui) {
     const s = heldSprite();
     if (s) {
       const k = keysOf(s); const o = st.last.get(s.id);
-      if (!o || k.code !== o.code || k.costumes !== o.costumes || k.props !== o.props) {
+      if (!o || k.code !== o.code || k.costumes !== o.costumes || k.props !== o.props || k.sounds !== o.sounds) {
         s.rev = Math.max((Number.isFinite(s.rev) ? s.rev : 0) + 1, Date.now());
         const msg = { t: 'sprite', sprite: s.id, v: s.rev };
         if (!o || k.code !== o.code) msg.code = codeText(s);
         if (!o || k.costumes !== o.costumes) msg.costumes = s.costumes.map((c) => ({ name: c.name, size: c.size, px: c.px.map((n) => n.toString(16)).join('') }));
-        if (!o || k.props !== o.props) msg.props = propsOf(s);
+        if ((!o || k.props !== o.props) && !isStageT(s)) msg.props = propsOf(s);
+        if (k.sounds !== (o ? o.sounds : soundsKey([]))) msg.sounds = soundsForMessage(s.sounds); // recorded sounds: names only, their data goes in the db write
         if (byteLength(JSON.stringify(msg)) <= MAX_MSG_BYTES) st.room.emit('bl', msg).catch(() => {});
         else fast = true; // too big for the room: the db carries it, a little sooner
         st.last.set(s.id, k); st.dirty = true;
@@ -180,6 +185,8 @@ export function createCollab(app, ui) {
     }
     const sk = structKey(app.project);
     if (sk !== st.struct) { st.struct = sk; st.pendingStruct = true; st.dirty = true; fast = true; }
+    const mk = metaKey(app.project); // lists, variables and monitor settings travel with the doc
+    if (mk !== st.meta) { st.meta = mk; st.dirty = true; }
     if (st.dirty) scheduleWrite(fast ? 450 : 2000);
   }
   function scheduleWrite(ms) {
@@ -196,7 +203,16 @@ export function createCollab(app, ui) {
       ui.syncCode();
       st.dirty = false; st.pendingStruct = false;
       const stamp = Math.max(Date.now(), (st.lastStamp || 0) + 1); st.lastStamp = stamp;
-      const doc = docFromProject(app.project, st.myId, stamp);
+      let doc = docFromProject(app.project, st.myId, stamp);
+      if (byteLength(JSON.stringify(doc)) > MAX_DOC_BYTES) {
+        // recordings are the biggest part: keep the biggest ones on this device only, and say so
+        const targets = [...doc.sprites, ...(doc.stage ? [doc.stage] : [])].map((t) => ({ ...t, sounds: (t.sounds || []).map((x) => ({ ...x })) }));
+        const dropped = shrinkSounds(targets, () => byteLength(JSON.stringify({ ...doc, sprites: targets.slice(0, doc.sprites.length), stage: targets[doc.sprites.length] })) <= MAX_DOC_BYTES);
+        if (dropped.length) {
+          doc = { ...doc, sprites: targets.slice(0, doc.sprites.length), ...(doc.stage ? { stage: targets[doc.sprites.length] } : {}) };
+          if (!st.warned.snd) { st.warned.snd = true; ui.note('The recording "' + dropped[0] + '" is too big to share, so it stays on this computer.'); }
+        }
+      }
       if (byteLength(JSON.stringify(doc)) > MAX_DOC_BYTES) {
         if (!st.warned.big) { st.warned.big = true; ui.note('This project is too big to share. Try fewer or smaller costumes.'); }
         return;
@@ -238,8 +254,9 @@ export function createCollab(app, ui) {
     st.noWrite = false; st.failures = 0; st.dirty = false; st.pendingStruct = false; st.lastDoc = null; st.ro = false; st.holder = null;
     st.deleted = new Set(); st.stamps = new Set(); st.warned = {}; st.presSprite = null;
     ui.setProject(project, 'shared');
-    st.last = new Map(project.sprites.map((s) => [s.id, keysOf(s)]));
+    st.last = new Map(allTargets(project).map((s) => [s.id, keysOf(s)]));
     st.struct = structKey(project);
+    st.meta = metaKey(project);
     const bad = () => ui.note('I lost touch with the shared project. Your work stays here and I will keep trying.');
     st.unsubs = [
       st.ref.onSnapshot(onSnap, bad),

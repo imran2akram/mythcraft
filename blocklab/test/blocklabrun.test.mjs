@@ -411,17 +411,19 @@ test('Mythcraft world model: blocks, gravity, jump, move player, sky, teleport; 
   assert.equal(blockColor('stone'), '#8d9096'); assert.equal(blockColor('oak_planks'), blockColor('planks')); assert.equal(blockColor('xyzzy'), '#9a9a9a');
 });
 
-test('world blocks reach the world hooks (and Mythcraft blocks still make actions)', () => {
-  const acts = []; const wacts = [];
+test('world blocks are now normal mod actions, accepted by the strict parser', () => {
+  const acts = [];
   run(world(sprite('W', [chain([B('bl_when_flag'),
-    B('mc_place', { X: num(1), Y: num(1), Z: num(1) }, { NAME: 'stone' }), B('mc_world_gravity', null, { ON: 'ON' }),
-    B('mc_player_jump', { POWER: num(5) }), B('mc_player_move', { STEPS: num(2) }, { DIR: 'LEFT' })])])), 3,
-  { onMc: (a) => acts.push(a), onWorld: (a) => wacts.push(a) });
-  assert.deepEqual(acts, [{ do: 'placeBlock', name: 'stone', x: 1, y: 1, z: 1 }]);
-  assert.deepEqual(wacts, [{ do: 'gravity', on: true }, { do: 'jump', power: 5 }, { do: 'move', n: 2, dir: 'LEFT' }]);
-  // extractMod ignores them and still makes a valid mod
-  const { mod: m } = extractMod(world(sprite('W', [chain([B('bl_when_flag'), B('mc_world_gravity', null, { ON: 'ON' }), B('mc_chat', { TEXT: txt('hi') })])])));
-  assert.equal(m.t[0].a.length, 1);
+    B('mc_place', { X: num(1), Y: num(1), Z: num(1) }, { NAME: 'stone' }), B('mc_world_gravity', null, { ON: 'OFF' }),
+    B('mc_player_jump', { POWER: num(50) }), B('mc_player_move', { STEPS: num(-200) }, { DIR: 'LEFT' })])])), 3,
+  { onMc: (a) => acts.push(a) });
+  assert.deepEqual(acts, [{ do: 'placeBlock', name: 'stone', x: 1, y: 1, z: 1 }, { do: 'setGravity', on: false }, { do: 'jump', power: 20 }, { do: 'movePlayer', n: -100, dir: 'left' }]);
+  const { mod: m } = extractMod(world(sprite('W', [chain([B('bl_when_flag'), B('mc_world_gravity', null, { ON: 'ON' }), B('mc_player_move', { STEPS: num(3) }, { DIR: 'BACK' }), B('mc_chat', { TEXT: txt('hi') })])])));
+  assert.equal(m.t[0].a.length, 3);
+  assert.deepEqual(m.t[0].a[0], { do: 'setGravity', on: true });
+  ok(code(m));
+  assert.equal(makeAction('movePlayer', { n: 5, dir: 'sideways' }).dir, 'forward');
+  assert.equal(makeAction('jump', { power: -3 }).power, 0);
 });
 
 test('old projects: the single turn block maps to turn left/right; summary covers every new block', () => {
@@ -437,6 +439,32 @@ test('old projects: the single turn block maps to turn left/right; summary cover
   const text = describeProject(world(sprite('S', [chain([B('bl_when_receive', null, { MSG: 'go' }), ...types.map((t) => B(t))])])));
   assert.doesNotMatch(text, /\bbl_|\bmc_/);
   assert.match(text, /when I receive go/);
+});
+
+test('play sound until done waits for a spoken sound; start sound does not', () => {
+  const mk = (type) => { const sp = sprite('S', [chain([B('bl_when_flag'), B(type, null, { SOUND: 'mine' }), B('bl_say_now', { TEXT: txt('after') })])]);
+    sp.sounds = [{ name: 'mine', kind: 'speech', text: 'one two three', voice: { pitch: 1, rate: 1 }, sing: false }]; return sp; };
+  const heard = [];
+  const hooks = { onSound: (e) => { heard.push(e.sound.text); return 1; } };
+  let I = run(world(mk('bl_sound_play')), 30, hooks);
+  assert.deepEqual(heard, ['one two three']); assert.equal(I.sprites[0].say, null, 'still waiting for the words to finish');
+  I = run(world(mk('bl_sound_play')), 90, hooks);
+  assert.equal(I.sprites[0].say.text, 'after');
+  I = run(world(mk('bl_sound_start')), 5, hooks);
+  assert.equal(I.sprites[0].say.text, 'after');
+});
+
+test('click-to-run: runStack runs just that stack, from a hat or a plain block', () => {
+  const sp = sprite('S', [chain([B('bl_when_flag'), B('bl_say_now', { TEXT: txt('flag') })])]);
+  const I = new Interp(world(sp), { now: () => 0, random: () => 0.5 });
+  I.reset();
+  const target = I.sprites[0];
+  I.runStack(target, { type: 'bl_say_now', inputs: { TEXT: txt('clicked') } });
+  I.tick();
+  assert.equal(target.say.text, 'clicked'); assert.equal(I.running, true);
+  I.runStack(target, { type: 'bl_when_flag', next: { block: { type: 'bl_say_now', inputs: { TEXT: txt('from hat') } } } });
+  I.tick();
+  assert.equal(target.say.text, 'from hat');
 });
 
 test('sound hook: notes are quiet by default and change volume works', () => {

@@ -5,6 +5,8 @@ export const PREFIX = 'MC1:';
 export const MAX_ACTIONS = 200;
 const L = { coord: 10000, yMin: -100, yMax: 400, maxCount: 64, maxText: 100, maxDelay: 600, minSecs: 1, maxSecs: 3600 };
 
+export const MOVE_DIRS = ['forward', 'back', 'left', 'right'];
+
 export function cleanName(s) {
   let n = String(s == null ? '' : s).toLowerCase().trim().replace(/[\s-]+/g, '_').replace(/[^a-z0-9_]/g, '');
   n = n.replace(/^[^a-z]+/, '').slice(0, 40);
@@ -37,6 +39,14 @@ export function makeAction(kind, a) {
     }
     case 'teleport':
       return { do: kind, x: dec(a.x, -L.coord, L.coord), y: dec(a.y, L.yMin, L.yMax), z: dec(a.z, -L.coord, L.coord) };
+    case 'setGravity':
+      return { do: kind, on: !!a.on };
+    case 'jump':
+      return { do: kind, power: dec(a.power, 0, 20) };
+    case 'movePlayer': {
+      const dir = MOVE_DIRS.includes(a.dir) ? a.dir : 'forward';
+      return { do: kind, n: int(a.n, -100, 100), dir };
+    }
     default: return null;
   }
 }
@@ -55,6 +65,9 @@ export function iconFor(a) {
     case 'setTime': return a.time === 'night' ? '🌙' : '🌞';
     case 'chat': return '💬';
     case 'teleport': return '✨';
+    case 'setGravity': return '🌍';
+    case 'jump': return '🦘';
+    case 'movePlayer': return '🚶';
     default: return '•';
   }
 }
@@ -66,6 +79,9 @@ export function describeAction(a) {
     case 'setTime': return `${iconFor(a)} time set to ${a.time}`;
     case 'chat': return `💬 said in chat: ${a.text}`;
     case 'teleport': return `✨ teleported to ${a.x} ${a.y} ${a.z}`;
+    case 'setGravity': return `🌍 turned gravity ${a.on ? 'on' : 'off'}`;
+    case 'jump': return `🦘 jumped (power ${a.power})`;
+    case 'movePlayer': return `🚶 moved ${a.n} ${a.dir}`;
     default: return '';
   }
 }

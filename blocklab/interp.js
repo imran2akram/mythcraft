@@ -8,7 +8,18 @@ export const STAGE_H = 360;
 export const SPRITE_PX = 64;
 export const MAX_CLONES = 50;
 const STEP_LIMIT = 20000; // block executions per frame before a thread is paused
-const HATS = { bl_when_flag: 'flag', bl_when_key: 'key', bl_when_clicked: 'click', bl_when_receive: 'receive', bl_when_clone: 'clone' };
+const HATS = { bl_when_flag: 'flag', bl_when_key: 'key', bl_when_clicked: 'click', bl_when_receive: 'receive', bl_when_clone: 'clone', bl_when_backdrop: 'backdrop', bl_when_timer: 'timer' };
+const MAX_LIST = 2000;
+const CALL_DEPTH = 40;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fxClamp = (name, v) => (name === 'color' ? ((v % 200) + 200) % 200 : name === 'ghost' ? clamp(v, 0, 100) : clamp(v, -100, 100));
+const soundByName = (def, v) => {
+  const list = (def && def.sounds) || [];
+  const s = String(v == null ? '' : v);
+  let i = list.findIndex((x) => x.name === s);
+  if (i < 0 && s !== '' && !isNaN(s)) i = Math.round(Number(s)) - 1;
+  return list[i] || null;
+};
 const GRAVITY_G = 0.5; // pixels per frame per frame, times the strength
 const FALL_CAP = 12; // fastest fall, pixels per frame
 const BEAT_SECS = 0.5;
@@ -39,6 +50,15 @@ export class Interp {
     this.reset();
   }
 
+  // my blocks: the define hats at the top of a target's code
+  defsOf(def) {
+    const defs = new Map();
+    for (const b of topBlocks(def.code)) {
+      if (b.type !== 'bl_define' || !b.extraState || !b.extraState.name) continue;
+      defs.set(String(b.extraState.name), { block: b, params: Array.isArray(b.extraState.params) ? b.extraState.params.filter((p) => p && p.name) : [] });
+    }
+    return defs;
+  }
   makeSprite(def) {
     return {
       def, name: def.name, x: def.x || 0, y: def.y || 0,
@@ -47,6 +67,7 @@ export class Interp {
       scripts: topBlocks(def.code).filter((b) => HATS[b.type]),
       pen: { down: false, color: PEN_DEFAULT, size: 2 },
       gravity: false, gStr: 1, vy: 0, solid: false,
+      fx: { color: 0, ghost: 0, brightness: 0 }, pitch: 0, isStage: false, defs: this.defsOf(def),
     };
   }
 
@@ -54,9 +75,15 @@ export class Interp {
     this.threads = [];
     this.cur = null;
     this.vars = new Map();
-    this.monitors = new Set();
+    this.monitors = new Map();
+    for (const m of this.project.monitors || []) if (m && m.name) this.setMonitor(m.k === 'list' ? 'list' : 'var', m.name, true, m.mode, m.min, m.max);
+    this.lists = new Map();
+    this.hatWas = new Map();
+    this.curThread = null;
     this.varNames = new Map();
-    for (const s of this.project.sprites) for (const v of (s.code && s.code.variables) || []) if (v && v.id) this.varNames.set(v.id, v.name);
+    const stageDef = this.project.stage || { name: 'Stage', costumes: [], sounds: [], code: null };
+    for (const s of [...this.project.sprites, stageDef]) for (const v of (s.code && s.code.variables) || []) if (v && v.id) this.varNames.set(v.id, v.name);
+    for (const v of this.project.variables || []) if (v && v.id) this.varNames.set(v.id, v.name);
     this.running = false;
     this.halted = false;
     this.steps = 0;
@@ -67,13 +94,36 @@ export class Interp {
     this.asking = null;
     this.volume = 30;
     this.sprites = this.project.sprites.map((s) => this.makeSprite(s));
+    this.stage = this.makeSprite({ ...stageDef, x: 0, y: 0, dir: 90, size: 100, visible: false });
+    this.stage.isStage = true; this.stage.name = 'Stage';
+  }
+  targets() { return [...this.sprites, this.stage]; }
+  setMonitor(k, name, on, mode, min, max) {
+    const key = k + ':' + name;
+    if (!on) { this.monitors.delete(key); return; }
+    const old = this.monitors.get(key);
+    const m = ['normal', 'large', 'slider'].includes(mode) ? mode : (old && old.mode) || 'normal';
+    this.monitors.set(key, { k, name, mode: k === 'list' ? 'normal' : m, min: Number.isFinite(min) ? min : (old ? old.min : 0), max: Number.isFinite(max) ? max : (old ? old.max : 100) });
+  }
+  setVarValue(name, v) { this.vars.set(name, v); }
+  // ----- backdrops -----
+  backdropName() { const c = this.stage.def.costumes || []; const x = c[this.stage.costume]; return x ? x.name : ''; }
+  setBackdrop(i) {
+    const n = (this.stage.def.costumes || []).length || 1;
+    this.stage.costume = ((Math.round(i) % n) + n) % n;
+    const name = this.backdropName();
+    this.hatsOf('bl_when_backdrop', (h) => { const w = String(field(h, 'BACKDROP') == null ? '' : field(h, 'BACKDROP')); return w === name || (w !== '' && !isNaN(w) && Math.round(Number(w)) - 1 === this.stage.costume); });
+  }
+  findTarget(name) {
+    if (name === 'Stage') return this.stage;
+    return this.sprites.find((s) => s.name === name && !s.isClone) || null;
   }
 
   start() {
     this.reset();
     this.running = true;
     if (this.hooks.onPen) this.hooks.onPen({ clear: true });
-    for (const sp of this.sprites) for (const h of sp.scripts) if (h.type === 'bl_when_flag') this.spawn(sp, h);
+    for (const sp of this.targets()) for (const h of sp.scripts) if (h.type === 'bl_when_flag') this.spawn(sp, h);
   }
   stop() {
     this.threads = [];
@@ -81,12 +131,20 @@ export class Interp {
     this.asking = null;
     for (const sp of this.sprites) sp.say = null;
   }
+  // click-to-run: start one stack (from its top block; a hat block starts with the block under it)
+  runStack(sp, top) {
+    if (!sp || !top) return;
+    this.running = true;
+    const first = HATS[top.type] ? nextOf(top) : top;
+    for (const o of this.threads) if (o.hat === top) o.dead = true;
+    this.threads.push({ sp, hat: top, dead: false, gen: this.run(sp, first) });
+  }
   spawn(sp, hat) {
     for (const list of [this.threads, this.cur || []]) for (const o of list) if (o.sp === sp && o.hat === hat) o.dead = true;
     this.threads.push({ sp, hat, dead: false, gen: this.run(sp, nextOf(hat)) });
   }
   hatsOf(type, test) {
-    for (const sp of this.sprites.slice()) for (const h of sp.scripts) if (h.type === type && (!test || test(h))) this.spawn(sp, h);
+    for (const sp of this.targets()) for (const h of sp.scripts) if (h.type === type && (!test || test(h))) this.spawn(sp, h);
   }
   keyDown(name) {
     if (!this.running) return;
@@ -113,16 +171,26 @@ export class Interp {
   }
   tick() {
     this.steps = 0;
+    for (const sp of this.targets()) {
+      for (const h of sp.scripts) {
+        if (h.type !== 'bl_when_timer') continue;
+        const on = this.val(sp, { type: 'bl_timer' }) > num(this.val(sp, input(h, 'SECS')));
+        if (on && !this.hatWas.get(h)) this.spawn(sp, h);
+        this.hatWas.set(h, on);
+      }
+    }
     const cur = this.threads;
     this.threads = [];
     this.cur = cur;
     for (const t of cur) {
       if (t.dead) continue;
       let r;
+      this.curThread = t;
       try { r = t.gen.next(); } catch (e) {
         if (!(e instanceof Stop) && this.hooks.onError) this.hooks.onError(e);
         r = { done: true };
       }
+      this.curThread = null;
       if (this.halted) break;
       if (!r.done && !t.dead) this.threads.push(t);
     }
@@ -245,6 +313,34 @@ export class Interp {
       case 'bl_direction': return Math.round(sp.dir);
       case 'bl_costume_num': return sp.costume + 1;
       case 'bl_size_val': return Math.round(sp.size);
+      case 'bl_backdrop_num': return this.stage.costume + 1;
+      case 'bl_backdrop_name': return this.backdropName();
+      case 'bl_volume_val': return Math.round(this.volume);
+      case 'bl_arg': { const t = this.curThread; const n = field(b, 'NAME'); return t && t.scope && n in t.scope ? t.scope[n] : 0; }
+      case 'bl_touching_color': return !!(this.hooks.touchingColor && this.hooks.touchingColor(sp, String(field(b, 'COLOR') || '')));
+      case 'bl_distance': {
+        const n = field(b, 'NAME');
+        let tx = this.mouse.x; let ty = this.mouse.y;
+        if (n !== '_mouse_') { const o = this.findTarget(n); if (!o || o.isStage) return 0; tx = o.x; ty = o.y; }
+        return Math.round(Math.hypot(tx - sp.x, ty - sp.y));
+      }
+      case 'bl_of': {
+        const o = this.findTarget(field(b, 'OBJ'));
+        if (!o) return 0;
+        switch (field(b, 'PROP')) {
+          case 'X': return o.isStage ? 0 : Math.round(o.x);
+          case 'Y': return o.isStage ? 0 : Math.round(o.y);
+          case 'DIR': return o.isStage ? 90 : Math.round(o.dir);
+          case 'COSTUME': return o.isStage ? this.stage.costume + 1 : o.costume + 1;
+          case 'SIZE': return o.isStage ? 100 : Math.round(o.size);
+          case 'BACKDROP': return this.stage.costume + 1;
+          default: return 0;
+        }
+      }
+      case 'bl_list_get': return this.listOf(b).map((x) => String(x)).join(' ');
+      case 'bl_list_length': return this.listOf(b).length;
+      case 'bl_list_item': { const l = this.listOf(b); const i = Math.floor(num(v('INDEX'))); return i >= 1 && i <= l.length ? l[i - 1] : ''; }
+      case 'bl_list_contains': { const w = String(v('ITEM')).toLowerCase(); return this.listOf(b).some((x) => String(x).toLowerCase() === w); }
       default: return 0;
     }
   }
@@ -259,10 +355,18 @@ export class Interp {
       case 'mc_time': return makeAction('setTime', { time: field(b, 'TIME') });
       case 'mc_chat': return makeAction('chat', { text: v('TEXT') });
       case 'mc_teleport': return makeAction('teleport', { x: v('X'), y: v('Y'), z: v('Z') });
+      case 'mc_world_gravity': return makeAction('setGravity', { on: field(b, 'ON') !== 'OFF' });
+      case 'mc_player_jump': return makeAction('jump', { power: v('POWER') });
+      case 'mc_player_move': return makeAction('movePlayer', { n: v('STEPS'), dir: String(field(b, 'DIR') || 'FORWARD').toLowerCase() });
       default: return undefined;
     }
   }
 
+  listOf(b) {
+    const k = this.varKey(field(b, 'LIST'));
+    if (!this.lists.has(k)) this.lists.set(k, []);
+    return this.lists.get(k);
+  }
   setVar(b, value) { this.vars.set(this.varKey(field(b, 'VAR')), value); }
 
   // move a sprite, drawing a pen line if the pen is down
@@ -288,7 +392,7 @@ export class Interp {
   }
   makeClone(sp) {
     if (this.sprites.filter((s) => s.isClone).length >= MAX_CLONES) return null;
-    const c = { ...sp, pen: { ...sp.pen }, say: null, isClone: true };
+    const c = { ...sp, pen: { ...sp.pen }, fx: { ...sp.fx }, say: null, isClone: true };
     this.sprites.push(c);
     for (const h of c.scripts) if (h.type === 'bl_when_clone') this.spawn(c, h);
     return c;
@@ -370,6 +474,58 @@ export class Interp {
       case 'bl_show': sp.visible = true; break;
       case 'bl_hide': sp.visible = false; break;
       case 'bl_front': { const i = this.sprites.indexOf(sp); if (i >= 0) { this.sprites.splice(i, 1); this.sprites.push(sp); } break; }
+      case 'bl_backdrop': {
+        const w = String(field(b, 'BACKDROP') == null ? '' : field(b, 'BACKDROP'));
+        const list = this.stage.def.costumes || [];
+        let i = list.findIndex((x) => x.name === w);
+        if (i < 0 && w !== '' && !isNaN(w)) i = Math.round(Number(w)) - 1;
+        if (i >= 0 && i < list.length) this.setBackdrop(i);
+        break;
+      }
+      case 'bl_next_backdrop': this.setBackdrop(this.stage.costume + 1); break;
+      case 'bl_fx_change': { const n = String(field(b, 'FX')).toLowerCase(); if (n in sp.fx) sp.fx[n] = fxClamp(n, sp.fx[n] + num(v('VALUE'))); break; }
+      case 'bl_fx_set': { const n = String(field(b, 'FX')).toLowerCase(); if (n in sp.fx) sp.fx[n] = fxClamp(n, num(v('VALUE'))); break; }
+      case 'bl_fx_clear': sp.fx = { color: 0, ghost: 0, brightness: 0 }; break;
+      case 'bl_forward_layers': case 'bl_backward_layers': {
+        const i = this.sprites.indexOf(sp);
+        if (i >= 0) {
+          const n = Math.floor(num(v('N'))) * (b.type === 'bl_forward_layers' ? 1 : -1);
+          const j = clamp(i + n, 0, this.sprites.length - 1);
+          this.sprites.splice(i, 1); this.sprites.splice(j, 0, sp);
+        }
+        break;
+      }
+      case 'bl_sound_play': case 'bl_sound_start': {
+        const snd = soundByName(sp.def, field(b, 'SOUND'));
+        if (!snd || !this.hooks.onSound) break;
+        const secs = num(this.hooks.onSound({ sp, sound: snd, volume: this.volume / 100, pitch: sp.pitch }));
+        if (b.type === 'bl_sound_play' && secs > 0) yield* this.wait(Math.min(secs, 60));
+        break;
+      }
+      case 'bl_sound_stop_all': if (this.hooks.onStopSounds) this.hooks.onStopSounds(); break;
+      case 'bl_set_volume': this.volume = clamp(num(v('VOL')), 0, 100); break;
+      case 'bl_pitch_change': sp.pitch = clamp(sp.pitch + num(v('VALUE')), -360, 360); break;
+      case 'bl_pitch_set': sp.pitch = clamp(num(v('VALUE')), -360, 360); break;
+      case 'bl_list_add': { const l = this.listOf(b); if (l.length < MAX_LIST) l.push(v('ITEM')); break; }
+      case 'bl_list_clear': this.listOf(b).length = 0; break;
+      case 'bl_list_delete': { const l = this.listOf(b); const i = Math.floor(num(v('INDEX'))); if (i >= 1 && i <= l.length) l.splice(i - 1, 1); break; }
+      case 'bl_list_insert': { const l = this.listOf(b); const i = Math.floor(num(v('INDEX'))); if (i >= 1 && i <= l.length + 1 && l.length < MAX_LIST) l.splice(i - 1, 0, v('ITEM')); break; }
+      case 'bl_list_replace': { const l = this.listOf(b); const i = Math.floor(num(v('INDEX'))); if (i >= 1 && i <= l.length) l[i - 1] = v('ITEM'); break; }
+      case 'bl_show_list': this.setMonitor('list', this.varKey(field(b, 'LIST')), true); break;
+      case 'bl_hide_list': this.setMonitor('list', this.varKey(field(b, 'LIST')), false); break;
+      case 'bl_define': break;
+      case 'bl_call': {
+        const name = b.extraState && b.extraState.name;
+        const d = sp.defs && sp.defs.get(String(name));
+        const t = this.curThread;
+        if (!d || !t || (t.depth || 0) >= CALL_DEPTH) break;
+        const args = {};
+        d.params.forEach((p, i) => { const x = v('A' + i); args[p.name] = p.type === 'text' ? String(x).slice(0, 1000) : num(x); });
+        const saved = t.scope;
+        t.scope = args; t.depth = (t.depth || 0) + 1;
+        try { yield* this.run(sp, nextOf(d.block)); } finally { t.scope = saved; t.depth -= 1; }
+        break;
+      }
       case 'bl_note': {
         const note = Math.max(0, Math.min(127, num(v('NOTE')))); const secs = Math.max(0, Math.min(num(v('BEATS')), 16)) * BEAT_SECS;
         if (this.hooks.onNote) this.hooks.onNote(note, secs, this.volume / 100);
@@ -424,11 +580,8 @@ export class Interp {
       case 'bl_pen_clear': if (this.hooks.onPen) this.hooks.onPen({ clear: true }); break;
       case 'variables_set': this.setVar(b, v('VALUE')); break;
       case 'math_change': this.vars.set(this.varKey(field(b, 'VAR')), num(this.getVar(field(b, 'VAR'))) + num(v('DELTA'))); break;
-      case 'bl_show_var': this.monitors.add(this.varKey(field(b, 'VAR'))); break;
-      case 'bl_hide_var': this.monitors.delete(this.varKey(field(b, 'VAR'))); break;
-      case 'mc_world_gravity': if (this.hooks.onWorld) this.hooks.onWorld({ do: 'gravity', on: field(b, 'ON') !== 'OFF' }); break;
-      case 'mc_player_jump': if (this.hooks.onWorld) this.hooks.onWorld({ do: 'jump', power: Math.max(0, Math.min(20, num(v('POWER')))) }); break;
-      case 'mc_player_move': if (this.hooks.onWorld) this.hooks.onWorld({ do: 'move', n: lim(num(v('STEPS')), 100), dir: String(field(b, 'DIR') || 'FORWARD') }); break;
+      case 'bl_show_var': this.setMonitor('var', this.varKey(field(b, 'VAR')), true); break;
+      case 'bl_hide_var': this.setMonitor('var', this.varKey(field(b, 'VAR')), false); break;
       default: {
         const a = this.mcAction(sp, b);
         if (a && this.hooks.onMc) this.hooks.onMc(a, sp);

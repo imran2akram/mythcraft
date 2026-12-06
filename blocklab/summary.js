@@ -6,6 +6,8 @@ const field = (b, n) => (b && b.fields ? b.fields[n] : undefined);
 const input = (b, n) => { const i = b && b.inputs && b.inputs[n]; return i ? (i.block || i.shadow || null) : null; };
 const nextOf = (b) => (b && b.next && b.next.block) || null;
 
+const listName = (b, vars) => { const f = field(b, 'LIST'); return (vars && f && vars[f.id]) || 'list'; };
+
 export function exprText(b, vars) {
   if (!b) return '0';
   const e = (n) => exprText(input(b, n), vars);
@@ -38,6 +40,16 @@ export function exprText(b, vars) {
     case 'bl_letter_of': return `letter ${e('N')} of ${e('TEXT')}`;
     case 'bl_length_of': return `length of ${e('TEXT')}`;
     case 'math_round': return `round ${e('NUM')}`;
+    case 'bl_backdrop_num': return 'backdrop number';
+    case 'bl_volume_val': return 'volume';
+    case 'bl_touching_color': return `touching colour ${field(b, 'COLOR')}`;
+    case 'bl_distance': return `distance to ${field(b, 'NAME') === '_mouse_' ? 'mouse-pointer' : field(b, 'NAME')}`;
+    case 'bl_of': return `${{ X: 'x position', Y: 'y position', DIR: 'direction', COSTUME: 'costume number', SIZE: 'size', BACKDROP: 'backdrop number' }[field(b, 'PROP')] || 'x position'} of ${field(b, 'OBJ')}`;
+    case 'bl_list_item': return `item ${e('INDEX')} of ${listName(b, vars)}`;
+    case 'bl_list_length': return `length of ${listName(b, vars)}`;
+    case 'bl_list_contains': return `${listName(b, vars)} contains ${e('ITEM')}`;
+    case 'bl_list_get': return `list ${listName(b, vars)}`;
+    case 'bl_arg': return String(field(b, 'NAME'));
     default: return '?';
   }
 }
@@ -51,6 +63,30 @@ function stmtText(b, vars) {
     case 'bl_when_clicked': return 'when this sprite clicked';
     case 'bl_when_receive': return `when I receive ${field(b, 'MSG')}`;
     case 'bl_when_clone': return 'when I start as a clone';
+    case 'bl_when_backdrop': return `when backdrop switches to ${field(b, 'BACKDROP')}`;
+    case 'bl_when_timer': return `when timer > ${e('SECS')}`;
+    case 'bl_define': return `define ${b.extraState && b.extraState.name}${((b.extraState && b.extraState.params) || []).map((p) => ' (' + p.name + ')').join('')}`;
+    case 'bl_call': return `${b.extraState && b.extraState.name}${((b.extraState && b.extraState.params) || []).map((p, i) => ' ' + e('A' + i)).join('')}`;
+    case 'bl_backdrop': return `switch backdrop to ${field(b, 'BACKDROP')}`;
+    case 'bl_next_backdrop': return 'next backdrop';
+    case 'bl_fx_change': return `change ${String(field(b, 'FX')).toLowerCase()} effect by ${e('VALUE')}`;
+    case 'bl_fx_set': return `set ${String(field(b, 'FX')).toLowerCase()} effect to ${e('VALUE')}`;
+    case 'bl_fx_clear': return 'clear graphic effects';
+    case 'bl_forward_layers': return `go forward ${e('N')} layers`;
+    case 'bl_backward_layers': return `go backward ${e('N')} layers`;
+    case 'bl_sound_play': return `play sound ${field(b, 'SOUND')} until done`;
+    case 'bl_sound_start': return `start sound ${field(b, 'SOUND')}`;
+    case 'bl_sound_stop_all': return 'stop all sounds';
+    case 'bl_set_volume': return `set volume to ${e('VOL')}%`;
+    case 'bl_pitch_change': return `change pitch effect by ${e('VALUE')}`;
+    case 'bl_pitch_set': return `set pitch effect to ${e('VALUE')}`;
+    case 'bl_list_add': return `add ${e('ITEM')} to ${listName(b, vars)}`;
+    case 'bl_list_delete': return `delete ${e('INDEX')} of ${listName(b, vars)}`;
+    case 'bl_list_clear': return `delete all of ${listName(b, vars)}`;
+    case 'bl_list_insert': return `insert ${e('ITEM')} at ${e('INDEX')} of ${listName(b, vars)}`;
+    case 'bl_list_replace': return `replace item ${e('INDEX')} of ${listName(b, vars)} with ${e('ITEM')}`;
+    case 'bl_show_list': return `show list ${listName(b, vars)}`;
+    case 'bl_hide_list': return `hide list ${listName(b, vars)}`;
     case 'bl_move_dir': return `move ${e('STEPS')} steps ${String(field(b, 'DIR')).toLowerCase()}`;
     case 'bl_turn_right': return `turn right ${e('DEG')} degrees`;
     case 'bl_turn_left': return `turn left ${e('DEG')} degrees`;
@@ -135,15 +171,16 @@ export function describeSprite(sprite) {
   for (const v of (sprite.code && sprite.code.variables) || []) vars[v.id] = v.name;
   const lines = [];
   for (const top of topBlocks(sprite.code)) {
-    if (top.type.startsWith('bl_when_')) lines.push(seqText(top, vars));
+    if (top.type.startsWith('bl_when_') || top.type === 'bl_define') lines.push(seqText(top, vars));
   }
   return lines;
 }
 
 export function describeProject(project) {
   const out = [];
-  for (const s of project.sprites) {
+  for (const s of [...project.sprites, ...(project.stage ? [{ ...project.stage, name: 'Stage' }] : [])]) {
     const lines = describeSprite(s);
+    if (s.id === 'stage' && !lines.length) continue;
     out.push(`${s.name}:`);
     out.push(...(lines.length ? lines.map((l) => '  ' + l) : ['  (no blocks yet)']));
   }

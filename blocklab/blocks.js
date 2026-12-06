@@ -11,16 +11,41 @@ export const CATS = [
   { id: 'sensing', name: 'Sensing', colour: '#5CB1D6', icon: '◉' },
   { id: 'operators', name: 'Operators', colour: '#59C059', icon: '＋' },
   { id: 'variables', name: 'Variables', colour: '#FF6B3D', icon: 'x' },
+  { id: 'myblocks', name: 'My Blocks', colour: '#E0507A', icon: '◆' },
   { id: 'pen', name: 'Pen', colour: '#0E9A6B', icon: '✎' },
   { id: 'mc', name: 'Mythcraft', colour: '#8B6B3E', icon: '⛏' },
 ];
 const COL = Object.fromEntries(CATS.map((c) => [c.id, c.colour]));
 const KEYS = [['space', 'space'], ['up ↑', 'up'], ['down ↓', 'down'], ['left ←', 'left'], ['right →', 'right'],
   ['w', 'w'], ['a', 'a'], ['s', 's'], ['d', 'd'], ['e', 'e'], ['q', 'q'], ['1', '1'], ['2', '2'], ['3', '3']];
-export const HAT_TYPES = ['bl_when_flag', 'bl_when_key', 'bl_when_clicked', 'bl_when_receive', 'bl_when_clone'];
+export const HAT_TYPES = ['bl_when_flag', 'bl_when_key', 'bl_when_clicked', 'bl_when_receive', 'bl_when_clone', 'bl_when_backdrop', 'bl_when_timer', 'bl_define'];
 
 let spriteNames = () => [];
+let backdropNames = () => [];
+let soundNames = () => [];
+let monitorApi = { get: () => false, set: () => {} };
 export function setSpriteNamesProvider(fn) { spriteNames = fn; }
+export function setBackdropNamesProvider(fn) { backdropNames = fn; }
+export function setSoundNamesProvider(fn) { soundNames = fn; }
+export function setMonitorApi(api) { monitorApi = api; }
+
+// A dropdown whose choices come from the project (sprite, backdrop or sound names). It keeps a saved value even when that name is
+// not in the list right now, so code from another sprite still reads correctly.
+let NameDropdown = null;
+function makeNameDropdown(B) {
+  if (NameDropdown) return NameDropdown;
+  NameDropdown = class extends B.FieldDropdown {
+    constructor(provider, extra) { super(() => [['', '']]); this.provider = provider; this.extra = extra || []; }
+    getOptions() {
+      const opts = [...(this.extra || []), ...(this.provider ? this.provider() : []).map((n) => [n, n])]; // the base constructor calls this before our fields exist
+      const cur = this.getValue();
+      if (cur && !opts.some((o) => o[1] === cur)) opts.push([cur, cur]);
+      return opts.length ? opts : [['(none)', '']];
+    }
+    doClassValidator_(v) { return v == null ? null : String(v); }
+  };
+  return NameDropdown;
+}
 
 export function registerBlocks() {
   const B = window.Blockly;
@@ -128,6 +153,8 @@ export function registerBlocks() {
     stmt('mc_player_move', '🚶 move player %1 %2', [V('STEPS'), dd('DIR', [['forward', 'FORWARD'], ['back', 'BACK'], ['left', 'LEFT'], ['right', 'RIGHT']])], 'mc'),
   ]);
 
+  registerNewBlocks(B);
+
   B.Blocks.bl_touching_sprite = {
     init() {
       this.appendDummyInput().appendField('touching')
@@ -158,17 +185,24 @@ const CONTENTS = {
     blk('bl_say', { TEXT: t('Hello!'), SECS: n(2) }), blk('bl_say_now', { TEXT: t('Hello!') }),
     blk('bl_think_for', { TEXT: t('Hmm...'), SECS: n(2) }), blk('bl_think', { TEXT: t('Hmm...') }),
     blk('bl_costume', { NUM: n(1) }), blk('bl_next_costume'), blk('bl_size', { CHANGE: n(10) }), blk('bl_set_size', { SIZE: n(100) }),
-    blk('bl_show'), blk('bl_hide'), blk('bl_front'), blk('bl_costume_num'), blk('bl_size_val')],
-  sound: () => [blk('bl_note', { NOTE: n(60), BEATS: n(0.5) }), blk('bl_volume', { CHANGE: n(-10) })],
-  events: () => [blk('bl_when_flag'), blk('bl_when_key'), blk('bl_when_clicked'), blk('bl_broadcast'), blk('bl_when_receive')],
+    blk('bl_show'), blk('bl_hide'),
+    blk('bl_fx_change', { VALUE: n(25) }), blk('bl_fx_set', { VALUE: n(0) }), blk('bl_fx_clear'),
+    blk('bl_front'), blk('bl_forward_layers', { N: n(1) }), blk('bl_backward_layers', { N: n(1) }),
+    blk('bl_backdrop'), blk('bl_next_backdrop'), blk('bl_costume_num'), blk('bl_size_val'), blk('bl_backdrop_num')],
+  sound: () => [
+    blk('bl_sound_play'), blk('bl_sound_start'), blk('bl_sound_stop_all'),
+    blk('bl_note', { NOTE: n(60), BEATS: n(0.5) }),
+    blk('bl_volume', { CHANGE: n(-10) }), blk('bl_set_volume', { VOL: n(100) }), blk('bl_volume_val'),
+    blk('bl_pitch_change', { VALUE: n(10) }), blk('bl_pitch_set', { VALUE: n(100) })],
+  events: () => [blk('bl_when_flag'), blk('bl_when_key'), blk('bl_when_clicked'), blk('bl_when_backdrop'), blk('bl_when_timer', { SECS: n(10) }), blk('bl_broadcast'), blk('bl_when_receive')],
   control: () => [
     blk('bl_wait', { SECS: n(1) }), blk('controls_repeat_ext', { TIMES: n(10) }), blk('bl_forever'),
     blk('controls_if'), blk('controls_if', null, null, { extraState: { hasElse: true } }),
     blk('bl_wait_until'), blk('bl_repeat_until'), blk('bl_stop_all'),
     blk('bl_clone'), blk('bl_when_clone'), blk('bl_delete_clone')],
   sensing: () => [
-    blk('bl_touching_sprite'), blk('bl_touching_edge'), blk('bl_key_pressed'), blk('bl_mouse_x'), blk('bl_mouse_y'), blk('bl_mouse_down'),
-    blk('bl_ask', { TEXT: t('What is your name?') }), blk('bl_answer'), blk('bl_timer'), blk('bl_reset_timer')],
+    blk('bl_touching_sprite'), blk('bl_touching_edge'), blk('bl_touching_color'), blk('bl_distance'), blk('bl_key_pressed'), blk('bl_mouse_x'), blk('bl_mouse_y'), blk('bl_mouse_down'),
+    blk('bl_ask', { TEXT: t('What is your name?') }), blk('bl_answer'), blk('bl_timer'), blk('bl_reset_timer'), blk('bl_of')],
   operators: () => [
     blk('math_arithmetic', { A: n(1), B: n(1) }, { OP: 'ADD' }), blk('math_arithmetic', { A: n(1), B: n(1) }, { OP: 'MINUS' }),
     blk('math_arithmetic', { A: n(1), B: n(1) }, { OP: 'MULTIPLY' }), blk('math_arithmetic', { A: n(1), B: n(1) }, { OP: 'DIVIDE' }),
@@ -184,34 +218,66 @@ const CONTENTS = {
     blk('mc_world_gravity'), blk('mc_player_jump', { POWER: n(5) }), blk('mc_player_move', { STEPS: n(1) })],
 };
 
-export function makeToolbox() {
-  return {
-    kind: 'categoryToolbox',
-    contents: CATS.map((c) => (c.id === 'variables'
-      ? { kind: 'category', name: c.name, colour: c.colour, custom: 'BL_VARIABLES' }
-      : { kind: 'category', name: c.name, colour: c.colour, contents: CONTENTS[c.id]() })),
-  };
-}
+// The palette is ONE flyout: every category in a row, each starting with a label. Clicking a category button scrolls to its label.
+// (Blockly's continuous toolbox plugin is not used: it is not pinned on a CDN we can rely on, so we drive a single flyout ourselves.)
+export function makeToolbox() { return { kind: 'flyoutToolbox', contents: [] }; }
 
-// The Variables flyout: Blockly's own (make a variable, set, change, get) plus show/hide monitor blocks.
-export function variablesFlyout(ws) {
-  const B = window.Blockly;
-  const items = B.Variables.flyoutCategory(ws);
-  const vars = ws.getAllVariables();
+const varBlk = (type, id, inputs) => ({ kind: 'block', type, fields: { VAR: { id } }, ...(inputs ? { inputs } : {}) });
+const listBlk = (type, id, inputs) => ({ kind: 'block', type, fields: { LIST: { id } }, ...(inputs ? { inputs } : {}) });
+const miniLabel = (text) => ({ kind: 'label', text, 'web-class': 'bl-sublabel' });
+
+function variableItems(ws) {
+  const vars = ws.getVariablesOfType('');
+  const lists = ws.getVariablesOfType('list');
+  const items = [{ kind: 'button', text: 'Make a Variable', callbackkey: 'BL_MAKE_VAR' }];
+  for (const v of vars) items.push(varBlk('variables_get', v.getId()));
   if (vars.length) {
-    for (const type of ['bl_show_var', 'bl_hide_var']) {
-      const x = B.utils.xml.createElement('block');
-      x.setAttribute('type', type);
-      const f = B.utils.xml.createElement('field');
-      f.setAttribute('name', 'VAR');
-      f.setAttribute('id', vars[0].getId());
-      f.textContent = vars[0].name;
-      x.appendChild(f);
-      items.push(x);
-    }
+    const first = vars[0].getId();
+    items.push(blk('variables_set', { VALUE: n(0) }, { VAR: { id: first } }), blk('math_change', { DELTA: n(1) }, { VAR: { id: first } }),
+      blk('bl_show_var', null, { VAR: { id: first } }), blk('bl_hide_var', null, { VAR: { id: first } }));
+  }
+  items.push(miniLabel('Lists'), { kind: 'button', text: 'Make a List', callbackkey: 'BL_MAKE_LIST' });
+  for (const l of lists) items.push(listBlk('bl_list_get', l.getId()));
+  if (lists.length) {
+    const id = lists[0].getId();
+    items.push(listBlk('bl_list_add', id, { ITEM: t('thing') }), listBlk('bl_list_delete', id, { INDEX: n(1) }), listBlk('bl_list_clear', id),
+      listBlk('bl_list_insert', id, { ITEM: t('thing'), INDEX: n(1) }), listBlk('bl_list_replace', id, { INDEX: n(1), ITEM: t('thing') }),
+      listBlk('bl_list_item', id, { INDEX: n(1) }), listBlk('bl_list_length', id), listBlk('bl_list_contains', id, { ITEM: t('thing') }),
+      listBlk('bl_show_list', id), listBlk('bl_hide_list', id));
   }
   return items;
 }
+
+// the define hats in the workspace, as [{ name, params }]
+export function definesIn(ws) {
+  const out = [];
+  for (const b of ws.getTopBlocks(true)) if (b.type === 'bl_define') out.push({ name: b.bl_name, params: b.bl_params || [] });
+  return out;
+}
+function myBlockItems(ws) {
+  const items = [{ kind: 'button', text: 'Make a Block', callbackkey: 'BL_MAKE_BLOCK' }];
+  for (const d of definesIn(ws)) {
+    const inputs = {};
+    d.params.forEach((p, i) => { inputs['A' + i] = p.type === 'text' ? t('thing') : n(0); });
+    items.push({ kind: 'block', type: 'bl_call', extraState: { name: d.name, params: d.params }, ...(d.params.length ? { inputs } : {}) });
+    for (const p of d.params) items.push({ kind: 'block', type: 'bl_arg', fields: { NAME: p.name } });
+  }
+  return items;
+}
+
+// All palette items for the flyout, and where each category starts. `sig` changes when the dynamic parts change.
+export function paletteItems(ws) {
+  const items = [];
+  for (const c of CATS) {
+    items.push({ kind: 'sep', gap: 18 });
+    items.push({ kind: 'label', text: c.name, 'web-class': 'bl-label bl-label-' + c.id });
+    const body = c.id === 'variables' ? variableItems(ws) : c.id === 'myblocks' ? myBlockItems(ws) : CONTENTS[c.id]();
+    for (const it of body) items.push(it);
+  }
+  return { items, sig: paletteSig(ws) };
+}
+// changes when the variables, lists or my blocks change (those are the parts of the palette that depend on the project)
+export function paletteSig(ws) { return JSON.stringify([ws.getAllVariables().map((v) => [v.getId(), v.name, v.type]), definesIn(ws)]); }
 
 // ---------- line code (Blockly's JavaScript generator) ----------
 let gen = null;
@@ -316,12 +382,56 @@ export function registerGenerators() {
   F.mc_player_jump = call('world.playerJump', v('POWER'));
   F.mc_player_move = (b) => `world.movePlayer(${val(b, 'STEPS', '0')}, ${f('DIR')(b)});\n`;
 
+  // stage, effects, layers
+  const idn = (name) => { const x = String(name).replace(/[^A-Za-z0-9_$]/g, '_'); return /^[A-Za-z_$]/.test(x) ? x : '_' + x; };
+  const fxName = (b) => q(String(b.getFieldValue('FX')).toLowerCase());
+  F.bl_backdrop = (b) => `stage.switchBackdrop(${q(b.getFieldValue('BACKDROP'))});\n`;
+  F.bl_next_backdrop = call('stage.nextBackdrop');
+  F.bl_backdrop_num = reporter('stage.backdropNumber');
+  F.bl_fx_change = (b) => `sprite.changeEffect(${fxName(b)}, ${val(b, 'VALUE', '0')});\n`;
+  F.bl_fx_set = (b) => `sprite.setEffect(${fxName(b)}, ${val(b, 'VALUE', '0')});\n`;
+  F.bl_fx_clear = call('sprite.clearEffects');
+  F.bl_forward_layers = call('sprite.goForwardLayers', v('N', '1'));
+  F.bl_backward_layers = call('sprite.goBackwardLayers', v('N', '1'));
+  // sound
+  F.bl_sound_play = (b) => `sound.playUntilDone(${q(b.getFieldValue('SOUND'))});\n`;
+  F.bl_sound_start = (b) => `sound.start(${q(b.getFieldValue('SOUND'))});\n`;
+  F.bl_sound_stop_all = call('sound.stopAll');
+  F.bl_set_volume = call('sound.setVolume', v('VOL', '100'));
+  F.bl_pitch_change = call('sound.changePitchEffect', v('VALUE'));
+  F.bl_pitch_set = call('sound.setPitchEffect', v('VALUE'));
+  F.bl_volume_val = reporter('sound.volume');
+  // sensing
+  F.bl_touching_color = (b) => [`sprite.touchingColor(${q(b.getFieldValue('COLOR'))})`, 0];
+  F.bl_distance = (b) => [`sprite.distanceTo(${q(b.getFieldValue('NAME') === '_mouse_' ? 'mouse-pointer' : b.getFieldValue('NAME'))})`, 0];
+  F.bl_of = (b) => [`sensing.of(${q(b.getField('PROP').getText())}, ${q(b.getFieldValue('OBJ'))})`, 0];
+  // lists
+  const listName = (b) => q(b.getField('LIST').getText());
+  F.bl_list_add = (b) => `addToList(${val(b, 'ITEM', "''")}, ${listName(b)});\n`;
+  F.bl_list_delete = (b) => `deleteFromList(${val(b, 'INDEX', '1')}, ${listName(b)});\n`;
+  F.bl_list_clear = (b) => `deleteAllOfList(${listName(b)});\n`;
+  F.bl_list_insert = (b) => `insertInList(${val(b, 'ITEM', "''")}, ${val(b, 'INDEX', '1')}, ${listName(b)});\n`;
+  F.bl_list_replace = (b) => `replaceInList(${val(b, 'INDEX', '1')}, ${listName(b)}, ${val(b, 'ITEM', "''")});\n`;
+  F.bl_list_item = (b) => [`itemOfList(${val(b, 'INDEX', '1')}, ${listName(b)})`, 0];
+  F.bl_list_length = (b) => [`lengthOfList(${listName(b)})`, 0];
+  F.bl_list_contains = (b) => [`listContains(${listName(b)}, ${val(b, 'ITEM', "''")})`, 0];
+  F.bl_list_get = (b) => [`listContents(${listName(b)})`, 0];
+  F.bl_show_list = (b) => `showList(${listName(b)});\n`;
+  F.bl_hide_list = (b) => `hideList(${listName(b)});\n`;
+  // my blocks
+  const pnames = (b) => (b.bl_params || []).map((p) => idn(p.name));
+  F.bl_call = (b) => `callBlock(${[q(b.bl_name), ...(b.bl_params || []).map((p, i) => val(b, 'A' + i, p.type === 'text' ? "''" : '0'))].join(', ')});\n`;
+  F.bl_arg = (b) => [idn(b.getFieldValue('NAME')), 0];
+
   // hat blocks wrap the blocks stacked under them
   F.bl_when_flag = (b) => hatCode(b, 'whenFlagClicked(() => {');
   F.bl_when_key = (b) => hatCode(b, `whenKeyPressed(${q(b.getFieldValue('KEY'))}, () => {`);
   F.bl_when_clicked = (b) => hatCode(b, 'whenSpriteClicked(() => {');
   F.bl_when_receive = (b) => hatCode(b, `whenIReceive(${q(b.getFieldValue('MSG'))}, () => {`);
   F.bl_when_clone = (b) => hatCode(b, 'whenIStartAsAClone(() => {');
+  F.bl_when_backdrop = (b) => hatCode(b, `whenBackdropSwitchesTo(${q(b.getFieldValue('BACKDROP'))}, () => {`);
+  F.bl_when_timer = (b) => hatCode(b, `whenTimerGreaterThan(${val(b, 'SECS', '10')}, () => {`);
+  F.bl_define = (b) => hatCode(b, `defineBlock(${q(b.bl_name)}, [${pnames(b).map(q).join(', ')}], (${pnames(b).join(', ')}) => {`);
   function hatCode(b, open) {
     let text = '';
     for (let nb = b.getNextBlock(); nb; nb = nb.getNextBlock()) text += gen.blockToCode(nb, true) || '';
@@ -352,4 +462,127 @@ export function lineCodeFromJson(codeJson) {
     B.serialization.workspaces.load(codeJson, ws);
     return lineCodeFromWorkspace(ws);
   } catch (e) { return '// (line code is not available)'; } finally { try { if (ws) ws.dispose(); } catch (e) { /* ignore */ } }
+}
+
+// ---------- the newer blocks (stage, effects, sounds, lists, my blocks, sensing) ----------
+// parts: strings are labels; { drop } a menu; { val } a value input; { col } a colour; { list } a list picker
+function defineCustom(B, type, cat, parts, shape, opts = {}) {
+  const ND = makeNameDropdown(B);
+  B.Blocks[type] = {
+    init() {
+      let pending = [];
+      const addTo = (inp) => { for (const f of pending) inp.appendField(f.field || f, f.name); pending = []; };
+      for (const p of parts) {
+        if (typeof p === 'string') pending.push(p);
+        else if (p.drop) pending.push({ name: p.drop, field: p.options ? new B.FieldDropdown(p.options) : new ND(p.provider, p.extra) });
+        else if (p.col) pending.push({ name: p.col, field: new B.FieldColour(p.def || '#ff0000') });
+        else if (p.list) pending.push({ name: p.list, field: new B.FieldVariable('list', null, ['list'], 'list') });
+        else if (p.val) { const inp = this.appendValueInput(p.val); if (p.check !== undefined) inp.setCheck(p.check); else inp.setCheck('Number'); addTo(inp); }
+      }
+      if (pending.length || !this.inputList.length) addTo(this.appendDummyInput());
+      this.setInputsInline(true);
+      this.setColour(COL[cat]);
+      this.setTooltip('');
+      if (shape === 'stmt') { this.setPreviousStatement(true); this.setNextStatement(true); }
+      else if (shape === 'cap') this.setPreviousStatement(true);
+      else if (shape === 'hat') { this.setNextStatement(true); this.hat = 'cap'; }
+      else if (shape === 'bool') this.setOutput(true, 'Boolean');
+      else if (shape === 'any') this.setOutput(true);
+      else this.setOutput(true, 'Number');
+      if (opts.onInit) opts.onInit.call(this);
+    },
+  };
+}
+const FXMENU = [['colour', 'COLOR'], ['ghost', 'GHOST'], ['brightness', 'BRIGHTNESS']];
+const PROPS = [['x position', 'X'], ['y position', 'Y'], ['direction', 'DIR'], ['costume number', 'COSTUME'], ['size', 'SIZE'], ['backdrop number', 'BACKDROP']];
+const sounds = () => soundNames();
+
+function registerNewBlocks(B) {
+  const D = defineCustom.bind(null, B);
+  const bd = (name) => ({ drop: name, provider: () => backdropNames() });
+  // stage and looks
+  D('bl_backdrop', 'looks', ['switch backdrop to', bd('BACKDROP')], 'stmt');
+  D('bl_next_backdrop', 'looks', ['next backdrop'], 'stmt');
+  D('bl_backdrop_num', 'looks', ['backdrop number'], 'num');
+  D('bl_when_backdrop', 'events', ['when backdrop switches to', bd('BACKDROP')], 'hat');
+  D('bl_fx_change', 'looks', ['change', { drop: 'FX', options: FXMENU }, 'effect by', { val: 'VALUE' }], 'stmt');
+  D('bl_fx_set', 'looks', ['set', { drop: 'FX', options: FXMENU }, 'effect to', { val: 'VALUE' }], 'stmt');
+  D('bl_fx_clear', 'looks', ['clear graphic effects'], 'stmt');
+  D('bl_forward_layers', 'looks', ['go forward', { val: 'N' }, 'layers'], 'stmt');
+  D('bl_backward_layers', 'looks', ['go backward', { val: 'N' }, 'layers'], 'stmt');
+  // sound
+  D('bl_sound_play', 'sound', ['play sound', { drop: 'SOUND', provider: sounds }, 'until done'], 'stmt');
+  D('bl_sound_start', 'sound', ['start sound', { drop: 'SOUND', provider: sounds }], 'stmt');
+  D('bl_sound_stop_all', 'sound', ['stop all sounds'], 'stmt');
+  D('bl_set_volume', 'sound', ['set volume to', { val: 'VOL' }, '%'], 'stmt');
+  D('bl_pitch_change', 'sound', ['change pitch effect by', { val: 'VALUE' }], 'stmt');
+  D('bl_pitch_set', 'sound', ['set pitch effect to', { val: 'VALUE' }], 'stmt');
+  D('bl_volume_val', 'sound', ['volume'], 'num');
+  // events and sensing
+  D('bl_when_timer', 'events', ['when timer >', { val: 'SECS' }], 'hat');
+  D('bl_touching_color', 'sensing', ['touching colour', { col: 'COLOR', def: '#e5736a' }, '?'], 'bool');
+  D('bl_distance', 'sensing', ['distance to', { drop: 'NAME', provider: spriteNames, extra: [['mouse-pointer', '_mouse_']] }], 'num');
+  D('bl_of', 'sensing', [{ drop: 'PROP', options: PROPS }, 'of', { drop: 'OBJ', provider: spriteNames, extra: [['Stage', 'Stage']] }], 'any');
+  // lists
+  D('bl_list_add', 'variables', ['add', { val: 'ITEM', check: null }, 'to', { list: 'LIST' }], 'stmt');
+  D('bl_list_delete', 'variables', ['delete', { val: 'INDEX' }, 'of', { list: 'LIST' }], 'stmt');
+  D('bl_list_clear', 'variables', ['delete all of', { list: 'LIST' }], 'stmt');
+  D('bl_list_insert', 'variables', ['insert', { val: 'ITEM', check: null }, 'at', { val: 'INDEX' }, 'of', { list: 'LIST' }], 'stmt');
+  D('bl_list_replace', 'variables', ['replace item', { val: 'INDEX' }, 'of', { list: 'LIST' }, 'with', { val: 'ITEM', check: null }], 'stmt');
+  D('bl_list_item', 'variables', ['item', { val: 'INDEX' }, 'of', { list: 'LIST' }], 'any');
+  D('bl_list_length', 'variables', ['length of', { list: 'LIST' }], 'num');
+  D('bl_list_contains', 'variables', [{ list: 'LIST' }, 'contains', { val: 'ITEM', check: null }, '?'], 'bool');
+  D('bl_list_get', 'variables', [{ list: 'LIST' }], 'any', { onInit() { addMonitorBox(B, this, 'list', 'LIST'); } });
+  D('bl_show_list', 'variables', ['show list', { list: 'LIST' }], 'stmt');
+  D('bl_hide_list', 'variables', ['hide list', { list: 'LIST' }], 'stmt');
+
+  // variable reporters get a monitor checkbox, but only inside the palette
+  const vg = B.Blocks.variables_get;
+  if (vg && !vg.__blMon) {
+    const orig = vg.init;
+    vg.init = function init() { orig.call(this); addMonitorBox(B, this, 'var', 'VAR'); };
+    vg.__blMon = true;
+  }
+
+  // my blocks: define hat, call block and argument reporter. Each remembers its name and inputs in extraState.
+  const mine = COL.myblocks;
+  const specOf = (blk) => ({ name: blk.bl_name || 'my block', params: blk.bl_params || [] });
+  B.Blocks.bl_define = {
+    init() { this.bl_name = 'my block'; this.bl_params = []; this.rebuild(); this.setColour(mine); this.setNextStatement(true); this.hat = 'cap'; this.setTooltip(''); },
+    rebuild() {
+      for (const i of this.inputList.slice()) this.removeInput(i.name);
+      const inp = this.appendDummyInput('HEAD').appendField('define').appendField(new B.FieldLabelSerializable(this.bl_name), 'TITLE');
+      for (const p of this.bl_params) inp.appendField(new B.FieldLabelSerializable('(' + p.name + (p.type === 'text' ? ': text' : ': number') + ')'), 'P_' + p.name);
+    },
+    saveExtraState() { return specOf(this); },
+    loadExtraState(st) { this.bl_name = String((st && st.name) || 'my block'); this.bl_params = Array.isArray(st && st.params) ? st.params : []; this.rebuild(); },
+  };
+  B.Blocks.bl_call = {
+    init() { this.bl_name = 'my block'; this.bl_params = []; this.rebuild(); this.setColour(mine); this.setPreviousStatement(true); this.setNextStatement(true); this.setInputsInline(true); this.setTooltip(''); },
+    rebuild() {
+      for (const i of this.inputList.slice()) this.removeInput(i.name);
+      this.appendDummyInput('HEAD').appendField(this.bl_name, 'TITLE');
+      this.bl_params.forEach((p, i) => { const inp = this.appendValueInput('A' + i); if (p.type !== 'text') inp.setCheck('Number'); inp.appendField(p.name); });
+    },
+    saveExtraState() { return specOf(this); },
+    loadExtraState(st) { this.bl_name = String((st && st.name) || 'my block'); this.bl_params = Array.isArray(st && st.params) ? st.params : []; this.rebuild(); },
+  };
+  B.Blocks.bl_arg = {
+    init() { this.appendDummyInput().appendField(new B.FieldLabelSerializable('input'), 'NAME'); this.setOutput(true); this.setColour(COL.myblocks); this.setTooltip(''); },
+  };
+}
+
+// a checkbox in front of a variable or list reporter; only blocks created in the palette get it
+function addMonitorBox(B, block, kind, fieldName) {
+  if (!block.isInFlyout) return;
+  const box = new B.FieldCheckbox('FALSE');
+  box.SERIALIZABLE = false;
+  box.setValidator((v) => { const f = block.getField(fieldName); if (f && !block.bl_syncing) monitorApi.set(kind, f.getText(), v === true || v === 'TRUE'); return v; });
+  block.inputList[0].insertFieldAt(0, box, 'MON');
+  block.bl_syncMon = () => {
+    const f = block.getField(fieldName);
+    block.bl_syncing = true;
+    try { box.setValue(f && monitorApi.get(kind, f.getText()) ? 'TRUE' : 'FALSE'); } finally { block.bl_syncing = false; }
+  };
+  block.bl_syncMon();
 }
