@@ -870,7 +870,10 @@ function beginContest(mins, t0) {
 
 const mine = () => (BC && BC.plots[BC.mineIdx]) || null;
 // While building you can only change blocks above the floor of your own plot.
+// Other systems (K10 land claims) can say no too: each hook gets (x, y, z) and returns false to stop the change.
+export const editHooks = [];
 export function canEdit(x, y, z) {
+  for (const h of editHooks) if (!h(x, y, z)) return false;
   if (TR) return TR.canEdit();                                  // the spaceship is not for breaking
   if (!BC || BC.state === 'idle') return true;
   if (BC.state !== 'build') return false;

@@ -147,6 +147,7 @@ export const saveTrophies = t => writeJson(TROPHY_KEY, t);
 // the Gold that came with the last one is in lastGold().
 let goldNow = 0;
 export const lastGold = () => goldNow;
+export const trophyHooks = [];                // K10 newspaper: functions called with (kind, key) after a trophy
 export function awardTrophy(kind, key) {
   const t = loadTrophies();
   const bag = kind === 'boss' ? t.boss : t.wins;
@@ -154,6 +155,7 @@ export function awardTrophy(kind, key) {
   saveTrophies(t);
   goldNow = goldForTrophy(kind, bag[key]);
   if (goldNow) addGold(goldNow);
+  for (const h of trophyHooks) { try { h(kind, key); } catch (e) { /* a hook must never break trophies */ } }
   return bag[key];
 }
 export function recordRaceTime(ms) {
