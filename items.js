@@ -19,6 +19,7 @@ import { BAL_I } from './balance.js';
 import { FORGE_I } from './forgeblocks.js';
 import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
 import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
+import { CARRY_I, CARRY_ITEMS } from './carryitems.js';
 import { CP_I, CP_ITEMS } from './companionitems.js';
 import { K1_I, K1_ITEMS } from './k1blocks.js';
 import { K3_I, K3_ITEMS, K3_MELEE } from './k3items.js';
@@ -67,6 +68,7 @@ Object.assign(I, HI);             // Team Battle hunter items: Void Armour, Ligh
 Object.assign(I, STORE_I);        // vehicles and store-mod items (storeblocks.js)
 Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (balance.js)
 Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
+Object.assign(I, CARRY_I);        // the Carried Build (carryitems.js)
 Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
 Object.assign(I, MCUI_I);         // the Enchanted Book (mcuiitems.js)
 Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
@@ -167,6 +169,7 @@ Object.assign(ITEMS, EXTRA_ITEMS);
 Object.assign(ITEMS, STORE_ITEMS);
 Object.assign(ITEMS, OVERMON_ITEMS);
 Object.assign(ITEMS, WIRELESS_ITEMS);
+Object.assign(ITEMS, CARRY_ITEMS);
 Object.assign(ITEMS, CP_ITEMS);
 Object.assign(ITEMS, K1_ITEMS);
 Object.assign(ITEMS, K3_ITEMS);

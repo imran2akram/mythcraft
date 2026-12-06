@@ -1720,6 +1720,14 @@ Traps, security gear, locks and redstone computer blocks. Files: `trapblocks.js`
 - **Redstone computer blocks** (all have a front that shows as a little marker): *Memory Cell* (latch: power on the left side sets it, on the right side clears it, both change nothing; powers its front), *Counter* (a new pulse into its back adds 1, 0 to 15 then back to 0; a pulse on either side resets; the count is its output power level in front; it shows its number), *Number Display* (shows the power level 0 to 15 it receives from any side), *AND / OR / XOR* gates (inputs left and right, output front) and *NOT* (input at the back, output front, on while there is no input). Gates take one redstone tick (0.1 s).
 - **Ids:** blocks 505-566 (30 blocks with their on states, then the 16 Counter numbers and 16 Display numbers; the lit / open / number states are hidden from the creative inventory and drop the base block), items 1348 Robot Guard and 1349 Maze Builder.
 - **Saves:** owners, codes, facings and counts are in the normal `blockData` (`o`, `tm`, `pw`, `f`, `n`, `link`; checked with `cleanData` when another player sends them). World save field `traps: { v: 1, logic: { restore: [[x,y,z,id]], flood: [[x,y,z]] }, guards: [[x, y, z, dimension]] }`: floor blocks that are gone and trap water come straight back / drain on load, robot guards return to their posts. Test: `test/k2.test.mjs`.
+## Carry a build 📦
+Pick up a whole build, put it in your bag as ONE item, and set it down somewhere else.
+- **Select** (touch button, or `;`, an action you can rebind): while it is on, tapping or clicking a block picks it (orange outline); tap a picked block to unpick it. Quick box: tap one corner, then hold (half a second) on the opposite corner to pick everything between. Up to 2000 blocks. Bedrock and other unbreakables, portals, water and lava can not be picked. The HUD shows the count.
+- **Choose** (touch button, or `'`): asks for a name (you have to label it: 1 to 24 letters, numbers and spaces), then makes **📦 name (N blocks)**. In Survival the blocks leave the world (you carry them); in Creative they are copied. Chests keep what is inside them.
+- **Put it back**: hold the item and right click / Place. A see-through ghost follows where you aim (blue; red where something is in the way). **Turn** (touch button, or `,` in the Mythcraft keys, `-` in the Minecraft keys where `,` is Wave) turns it 90 degrees. Right click again to put it down; if anything is in the way it refuses and shows where. Sneak + right click cancels. Survival uses the item up; Creative keeps it.
+- Block facings (stairs, doors) are copied as they were, they do not turn with the ghost.
+- Data: item id 1363 (`CARRY_BUILD`, unstackable). The stack holds `carry: { name, blocks: [[dx, dy, dz, id, dataOrNull], ...] }`, positions relative to the smallest x, y and z. `packStack`/`unpackStack` keep it (and drop a carry item with no valid blocks); chests, shulker boxes and ender chests copy stacks whole. Block changes go out as ordinary block messages; the item itself is local. No new save fields besides `carry` inside inventory stacks.
+- Code: `carrylogic.js` (rules), `carry.js` (outline, ghost, prompt), `carryitems.js`; `test/carry.test.mjs`.
 
 ## Ids (for developers) 🔢
 
@@ -1760,6 +1768,7 @@ its ids (`BLOCKS[id]`):
 | K3 Weapons and armour (`k3items.js`, `FIRST_ITEM`) | none | 1313-1346 (10 weapons, 24 armour pieces) |
 | Material Forge (`forgeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 464 (Material Forge) | 1299-1307 (Material Helmet, Chestplate, Leggings, Boots, Sword, Pickaxe, Axe, Shovel, Battle Axe: the material is `mat` on the stack) |
 | K1 building (`k1blocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 465-504 (Glass Door ... Room Lamp (on), 16 panes) | 1311-1312 (Chisel, Wallpaper Roll) |
+| Carry a build (`carryitems.js`) | none | 1363 (Carried Build) |
 | Minecraft screens (`mcuiitems.js`) | none | 1347 (Enchanted Book) |
 | K2 Traps and redstone (`trapblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 505-566 (Spike Trap, Falling Floor, Net Trap, Arrow Wall, Flame Jet, Water Trap, Alarm Bell, Laser Emitter (+tripped), Security Camera, Monitor, Motion Sensor (+on), Keypad Lock (+open), Fingerprint Door (+open), Auto Turret, Teleport Trap Chest, Fake Floor, Memory Cell (+on), AND, OR, NOT, XOR gates (+on each), 16 Counters, 16 Number Displays) | 1348-1349 (Robot Guard, Maze Builder) |
 
@@ -1785,6 +1794,7 @@ stays under 4 KiB.
 ## Files 📁
 
 - `index.html`: the menu, hotbar, inventory and page styles
+- `carry.js`, `carrylogic.js`, `carryitems.js`: carry a build (see Carry a build)
 - `wireless.js`, `playtime.js`, `playtimeui.js`: wireless channels/range/Remote, and the play-time limits (see Wireless redstone and Play-time limits)
 - `trapblocks.js`, `traplogic.js`, `trapgame.js`, `traprecipes.js`: K2 traps, locks, security monitors, robot guards, the Maze Builder and the redstone computer blocks (see K2 Traps and redstone)
 - `main.js`: player, powers (the older ones), mining, inventory, crafting screens, wireless redstone, achievements and the menu

@@ -48,6 +48,9 @@ export const ACTIONS = [
   A('wave', 'Wave', 'Extras', 'KeyG', 'KeyG', 'Comma'),
   A('dance', 'Dance', 'Extras', 'KeyX', 'KeyX'),
   A('overmonOrder', 'Overmon squad order (Battle! / Mine! / Follow-Stay)', 'Extras', 'Period', 'Period'),
+  A('carrySelect', 'Carry a build: Select', 'Extras', 'Semicolon', 'Semicolon'),
+  A('carryChoose', 'Carry a build: Choose', 'Extras', 'Quote', 'Quote'),
+  A('carryTurn', 'Carry a build: Turn the ghost', 'Extras', 'Comma', 'Comma', 'Minus'),
 ];
 export const ACTION_IDS = ACTIONS.map(a => a.id);
 const BY_ID = Object.fromEntries(ACTIONS.map(a => [a.id, a]));
@@ -146,7 +149,7 @@ export function controlGroups(map, preset, extra) {
     ['Building', ['<b>Right</b> place the held block', '<b>Left</b> hold: break it', `<b>${k('shop')}</b> next blueprint (holding one)`]],
     ['Chat', [`<b>${k('chat')}</b> chat`, `<b>${k('command')}</b> chat with a command`, '<b>/g</b> group chat, <b>/t</b> team chat', `<b>${k('players')}</b> hold: player list`]],
     ['Screens', [`<b>${k('shop')}</b> shop`, `<b>${k('overmon')}</b> Overmon, <b>${k('companionBook')}</b> Companion Book, <b>${k('animalBook')}</b> Animal Book`,
-      `<b>${k('companionOrders')}</b> orders for your companions`, `<b>${k('overmonOrder')}</b> Overmon squad order`, `<b>${k('friends')}</b> Friends (multiplayer)`, `<b>${k('upgrades')}</b> Upgrades, <b>${k('loadout')}</b> Hunter Loadout (Team Battle)`, `<b>${k('help')}</b> How to Play`]],
+      `<b>${k('companionOrders')}</b> orders for your companions`, `<b>${k('overmonOrder')}</b> Overmon squad order`, `<b>${k('carrySelect')}</b> <b>${k('carryChoose')}</b> <b>${k('carryTurn')}</b> carry a build: select, choose, turn`, `<b>${k('friends')}</b> Friends (multiplayer)`, `<b>${k('upgrades')}</b> Upgrades, <b>${k('loadout')}</b> Hunter Loadout (Team Battle)`, `<b>${k('help')}</b> How to Play`]],
     ['Extras', [`<b>${k('wave')}</b> wave, <b>${k('dance')}</b> dance`, '<b>F2</b> photo mode, <b>P</b> save a photo', `<b>${k('hideHud')}</b> hide the HUD`, `<b>${k('debug')}</b> debug screen`, `<b>${k('controlsBox')}</b> hide this box`]],
   ];
   if (extra && extra.length) g.push(['Who Can You Trust?', extra.map(l => { const [key, what] = l.split('|'); return `<b>${key.trim()}</b>${what}`; })]);

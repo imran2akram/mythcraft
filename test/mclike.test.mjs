@@ -52,7 +52,7 @@ check('key names are short', KM.keyName('KeyE') === 'E' && KM.keyName('Digit3') 
 {
   const html = KM.controlsHtml(mc, 'Minecraft');
   check('controls box lists the Minecraft keys', html.includes('<b>E</b> inventory') && html.includes('<b>Q</b> drop') && html.includes('<b>F</b> swap with off-hand') && html.includes('<b>R</b> <b>G</b> <b>Z</b> <b>C</b>') && html.includes('(H hides)') && html.includes('<b>Wheel</b>'));
-  check('controls box lists every action key for both presets', KM.PRESETS.every(pr => { const m = KM.presetMap(pr), h = KM.controlsHtml(m, pr); return ['inventory', 'drop', 'offhand', 'book', 'view', 'power1', 'power5', 'shop', 'overmon', 'companionBook', 'companionOrders', 'animalBook', 'friends', 'upgrades', 'loadout', 'players', 'hideHud', 'debug', 'help', 'wave', 'dance', 'sensDown', 'chat', 'overmonOrder'].every(id => h.includes(`<b>${KM.keyName(m[id])}`) || h.includes(`${KM.keyName(m[id])}</b>`)); }));
+  check('controls box lists every action key for both presets', KM.PRESETS.every(pr => { const m = KM.presetMap(pr), h = KM.controlsHtml(m, pr); return ['inventory', 'drop', 'offhand', 'book', 'view', 'power1', 'power5', 'shop', 'overmon', 'companionBook', 'companionOrders', 'animalBook', 'friends', 'upgrades', 'loadout', 'players', 'hideHud', 'debug', 'help', 'wave', 'dance', 'sensDown', 'chat', 'overmonOrder', 'carrySelect', 'carryChoose', 'carryTurn'].every(id => h.includes(`<b>${KM.keyName(m[id])}`) || h.includes(`${KM.keyName(m[id])}</b>`)); }));
   check('controls box follows a rebind and shows Who Can You Trust? keys', KM.controlsHtml(KM.effectiveMap('Minecraft', { jump: 'KeyJ' }), 'Minecraft').includes('<b>J</b> jump') && KM.controlsHtml(mc, 'Minecraft', ['Q| kill']).includes('<b>Q</b> kill'));
   const help = KM.helpKeysHtml('Minecraft', {});
   check('How to Play shows both maps', help.includes('Mythcraft keys') && help.includes('Minecraft keys (yours now)'));
@@ -110,5 +110,15 @@ if (!three) {
   check('classic weapon numbers come from balance.js', KM.classicWeaponStats(I.IRON_SWORD, I, BAL).dmg === BAL.SWORD_DMG.iron && KM.classicWeaponStats(I.NETHERITE_AXE, I, BAL).dmg === BAL.AXE_DMG.netherite
     && KM.classicWeaponStats(I.TRIDENT, I, BAL).dmg === BAL.TRIDENT_MELEE && KM.classicWeaponStats(I.BOW, I, BAL) === null);
 }
+
+// Actions added by merged features: each is bound in both presets, none clashes, none uses a fixed key
+{
+  const NEW = ['overmonOrder', 'carrySelect', 'carryChoose', 'carryTurn'];
+  check('feature actions exist and are bound in both presets', NEW.every(id => KM.actionById(id) && KM.keyAllowed(my[id]) && KM.keyAllowed(mc[id])));
+  check('feature keys map to their action in both presets', NEW.every(id => KM.canon(my, my[id]) === KM.actionById(id).canon && KM.canon(mc, mc[id]) === KM.actionById(id).canon));
+  check('Minecraft Wave keeps the comma, Turn moved off it', mc.wave === 'Comma' && mc.carryTurn !== 'Comma' && my.carryTurn === 'Comma');
+  check('P is not used for the Overmon order', my.overmonOrder !== 'KeyP' && mc.overmonOrder !== 'KeyP');
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);
