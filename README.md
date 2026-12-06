@@ -1738,6 +1738,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
   cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
 - `creatures.test.mjs`: spawn tables and caps, tadpole growth, buckets, hives, trading, the Trident, saves, and the Mermaid Kingdom (same place and blocks for a seed; the world checks need `THREE_MODULE`).
 - `mythcreatures.test.mjs`: spawn tables per biome and dimension and caps, loot, mushroom trades, the worm's burrow cycle, the goblin's flight, the shadow cat's fade, saves, models, the myth pets (taming, riding, night and biome spawns) and ids (the id checks need `THREE_MODULE`).
+- `animals.test.mjs`: real animals: spawn tables per biome and caps, no copies of animals that already exist, predator rules (lions at night, crocodiles, sharks, hippos), taming items (elephant apples, lion cub meat, zebra and ostrich saddles), loot, the monkey's pick, the Animal Book and its seen-list save (the id and biome checks need `THREE_MODULE`).
 - `overmon.test.mjs`: Overmon (see Overmon; the recipe, id, biome and place checks need `THREE_MODULE`).
 - `extras.test.mjs`: the fun extras: ids and recipes, day length, skin strings, seasons, eggs and presents, coaster, slide, trampoline and zip line maths, fireworks, Mars (same every time, red blocks), the arcade games, tunes and the treehouse ghost.
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
@@ -1765,3 +1766,33 @@ Files: `friends.js` (pure logic and storage, tested by `test/friends.test.mjs`),
 - **Safety (Grown-up settings 🔒, behind the PIN).** Chat with: Everyone / Friends only / Nobody. Join worlds: Any / Only with friends present (the first player in an empty world is always let in). Block 🚫 in the Friends screen: their chat is hidden, their requests are ignored, and they are removed from your friends. No reporting. The two rows (keys `safeChat` and `safeJoin`) are no longer in plain Options: they live in the Grown-up settings screen and are saved with the PIN data in `blockRealms.parental`. Until a grown-up has set a PIN the defaults apply (Everyone / Any), and the rows appear once the PIN is made (Options → Grown-up settings 🔒). Without a PIN, saved safety values are ignored.
 - **Storage** (all try/catch, validated on load): `blockRealms.friends2` (max 100), `blockRealms.blocked2` (max 100), `blockRealms.deviceId`, `blockRealms.group`. The older recent-players list `blockRealms.friends` still exists.
 - **Messages.** No new room topics. `gm` kinds: `frq` request, `fra` accepted, `frd` declined, `gin` group invite, `gac` joined group, `gch` group chat. Presence fields `fid`, `gc`. Chat messages may carry `fo:1` (sender is in Friends-only mode). Messages to one player carry `to` (device id) and `f` (sender id, must match their presence).
+
+## Real animals 🦁🐘🦈
+
+36 real animals (36 entries in the Animal Book), all with blocky designs. None of them copies an animal the game already had (cows, pigs, sheep, chickens, horses, wolves, cats, foxes, ocelots, goats, polar bears, pandas, rabbits, bees, dolphins, turtles, parrots, frogs, axolotls, fish, squid, armadillos, camels, llamas and bats are older; the Ice Penguin stays and the new one is the **Emperor Penguin**). `/summon <name>` works for all of them (cheats); `/animals list|clear|book`. Right-click any animal to read one true fact about it.
+Files: `animallogic.js` (kinds, spawn tables and caps, predator rules, loot, Animal Book facts, saves; no Three.js), `animalmodels.js` (the blocky models, also drawn in the book), `animals.js` (spawning, behaviour, clicks, saves), `animalpets.js` (the four pets and rides), `animalbook.js` (the screen), small hooks in `main.js`, `pets.js`, `petlogic.js`, `commands.js`, `index.html`. Test: `test/animals.test.mjs`.
+
+**Pets and rides** (in the pet system: they tame, follow, ride and save like the other pets; savanna):
+
+| Animal | How to get it | Notes |
+| --- | --- | --- |
+| Elephant | 3 Apples (or a Golden Apple), no saddle | Ride it. Hit it and it sprays water from its trunk. Drops nothing |
+| Zebra | Ride it until it is tame (like a horse), then a Saddle | Fast |
+| Ostrich | Ride it until it is tame, then a Saddle | The fastest ride |
+| Lion Cub | 3 pieces of raw meat | Follows you |
+
+**Wild animals** (spawn near you by biome, small caps, and in herds, prides and troops of 1 to 4; passive unless noted):
+
+| Where | Animals |
+| --- | --- |
+| Savanna | Lion (neutral by day; at night a pride hunts you if you come close; hit one and it fights back), Giraffe (walks to treetops and nibbles leaves), Rhino (charges if you hit it), Hippo and Crocodile (by water; hippos are grumpy and bite if you come too close; crocodiles hunt at night), Cheetah (very fast, shy), Meerkat (stands up to look around, ducks into its hole when you come close), Kangaroo (hops, boxes if hit) |
+| Jungle and bamboo | Tiger (neutral), Gorilla (beats its chest, neutral), Monkey (sneaks up, takes one plain item from your bag, runs away, and **drops it back into your bag** 12 to 30 seconds later; enchanted or damaged items are never taken), Sloth (very slow), Toucan, Python (a weak bite only if you step on it), Crocodile |
+| Forest, taiga, snow | Brown Bear (neutral; fishes at rivers), Deer (drops raw meat, shy), Moose (neutral), Owl (night), Hedgehog (curls up), Beaver (at water; every so often puts a log in the water next to the shore: at most 6 logs, a small dam), Koala (near trees), Emperor Penguin, Arctic Fox, Walrus and Seal (frozen ocean, snowy beaches) |
+| Ocean and reef | Shark (bites you if you swim near), Whale (huge, slow, sings blue notes; too big to hit), Octopus (changes colour, squirts ink), Jellyfish (stings if you touch it), Seahorse, Crab (beaches, walks sideways) |
+| Desert and badlands | Scorpion (the only hostile one: not in Peaceful), Kangaroo, Python |
+
+No bite does more than 2 hearts, nothing attacks in Peaceful, and animals never gore: deer, moose and kangaroos drop raw meat like the farm animals, birds and fish eaters drop feathers or raw fish, and elephants, whales and the big cats drop nothing. Up to 36 wild ones at once, and each kind has its own cap (`animallogic.js`). The turtle already exists, so there is no new sea turtle.
+
+**Animal Book** (key **J**, or the Animals button on touch screens, or `/animals book`): every animal you have seen (within 24 blocks, wild, summoned or a pet) with a picture, where it lives and one real fact. Animals you have not met yet are dark shapes with "???". A toast says when a new one is added. Esc or J closes it.
+
+**Save fields:** `animals: { list, seen }` in the world save (`list`: summoned animals `{ k, x, y, z, yw, v, h }`; `seen`: the Animal Book's kinds). The four pets are saved in `pets` like other pets. No new room topics, blocks or items.

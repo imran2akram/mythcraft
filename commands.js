@@ -14,6 +14,7 @@ import { KINDS, PET_KEYS } from './petlogic.js';
 import { ENCHANTS } from './fighting.js';
 import { KINDS as CREATURE_KINDS, CREATURE_KEYS } from './creaturelogic.js';
 import { KINDS as MYTH_KINDS, MYTH_KEYS } from './mythlogic.js';
+import { KINDS as ANIMAL_KINDS, ANIMAL_KEYS } from './animallogic.js';
 import { OV_KEYS, SP as OV_SPECIES } from './overmonlogic.js';
 import { PLACE_NAMES as OV_PLACE_NAMES } from './overmonplaces.js';
 
@@ -45,6 +46,7 @@ export const HELP = [
   '/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen   (axolotl: add pink|blue|gold|cyan; frog: add temperate|cold|warm)',
   '/overmon open|list|orbs|heal|give <species> [level]|shards   (Overmon: press O; /summon flarret|puddlup|mossnib|zaplet|pebblor|glimmoth|frostusk|thornox|magmaw|boulderam|solarynx|aurorak|tidalune)',
   '/myth list|clear   (the Mythcraft creatures: /summon fire_fox, cloud_whale, mini_dragon, robot_dog, star_deer, baby_yeti, rainbow_fish, giant_turtle, moon_dolphin, sand_worm, lava_snake, flower_fairy, ice_penguin, treasure_goblin, mimic, shadow_cat, sky_jellyfish, mushroom_person, honey_bear, crystal_golem)',
+  '/animals list|clear|book   (real animals; /summon elephant, zebra, ostrich, lion_cub, lion, giraffe, rhino, hippo, cheetah, meerkat, tiger, gorilla, monkey, sloth, toucan, snake, crocodile, brown_bear, deer, moose, owl, hedgehog, beaver, emperor_penguin, arctic_fox, walrus, seal, shark, whale, octopus, jellyfish, seahorse, crab, scorpion, kangaroo, koala; Animal Book: press J)',
   '/creature grow|honey|list   (grow makes tadpoles and sniffer eggs grow up now; honey fills nearby beehives)',
   '/pet grow|tame|saddle|come|hatch|list   (the newest pet or ride within 15 blocks: grow the dragon, tame it, saddle it, call it over; hatch makes eggs hatch now)',
   '/kill   or   /kill @e (all monsters)',
@@ -149,9 +151,9 @@ export function runCommand(text, ctx) {
     }
     case 'summon': {
       const key = slug((parts[0] || '').replace(/^minecraft:/, ''));
-      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key) && !MYTH_KEYS.includes(key) && !OV_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS, ...OV_KEYS].join(', ')}`];
+      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key) && !MYTH_KEYS.includes(key) && !ANIMAL_KEYS.includes(key) && !OV_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS, ...ANIMAL_KEYS, ...OV_KEYS].join(', ')}`];
       ctx.summon(key, (parts[1] || '').toLowerCase());
-      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key] || MYTH_KINDS[key] || OV_SPECIES[key]).name}`];
+      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key] || MYTH_KINDS[key] || ANIMAL_KINDS[key] || OV_SPECIES[key]).name}`];
     }
     case 'kill':
       if (parts[0] === '@e') { ctx.killAll(); return ['Removed every monster']; }
@@ -167,6 +169,8 @@ export function runCommand(text, ctx) {
       return ctx.pet((parts[0] || '').toLowerCase());
     case 'creature':
       return ctx.creature((parts[0] || '').toLowerCase());
+    case 'animals':
+      return ctx.animals((parts[0] || '').toLowerCase());
     case 'myth':
       return ctx.myth((parts[0] || '').toLowerCase());
     case 'overmon':
