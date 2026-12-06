@@ -13,6 +13,8 @@ import { cleanId, cleanCode } from './friends.js';       // friends and groups: 
 import { readMixPresence } from './mixes.js';
 import { unpackSquad } from './overmonlogic.js';
 import { makeFollowers, updateFollowers } from './overmonmodel.js';
+import { unpackPresence } from './companionlogic.js';
+import { makeRemoteCompanions, updateRemoteCompanions } from './companionremote.js';
 import { robotLook } from './trustsim.js';        // Who Can You Trust?: everybody is a lightbulb robot
 
 let room = null;            // the room capability, or null when this view cannot connect
@@ -310,6 +312,7 @@ function dropRemote(peer) {
   if (!r) return;
   hooks.scene.remove(r.model.group);
   if (r.ov) hooks.scene.remove(r.ov.group);          // their Overmon squad
+  if (r.mc) hooks.scene.remove(r.mc.group);          // their Mythic Companions
   remotes.delete(peer);
 }
 
@@ -387,11 +390,19 @@ export function update(dt, me) {
       if (list.length) { r.ov = makeFollowers(list); hooks.scene.add(r.ov.group); }
       r.ovKey = ovKey;
     }
+    const mcKey = typeof pr.mc === 'string' ? pr.mc.slice(0, 90) : '';             // their active Mythic Companions (companions.js): up to 3, validated
+    if (mcKey !== (r.mcKey || '')) {
+      if (r.mc) { hooks.scene.remove(r.mc.group); r.mc = null; }
+      const mine = unpackPresence(mcKey);
+      if (mine.length) { r.mc = makeRemoteCompanions(mine); hooks.scene.add(r.mc.group); }
+      r.mcKey = mcKey;
+    }
     r.model.setEmote(pr.em === 'w' || pr.em === 'd' ? pr.em : null);
     const before = g.position.clone();
     g.position.lerp(new THREE.Vector3(pr.x, pr.y, pr.z), Math.min(1, dt * 10));
     if (typeof pr.yw === 'number') g.rotation.y = pr.yw + Math.PI;
     r.model.update(Math.hypot(g.position.x - before.x, g.position.z - before.z));
+    if (r.mc) updateRemoteCompanions(r.mc, g.position.x, g.position.y, g.position.z, typeof pr.yw === 'number' ? pr.yw : 0, dt);
     if (r.ov) updateFollowers(r.ov, g.position.x, g.position.y, g.position.z, typeof pr.yw === 'number' ? pr.yw : 0, dt);
   }
   for (const peer of [...remotes.keys()]) if (!seen.has(peer)) dropRemote(peer);

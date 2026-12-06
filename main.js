@@ -78,6 +78,7 @@ import * as RB from './recipebook.js';             // the Recipe Book on F (reci
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
 import { cleanShape } from './buildblocks.js';
 import * as Myth from './mythcreatures.js';
+import * as Comp from './companions.js';          // Mythic Companions: wild myths, taming, companions that follow, fight and can be ridden (companions.js)
 import * as Overmon from './overmon.js';          // Overmon: wild ones, catching, your squad, Orb Stops and Arenas (overmon.js)
 import * as Gadgets from './gadgetfx.js';          // magic gadgets: paintbrush, rays, portal gun, camera... (gadgetfx.js)
 import { PET_KEYS } from './petlogic.js';
@@ -677,6 +678,24 @@ const crCtx = {
   peaceful: () => settings.difficulty === 'Peaceful',
   setBlock: (x, y, z, id) => { changeBlock(x, y, z, id); rebuildMesh(); },
   attackDamage: () => meleeBase() * fx.strMul(),
+};
+
+// What the Mythic Companions (companions.js) can use from the game.
+const compCtx = {
+  get scene() { return scene; },
+  player,
+  held: () => inv[slot],
+  consume: () => { if (gamemode !== 'creative') consumeSelected(); },
+  toast: (t, x) => toast(t, x),
+  heal: n => heal(n),
+  hurt: (n, from) => { damage(n); knockPlayer(from, 4); },
+  dim: () => dimension(),
+  peaceful: () => settings.difficulty === 'Peaceful',
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  enemies: () => enemyPlayers(),                         // only in a manhunt or Team Battle, and never your teammates
+  myTeam: () => { const t = Modes.teamBattle(); return (t && t.team && t.team()) || ''; },
+  hitPlayer: (peer, dmg) => hitPlayer(peer, dmg),
+  pause: () => gadgetCtx.pauseFor(),
 };
 
 // What Overmon (overmon.js) can use from the game.
@@ -1750,6 +1769,7 @@ function useBlock() {
   if (XF.useItem(held, hit, lookDir())) return true;                // go-kart, balloon, submarine, coaster cart, zip handle, rocket
   if (held >= ITEM_BASE && Store.useHeld(inv[slot], hit)) return true;      // backpack, store wands, biome seeds
   if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
+  if (Comp.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, compCtx)) return;   // wild myths (offerings) and your companions (orders)
   if (Legends.useMob(eyePos(), lookDir(), hit ? hit.t : Infinity)) return;      // the goblin's shop and friendly ghosts
   if (SX.useEntity(eyePos(), lookDir(), hit ? hit.t : Infinity)) return true;      // a villager or the Wandering Trader: trade
   if (Creatures.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;   // buckets, hives, seeds, allays, mermaids, the trident
@@ -3309,7 +3329,8 @@ function update(dt) {
   // riding: the mount moves (and carries the player); see pets.js
   const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touchMove.y;
   const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchMove.x;
-  const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx)
+  const compRide = Comp.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, compCtx);       // companions follow, fight and carry you (companions.js)
+  const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx) || compRide
     || XF.Rides.update(dt, { thr: Math.max(-1, Math.min(1, thr)), steer: Math.max(-1, Math.min(1, steer)), wx, wz, sneak });   // karts, balloons, coasters... (extrasrides.js)
   const seated = !riding && Store.sitStep(body, { wx, wz, jump: !!keys.Space, sneak });      // sitting on a chair (storegame.js)
   Store.update(dt, { x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
@@ -3461,6 +3482,7 @@ function update(dt) {
   // attack or mine
   const dir = lookDir();
   if (attackQueued && (Pets.fire(eye, dir) || Pets.leftClick({ eye, dir, blockT: Infinity }, petCtx))) attackQueued = false;   // dragon fireball, or pick up a boat
+  if (attackQueued && Comp.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, compCtx)) attackQueued = false;   // scare a wild myth, or use a ridden companion's power
   if (attackQueued && Creatures.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;   // hit a fish or a frog
   if (attackQueued && Myth.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;         // hit a goblin, a mimic, a worm...
   if (attackQueued && attackCd <= 0 && Modes.scytheSweep()) { attackCd = Modes.swingCd(swingTime()); attackQueued = false; }      // Scythe: hits everyone in front
@@ -3525,7 +3547,7 @@ function update(dt) {
       const fortune = mi.drops && isOre(id) ? F.fortuneCopies(F.enchLevel(inv[slot], 'fortune'), Math.random()) : 1;      // Fortune
       const shear = inv[slot] && inv[slot].id === TI.SHEARS && TL.SHEARABLE.has(id);      // Shears keep leaves, cobwebs and wool
       if (shear && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Shears broke!', 'Craft new ones.'); }
-      const copies = (isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1) * fortune;       // Double Ores
+      const copies = (isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1) * fortune + Comp.mineBonus(compCtx);       // Double Ores
       for (let n = 0; n < copies; n++) for (const drop of shear ? [id] : blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : undefined);
       for (const [bx, by, bz] of Store.extraBreaks(inv[slot] ? inv[slot].id : 0, blockHit)) {       // Mega Tools: a 3 x 3 square
         const oid = getBlock(bx, by, bz);
@@ -3576,7 +3598,7 @@ function update(dt) {
   Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: { ...presenceFields(characterById(world ? world.charId : 'player')), ...MX.presenceFields(characterById(world ? world.charId : 'player')) }, role: manhunt ? manhunt.role : 'player',
-    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra() }, world ? world.charId : 'player') });
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...Comp.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra() }, world ? world.charId : 'player') });
   friendsT -= dt;
   if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); Friends.setName(char.name); Friends.tick(); }       // the Friends list
   Modes.update(dt);
@@ -3855,6 +3877,8 @@ function setupInput() {
     if (freeMode() && e.code.startsWith('Arrow')) { arrowKeys[e.code] = true; e.preventDefault(); return; }   // arrows turn the camera
     if (!e.repeat && (e.code === 'KeyR' || e.code === 'KeyB' || e.code === 'KeyU' || e.code === 'KeyL') && Modes.key(e.code)) return;     // start a round / the shop
     if (!e.repeat && e.code === 'KeyO' && !player.dead && !Modes.spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
+    if (!e.repeat && e.code === 'KeyJ' && !player.dead && !Modes.spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
+    if (!e.repeat && e.code === 'KeyM' && !player.dead && !Modes.spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
     if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
     if (!e.repeat && Social.emoteByKey(e.code) && !player.dead && !Modes.spectating()) { const em = Social.emoteByKey(e.code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
     if (!e.repeat && e.code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
@@ -4010,6 +4034,7 @@ function setupTouch() {
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
   tap('tBook', () => { if (!screen && !player.dead) openScreen('book'); });
+  tap('tCp', () => { if (!screen && !player.dead && !Modes.spectating()) Comp.toggleBook(compCtx); });
   tap('tOv', () => { if (!screen && !player.dead && !Modes.spectating()) Overmon.openScreen(ovCtx); });
   tap('tRun', () => { sprinting = !sprinting; });
   tap('tList', () => { listOpen = !listOpen; });
@@ -4122,6 +4147,7 @@ const commandCtx = {
   pet: sub => Pets.petCommand(sub, petCtx),
   creature: sub => Creatures.command(sub, crCtx),
   myth: sub => Myth.command(sub, crCtx),
+  companion: (sub, rest) => Comp.command(sub, compCtx, rest[0]),
   overmon: (sub, rest) => Overmon.command(sub, ovCtx, rest),
   locateOvermon: kind => { const p = player.body.pos; return Overmon.locate(kind, p.x, p.z); },
   locateKingdom: () => { const p = player.body.pos; return findMermaidKingdom(p.x, p.z); },
@@ -4439,6 +4465,7 @@ function startWorld(meta, save) {
   }
   SX.importState(save && save.struct);                                    // villages: Bad Omen, Hero of the Village, opened vaults
   if (save && save.myth) Myth.importState(scene, save.myth);                     // summoned Mythcraft creatures
+  Comp.importState(scene, save && save.companions);                              // tamed companions: names, levels, orders
   Overmon.importState(scene, save && save.overmon);                              // your Overmon box, squad, powers and Orb Stops
   Gadgets.importState(save && save.gadgets);                                         // painted blocks
   XF.importState(save && save.extras);                                    // eggs found, presents, party, firework launchers
@@ -4487,7 +4514,7 @@ function saveWorld() {
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     custom: defOf(characterById(world.charId)) || undefined, mix: MX.mixDefOf(characterById(world.charId)) || undefined,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
+    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), companions: Comp.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     tools: Tg.exportState(),                                                      // ender chest and last death
     food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
@@ -4524,6 +4551,7 @@ function quitToTitle() {
   Creatures.clear(scene);
   Tg.stopAll();
   Myth.clear(scene);
+  Comp.clear(scene);
   Overmon.clear(scene);
   Gadgets.clear();
   XF.reset();
