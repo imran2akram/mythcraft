@@ -44,6 +44,9 @@ import { dayLengthSeconds, planetGravity, nextPlanet } from './extras.js';
 import * as F from './fighting.js';
 import * as MF from './matforge.js';          // Material Forge: armour and tools from any block (matforge.js)
 import * as EX from './enchantx.js';          // enchant everything, enchanted blocks (enchantx.js)
+import * as MCU from './mcui.js';             // Recipe Book panel, Enchanted Books, Anvil screen: the rules (mcui.js)
+import * as MUI from './mcuiui.js';           // ... and their screens (mcuiui.js)
+import * as WR from './worldrules.js';        // game modes, world types and Game Rules (worldrules.js)
 import { FORGE_B, FORGE_NEEDS } from './forgeblocks.js';
 import * as K1 from './k1game.js';                 // K1 doors, lifts, belts, bridges, statues, switches, fireplaces (k1game.js)
 import { K1_NEEDS, K1_B } from './k1blocks.js';
@@ -144,6 +147,8 @@ let fishing = null;                  // a cast line: { x, y, z, t, wait, bite, b
 const splashes = [];                 // little water drops from a bite
 let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel, rendererRef = null;
 let char = null, builtSeed = null;
+// Out of a Team Battle, or in Spectator mode: watch only (fly through blocks, touch nothing).
+const spectating = () => Modes.spectating() || gamemode === 'spectator';
 const extraHp = () => (char && char.bonus && char.bonus.hp) || 0;      // a hybrid's Giant Heart
 let world = null;                    // the world being played: its saved details (name, mode, cheats, ...)
 let saveT = 0;                       // autosave timer
@@ -407,7 +412,7 @@ function unlockPower(power, title, text) {
     const list = who.length > 4 ? `${who.slice(0, 4).join(', ')} or ${who.length - 4} more` : who.join(' or ');
     how = `${char ? char.name : 'Your character'} doesn't have this power. Play as ${list} to use it.`;
   }
-  toast(`🏆 ${title}`, `${text} Power unlocked: ${name}. ${how} (${unlocked.size} of ${CHALLENGES.length} unlocked)`);
+  if (WR.rule('announceAdvancements')) toast(`🏆 ${title}`, `${text} Power unlocked: ${name}. ${how} (${unlocked.size} of ${CHALLENGES.length} unlocked)`);
   refreshMenuAchievements();
 }
 
@@ -628,7 +633,7 @@ function consumeSelected() {
 // Items with extra details (enchantments, wear, a Material Forge material, a map) are kept: they can not be dropped yet.
 function dropHeld(all) {
   const st = inv[slot];
-  if (!st || player.dead || Modes.spectating()) return;
+  if (!st || player.dead || spectating()) return;
   if (Object.keys(st).some(k => k !== 'id' && k !== 'count')) { toast('🖐️ Keep it safe', 'This special item cannot be dropped. Put it in a chest instead.'); return; }
   const n = all ? st.count : 1, d = lookDir(), e = eyePos();
   M.spawnItem(st.id, n, e.x + d.x * 0.6, e.y - 0.4, e.z + d.z * 0.6, d.x * 3.5, d.y * 3.5 + 1.5, d.z * 3.5);
@@ -637,7 +642,7 @@ function dropHeld(all) {
 }
 // F (Minecraft keys): swap the held item with the off-hand (the slot next to the armour).
 function swapOffhand() {
-  if (player.dead || Modes.spectating() || (!inv[slot] && !loadout.off)) return;
+  if (player.dead || spectating() || (!inv[slot] && !loadout.off)) return;
   [inv[slot], loadout.off] = [loadout.off, inv[slot]];
   toast('🖐️ Off-hand', loadout.off ? `${MF.stackName(loadout.off) || itemName(loadout.off.id)} is in your off-hand.` : 'Your off-hand is empty.');
 }
@@ -982,15 +987,18 @@ function renderScreen() {
   if (bookShown) { bookShown = false; RB.hide(); }
   if (!screen) { overlay.style.display = 'none'; return; }
   overlay.style.display = 'flex';
-  const furnaceScreen = screen === 'furnace', enchantScreen = screen === 'enchant', forgeScreen = screen === 'forge';
+  const furnaceScreen = screen === 'furnace', enchantScreen = screen === 'enchant', forgeScreen = screen === 'forge', anvilScreen = screen === 'anvil';
   $('screenTitle').textContent = furnaceScreen ? 'Furnace' : STATION_NAME[screen];
-  $('craftArea').hidden = furnaceScreen || enchantScreen || forgeScreen;
+  $('craftArea').hidden = furnaceScreen || enchantScreen || forgeScreen || anvilScreen;
+  MUI.anvilVisible(anvilScreen);
   $('furnaceArea').hidden = !furnaceScreen;
   $('enchantArea').hidden = !enchantScreen;
   $('forgeArea').hidden = !forgeScreen;
 
   if (furnaceScreen) {
     renderFurnace();
+  } else if (anvilScreen) {
+    renderAnvil();
   } else if (enchantScreen) {
     renderEnchant();
   } else if (forgeScreen) {
@@ -1019,6 +1027,9 @@ function renderScreen() {
     if (!item) el.title = el.dataset.label;
   });
 
+  MUI.renderPanel(panelCtx);                        // the Recipe Book panel beside the crafting grid
+  MUI.applyGhost(panelCtx, craft);
+
   // Creative: a palette of everything, like Minecraft's creative inventory
   const creative = gamemode === 'creative' && screen === 'hand';
   $('creativeArea').hidden = !creative;
@@ -1043,6 +1054,7 @@ function openScreen(name) {
   if (screen === name) { closeScreen(); return; }
   if (screen) closeScreen();
   screen = name;
+  MUI.setGhost(null);
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseLeft = false;
   mouseRight = false;
@@ -1099,13 +1111,15 @@ function renderEnchant() {
   setSlot($('eSlot'), st);
   const level = levelInfo(player.xp).level;
   const free = gamemode === 'creative';
-  const offers = st ? F.enchantOffers(st.id, enchSeed) : [];
+  const offers = st ? (MCU.isEnchBook(st) ? [] : MCU.isBook(st) ? MCU.bookOffers(enchSeed) : F.enchantOffers(st.id, enchSeed)) : [];
   [...$('eOpts').children].forEach((b, i) => {
     const o = offers[i];
     b.textContent = o ? `${F.enchantName(o.key, o.level)}  (${o.cost} level${o.cost > 1 ? 's' : ''})` : '-';
     b.disabled = !o || (!free && level < o.cost);
   });
-  $('eNote').textContent = !st ? 'Put anything in the slot: tools, armour, or even a stack of blocks.'
+  $('eNote').textContent = !st ? 'Put anything in the slot: tools, armour, a Book, or even a stack of blocks.'
+    : MCU.isEnchBook(st) ? 'This book is already enchanted. Use an Anvil to put it on an item.'
+    : MCU.isBook(st) ? (free ? 'Creative: enchanting is free. A Book becomes an Enchanted Book.' : `A Book becomes an Enchanted Book. You have level ${level}.`)
     : !offers.length ? 'This cannot be enchanted.'
     : free ? 'Creative: enchanting is free.' : `You have level ${level}. Fight monsters and mine ores for more.`;
 }
@@ -1113,11 +1127,21 @@ function renderEnchant() {
 function doEnchant(i) {
   const st = craft[0];
   if (!st) return;
-  const o = F.enchantOffers(st.id, enchSeed)[i];
+  const book = MCU.isBook(st);
+  const o = (book ? MCU.bookOffers(enchSeed) : MCU.isEnchBook(st) ? [] : F.enchantOffers(st.id, enchSeed))[i];
   if (!o) return;
   if (gamemode !== 'creative') {
     if (levelInfo(player.xp).level < o.cost) { toast('✨ Not enough levels', `You need ${o.cost} level${o.cost > 1 ? 's' : ''}.`); return; }
     spendLevels(o.cost);
+  }
+  if (book) {                              // one Book at a time becomes an Enchanted Book
+    const eb = MCU.enchantedBook(o.key, o.level);
+    if (st.count <= 1) craft[0] = eb;
+    else { st.count--; if (!addItem(eb.id, { ench: eb.ench })) { cursorItem = cursorItem || eb; } }
+    enchSeed++;
+    toast('✨ Enchanted Book!', F.enchantName(o.key, o.level));
+    renderScreen();
+    return;
   }
   F.applyEnchant(st, o.key, o.level);
   enchSeed++;
@@ -1151,6 +1175,55 @@ function openForge() {
   craft = [null];
   renderScreen();
 }
+
+// ---------- the Anvil screen (mcui.js, mcuiui.js) ----------
+const anvilCompute = () => MCU.anvilResult(craft[0], craft[1], MUI.anvilName(), gamemode === 'creative');
+function renderAnvil() {
+  const a = MUI.anvilEls();
+  if (!a) return;
+  setSlot(a.l, craft[0] || null);
+  setSlot(a.r, craft[1] || null);
+  const r = anvilCompute();
+  setSlot(a.out, r.out && !r.tooExpensive ? r.out : null);
+  MUI.paintAnvil(r, levelInfo(player.xp).level);
+}
+function clickAnvilSlot(i) {
+  clickIn(craft, i);
+  if (i === 0) MUI.setAnvilName(craft[0] ? craft[0].name || '' : '');
+  renderScreen();
+}
+function takeAnvilOutput() {
+  const r = anvilCompute(), level = levelInfo(player.xp).level;
+  if (!r.out) return;
+  if (r.tooExpensive) { toast('⚒️ Too expensive!', 'Anvil jobs of 40 levels or more are too much. Try a smaller job.'); return; }
+  if (!MCU.canTake(r, level)) { toast('⚒️ Not enough levels', `This needs ${r.cost} level${r.cost === 1 ? '' : 's'}. You have ${level}.`); return; }
+  if (cursorItem) { toast('⚒️ Hands full', 'Put down what you are holding first.'); return; }
+  if (!r.free) spendLevels(r.cost);
+  craft[0] = null;
+  if (craft[1]) { craft[1].count -= r.use; if (craft[1].count <= 0) craft[1] = null; }
+  cursorItem = r.out;
+  MUI.setAnvilName('');
+  toast('⚒️ Done!', r.note || 'Your item is ready.');
+  renderScreen();
+}
+function openAnvil() {
+  STATION_NAME.anvil = 'Repair & Name';
+  openScreen('anvil');
+  craft = [null, null];
+  MUI.setAnvilName('');
+  renderScreen();
+}
+
+// The Recipe Book panel: what it needs from the game. Clicking a recipe fills the crafting grid from the inventory.
+const panelCtx = {
+  inv, iconURL, screen: () => screen, hasGrid: s => !!STATION_SIZE[s], refresh: () => renderScreen(),
+  fill: (e, all) => {
+    const r = MCU.autoFill(e, STATION_SIZE[screen], craft, inv, all);
+    if (r.noRoom) toast('📖 No room', 'Your inventory is full.');
+    MUI.setGhost(r.ghost);                              // not enough items: a faint picture of where they go
+    renderScreen();
+  },
+};
 
 function openEnchant() {
   openScreen('enchant');
@@ -1214,6 +1287,26 @@ const inWater = () => {
   return getBlock(x, Math.floor(p.y + 0.9), z) === B.WATER || getBlock(x, Math.floor(p.y + 0.1), z) === B.WATER;
 };
 
+// A spot within the Spawn radius game rule of the world spawn (the spawn itself when the radius is 0 or the spot is bad).
+function spawnSpotNear(s) {
+  const base = { x: s.x + 0.5, y: s.y, z: s.z + 0.5 };
+  const r = WR.rule('spawnRadius');
+  if (!(r > 0)) return base;
+  const q = WR.spawnSpot(s.x, s.z, r);
+  const y = surfaceY(q.x, q.z);
+  return y > SEA && getBlock(q.x, y + 1, q.z) === 0 && getBlock(q.x, y + 2, q.z) === 0 ? { x: q.x + 0.5, y: y + 1, z: q.z + 0.5 } : base;
+}
+
+// Game Rules: Keep inventory off. Everything you carry drops where you fell (it lasts 5 minutes, then it is gone).
+function dropInventory() {
+  const p = player.body.pos;
+  const drop = st => { if (st) M.spawnItem(st.id, st.count, p.x, p.y + 0.8, p.z, (Math.random() - 0.5) * 3, 3, (Math.random() - 0.5) * 3, Object.keys(F.stackExtras(st)).length ? F.stackExtras(st) : null, true); };
+  inv.forEach((st, i) => { drop(st); inv[i] = null; });
+  loadout.armor.forEach((st, i) => { drop(st); loadout.armor[i] = null; });
+  drop(loadout.off); loadout.off = null;
+  armorKey = '';
+}
+
 function respawn(announce = true) {
   if (world && characterById(world.charId).mix) applyCharacter(characterById(world.charId), world.playerName);      // a mix over the member limit is trimmed
   Pets.dropRider();
@@ -1222,7 +1315,7 @@ function respawn(announce = true) {
   endHook(); endBoard(false);
   if (dimension() !== 'overworld') { setDimension('overworld'); clearMobs(scene); portalT = 0; portalLocked = true; }   // you wake up at home
   const s = findSpawn();
-  let at = { x: s.x + 0.5, y: s.y, z: s.z + 0.5 };
+  let at = spawnSpotNear(s);
   const ts = Modes.teamSpawn();                        // Capture the Flag: back at your team's flag
   if (ts) { at = { x: ts.x, y: ts.y, z: ts.z }; }
   else if (player.spawn) {                             // wake up at your bed, if it is still there
@@ -1243,7 +1336,9 @@ function respawn(announce = true) {
 // `src` is what hurt you ('fall' and 'drown' ignore armour) and `from` is where a hit came from ({ x, z }), which lets a
 // shield block it. Returns true if a shield blocked the whole hit.
 function damage(n, src = '', from = null) {
-  if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative') return false;
+  if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative' || gamemode === 'spectator') return false;
+  if (src === 'fall' && !WR.rule('fallDamage')) return false;               // Game Rules: fall, drowning and fire damage
+  if (src === 'drown' && !WR.rule('drowningDamage')) return false;
   if (superHunter()) n /= 2;              // Super Hunters take half damage
   if (blocking && from && src !== 'fall' && src !== 'drown') {      // a shield held up blocks hits from the front
     const f = forwardFlat(), p = player.body.pos;
@@ -1358,6 +1453,7 @@ function die(reason, force) {
     return;
   }
   Pets.dropRider();
+  if (!WR.rule('keepInventory') && gamemode === 'survival' && !(world && world.mode === 'hardcore')) { dropInventory(); toast('💀 You dropped your things', 'Your items are where you fell. Go and pick them up!'); }
   Tg.died(player.body.pos.x, player.body.pos.y, player.body.pos.z, dimension());
   XF.Rides.dismount(true);
   player.dead = true;
@@ -2351,7 +2447,7 @@ const pickaxeOrSword = r => (r < 0.34 ? I.DIAMOND_PICKAXE : r < 0.67 ? I.DIAMOND
 
 // Give the loot, and turn the chest into an ordinary (empty) chest.
 function takeLoot(x, y, z, loot, title) {
-  for (const [id, n] of loot) for (let i = 0; i < n * Math.round(mods.lootMul); i++) addItem(id);   // Treasure Luck
+  for (const [id, n, extra] of loot) for (let i = 0; i < n * Math.round(mods.lootMul); i++) addItem(id, extra ? { ...extra, ...(extra.ench ? { ench: { ...extra.ench } } : {}) } : undefined);   // Treasure Luck (an Enchanted Book carries its enchantment)
   changeBlock(x, y, z, B.CHEST);
   rebuildMesh();
   toast(title, 'Found ' + loot.map(([id, n]) => `${n} ${itemName(id)}`).join(', ') + '.');
@@ -2364,6 +2460,7 @@ function openAncientChest(x, y, z) {
   if (r(5) < 0.3) loot.push([I.PHOENIX_FEATHER, 1]);
   if (r(6) < F.TOTEM_LOOT_CHANCE) loot.push([I.TOTEM, 1]);          // a Totem of Undying now and then
   if (r(6) < 0.2) loot.push([I.SNIFFER_EGG, 1]);                    // a Sniffer Egg, now and then
+  if (r(10) < MCU.BOOK_LOOT_CHANCE) loot.push(MCU.lootBook(r));      // an Enchanted Book, sometimes
   takeLoot(x, y, z, loot, '🧰 Ancient chest!');
 }
 
@@ -2394,6 +2491,7 @@ function openMythicChest(x, y, z) {
   }
   const place = placeAround(x, z);
   const loot = [[I.DIAMOND, 3 + Math.floor(chestRoll(x, y, z, 1) * 4)], ...(place ? PLACE_LOOT[place.id] : [[I.IRON_INGOT, 8]])];
+  if (chestRoll(x, y, z, 10) < MCU.BOOK_LOOT_CHANCE) loot.push(MCU.lootBook(n => chestRoll(x, y, z, n)));      // an Enchanted Book, sometimes
   if (place && place.id === 'atlantis' && chestRoll(x, y, z, 2) < 0.5) loot.push([I.SNIFFER_EGG, 1]);   // ocean ruins
   takeLoot(x, y, z, loot, `🏛️ ${place ? placeTitle(place.id)[0].toUpperCase() + placeTitle(place.id).slice(1) : 'A mythic'} treasure!`);
 }
@@ -2451,7 +2549,7 @@ const nextJoke = makeJokeBag();
 let toolSpawn = null;
 const toolCtx = {
   inv: () => inv, slot: () => slot, gamemode: () => gamemode, screen: () => screen, active: () => active(), mouseRight: () => mouseRight,
-  toast: (a, b) => toast(a, b), addItem: id => addItem(id), consume: () => { if (gamemode !== 'creative') consumeSelected(); },
+  toast: (a, b) => toast(a, b), addItem: id => addItem(id), consume: () => { if (gamemode !== 'creative') consumeSelected(); }, openAnvil: () => openAnvil(),
   level: () => levelInfo(player.xp).level, spendLevels: n => spendLevels(n), addXp: n => addXp(n),
   pos: () => player.body.pos, yaw: () => player.yaw, dimension: () => dimension(), dayTime: () => dayTime, day: () => dayCount,
   spawn: () => (toolSpawn = toolSpawn || findSpawn()), sneak: () => !!(keys.ShiftLeft || keys.ShiftRight), joke: () => nextJoke(),
@@ -2459,7 +2557,7 @@ const toolCtx = {
   getData: (x, y, z) => getData(x, y, z), setData: (x, y, z, d) => { setData(x, y, z, d); MP.sendBlock(x, y, z, getBlock(x, y, z), dimension(), d); },
   raycast: () => reachHit(eyePos(), lookDir(), REACH), raycastMob: () => raycastMobs(eyePos(), lookDir(), REACH - 1),
   rebuild: () => rebuildMesh(), puff: (x, y, z) => burst(x, y, z), setLook: t => { lookTarget = t; },
-  openContainer: (slots, title) => openContainer(slots, title), prompt: (title, hint, initial, done) => M.prompt(title, hint, initial, done),
+  openContainer: (slots, title) => openContainer(slots, title), prompt: (title, hint, initial, done, last) => M.prompt(title, hint, initial, done, last),
   shoot: (speed, dmg) => { const d = lookDir(); shootArrow(scene, eyePos().addScaledVector(d, 0.6), d, { speed, dmg: dmg * strengthMul() }); record('shoot'); },
   petTool: (kind, text) => Pets.useTool({ eye: eyePos(), dir: lookDir(), blockT: Infinity }, kind, text, petCtx),
   tagMob: (m, text) => { const sp = Pets.nameSprite(text); if (sp) { sp.position.y = m.height + 0.6; m.group.add(sp); } },
@@ -2977,7 +3075,7 @@ const inLava = () => {
 };
 function updateFire(dt, lava) {
   const p = player;
-  if (gamemode === 'creative' || mods.fireImmune || effects.fire > 0 || Modes.fireImmune()) { p.burnT = 0; p.lavaT = 0; return; }
+  if (gamemode === 'creative' || mods.fireImmune || effects.fire > 0 || Modes.fireImmune() || !WR.rule('fireDamage')) { p.burnT = 0; p.lavaT = 0; return; }
   if (lava) {
     p.burnT = 6;
     p.lavaT += dt;
@@ -3275,11 +3373,14 @@ function lightningStrike(x, y, z) {
   if (B.FIRE && getBlock(x, y, z) === B.GRASS && getBlock(x, y + 1, z) === 0) { changeBlock(x, y + 1, z, B.FIRE); meshDirty = true; }
 }
 
+// The day the weather plan reads: it stands still while the Weather cycle rule is off.
+let frozenWeatherDay = 0;
+function weatherDay() { if (WR.rule('doWeatherCycle')) frozenWeatherDay = dayCount + dayTime; return frozenWeatherDay; }
 function tickWeather(dt) {
   checkRoof(dt);
   const p = player.body.pos, biome = biomeAt(Math.floor(p.x), Math.floor(p.z));
   const changed = updateWeather(dt, {
-    seed: builtSeed || 1, day: dayCount + dayTime, active: dimension() === 'overworld', pos: p,
+    seed: builtSeed || 1, day: weatherDay(), active: dimension() === 'overworld', pos: p,
     cold: biome === BIOME.SNOW || biome === BIOME.ICE_SPIKES || p.y >= 36, covered: roofed,
     groundY: (x, z) => surfaceY(x, z), onStrike: lightningStrike,
   });
@@ -3389,7 +3490,7 @@ function update(dt) {
   if (XF.photoActive()) { XF.photoUpdate(dt); return; }        // photo mode: the game is paused, the camera flies
   applyLook(dt);
   const prevTime = dayTime;
-  dayTime = nextDayTime(dayTime, dt);
+  if (WR.rule('doDaylightCycle')) dayTime = nextDayTime(dayTime, dt);       // Game Rules: daylight cycle
   if (dayTime < prevTime) { dayCount++; M2.endNight(insomnia, false); Modes.onNewDay(); if (manhunt) newDay(); }
   if (manhunt) updateManhunt(dt);
   const light = updateLight();
@@ -3433,7 +3534,7 @@ function update(dt) {
   blocking = mouseRight && !screen && !!shieldStack() && !(inv[slot] && inv[slot].id === I.BOW) && !p.dead;
   p.sinceHurt += dt;
   // you heal on your own, but not while you are starving
-  if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < Math.max(20, (Modes.maxHealth() + extraHp())) && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(Math.max(20, (Modes.maxHealth() + extraHp())), p.health + dt * ((Modes.maxHealth() + extraHp()) > 20 ? 2 : 0.5));
+  if (!mods.noRegen && WR.rule('naturalRegeneration') && p.sinceHurt > 5 && p.health > 0 && p.health < Math.max(20, (Modes.maxHealth() + extraHp())) && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(Math.max(20, (Modes.maxHealth() + extraHp())), p.health + dt * ((Modes.maxHealth() + extraHp()) > 20 ? 2 : 0.5));
   let jumped = false;
 
   // movement input
@@ -3472,7 +3573,7 @@ function update(dt) {
   }
   { const mh = (Modes.maxHealth() + extraHp()); if (player.health > mh) player.health = mh; if (Modes.regen() > 0 && !player.dead && player.health < mh) player.health = Math.min(mh, player.health + dt * Modes.regen()); }   // Team Battle hearts and Regeneration
   { const g = playerModel.group; if (g.userData.base === undefined) g.userData.base = g.scale.x; g.scale.setScalar(g.userData.base * Modes.bodySize()); }     // Babies are small
-  if (Modes.spectating()) { player.flying = true; player.invuln = 1; attackQueued = false; mouseLeft = false; mouseRight = false; }   // out of a Team Battle: watch only
+  if (spectating()) { player.flying = true; player.invuln = 1; attackQueued = false; mouseLeft = false; mouseRight = false; }   // out of a Team Battle: watch only
   { const tf = Modes.trustFlies(); if (tf) { player.flying = true; player.invuln = 1; trustFlew = true; } else if (trustFlew) { trustFlew = false; player.flying = false; } }     // Who Can You Trust?: ghosts and half-dead robots fly
   const frz = Modes.frozen();                  // race countdown, the seeker's 30 seconds, viewing builds
   if (frz) { wx = 0; wz = 0; attackQueued = false; }
@@ -3558,7 +3659,7 @@ function update(dt) {
   const vyBefore = body.vel.y;
   const leap = fx.lungeVel();
   if (leap) { body.vel.x = leap.x; body.vel.z = leap.z; }   // a leap keeps its speed
-  if (Modes.noclip()) { body.pos.x += body.vel.x * dt; body.pos.y += body.vel.y * dt; body.pos.z += body.vel.z * dt; } else moveBody(body, dt);       // ghosts go through walls
+  if (Modes.noclip() || gamemode === 'spectator') { body.pos.x += body.vel.x * dt; body.pos.y += body.vel.y * dt; body.pos.z += body.vel.z * dt; } else moveBody(body, dt);       // ghosts go through walls
   End.afterMove();                           // too fast into the ground or a wall hurts; a slow landing ends the glide
   // a Bouncy Mushroom launches you about 7 blocks up and you take no fall damage landing on it
   const under = body.onGround ? getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y - 0.1), Math.floor(body.pos.z)) : 0;
@@ -3793,23 +3894,23 @@ function update(dt) {
   updatePortal(dt);
   const peaceful = settings.difficulty === 'Peaceful';
   const dim = dimension();
-  animalTick(scene, dt, body.pos, { day: light >= 0.4, dim });
-  spawnTick(scene, dt, body.pos, light < 0.4,
+  const spawning = WR.rule('doMobSpawning');               // Game Rules: Mob spawning
+  if (spawning) animalTick(scene, dt, body.pos, { day: light >= 0.4, dim });
+  if (spawning) spawnTick(scene, dt, body.pos, light < 0.4,
     { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim: dim === 'mars' ? 'moon' : dim,
       fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48),
       bastion: dim === 'nether' && !!netherBastionWithin(body.pos.x, body.pos.z, 40),
-      biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1, sleepless: insomnia.nights });
+      biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1, sleepless: WR.rule('doInsomnia') ? insomnia.nights : 0 });
   SX.tick(dt, { day: dayCount, dayTime, light });
   updateMobs(scene, dt, body, {
     onHurt: mobHurt,
     onShoot: (from, aim, bow) => shootArrow(scene, from, aim, { speed: bow.speed, dmg: bow.dmg, mob: true }),
     onBoom: (x, y, z) => {
-      explode(x, y, z, 2);
-      rebuildMesh();
+      if (WR.rule('mobGriefing')) { explode(x, y, z, 2); rebuildMesh(); }       // Game Rules: Mob griefing off = no holes
       const d = Math.hypot(body.pos.x - (x + 0.5), body.pos.y - y, body.pos.z - (z + 0.5));
       if (d < 4) { damage(Math.round(12 * (1 - d / 4) * MONSTER_HIT * DIFFICULTY_DMG[settings.difficulty])); knockPlayer({ x: x + 0.5, z: z + 0.5 }, 12); }
     },
-    onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
+    onBreak: (x, y, z) => { if (WR.rule('mobGriefing') && explode(x, y, z, 1.5)) rebuildMesh(); },
     onCrystal: crystalBoom,
     onSiteDead: End.siteDead,                // a Shulker was beaten: it stays beaten
     onLevitate: sec => { spells.levitate = Math.max(spells.levitate, sec); toast('🟣 Floating!', 'A Shulker bullet lifts you up for 3 seconds.'); },
@@ -3831,7 +3932,7 @@ function update(dt) {
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0 || K3.invisible(), invisRange: p.invisT > 0 ? 3 : K3.invisRange(), friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
+  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0 || K3.invisible() || gamemode === 'spectator', invisRange: p.invisT > 0 ? 3 : K3.invisRange(), friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
   if (endVictory) { endVictory = false; finishDragon(); }
   Legends.update(dt);
   XF.update(dt, { dim, night: dayTime > 0.5, day: dayCount, seed: builtSeed || 1 });    // seasons, party, eggs, fireworks, music (extrasfx.js)
@@ -3950,7 +4051,7 @@ function updateHud() {
       `Mode: ${gamemode}  Difficulty: ${settings.difficulty}`, `Seed: ${builtSeed}`,
       `Time: ${dayTime.toFixed(2)}  Food: ${player.hunger.food.toFixed(1)}  Bed: ${player.spawn ? player.spawn.join(',') : 'none'}`);
   }
-  if (settings.debug || settings.showCoords) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
+  if (settings.debug || settings.showCoords || WR.rule('showCoordinates')) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
   if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
   $('debugInfo').textContent = info.join('\n');
   $('hudGoal').textContent = manhuntLine();
@@ -4040,6 +4141,7 @@ function setupInput() {
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
     if (/^F([13-9])$/.test(e.code)) e.preventDefault();               // F1, F3-F9 are the game's (F5 is the camera view in the Minecraft keys)
+    if (MUI.typing()) { if (e.code === 'Escape') document.activeElement.blur(); return; }       // typing in the Recipe Book search or the Anvil name
     if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text'))) return;      // typing in a box
     const code = KM.canon(kmap(), e.code);                             // the key's action, as the code the game knows
     if (!code) return;
@@ -4063,12 +4165,12 @@ function setupInput() {
     }
     if (freeMode() && code.startsWith('Arrow')) { arrowKeys[code] = true; e.preventDefault(); return; }   // arrows turn the camera
     if (!e.repeat && (code === 'KeyR' || code === 'KeyB' || code === 'KeyU' || code === 'KeyL') && Modes.key(code)) return;     // start a round / the shop
-    if (!e.repeat && code === 'KeyY' && !player.dead && !Modes.spectating()) { openAnimalBook(); return; }     // the Animal Book (J is the Companion Book)
-    if (!e.repeat && code === 'KeyO' && !player.dead && !Modes.spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
-    if (!e.repeat && code === 'KeyJ' && !player.dead && !Modes.spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
-    if (!e.repeat && code === 'KeyM' && !player.dead && !Modes.spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
+    if (!e.repeat && code === 'KeyY' && !player.dead && !spectating()) { openAnimalBook(); return; }     // the Animal Book (J is the Companion Book)
+    if (!e.repeat && code === 'KeyO' && !player.dead && !spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
+    if (!e.repeat && code === 'KeyJ' && !player.dead && !spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
+    if (!e.repeat && code === 'KeyM' && !player.dead && !spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
     if (!e.repeat && code === 'KeyV') { view3 = !view3; return; }
-    if (!e.repeat && Social.emoteByKey(code) && !player.dead && !Modes.spectating()) { const em = Social.emoteByKey(code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
+    if (!e.repeat && Social.emoteByKey(code) && !player.dead && !spectating()) { const em = Social.emoteByKey(code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
     if (!e.repeat && code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
     if (!e.repeat && code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
     if (!e.repeat && code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
@@ -4077,7 +4179,7 @@ function setupInput() {
     if (!e.repeat && code === 'KeyR') activatePower(2);
     if (!e.repeat && code === 'KeyZ') activatePower(3);
     if (!e.repeat && code === 'KeyN') activatePower(4);
-    if (!e.repeat && code === 'KeyF' && !player.dead && !Modes.spectating()) { e.preventDefault(); openScreen('book'); return; }     // the Recipe Book
+    if (!e.repeat && code === 'KeyF' && !player.dead && !spectating()) { e.preventDefault(); openScreen('book'); return; }     // the Recipe Book
     if (!e.repeat && (code === 'KeyW' || code === 'ArrowUp')) {
       const now = performance.now();
       if (now - lastForward < 300) sprinting = true;
@@ -4137,7 +4239,7 @@ function decideRight() {
 
 function startRightClick() {
   if (Modes.trustRight()) { mouseRight = true; rightEat = false; return; }        // Who Can You Trust?: use a job station or the meeting table
-  if (Modes.spectating()) return;
+  if (spectating()) return;
   mouseRight = true;
   rightEat = !useBlock();
   const it = inv[slot];
@@ -4232,9 +4334,9 @@ function setupTouch() {
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
   tap('tBook', () => { if (!screen && !player.dead) openScreen('book'); });
-  tap('tCp', () => { if (!screen && !player.dead && !Modes.spectating()) Comp.toggleBook(compCtx); });
-  tap('tAnimals', () => { if (!screen && !player.dead && !Modes.spectating()) openAnimalBook(); });
-  tap('tOv', () => { if (!screen && !player.dead && !Modes.spectating()) Overmon.openScreen(ovCtx); });
+  tap('tCp', () => { if (!screen && !player.dead && !spectating()) Comp.toggleBook(compCtx); });
+  tap('tAnimals', () => { if (!screen && !player.dead && !spectating()) openAnimalBook(); });
+  tap('tOv', () => { if (!screen && !player.dead && !spectating()) Overmon.openScreen(ovCtx); });
   tap('tRun', () => { sprinting = !sprinting; });
   tap('tList', () => { listOpen = !listOpen; });
   tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
@@ -4299,7 +4401,7 @@ const commandCtx = {
     if (unlocked.size === CHALLENGES.length) lines.push('Nothing. You unlocked them all! 🎉');
     return lines;
   },
-  setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (screen) renderScreen(); },
+  setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (m === 'spectator') { player.flying = true; blocking = false; } if (screen) renderScreen(); },
   give: (id, n, extra) => {
     let g = 0;
     const pp = player.body.pos;
@@ -4622,7 +4724,7 @@ function startWorld(meta, save) {
   player.hunger = S.newHunger();
   if (save && Number.isFinite(save.food)) player.hunger.food = Math.max(0, Math.min(S.MAX_FOOD, save.food));
   player.spawn = save && Array.isArray(save.bed) && save.bed.length === 3 && save.bed.every(Number.isInteger) ? save.bed : null;
-  generateWorld(meta.seed, { type: meta.type, structures: meta.structures });
+  generateWorld(meta.seed, { type: meta.type, structures: meta.structures, biome: meta.biome });
   // old saves only have `blocks`, which are Overworld changes; other dimensions are saved separately
   if (save && save.blocks) importBlocks(save.blocks);
   if (save && save.dimBlocks) for (const [d, list] of Object.entries(save.dimBlocks)) importBlocks(list, d);
@@ -4634,6 +4736,7 @@ function startWorld(meta, save) {
   redstoneDirty = true;
   builtSeed = meta.seed;
   settings.difficulty = meta.difficulty;
+  WR.setRules(meta.rules);                         // Game Rules (an old world has none and plays as before)
   applySettings();
 
   player.xp = 0;
@@ -4671,7 +4774,7 @@ function startWorld(meta, save) {
   trial = null;
   wasNight = null;
   nightAlive = false;
-  gamemode = (save && save.gamemode) || (meta.mode === 'creative' ? 'creative' : 'survival');
+  gamemode = (save && save.gamemode) || (meta.mode === 'creative' ? 'creative' : meta.mode === 'spectator' ? 'spectator' : 'survival');
   if (!save || !save.pos) { dayCount = 0; insomnia = M2.newInsomnia(); }
   importMaps(save && save.maps);
   Tg.importState(save && save.tools, isValidId);
@@ -4744,6 +4847,7 @@ function giveBonusChest() {
 function saveWorld() {
   if (!world || world.gameOver || world.multiplayer) return;   // multiplayer worlds live with their players
   world.lastPlayed = Date.now();
+  world.rules = WR.changedRules(WR.rules());        // Game Rules that differ from the defaults (/gamerule changes them)
   const p = player.body.pos;
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
     v: SAVE_VERSION,
@@ -4868,8 +4972,9 @@ function initThree() {
 
   M.init({
     scene, player, keys, inv,
-    set: changeBlock, rebuild: rebuildMesh, toast, addItem, consumeSelected, changed: renderHotbar,
+    set: changeBlock, rebuild: rebuildMesh, toast, addItem: (id, ex) => (gamemode === 'spectator' ? false : addItem(id, ex)), consumeSelected, changed: renderHotbar,
     sturdy: (x, y, z) => EX.hasBlockEnch(getData(x, y, z), 'sturdy'),        // Sturdy enchanted blocks survive TNT
+    grief: () => WR.rule('mobGriefing'),                                      // TNT leaves blocks alone when Mob griefing is off
     heldId: () => (inv[slot] ? inv[slot].id : 0),
     hurt: (n, x, z) => { damage(Math.round(n * DIFFICULTY_DMG[settings.difficulty])); if (n > 0) knockPlayer({ x, z }, 12); },
     look: lookDir, eye: eyePos, gamemode: () => gamemode,
@@ -4933,6 +5038,8 @@ function setupSlots() {
     $('gearCol').appendChild(el);
   });
   $('eSlot').addEventListener('click', clickEnchantSlot);
+  MUI.initPanel(panelCtx);
+  MUI.buildAnvil($('invPanel'), { slot: clickAnvilSlot, take: takeAnvilOutput, changed: () => renderScreen() });
   $('fSlot').addEventListener('click', () => clickIn(craft, 0));
   ForgeUI.buildForgeButtons($('fOpts'), doForge);
   for (let i = 0; i < 3; i++) {
@@ -5218,14 +5325,18 @@ const MODE_DESC = {
   Survival: 'Mine, craft, build, fight monsters and unlock powers.',
   Hardcore: 'Like Survival, but stuck on Hard and you only get one life.',
   Creative: 'Every block and item, no damage, fly with a double jump. Power challenges do not count.',
+  Spectator: 'Fly through blocks and watch. You cannot touch anything and nothing can touch you.',
 };
-const TYPE_NAMES = { default: 'Default', flat: 'Superflat', amplified: 'Amplified', large: 'Large Biomes' };
-const TYPE_DESC = {
-  default: 'Hills, forests, deserts, snow, jungles, mountains and sea.',
-  flat: 'Completely flat. Great for building.',
-  amplified: 'Giant mountains and deep valleys.',
-  large: 'The same land, but each biome is much bigger.',
-};
+const TYPE_NAMES = WR.TYPE_LABELS;
+const TYPE_DESC = WR.TYPE_INFO;
+
+// The Game Rules screen: edits the full rules object it is given, then goes back to `back`.
+let rulesBack = 'createScreen';
+function openRules(rules, back) {
+  rulesBack = back;
+  MUI.paintRules($('rulesList'), rules, () => {});
+  showMenu('rulesScreen');
+}
 
 function setupMenu() {
   // character picker (Create New World, Character tab)
@@ -5303,7 +5414,7 @@ function setupMenu() {
   $('mpTrD').addEventListener('click', () => { mpT.d = !mpT.d; paintMpWorld(); });
   $('mpTrE').addEventListener('click', () => { mpT.e = !mpT.e; paintMpWorld(); });
   // the same world settings as Create New World
-  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10, classic: false };
+  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10, classic: false, biome: 'Plains', rules: WR.defaultRules() };
   const paintMpWorld = () => {
     const hardcore = mpW.mode === 'Hardcore';
     $('mpMode').textContent = mpW.mode;
@@ -5313,6 +5424,8 @@ function setupMenu() {
     $('mpCheats').textContent = !hardcore && mpW.cheats ? 'ON' : 'OFF';
     $('mpCheats').disabled = hardcore;
     $('mpType').textContent = TYPE_NAMES[mpW.type];
+    $('mpBiomeRow').hidden = mpW.type !== 'single';
+    $('mpBiome').textContent = mpW.biome;
     $('mpStructures').textContent = mpW.structures ? 'ON' : 'OFF';
     $('mpBonus').textContent = mpW.bonus ? 'ON' : 'OFF';
     $('mpClassic').textContent = mpW.classic ? 'ON' : 'OFF';
@@ -5323,10 +5436,12 @@ function setupMenu() {
     paintMp();
   };
   const cyc = (list, v) => list[(list.indexOf(v) + 1) % list.length];
-  $('mpMode').addEventListener('click', () => { mpW.mode = cyc(['Survival', 'Hardcore', 'Creative'], mpW.mode); mpW.cheats = mpW.mode === 'Creative'; paintMpWorld(); });
+  $('mpMode').addEventListener('click', () => { mpW.mode = cyc(['Survival', 'Hardcore', 'Creative', 'Spectator'], mpW.mode); mpW.cheats = mpW.mode === 'Creative'; paintMpWorld(); });
   $('mpDifficulty').addEventListener('click', () => { mpW.difficulty = cyc(['Peaceful', 'Easy', 'Normal', 'Hard'], mpW.difficulty); paintMpWorld(); });
   $('mpCheats').addEventListener('click', () => { mpW.cheats = !mpW.cheats; paintMpWorld(); });
-  $('mpType').addEventListener('click', () => { mpW.type = cyc(['default', 'flat', 'amplified', 'large'], mpW.type); paintMpWorld(); });
+  $('mpType').addEventListener('click', () => { mpW.type = cyc(WR.WORLD_TYPES, mpW.type); paintMpWorld(); });
+  $('mpBiome').addEventListener('click', () => { mpW.biome = cyc(WR.SINGLE_BIOMES, mpW.biome); paintMpWorld(); });
+  $('mpRules').addEventListener('click', () => openRules(mpW.rules, 'mpScreen'));
   $('mpStructures').addEventListener('click', () => { mpW.structures = !mpW.structures; paintMpWorld(); });
   $('mpBonus').addEventListener('click', () => { mpW.bonus = !mpW.bonus; paintMpWorld(); });
   $('mpClassic').addEventListener('click', () => { mpW.classic = !mpW.classic; paintMpWorld(); });
@@ -5351,7 +5466,7 @@ function setupMenu() {
     const seedText = $('mpSeed').value.trim();
     const mine = {
       mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
-      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt, tl: mpOpts.tl, cl: mpW.classic,
+      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt, tl: mpOpts.tl, cl: mpW.classic, biome: mpW.type === 'single' ? mpW.biome : undefined, rules: WR.changedRules(mpW.rules),
       tn: trustSetup().n, tf: trustSetup().foes, tr: trustSetup().roles,
       seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
     };
@@ -5402,7 +5517,7 @@ function setupMenu() {
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
       mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
-      bonus: mpW.bonus, tl: o.tl || 0, ptHost: joined ? joined.host : true, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr, cl: o.cl === true,
+      bonus: mpW.bonus, tl: o.tl || 0, ptHost: joined ? joined.host : true, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr, cl: o.cl === true, biome: o.biome, rules: o.rules || {},
       charId: c.id, playerName: o.play === 'trust' ? cleanName($('mpName').value.trim() || c.name) : ($('mpName').value.trim() || c.name).slice(0, 16),     // Who Can You Trust?: 10 letters and numbers
       role: o.play === 'trust' ? 'player' : mpOpts.role, robot: o.play === 'trust' ? false : mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
@@ -5552,6 +5667,8 @@ function setupMenu() {
     $('cwCheats').disabled = cw.mode === 'Hardcore';
     $('cwType').textContent = TYPE_NAMES[cw.type];
     $('cwTypeDesc').textContent = TYPE_DESC[cw.type];
+    $('cwBiomeRow').hidden = cw.type !== 'single';
+    $('cwBiome').textContent = cw.biome;
     $('cwStructures').textContent = cw.structures ? 'ON' : 'OFF';
     $('cwBonus').textContent = cw.bonus ? 'ON' : 'OFF';
     $('cwRobot').textContent = cw.robot ? 'ON' : 'OFF';
@@ -5565,7 +5682,7 @@ function setupMenu() {
   };
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   function resetCreate() {
-    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, robot: false, goal: 100, play: 'normal', cm: 10 });
+    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', biome: 'Plains', rules: WR.defaultRules(), structures: true, bonus: false, robot: false, goal: 100, play: 'normal', cm: 10 });
     const n = listWorlds().length;
     $('worldName').value = n ? `New World (${n})` : 'New World';
     $('seed').value = '';
@@ -5578,14 +5695,17 @@ function setupMenu() {
   };
   for (const b of document.querySelectorAll('.tab-btn')) b.addEventListener('click', () => showTab(b.dataset.tab));
   $('cwMode').addEventListener('click', () => {
-    cw.mode = cycle(['Survival', 'Hardcore', 'Creative'], cw.mode);
+    cw.mode = cycle(['Survival', 'Hardcore', 'Creative', 'Spectator'], cw.mode);
     if (cw.mode === 'Creative') cw.cheats = true;      // Minecraft turns cheats on for Creative worlds
     if (cw.mode === 'Survival') cw.cheats = false;
     paint();
   });
   $('cwDifficulty').addEventListener('click', () => { cw.difficulty = cycle(['Peaceful', 'Easy', 'Normal', 'Hard'], cw.difficulty); paint(); });
   $('cwCheats').addEventListener('click', () => { cw.cheats = !cw.cheats; paint(); });
-  $('cwType').addEventListener('click', () => { cw.type = cycle(['default', 'flat', 'amplified', 'large'], cw.type); paint(); });
+  $('cwType').addEventListener('click', () => { cw.type = cycle(WR.WORLD_TYPES, cw.type); paint(); });
+  $('cwBiome').addEventListener('click', () => { cw.biome = cycle(WR.SINGLE_BIOMES, cw.biome); paint(); });
+  $('cwRules').addEventListener('click', () => openRules(cw.rules, 'createScreen'));
+  $('rulesDone').addEventListener('click', () => showMenu(rulesBack));
   $('cwStructures').addEventListener('click', () => { cw.structures = !cw.structures; paint(); });
   $('cwBonus').addEventListener('click', () => { cw.bonus = !cw.bonus; paint(); });
   $('cwRobot').addEventListener('click', () => { cw.robot = !cw.robot; paint(); });
@@ -5605,6 +5725,8 @@ function setupMenu() {
       difficulty: hardcore ? 'Hard' : cw.difficulty,
       cheats: hardcore ? false : cw.cheats,
       type: cw.type,
+      biome: cw.type === 'single' ? cw.biome : undefined,
+      rules: WR.changedRules(cw.rules),
       structures: cw.structures,
       bonus: cw.bonus,
       robot: cw.robot, goalDays: cw.goal, role: 'player', play: cw.play, cm: cw.cm,

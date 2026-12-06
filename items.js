@@ -22,6 +22,7 @@ import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
 import { CP_I, CP_ITEMS } from './companionitems.js';
 import { K1_I, K1_ITEMS } from './k1blocks.js';
 import { K3_I, K3_ITEMS, K3_MELEE } from './k3items.js';
+import { MCUI_I, MCUI_ITEMS } from './mcuiitems.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -66,6 +67,7 @@ Object.assign(I, STORE_I);        // vehicles and store-mod items (storeblocks.j
 Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (balance.js)
 Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
 Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
+Object.assign(I, MCUI_I);         // the Enchanted Book (mcuiitems.js)
 Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
 Object.assign(I, K1_I);           // Sculptor Chisel, Wallpaper Roll (k1blocks.js)
 Object.assign(I, CP_I);           // Myth Treat, Golden Offering, Hero's Banner (companionitems.js)
@@ -166,6 +168,7 @@ Object.assign(ITEMS, WIRELESS_ITEMS);
 Object.assign(ITEMS, CP_ITEMS);
 Object.assign(ITEMS, K1_ITEMS);
 Object.assign(ITEMS, K3_ITEMS);
+Object.assign(ITEMS, MCUI_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }

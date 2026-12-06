@@ -454,6 +454,13 @@
     </div>
   </div>
 
+  <!-- Game Rules (Create New World and Multiplayer) -->
+  <div class="box" id="rulesScreen" hidden>
+    <h2>Game Rules</h2>
+    <div class="panel" id="rulesList"></div>
+    <div class="pair"><button id="rulesDone" type="button">Done</button></div>
+  </div>
+
   <!-- Create New World -->
   <div class="box" id="createScreen" hidden>
     <h2>Create New World</h2>
@@ -468,8 +475,8 @@
       <div class="row2"><span>Game Mode</span><button id="cwMode" type="button">Survival</button></div>
       <div class="note" id="cwModeDesc"></div>
       <div class="row2"><span>Difficulty</span><button id="cwDifficulty" type="button">Normal</button></div>
-      <div class="row2"><span>Allow Cheats</span><button id="cwCheats" type="button">OFF</button></div>
-      <div class="note">Cheats let you use commands like /gamemode, /give and /summon.</div>
+      <div class="row2"><span>Allow Commands</span><button id="cwCheats" type="button">OFF</button></div>
+      <div class="note">Commands (cheats) let you use /gamemode, /gamerule, /give and /summon.</div>
       <div class="row2"><span>Mode</span><button id="cwPlay" type="button">Normal</button></div>
       <div class="note" id="cwPlayDesc"></div>
       <div class="row2" id="cwMinsRow" hidden><span>Contest time</span><button id="cwMins" type="button">10 minutes</button></div>
@@ -480,12 +487,15 @@
     <div class="tab panel" data-tab="world" hidden>
       <div class="row2"><span>World Type</span><button id="cwType" type="button">Default</button></div>
       <div class="note" id="cwTypeDesc"></div>
+      <div class="row2" id="cwBiomeRow" hidden><span>Biome</span><button id="cwBiome" type="button">Plains</button></div>
       <label for="seed">Seed for the World Generator</label>
       <input id="seed" maxlength="40" placeholder="Leave blank for a random seed" autocomplete="off">
       <div class="row2"><span>Generate Structures</span><button id="cwStructures" type="button">ON</button></div>
       <div class="note">Trial Chambers, Ancient Cities, Ruined Portals, Nether Fortresses and Strongholds.</div>
       <div class="row2"><span>Bonus Chest</span><button id="cwBonus" type="button">OFF</button></div>
       <div class="note">Start with a chest of wood, planks, sticks and coal.</div>
+      <div class="row2"><span>Game Rules</span><button id="cwRules" type="button">Edit...</button></div>
+      <div class="note">Keep inventory, daylight, mob spawning, damage and more.</div>
     </div>
     <div class="tab panel" data-tab="player" hidden>
       <label for="name">Your name</label>
@@ -526,8 +536,10 @@
       <div class="row2"><span>Game Mode</span><button id="mpMode" type="button">Survival</button></div>
       <div class="note" id="mpModeDesc"></div>
       <div class="row2"><span>Difficulty</span><button id="mpDifficulty" type="button">Normal</button></div>
-      <div class="row2"><span>Allow Cheats</span><button id="mpCheats" type="button">OFF</button></div>
+      <div class="row2"><span>Allow Commands</span><button id="mpCheats" type="button">OFF</button></div>
       <div class="row2"><span>World Type</span><button id="mpType" type="button">Default</button></div>
+      <div class="row2" id="mpBiomeRow" hidden><span>Biome</span><button id="mpBiome" type="button">Plains</button></div>
+      <div class="row2"><span>Game Rules</span><button id="mpRules" type="button">Edit...</button></div>
       <label for="mpSeed" style="margin-top:12px">Seed</label>
       <input id="mpSeed" maxlength="40" placeholder="Leave blank: the world name is the seed" autocomplete="off">
       <div class="row2"><span>Generate Structures</span><button id="mpStructures" type="button">ON</button></div>

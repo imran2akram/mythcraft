@@ -92,6 +92,7 @@ export function createTools(c) {
   // ---------- anvil and grindstone ----------
   function useAnvil() {
     const inv = c.inv(), slot = c.slot(), h = held();
+    if (c.openAnvil && !(h && h.id === TI.NAME_TAG)) { c.openAnvil(); return true; }      // the Anvil screen (mcui.js): two slots, a name box, the cost in levels
     if (!h) { c.toast('⚒️ Anvil', 'Hold a damaged tool or armour to mend it. Hold a Name Tag to rename the item in the next slot.'); return true; }
     if (h.id === TI.NAME_TAG) {
       const t = inv[slot + 1];
@@ -242,20 +243,26 @@ export function createTools(c) {
       case B.ANVIL: return useAnvil();
       case B.GRINDSTONE: return useGrindstone();
       case B.LECTERN: return useLectern(hit.x, hit.y, hit.z);
-      case B.ENDER_CHEST: { const code = enderCode(hit.x, hit.y, hit.z); c.openContainer(T.enderSlots(code), T.enderTitle(code)); return true; }
+      case B.ENDER_CHEST: return askEnder();
       default: return false;
     }
   }
 
-  // An Ender Chest remembers its code in its block data. Placing one asks for the code.
-  const enderCode = (x, y, z) => { const d = c.getData(x, y, z); return d && typeof d.code === 'string' ? T.cleanCode(d.code) : T.DEFAULT_ENDER_CODE; };
-  function placed(x, y, z, id) {
-    if (id !== B.ENDER_CHEST) return;
-    c.setData(x, y, z, { code: T.DEFAULT_ENDER_CODE });
-    if (c.prompt) c.prompt('🟣 Ender Chest', 'Pick a code (a number or a word). Ender Chests with the same code share their storage.', '', text => {
-      if (c.getBlock(x, y, z) === B.ENDER_CHEST) c.setData(x, y, z, { code: T.cleanCode(text) });
-    });
+  // Opening any Ender Chest asks "Password?": the storage is the one for what is typed (the code on the block is ignored).
+  let lastEnder = '';
+  try { lastEnder = T.validCode(localStorage.getItem('mythcraft.enderLast')); } catch (e) { /* no storage: only remembered until the page closes */ }
+  function askEnder() {
+    const open = text => {
+      const code = T.validCode(text);
+      if (!code) { c.toast('🟣 Ender Chest', 'The password is 1 to 12 letters or numbers.'); return; }
+      lastEnder = code;
+      try { localStorage.setItem('mythcraft.enderLast', code); } catch (e) { /* fine */ }
+      c.openContainer(T.enderSlots(code), T.enderTitle(code));
+    };
+    if (c.prompt) c.prompt('🟣 Ender Chest', 'Password? (1 to 12 letters or numbers). The same password opens the same storage from any Ender Chest.', '', open, lastEnder || undefined);
+    return true;
   }
+  function placed() { }       // nothing to set up: every Ender Chest asks for its password when it is opened
 
   // What a broken block gives back (the disc in a jukebox, the book on a lectern). Also stops the music.
   function brokenDrops(id, x, y, z) {

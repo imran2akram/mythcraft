@@ -14,6 +14,7 @@ import { villagerKey } from './structmobdefs.js';
 import { LOOT_CHESTS } from './structblocks.js';
 import * as L from './structlogic.js';
 import * as UI from './structui.js';
+import * as MCU from './mcui.js';
 
 // ---------- what main.js asks for ----------
 // Pickaxe tier each new block needs (3 = iron pickaxe), what breaking gives, and XP.
@@ -105,7 +106,7 @@ function giveLoot(loot, x, z) {
       if (e) ctx.addItem(id, e);
       continue;
     }
-    for (let i = 0; i < n * Math.round(ctx.lootMul()); i++) ctx.addItem(id);
+    for (let i = 0; i < n * Math.round(ctx.lootMul()); i++) ctx.addItem(id, extra && extra.ench ? { ench: { ...extra.ench } } : undefined);
   }
 }
 const describe = loot => loot.map(([id, n]) => `${n > 1 ? n + ' ' : ''}${itemName(id)}`).join(', ');
@@ -117,6 +118,7 @@ const CHEST_TITLE = {
 function openLoot(x, y, z, id) {
   const kind = L.chestKind(id);
   const loot = L.lootFor(kind, n => chestRoll(x, y, z, n));
+  if (['temple', 'mansion', 'buried', 'ship'].includes(kind) && chestRoll(x, y, z, 10) < MCU.BOOK_LOOT_CHANCE) loot.push(MCU.lootBook(n => chestRoll(x, y, z, n)));      // an Enchanted Book, sometimes
   giveLoot(loot, x, z);
   ctx.changeBlock(x, y, z, B.CHEST);
   ctx.rebuildMesh();

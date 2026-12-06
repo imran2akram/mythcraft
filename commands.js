@@ -18,6 +18,7 @@ import { KINDS as MYTH_KINDS, MYTH_KEYS } from './mythlogic.js';
 import { KINDS as ANIMAL_KINDS, ANIMAL_KEYS } from './animallogic.js';
 import { OV_KEYS, SP as OV_SPECIES } from './overmonlogic.js';
 import { PLACE_NAMES as OV_PLACE_NAMES } from './overmonplaces.js';
+import { parseGamemode, gameruleCommand, visibleRules } from './worldrules.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
@@ -35,7 +36,8 @@ ID_OF.honey = I.HONEY_BOTTLE;
 
 export const HELP = [
   '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
-  '/gamemode survival|creative',
+  '/gamemode survival|creative|spectator   (spectator: fly through blocks, touch nothing)',
+  '/gamerule <rule> [true|false|number]   (' + visibleRules().join(', ') + ')',
   '/give <item> [count]   e.g. /give diamond 64, /give furnace, /give wheat_seeds, /give cooked_beef 8, /give bedrock_chestplate, /give dirt_sword',
   '/time set day|noon|night|midnight',
   '/time add <seconds>   (skip ahead: crops grow and furnaces smelt)',
@@ -107,11 +109,12 @@ export function runCommand(text, ctx) {
   switch (cmd) {
     case 'gamemode': {
       const m = (parts[0] || '').toLowerCase();
-      const mode = { survival: 'survival', s: 'survival', 0: 'survival', creative: 'creative', c: 'creative', 1: 'creative' }[m];
-      if (!mode) return ['Usage: /gamemode survival|creative'];
+      const mode = parseGamemode(m);
+      if (!mode) return ['Usage: /gamemode survival|creative|spectator'];
       ctx.setMode(mode);
       return [`Set your game mode to ${mode[0].toUpperCase() + mode.slice(1)} Mode`];
     }
+    case 'gamerule': return gameruleCommand(parts);
     case 'give': {
       const name = slug((parts[0] || '').replace(/^minecraft:/, ''));
       const id = ID_OF[name];

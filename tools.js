@@ -195,13 +195,16 @@ export function grind(stack) {
 }
 
 // ---------- ender chests: storage by code ----------
-// Every Ender Chest has a code (typed when it is placed; "0" when none). Chests with the same code share one
-// 27 slot storage, a different code is a different storage. Saved with the world as { code: [stacks] }.
+// Opening ANY Ender Chest asks for a password (a code). The storage shown is the one for that password: the same
+// password is the same 27 slots from every chest, a different password is a different storage (a thief who types
+// the wrong one finds it empty). Saved with the world as { code: [stacks] }.
 export const ENDER_SIZE = 27;
 export const DEFAULT_ENDER_CODE = '0';
 let enders = new Map();                                   // code -> 27 slots
-// A code is a number or a few letters: trimmed, up to 12 characters, "0" when empty.
-export const cleanCode = text => String(text == null ? '' : text).replace(/[^\w .-]/g, '').trim().slice(0, 12) || DEFAULT_ENDER_CODE;
+// A password is 1 to 12 letters or numbers (`validCode` gives it back trimmed, or '' when it is not one).
+export const validCode = text => { const t = String(text == null ? '' : text).trim(); return /^[A-Za-z0-9]{1,12}$/.test(t) ? t : ''; };
+// Lenient cleaning for saved data: odd characters go, up to 12 are kept, "0" when nothing is left.
+export const cleanCode = text => String(text == null ? '' : text).replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || DEFAULT_ENDER_CODE;
 export const enderSlots = (code = DEFAULT_ENDER_CODE) => {
   const k = cleanCode(code);
   if (!enders.has(k)) enders.set(k, Array(ENDER_SIZE).fill(null));
@@ -256,7 +259,7 @@ const TIPS = [
   'Right-click a Jukebox with a Music Disc to play it.',
   'A Compass points to where you started. A Recovery Compass points to where you last fell.',
   'Brush Suspicious Sand and Gravel for 2 seconds to find treasure.',
-  'Ender Chests with the same code share their storage: put things in one, take them out of another. Pick the code when you place one.',
+  'Every Ender Chest asks for a password: the same password shows the same storage from any Ender Chest, another password shows another one.',
   'A Smoker cooks food and a Blast Furnace melts ore twice as fast as a Furnace.',
   'Hold right click with a Spyglass to see far away.',
   'Fall on a monster with the Mace for a big smash.',

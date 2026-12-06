@@ -16,7 +16,12 @@ const { I, itemName, toolOf } = await import('../items.js');
 const { findRecipe } = await import('../recipes.js');
 const S = await import('../survival.js');
 const T = S.SMELT_TIME / 5;     // tests were written for 5 s per item
+// mobs.js keeps `const rnd = Math.random` when it loads, so load it with a seeded generator: animal placement is then the
+// same every run (it used to fail now and then, see the animals check below).
+const realRandom = Math.random;
+Math.random = (a => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(20240607);
 const M = await import('../mobs.js');
+Math.random = realRandom;
 
 let failed = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${extra}`); if (!ok) failed++; };
@@ -302,7 +307,11 @@ cow.hp = 0; cow.playerHit = 5;
 M.updateMobs(scene, 0.05, { pos: new THREE.Vector3(0, sy + 1, 0), half: 0.3, height: 1.8 }, { ...noHurt, onAnimalDeath: key => { died = key; } }, {});
 check('a cow you defeat reports its death (for the drops)', died === 'cow' && M.mobCount() === 0);
 M.clearMobs(scene);
-for (let i = 0; i < 200; i++) M.animalTick(scene, 3, { x: 0, y: 30, z: 0 }, { day: true, dim: 'overworld' });
+// Why it was flaky: animals appear 14 to 36 blocks from the player in a random direction, and the player stood in the corner
+// of the 96 x 96 world (0, 0), so most directions were outside the world and the rest was often water or trees. Stand in the
+// middle instead, so the whole ring is land of the (fixed, seed 7) world, with the seeded random above.
+const mid = { x: W.W / 2, y: 30, z: W.D / 2 };
+for (let i = 0; i < 200; i++) M.animalTick(scene, 3, mid, { day: true, dim: 'overworld' });
 const n = M.animalCount();
 check('animals spawn on grass in the day, and stop at the cap', n > 0 && n <= 14, `(${n})`);
 M.clearMobs(scene);
