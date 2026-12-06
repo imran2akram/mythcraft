@@ -4268,8 +4268,13 @@ function setupInput() {
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
     if (/^F([13-9])$/.test(e.code)) e.preventDefault();               // F1, F3-F9 are the game's (F5 is the camera view in the Minecraft keys)
+    if (screen === 'book' && e.code === 'Enter' && !e.repeat) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); openScreen('hand'); return; }   // Enter in the Recipe Book: back to the Inventory
     if (MUI.typing()) { if (e.code === 'Escape') document.activeElement.blur(); return; }       // typing in the Recipe Book search or the Anvil name
     if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text'))) return;      // typing in a box
+    if (screen && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) {                 // Enter: the next menu (Inventory -> Crafting -> Recipe Book)
+      const CYCLE = ['hand', 'crafting', 'book'], i = CYCLE.indexOf(screen);
+      if (i >= 0 && !player.dead && !spectating()) { e.preventDefault(); openScreen(CYCLE[(i + 1) % CYCLE.length]); return; }
+    }
     const code = KM.canon(kmap(), e.code);                             // the key's action, as the code the game knows
     if (!code) return;
     if (screen === 'book') { RB.onKey(bookCtx, e); return; }      // the Recipe Book handles its own keys (typing, Y, F, Esc)
@@ -4471,6 +4476,7 @@ function setupTouch() {
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
   tap('tBook', () => { if (!screen && !player.dead) openScreen('book'); });
+  tap('tCraft', () => { if (screen === 'crafting') closeScreen(); else if (!player.dead && !spectating()) openScreen('crafting'); });   // a 3x3 crafting grid anywhere
   tap('tCp', () => { if (!screen && !player.dead && !spectating()) Comp.toggleBook(compCtx); });
   tap('tAnimals', () => { if (!screen && !player.dead && !spectating()) openAnimalBook(); });
   tap('tOv', () => { if (!screen && !player.dead && !spectating()) Overmon.openScreen(ovCtx); });
