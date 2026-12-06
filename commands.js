@@ -45,6 +45,7 @@ export const HELP = [
   '/summon goat|polar_bear|dolphin|turtle|parrot|rabbit|bat|squid|glow_squid|mooshroom|hoglin|endermite|silverfish|phantom|drowned|husk|stray|witch|creaking|fox|ocelot|strider',
   '/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen   (axolotl: add pink|blue|gold|cyan; frog: add temperate|cold|warm)',
   '/overmon open|list|orbs|heal|give <species> [level]|shards   (Overmon: press O; /summon flarret|puddlup|mossnib|zaplet|pebblor|glimmoth|frostusk|thornox|magmaw|boulderam|solarynx|aurorak|tidalune)',
+  '/companion list|wild <character>|tame <character>|level <n>   (Mythic Companions: J is the Companion Book, M gives orders; /companion wild dragon makes a wild one to tame)',
   '/myth list|clear   (the Mythcraft creatures: /summon fire_fox, cloud_whale, mini_dragon, robot_dog, star_deer, baby_yeti, rainbow_fish, giant_turtle, moon_dolphin, sand_worm, lava_snake, flower_fairy, ice_penguin, treasure_goblin, mimic, shadow_cat, sky_jellyfish, mushroom_person, honey_bear, crystal_golem)',
   '/creature grow|honey|list   (grow makes tadpoles and sniffer eggs grow up now; honey fills nearby beehives)',
   '/pet grow|tame|saddle|come|hatch|list   (the newest pet or ride within 15 blocks: grow the dragon, tame it, saddle it, call it over; hatch makes eggs hatch now)',
@@ -172,6 +173,8 @@ export function runCommand(text, ctx) {
       return ctx.creature((parts[0] || '').toLowerCase());
     case 'myth':
       return ctx.myth((parts[0] || '').toLowerCase());
+    case 'companion':
+      return ctx.companion((parts[0] || '').toLowerCase(), parts.slice(1));
     case 'overmon':
       return ctx.overmon((parts[0] || '').toLowerCase(), parts.slice(1));
     case 'heal':
