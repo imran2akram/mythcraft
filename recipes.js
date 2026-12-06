@@ -22,6 +22,7 @@ import { BALANCE_RECIPES } from './balancerecipes.js';
 import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { WIRELESS_RECIPES } from './wirelessrecipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
+import { K1_RECIPES } from './k1recipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
@@ -209,6 +210,8 @@ export const RECIPES = [
   // Wireless Remote
   ...WIRELESS_RECIPES,
   ...FORGE_RECIPES,
+  // K1 doors, lifts, belts, bridges, statues, switches, fireplaces, panes
+  ...K1_RECIPES,
   // Myth Treat, Golden Offering, Hero's Banner
   ...COMPANION_RECIPES,
 ];
