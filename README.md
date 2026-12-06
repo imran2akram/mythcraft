@@ -1896,11 +1896,19 @@ stays under 4 KiB.
 - `creatures.js`, `creaturelogic.js`, `creatureitems.js`, `creatureblocks.js`, `creaturerecipes.js`: fish, axolotls, frogs, allays, sniffers, bees, mermaids, buckets and the Trident (models, AI, clicks and saves; rules, spawn tables and the kingdom's layout with no Three.js; the items; the blocks; the recipes)
 - `buildblocks.js`, `buildlogic.js`, `buildrecipes.js`: building blocks (the block list and shapes with no Three.js, placing and using them, the recipes)
 - `mythplaces.js`, `mythloot.js`, `mythdims.js`, `mythblocks.js`, `mythrecipes.js`: the Mythcraft places and the Upside-down, Dream and Crystal dimensions (see above)
+- `k5places.js`, `k5crit.js`: the K5 places and their zoo and aquarium animals (see above)
 - `extras.js`, `extrasblocks.js`, `extrasitems.js`, `extrasrecipes.js`, `extrasfx.js`, `extrasrides.js`, `extrasui.js`, `extrasaudio.js`: the fun extras. The rules (day length, skins, seasons, eggs, presents, coaster and slide maths, mini-games, Mars, tunes; no Three.js); the blocks, items and recipes; seasons, party, winter event, eggs, fireworks and photo mode; the rides, trampolines and slides; the skin, arcade and launcher screens; the music
 - `k7data.js`, `k7fx.js`, `k7recipes.js`: the K7 vehicles (stats, models, icons and rules; sirens, water, beam, wind; recipes)
 - `storeblocks.js`, `furniture.js`, `vehicles.js`, `storerecipes.js`: the Coin Store update's blocks, items and icons; furniture models and the TV; vehicle stats and models; the recipes
 - `modlist.js`, `storelogic.js`, `storeui.js`, `modpacks.js`, `storegame.js`, `modgate.js`: the 66 store mods, buying and Gold, the shop sections, the pack rules, the packs running in the game, and the "is this mod on" switch
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
+
+## K5 Places 🏙️ (ideas 381 to 400)
+
+Twenty towns and landmarks in the Overworld, found with `/locate <name>`: `theme_park`, `zoo`, `aquarium`, `museum`, `library`, `primary_school`, `hospital`, `fire_station`, `police_station`, `train_station`, `airport`, `harbour`, `farm_village`, `castle_town`, `space_port`, `bunker`, `ancient_ruins`, `cloud_temple`, `crystal_palace`, `haunted_mansion` (some also answer to a second word, see `K5_WORDS`). No new blocks or items: they reuse furniture, decor, concrete, wool, glass, crystals, rails and the existing loot items.
+- `k5places.js`: one blueprint per place (size, chest, stand spot, builder using the shared helpers `hall`, `pen`, `tank`, `disc`), placed like `mythplaces.js` (a 5 x 5 grid of slots in each 800 x 800 area, 90% chance, only on flat dry land; the harbour is on a shallow coast with a causeway to land, the cloud temple floats at y 34 with a spiral stair, the bunker is 10 blocks under a hut). Every place is walkable, has a Lair Chest with themed loot (`k5Loot`) and is never a trap. The train station lays rails out to both sides; the airport has a block plane; the harbour has block boats.
+- Real animals: the zoo (lions, tigers, giraffes, rhinos, gorillas, monkeys, penguins, seals) and aquarium (sharks, jellyfish, octopus, seahorses in glass tanks) list `pens`. `k5crit.js` puts the animals in as you come near, tagged `rec.pen`; `animals.js` runs `penStep` for them (a slow wander inside the pen box, no attacking) and they are not saved.
+- Hooks: `world.js` (`createK5`, `findK5`, `k5ChestAt`, `k5PensNear`), `commands.js` (`/locate`), `main.js` (chest opening, `k5Tick`, `locateK5`). Test: `test/k5.test.mjs`.
 
 ## Tests
 
@@ -1945,6 +1953,7 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
   civilisations, and hunters and players stay separate.
 - `mythplaces.test.mjs`: each of the 17 places is found for a seed, whole, with its chest, the same every time, inside H = 48 and walkable to the chest; the three dimensions are deterministic; portal frames of each kind are detected and do not match each other.
+- `k5.test.mjs`: each of the 20 K5 places is found for a seed, whole, with its chest, the same every time, inside H = 48 and walkable to the chest; the zoo and aquarium pens hold real animals that stay in their box; /locate words do not clash with Mythcraft ones.
 - `legends.test.mjs`: the five Legends places (same every time, built with their chests), slime splitting (1 + 2 + 4), the Moon (same every time, craters, cheese ore, a Moon Base, saves) and the Moon portal frame detection and recipes.
 - `enchant.test.mjs`: Material Forge stats from hardness and caps, slab halving, unbreakable Bedrock armour, specials, stack round-trips (saves, bundles, boxes), enchant applicability, enchanted block effects and `/give` parsing.
 - `fighting.test.mjs`: netherite and armour recipes, armour maths, durability, enchant offers and saves, bows, shields, brewing, the totem, the bedrock rule and where Ancient Debris generates.
