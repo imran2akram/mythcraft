@@ -389,7 +389,8 @@ function animateAll(dt) {
 function uiFor(ctx) {
   return {
     state: () => st, save: () => {},
-    orbs: () => ctx.countItem(ORB()), takeOrb: () => ctx.takeItem(ORB()),
+    // Catch Orbs never run out: you always have one, and throwing it doesn't use it up.
+    orbs: () => { if (!ctx.countItem(ORB())) ctx.addItem(ORB()); return ctx.countItem(ORB()) ? '∞' : 0; }, takeOrb: () => ctx.countItem(ORB()) > 0,
     giveOrbs: n => { let got = 0; for (let i = 0; i < n; i++) if (ctx.addItem(ORB())) got++; return got; },
     health: () => ctx.health(), pause: () => ctx.pause(), toast: (a, b) => ctx.toast(a, b),
     inBag: uid => OR.uidsIn(bagOf(ctx)).has(uid),

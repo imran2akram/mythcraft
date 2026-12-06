@@ -490,11 +490,11 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'moon') { spawnMoonOne(scene, playerPos, { scale: opts.scale }, night); return; }
   if (opts.dim === 'nether') {
-    if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress, bastion: opts.bastion });
+    if (hostiles < 12 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress, bastion: opts.bastion });
     return;
   }
   if (!night) return;                      // like Minecraft: monsters only spawn at night
-  const cap = 40 * (opts.capMul || 1);
+  const cap = 20 * (opts.capMul || 1);      // fewer monsters (was 40)
   if (hostiles < cap) spawnOne(scene, playerPos, { scale: opts.scale });
 }
 
@@ -658,8 +658,8 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       if (getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.3), Math.floor(m.pos.z)) === B.WATER) m.burnT = 0;
     }
     if (m.ttl !== undefined) { m.ttl -= dt; if (m.ttl <= 0) m.hp = 0; }       // vexes fade away
-    // zombies and skeletons burn in daylight, like in Minecraft
-    if (opts.day && (m.key === 'zombie' || m.key === 'skeleton') && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; }
+    // hostile monsters burn in daylight (zombies, skeletons and the other overworld monsters; not bosses)
+    if (opts.day && MOB_KEYS.includes(m.key) && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; if (Math.random() < 0.4) fxSpawn(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z, 0, 0.8, 0, 0xff7a1a, 0.5, 4); }
     m.fearT = Math.max(0, m.fearT - dt);
     const speedMul = (m.slowT > 0 ? m.slowMul : 1) * (opts.mobSpeed || 1);      // Slow-Mo Monsters
 
