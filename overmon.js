@@ -9,6 +9,7 @@ import * as Mobs from './mobs.js';
 import * as L from './overmonlogic.js';
 import * as CMD from './overmoncmd.js';
 import * as OR from './overmonorb.js';
+import * as TH from './overmonthrow.js';
 import * as UI from './overmonui.js';
 import { buildOvermon, animateOvermon, nameTagSprite } from './overmonmodel.js';
 
@@ -52,7 +53,10 @@ function landStep(b, dt, wx, wz, speed) {
   if (waterAt(b.pos.x, b.pos.y + b.height * 0.4, b.pos.z)) b.vel.y = Math.max(b.vel.y, 2.4);      // swim up
   moveBody(b, dt);
   if (b.onGround && b.vel.y < 0) b.vel.y = 0;
-  if (b.onGround && (b.bumpX || b.bumpZ) && (wx || wz)) b.vel.y = 7.5;                              // hop up steps
+  if (b.onGround && (b.bumpX || b.bumpZ) && (wx || wz)) {                                           // hop up steps
+    if (b.maxStep) { const h = TH.stepAhead(isSolid, b.pos.x, b.pos.y, b.pos.z, wx, wz, b.maxStep); if (h > 0) b.vel.y = TH.jumpSpeed(h); }   // squad: jump the height it needs
+    else b.vel.y = 7.5;
+  }
   b.speedNow = Math.hypot(b.vel.x, b.vel.z);
 }
 
@@ -160,7 +164,7 @@ function syncSquad(ctx) {
   const p = ctx.player.body.pos;
   L.squadMons(st).forEach((m, i) => {
     const b = makeBody(m.sp, p.x + (i - 1) * 1.5, p.y, p.z + 1.5, 0);
-    b.uid = m.uid; b.m = m; b.f = fighterOf(m); b.atkCd = rnd() * 0.5;
+    b.uid = m.uid; b.m = m; b.f = fighterOf(m); b.atkCd = rnd() * 0.5; b.maxStep = TH.jumpBlocks(SP[m.sp]); b.watch = TH.newWatch();
     setTag(b, `${SP[m.sp].name} Lv${m.lvl}`);
     squad.push(b);
   });
@@ -179,6 +183,73 @@ export function useOrbItem(stack, ctx) {
   const r = OR.useOrb(st, stack);
   ctx.toast(r.action === 'recall' ? '🔴 Recalled' : r.ok ? '⚪ Overmon out!' : '🐾 Orb', r.text);
   if (r.ok) { reconcileOrbs(ctx); syncSquad(ctx); }
+  return true;
+}
+// ---------- throwing orbs (Q) ----------
+const thrown = [];                        // orbs in flight or resting where they landed: { p, mesh, kind: 'catch' | 'own', stack, rest }
+function orbMesh(top) {
+  const g = new THREE.Group(), r = 0.17;
+  const a = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: top }));
+  const b = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, 0.03, 14), new THREE.MeshBasicMaterial({ color: 0x222222 }));
+  g.add(a, b, band);
+  return g;
+}
+function dropThrown(t) {
+  if (sceneRef) sceneRef.remove(t.mesh);
+  t.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+}
+// Q with an orb in your hand. A Catch Orb flies forward in an arc: it catches a wild Overmon it hits and lands (never lost) if it misses.
+// One of your Overmon's orbs sends it out where it lands (or recalls it at once if it is already out). info: { eye, dir }. Returns true when it was an orb.
+export function throwOrb(stack, info, ctx) {
+  if (!stack) return false;
+  const own = OR.isOrbStack(stack);
+  if (!own && stack.id !== ORB()) return false;
+  sceneRef = ctx.scene;
+  if (UI.isOpen()) return true;
+  if (own && (st.squad.includes(stack.om.uid) || st.squad.length >= L.SQUAD_MAX || !L.monOf(st, stack.om.uid))) return useOrbItem(stack, ctx);
+  const sp = own && L.monOf(st, stack.om.uid) ? SP[L.monOf(st, stack.om.uid).sp] : null;
+  const mesh = orbMesh(sp ? new THREE.Color(sp.col) : 0xe03030);
+  const p = TH.newThrow(info.eye, info.dir);
+  mesh.position.set(p.x, p.y, p.z); sceneRef.add(mesh);
+  thrown.push({ p, mesh, kind: own ? 'own' : 'catch', stack, rest: 0 });
+  return true;
+}
+function wildAt(x, y, z) {
+  for (const b of wilds) {
+    const w = 0.9, top = b.height * 1.1 + 0.45;
+    if (Math.abs(x - b.pos.x) < w && Math.abs(z - b.pos.z) < w && y > b.pos.y - 0.3 && y < b.pos.y + top) return b;
+  }
+  return null;
+}
+function updateThrown(dt, ctx) {
+  for (let i = thrown.length - 1; i >= 0; i--) {
+    const t = thrown[i];
+    if (t.rest > 0) { t.rest -= dt; if (t.rest <= 0) { dropThrown(t); thrown.splice(i, 1); } continue; }
+    const r = TH.stepThrow(t.p, dt, isSolid, t.kind === 'catch' ? wildAt : () => null);
+    t.mesh.position.set(t.p.x, t.p.y, t.p.z);
+    t.mesh.rotation.x += dt * 12; t.mesh.rotation.z += dt * 7;
+    if (r.state === 'fly') continue;
+    if (r.state === 'hit') { dropThrown(t); thrown.splice(i, 1); startCatch(r.what, ctx); continue; }          // the orb hit it: catch it like a right click
+    if (r.state === 'land' && t.kind === 'catch') { t.mesh.rotation.set(0, 0, 0); t.rest = 1.5; continue; }       // a miss: it lands and fades (orbs are infinite)
+    dropThrown(t); thrown.splice(i, 1);
+    if (r.state === 'land' && t.kind === 'own') {                                                              // your Overmon comes out where the orb landed
+      const uid = t.stack.om.uid;
+      if (!useOrbItem(t.stack, ctx)) continue;
+      const b = squad.find(q => q.uid === uid);
+      if (b) { b.pos.set(r.at.x, r.at.y, r.at.z); b.vel.set(0, 0, 0); }
+    }
+  }
+}
+// L: the whole squad that is out comes next to you (a free spot on the ground) and follows you.
+export function callSquad(ctx) {
+  sceneRef = ctx.scene;
+  syncSquad(ctx);
+  if (!st.started || !squad.length) { ctx.toast('🐾 No squad out', 'Send an Overmon out of its orb first (hold the orb and press Q), then press L.'); return false; }
+  const pp = ctx.player.body.pos;
+  squad.forEach((s, i) => popTo(s, pp, i));
+  setOrder('follow', ctx, true);
+  ctx.toast('🐾 Squad: come here!', 'Your squad ran to you and follows you.');
   return true;
 }
 // Team Battle: you lost your bag. Overmon whose orbs were in it go to the box.
@@ -241,7 +312,10 @@ function updateSquad(dt, ctx) {
       if (d > L.FOLLOW_DIST + 0.5 * squad.indexOf(s)) { wx = dx / d; wz = dz / d; speed = CMD.followSpeed(d, sp.spd); s.yaw = Math.atan2(dx, dz); }
     }
     }
+    const px = s.pos.x, pz = s.pos.z;
     landStep(s, dt, wx, wz, speed);
+    // stuck for a few seconds, or far away: pop next to you
+    if (order !== 'stay' && s.watch && TH.watchTick(s.watch, dt, Math.hypot(s.pos.x - px, s.pos.z - pz), (wx || wz) && flat(s.pos, pp) > L.FOLLOW_DIST + 1, flat(s.pos, pp))) popTo(s, pp, squad.indexOf(s));
     // monsters next to me hurt me; I faint at 0 and rest for a while
     const near = Mobs.hostilesWithin(s.pos, 1.9).length;
     if (near && L.hurtFighter(f, L.MOB_HIT_PER_SECOND * near * dt)) ctx.toast('💤 Fainted', `${sp.name} needs a rest. It comes back in ${L.FAINT_SECONDS} seconds.`);
@@ -249,7 +323,11 @@ function updateSquad(dt, ctx) {
 }
 
 // ---------- following ----------
-function popTo(s, pp, i = 0) { s.pos.set(pp.x + (rnd() - 0.5) * 2 + (i - 1) * 0.6, pp.y, pp.z + (rnd() - 0.5) * 2); s.vel.set(0, 0, 0); }
+function popTo(s, pp, i = 0) {
+  const g = TH.safeSpot(isSolid, pp.x, pp.y, pp.z, i, s.height);       // a free standing spot next to you
+  s.pos.set(g.x, g.y, g.z); s.vel.set(0, 0, 0);
+  if (s.watch) { s.watch.stuck = 0; s.watch.far = 0; }
+}
 function snapAll(pp) { squad.forEach((s, i) => popTo(s, pp, i)); }
 
 // ---------- orders: Follow, Stay, Battle!, Mine! ----------
@@ -507,6 +585,7 @@ function arenaTick(dt, ctx, dim, ppos) {
 export function update(dt, ctx) {
   sceneRef = ctx.scene; ctxRef = ctx;
   updateShots(dt);
+  updateThrown(dt, ctx);
   const dim = ctx.dim(), ppos = ctx.player.body.pos;
   const dimChanged = lastDim !== null && dim !== lastDim;
   if (dim !== lastDim) { for (const w of [...wilds]) removeWild(w); lastDim = dim; }
@@ -574,6 +653,8 @@ export function clear(scene) {
   squad.length = 0;
   for (const s of shots) { scene.remove(s.mesh); }
   shots.length = 0;
+  for (const t of thrown) dropThrown(t);
+  thrown.length = 0;
   fighters.clear();
   squadKey = ''; arenaLock = null; lastDim = null; snapNext = true; prevPP = null; order = 'follow'; target = null; mineQ = []; armed = null; offerT = 3;
   st = L.newState();

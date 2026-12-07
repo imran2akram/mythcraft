@@ -368,6 +368,7 @@
     font: bold 22px system-ui, sans-serif; color: #fff; background: #2e9d3a; border: 3px solid #fff; border-radius: 14px; padding: 12px 28px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
   #startGame:active { background: #237a2c; }
   #tCraft  { right: calc(532px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tCall  { right: calc(428px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
   #tOv    { right: calc(376px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tSel   { right: calc(12px + env(safe-area-inset-right, 0px));  top: calc(58px + env(safe-area-inset-top, 0px)); }
   #tChoose { right: calc(64px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
@@ -708,9 +709,9 @@
   <div class="cb-g"><u>Mouse</u><div><b>Left</b> hold: mine / hit</div><div><b>Right</b> place / use</div><div><b>Right-drag, arrows</b> look</div><div><b>[ ]</b> sensitivity · <b>Esc</b> pause</div></div>
   <div class="cb-g"><u>Items</u><div><b>1-9</b> slot · <b>I</b> inventory</div><div><b>T</b> chat · <b>F</b> Recipe book · <b>V</b> camera view</div></div>
   <div class="cb-g"><u>Powers</u><div><b>E Q R</b> powers 1-3 · <b>Z</b> 4th power · <b>N</b> 5th (5-mix)</div></div>
-  <div class="cb-g"><u>Extras</u><div><b>U</b> upgrades · <b>L</b> loadout · <b>B</b> shop · <b>O</b> Overmon</div><div><b>J</b> Companion Book · <b>Y</b> Animal Book · <b>M</b> orders</div><div><b>G</b> wave · <b>X</b> dance</div></div>
+  <div class="cb-g"><u>Extras</u><div><b>U</b> upgrades · <b>F7</b> loadout · <b>L</b> squad come here · <b>B</b> shop · <b>O</b> Overmon</div><div><b>J</b> Companion Book · <b>Y</b> Animal Book · <b>M</b> orders</div><div><b>G</b> wave · <b>X</b> dance</div></div>
   <div class="cb-g"><u>Carry a build</u><div><b>;</b> Select on/off · <b>'</b> Choose (name it)</div><div><b>,</b> turn the ghost · right click twice to place</div></div>
-  <div class="cb-g"><u>Screen</u><div><b>C</b> hide this · <b>H</b> help · <b>Tab</b> players</div><div><b>F2</b> photo · <b>F3</b> debug</div></div>
+  <div class="cb-g"><u>Screen</u><div><b>C</b> hide this · <b>H</b> help · <b>Tab</b> items · <b>F6</b> players</div><div><b>F2</b> photo · <b>F3</b> debug</div></div>
 </div>
 <div id="pickPanel" hidden>
   <div class="box">
@@ -823,6 +824,7 @@
   <button class="tbtn small" id="tHelp" type="button">Help</button>
   <button class="tbtn small" id="tList" type="button">List</button>
   <button class="tbtn small" id="tOv" type="button">Overmon</button>
+  <button class="tbtn small" id="tCall" type="button">Squad here!</button>
   <button class="tbtn small" id="tSel" type="button">Select</button>
   <button class="tbtn small" id="tChoose" type="button">Choose</button>
   <button class="tbtn small" id="tTurn" type="button">Turn</button>
@@ -853,14 +855,17 @@
           <tr><td>E, Q and R</td><td>Use your powers 1, 2 and 3</td></tr>
           <tr><td>Z</td><td>Use your 4th power (gods)</td></tr>
           <tr><td>F</td><td>Recipe Book: search every recipe, click a green one to craft it (smelting cards are info only: you still need a furnace and fuel)</td></tr>
-          <tr><td>U / L / B</td><td>Upgrades and Hunter Loadout (Team Battle) / Shop</td></tr>
+          <tr><td>U / F7 / B</td><td>Upgrades and Hunter Loadout (Team Battle) / Shop</td></tr>
+          <tr><td>L</td><td>Overmon squad: come here! (they jump to you and follow)</td></tr>
+          <tr><td>Q (holding an orb)</td><td>Throw the orb: a Catch Orb at a wild Overmon, or your own Overmon's orb to send it out where it lands</td></tr>
+          <tr><td>Tab</td><td>Open the Inventory, press again for Crafting and the Recipe Book</td></tr>
           <tr><td>G / X</td><td>Wave / dance</td></tr>
           <tr><td>I</td><td>Inventory and crafting</td></tr>
           <tr><td>V</td><td>Switch first and third person</td></tr>
           <tr><td>T or /</td><td>Chat and commands</td></tr>
           <tr><td>H</td><td>This help</td></tr>
           <tr><td>C</td><td>Show or hide the controls box (bottom right)</td></tr>
-          <tr><td>Hold Tab</td><td>Player list</td></tr>
+          <tr><td>Hold F6</td><td>Player list</td></tr>
           <tr><td>F1 / F2 / F3</td><td>Hide HUD / photo mode / debug screen</td></tr>
           <tr><td>Esc</td><td>Pause</td></tr>
         </table>

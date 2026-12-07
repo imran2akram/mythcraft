@@ -3179,14 +3179,10 @@ function fillFrame(x, y, z, id) {
 
 // Right click an Eye of Ender in the Overworld: it points at the nearest stronghold. Like a thrown eye, it
 // sometimes breaks (1 time in 5).
-// Q with an orb in your hand: an Overmon's orb sends it out (or calls it back); a Catch Orb is thrown at the wild Overmon you look at.
+// Q with an orb in your hand: a Catch Orb is thrown forward in an arc (it catches a wild Overmon it hits); an Overmon's orb sends it out where it lands (or calls it back).
 function throwOrb() {
   const s = inv[slot];
-  if (!s) return false;
-  if (Overmon.useOrbItem(s, ovCtx)) return true;
-  if (s.id !== I.CATCH_ORB) return false;
-  if (!Overmon.use({ eye: eyePos(), dir: lookDir(), blockT: Infinity }, ovCtx)) toast('⚪ Catch Orb', 'Look at a wild Overmon, then press Q to throw the orb.');
-  return true;
+  return !!s && Overmon.throwOrb(s, { eye: eyePos(), dir: lookDir() }, ovCtx);
 }
 function useEye() {
   if (dimension() !== 'overworld') { toast('👁️ The eye is quiet', 'Eyes of Ender only find strongholds in the Overworld.'); return; }
@@ -4341,15 +4337,21 @@ function setupInput() {
     }
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
+  // Tab always opens the Inventory, then Crafting, then the Recipe Book, then the Inventory again. It runs first (capture phase on the
+  // window) so nothing later can swallow it, and the browser's own Tab (moving the focus, out of an iframe too) never happens in the game.
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'Tab' || !char) return;
+    e.preventDefault();
+    if (chatOpen || e.repeat || player.dead || spectating()) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    const CYCLE = ['hand', 'crafting', 'book'], i = CYCLE.indexOf(screen);
+    openScreen(i >= 0 ? CYCLE[(i + 1) % CYCLE.length] : 'hand');                 // from any other screen (a chest, a table...) it goes to the Inventory
+    e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('pointerdown', () => { try { window.focus(); } catch (err) { /* iframe without focus rights */ } }, true);     // the published game lives in an iframe: keys only arrive when it has the focus
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
     if (/^F([13-9])$/.test(e.code)) e.preventDefault();               // F1, F3-F9 are the game's (F5 is the camera view in the Minecraft keys)
-    if (e.code === 'Tab' && !e.repeat && !player.dead && !spectating() && (screen ? ['hand', 'crafting', 'book'].includes(screen) : !MP.active())) {   // Tab: open the Inventory, then the next menu (in multiplayer with no menu open, Tab is still the player list)
-      e.preventDefault(); if (document.activeElement) document.activeElement.blur();
-      const CYCLE = ['hand', 'crafting', 'book'], i = CYCLE.indexOf(screen);
-      openScreen(screen ? CYCLE[(i + 1) % CYCLE.length] : 'hand'); return;
-    }
-    if (screen === 'book' && e.code === 'Tab') { e.preventDefault(); return; }
     if (screen === 'book' && e.code === 'Enter' && !e.repeat) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); openScreen('hand'); return; }   // Enter in the Recipe Book: back to the Inventory
     if (MUI.typing()) { if (e.code === 'Escape') document.activeElement.blur(); return; }       // typing in the Recipe Book search or the Anvil name
     if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text'))) return;      // typing in a box
@@ -4360,7 +4362,7 @@ function setupInput() {
     const code = KM.canon(kmap(), e.code);                             // the key's action, as the code the game knows
     if (!code) return;
     if (screen === 'book') { RB.onKey(bookCtx, e); return; }      // the Recipe Book handles its own keys (typing, Y, F, Esc)
-    if (code === 'Tab') { e.preventDefault(); listOpen = true; return; }
+    if (code === 'PlayerList') { e.preventDefault(); listOpen = true; return; }       // hold F6: the player list (Tab is always the Inventory)
     if (code === 'KeyK' && !e.repeat && MP.active()) { e.preventDefault(); Friends.toggle(); return; }       // the Friends screen
     if (XF.keyDown(e)) return;                       // F2 photo mode, P saves a photo
     if (code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
@@ -4369,6 +4371,7 @@ function setupInput() {
     if (screen && code === 'Escape') { closeScreen(); return; }
     if (code === 'Escape' && freeMode() && freePlaying && !player.dead) { document.exitPointerLock(); return; }   // Esc pauses in Free Mouse mode
     if (screen || !active()) return;
+    if (!e.repeat && (code === 'KeyQ' || code === 'Drop') && !player.dead && !spectating() && !Modes.needsStart() && throwOrb()) { e.preventDefault(); return; }     // Q with an orb in your hand throws it (before Drop, power 2 and starting a round)
     if (!e.repeat && code === 'Drop') { e.preventDefault(); dropHeld(e.ctrlKey); return; }               // Q in the Minecraft keys
     if (!e.repeat && code === 'OffHand') { e.preventDefault(); swapOffhand(); return; }
     if (!e.repeat && code === 'RsCallDoctor' && !player.dead && !spectating()) { JR.callDoctor(); return; }       // Call Doctor (Real Sword Fighting, Team Battle)
@@ -4384,7 +4387,7 @@ function setupInput() {
     if (!e.repeat && code === 'KeyY' && !player.dead && !spectating()) { openAnimalBook(); return; }     // the Animal Book (J is the Companion Book)
     if (!e.repeat && code === 'Period' && !MUI.typing() && !player.dead && !spectating()) { Overmon.giveOrder('auto', { eye: eyePos(), dir: lookDir() }, ovCtx); return; }     // Period: Overmon Battle! / Mine! at what you point at (at nothing it toggles Follow/Stay)
     if (!e.repeat && code === 'KeyO' && !player.dead && !spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
-    if (!e.repeat && (code === 'KeyQ' || e.code === 'KeyQ') && !screen && !player.dead && !spectating() && throwOrb()) return;     // Q with an orb in your hand: throw it
+    if (!e.repeat && code === 'OvCall' && !player.dead && !spectating()) { Overmon.callSquad(ovCtx); return; }     // L: the squad comes to you
     if (!e.repeat && code === 'KeyJ' && !player.dead && !spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
     if (!e.repeat && code === 'KeyM' && !player.dead && !spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
     if (!e.repeat && code === 'K9Cycle' && !MUI.typing() && !player.dead && !spectating() && K9.cycle(inv[slot] ? inv[slot].id : 0)) return;               // next arena / ball (Sports Kit, Sports Ball)
@@ -4423,7 +4426,7 @@ function setupInput() {
   document.addEventListener('keyup', e => {
     const code = KM.canon(kmap(), e.code);
     Modes.trustKeyUp(code || e.code); keys[e.code] = false; if (code) keys[code] = false; arrowKeys[e.code] = false;
-    if (code === 'Tab') listOpen = false;
+    if (code === 'PlayerList') listOpen = false;
   });
   // The mouse wheel scrolls the hotbar in the Minecraft controls.
   document.addEventListener('wheel', e => {
@@ -4558,7 +4561,7 @@ function setupTouch() {
   tap('tSpy', () => { if (!screen && !player.dead && !spectating()) JR.spyBurst(); });
   hold('tMine', () => { mouseLeft = true; attackQueued = true; }, () => { mouseLeft = false; });
   hold('tE', () => { keys.KeyE = true; activatePower(0); }, () => { keys.KeyE = false; });
-  hold('tQ', () => { if (!player.dead && !spectating() && throwOrb()) return; if (Modes.key('KeyQ')) return; keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
+  hold('tQ', () => { if (!player.dead && !spectating() && !screen && !Modes.needsStart() && throwOrb()) return; if (Modes.key('KeyQ')) return; keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
   hold('tPlace', startRightClick, () => { mouseRight = false; });
   hold('tR', () => { keys.KeyR = true; activatePower(2); }, () => { keys.KeyR = false; });
   hold('tF', () => { keys.KeyZ = true; activatePower(3); }, () => { keys.KeyZ = false; });
@@ -4574,6 +4577,7 @@ function setupTouch() {
   tap('tTurn', () => { if (!screen && !player.dead && !spectating()) Carry.turn(); });
   tap('tRun', () => { sprinting = !sprinting; });
   tap('tList', () => { listOpen = !listOpen; });
+  tap('tCall', () => { if (!screen && !player.dead && !spectating()) Overmon.callSquad(ovCtx); });
   tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
   tap('tChat', () => openChat('/'));
   tap('tPause', () => {
