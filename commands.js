@@ -78,6 +78,7 @@ export const HELP = [
   '/locate biome crimson|warped|soul_sand_valley|basalt_deltas   or   /locate bastion   (Nether biomes and Bastion Remnants; they are found in Nether coordinates)',
   '/locate ocean_ruins|igloo|trail_ruins|desert_well   (more Minecraft-style structures)',
   '/weather clear|rain|thunder|snow',
+  '/zombie on|off   (test the Zombie Curse)',
   '/extras party|winter|season <name>|eggs|photo   (the fun extras: party mode, the winter event, a season, the golden egg count, photo mode)',
   '/dimension overworld|nether|end|moon|mars|upside|dream|crystal   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
@@ -309,6 +310,11 @@ export function runCommand(text, ctx) {
     case 'trader':
       return [ctx.summonTrader() ? 'A Wandering Trader appeared nearby.' : 'No room for a trader here. Try another spot.'];
     case 'extras': return ctx.extras(parts[0], parts[1]);
+    case 'zombie': {
+      const w = (parts[0] || '').toLowerCase();
+      if (w !== 'on' && w !== 'off') return ['Usage: /zombie on|off'];
+      return ctx.zombie(w === 'on') ? [] : [w === 'on' ? 'You cannot be a zombie here (or already are).' : 'You are not a zombie.'];
+    }
     case 'weather': {
       const k = (parts[0] || '').toLowerCase();
       if (!ctx.setWeather(k)) return ['Usage: /weather clear|rain|thunder|snow'];
