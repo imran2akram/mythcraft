@@ -3,6 +3,7 @@
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { PALETTE, blankCostume, blankBackdrop, resample, costumeCanvas, touchCostume } from './spritedata.js';
+import { CREATURES, creatureCostume, cleanLook } from './creatures.js';
 import { line as drawLine, rect as drawRect, ellipse as drawEllipse, flip as flipPx, copyBox, clearBox, pasteBox, stampBits, put } from './shapes.js';
 
 const TOOLS = [['pencil', 'Pencil'], ['eraser', 'Eraser'], ['fill', 'Fill'], ['line', 'Line'], ['rect', 'Rectangle'], ['circle', 'Circle'], ['text', 'Text'], ['select', 'Select and move']];
@@ -25,6 +26,15 @@ export function createSpritesTab(root, app) {
   const palette = el('div', { class: 'palette', role: 'radiogroup', 'aria-label': 'Colours' });
   const costumeStrip = el('div', { class: 'costume-strip' });
   const heading = el('h3', { text: 'Costumes' });
+  const lookGrid = el('div', { class: 'look-grid', role: 'radiogroup', 'aria-label': 'Look in Mythcraft' });
+  const tint = el('input', { type: 'color', class: 'tint', id: 'lookTint', value: '#e5736a', 'aria-label': 'Sprite colour in Mythcraft' });
+  const noTint = el('button', { class: 'btn small', type: 'button', id: 'lookNoTint', onclick: () => setLookColor('') }, 'No colour');
+  const lookBox = el('div', { class: 'look-box' },
+    el('h3', { text: 'Look in Mythcraft' }),
+    el('p', { class: 'muted', text: 'Pick what this sprite is in the real game. Your own painting becomes a blocky figure in the same colours.' }),
+    lookGrid,
+    el('div', { class: 'row wrap' }, el('label', { class: 'lbl', for: 'lookTint', text: 'Colour' }), tint, noTint));
+  tint.addEventListener('input', () => setLookColor(tint.value));
   const toolBtns = {};
   const sizeBtns = {};
   const ctx = canvas.getContext('2d');
@@ -71,7 +81,8 @@ export function createSpritesTab(root, app) {
         el('div', { class: 'row wrap' },
           el('button', { class: 'btn', type: 'button', id: 'addCostume', onclick: addCostume }, '➕ New'),
           el('button', { class: 'btn', type: 'button', onclick: dupCostume }, '📄 Duplicate'),
-          el('button', { class: 'btn', type: 'button', id: 'delCostume', onclick: delCostume }, '🗑 Delete')))));
+          el('button', { class: 'btn', type: 'button', id: 'delCostume', onclick: delCostume }, '🗑 Delete')),
+        lookBox)));
   nameInput.id = 'spriteName';
   setTool('pencil');
   nameInput.addEventListener('change', () => { if (!locked() && !app.stageSel) app.renameSprite(app.selected, nameInput.value); });
@@ -92,6 +103,41 @@ export function createSpritesTab(root, app) {
     root.querySelector('#delCostume').disabled = items().length <= 1;
     for (const s of [16, 32]) sizeBtns[s].setAttribute('aria-pressed', String(costume().size === s));
     undoBtn.disabled = !undo.length; redoBtn.disabled = !redo.length;
+    renderLook();
+  }
+  function setLookColor(c) {
+    if (locked() || app.stageSel) return;
+    const cur = cleanLook(target().look) || { kind: 'pixels' };
+    const next = { ...cur }; if (c) next.color = c; else delete next.color;
+    target().look = cleanLook(next); app.changed(); renderLook();
+  }
+  function pickCreature(c) {
+    if (locked() || app.stageSel) return;
+    const t = target();
+    const color = (cleanLook(t.look) || {}).color;
+    if (!c) t.look = color ? { kind: 'pixels', color } : null;
+    else {
+      t.look = { kind: 'mob', mob: c.mob, ...(color ? { color } : {}) };
+      // the 2D stage should match: its picture becomes the first costume
+      const i = t.costumes.findIndex((x) => x.name === c.label.toLowerCase());
+      if (i < 0) { if (t.costumes.length < 30) t.costumes.unshift(creatureCostume(c)); } else if (i > 0) t.costumes.unshift(...t.costumes.splice(i, 1));
+      costumeIdx = 0; undo = []; redo = []; sel = null;
+    }
+    app.changed(); refreshAll();
+  }
+  function renderLook() {
+    lookBox.hidden = app.stageSel;
+    if (app.stageSel) return;
+    const t = target(); const look = cleanLook(t.look);
+    lookGrid.textContent = '';
+    const card = (label, art, on, fn, id) => el('button', { class: 'look-card', type: 'button', role: 'radio', 'aria-checked': String(on), 'data-look': id, title: label, onclick: fn },
+      art ? thumb(art, 40) : el('span', { class: 'look-pen', text: '🎨' }), el('span', { text: label }));
+    lookGrid.append(card('My painting', null, !(look && look.kind === 'mob'), () => pickCreature(null), 'pixels'));
+    for (const c of CREATURES) lookGrid.append(card(c.label, creatureCostume(c), !!(look && look.kind === 'mob' && look.mob === c.mob), () => pickCreature(c), c.id));
+    tint.value = (look && look.color) || '#e5736a';
+    noTint.disabled = !(look && look.color);
+    for (const b of lookGrid.children) b.disabled = locked();
+    tint.disabled = locked(); 
   }
   function renderPalette() { for (const b of palette.children) b.setAttribute('aria-checked', String(Number(b.dataset.i) === color)); }
   function thumb(c, px, cls) {

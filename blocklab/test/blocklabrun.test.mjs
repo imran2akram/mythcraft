@@ -6,7 +6,9 @@ import { extractMod } from '../extract.js';
 import { Interp } from '../interp.js';
 import { describeProject } from '../summary.js';
 import { WorldModel, blockColor } from '../worldmodel.js';
-import { migrateCode } from '../store.js';
+import { migrateCode, toData, fromData } from '../store.js';
+import { cleanSprite } from '../collab.js';
+import { cleanLook } from '../creatures.js';
 
 let passed = 0;
 const test = (name, fn) => {
@@ -472,6 +474,79 @@ test('sound hook: notes are quiet by default and change volume works', () => {
   run(world(sprite('S', [chain([B('bl_when_flag'), B('bl_note', { NOTE: num(60), BEATS: num(0.5) }), B('bl_volume', { CHANGE: num(-20) }), B('bl_note', { NOTE: num(64), BEATS: num(1) })])])), 120,
     { onNote: (n, s, v) => notes.push([n, s, v]) });
   assert.deepEqual(notes, [[60, 0.25, 0.3], [64, 0.5, 0.1]]);
+});
+
+// ---- sprites keep their look all the way into Mythcraft (MC1 "s" list) ----
+const lookSprite = (name, look, blocks, extra = {}) => ({
+  name, x: 0, y: 0, dir: 90, size: 100, visible: true, ...(look ? { look } : {}),
+  costumes: [{ name: 'c', size: 16, px: new Array(256).fill(3) }, { name: 'd', size: 16, px: new Array(256).fill(4) }],
+  code: { blocks: { languageVersion: 0, blocks } }, ...extra,
+});
+const moveRight = (n) => chain([{ type: 'bl_when_key', fields: { KEY: 'd' } }, { type: 'bl_move', inputs: { STEPS: num(n) } }]);
+const MOBS_WL = { mobs: ['cow', 'zombie'] };
+
+test('MC1 sprites: each sprite sends its creature, colour, size and place', () => {
+  const p = { sprites: [
+    lookSprite('Moo', { kind: 'mob', mob: 'cow', color: '#Aa5500' }, [moveRight(10)], { size: 150, x: -40, y: 20, dir: 45 }),
+    lookSprite('Painted', null, [moveRight(5)]),
+  ] };
+  const { mod: m } = extractMod(p, { sprites: 'always' });
+  assert.equal(m.s.length, 2);
+  assert.deepEqual(m.s[0].look, { kind: 'mob', mob: 'cow', color: '#aa5500' });
+  assert.equal(m.s[0].size, 150); assert.equal(m.s[0].x, -40); assert.equal(m.s[0].y, 20); assert.equal(m.s[0].dir, 45);
+  assert.equal(m.s[1].look.kind, 'pixels'); assert.equal(m.s[1].look.px.length, 2);
+  assert.equal(m.s[1].look.px[0].length, 256); assert.equal(m.s[1].look.px[0][0], '3');
+  const r = parseModCode(encodeMod(m), MOBS_WL);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.mod.s.map((x) => x.look.kind), ['mob', 'pixels']);
+  assert.equal(r.mod.s[0].look.mob, 'cow');
+});
+test('MC1 sprites: every sprite\'s scripts are tagged with its own index and run on its own entity', () => {
+  const p = { sprites: [lookSprite('A', { kind: 'mob', mob: 'cow' }, [moveRight(10)]), lookSprite('B', { kind: 'mob', mob: 'zombie' }, [moveRight(3)])] };
+  const { mod: m } = extractMod(p, { sprites: 'always' });
+  assert.deepEqual(m.t.map((t) => t.sp).sort(), [0, 1]);
+  const r = parseModCode(encodeMod(m), MOBS_WL); assert.equal(r.ok, true, r.error);
+  const got = [];
+  const h = runMod(r.mod, { sprite: (i, a) => got.push([i, a.do, a.n]) });
+  h.onKey('d');
+  h.tick(0.1);
+  assert.deepEqual(got.sort((x, y) => x[0] - y[0]), [[0, 'spMove', 10], [1, 'spMove', 3]]);
+  h.stop();
+});
+test('MC1 sprites: a mod without sprites is still the old format (backward compatible)', () => {
+  const place = { type: 'mc_place', fields: { NAME: 'Stone' }, inputs: { X: num(1), Y: num(2), Z: num(3) } };
+  const { mod: m } = extractMod(proj([chain([{ type: 'bl_when_flag' }, place])]));
+  assert.equal(m.s, undefined);
+  assert.equal(parseModCode(encodeMod(m), WL).ok, true);
+  const old = parseModCode(code({ v: 1, t: [{ on: 'start', a: [{ do: 'chat', text: 'hi' }] }] }), WL);
+  assert.equal(old.ok, true); assert.equal(old.mod.s, undefined);
+});
+test('MC1 sprites: a creature sprite is sent even when its scripts only talk to the world', () => {
+  const p = { sprites: [lookSprite('Moo', { kind: 'mob', mob: 'cow' }, [chain([{ type: 'bl_when_flag' }, { type: 'mc_spawn', fields: { NAME: 'cow' } }])])] };
+  const { mod: m } = extractMod(p);
+  assert.ok(m.s && m.s[0].look.mob === 'cow', 'the game gets to show the cow');
+});
+test('MC1 sprites: bad looks and stray fields are refused', () => {
+  const base = (s) => code({ v: 1, t: [{ on: 'start', sp: 0, a: [{ do: 'spShow', on: true }] }], s: [s] });
+  assert.equal(parseModCode(base({ name: 'x', look: { kind: 'mob', mob: 'cow' } }), MOBS_WL).ok, true);
+  for (const bad of [
+    { name: 'x', look: { kind: 'mob', mob: 'Cow!' } }, { name: 'x', look: { kind: 'mob', mob: 'cow', color: 'red' } },
+    { name: 'x', look: { kind: 'nope' } }, { name: 'x', look: { kind: 'pixels', px: ['zz'] } }, { name: 'x', look: { kind: 'pixels', px: [] } },
+    { name: 'x', look: { kind: 'mob', mob: 'cow' }, evil: 1 }, { name: 'x', look: { kind: 'mob', mob: 'cow' }, size: 9999 },
+  ]) assert.equal(parseModCode(base(bad), MOBS_WL).ok, false, JSON.stringify(bad));
+  assert.equal(parseModCode(code({ v: 1, t: [{ on: 'start', sp: 3, a: [{ do: 'spShow', on: true }] }], s: [{ name: 'x', look: { kind: 'mob', mob: 'cow' } }] }), MOBS_WL).ok, false, 'sp must point at a sprite');
+  assert.equal(parseModCode(code({ v: 1, t: [{ on: 'start', a: [{ do: 'spShow', on: true }] }] }), MOBS_WL).ok, false, 'sprite action with no sprite');
+});
+test('sprite look survives save/load, the shared doc and cleanLook', () => {
+  const p = { name: 'P', sprites: [{ id: 's1', ...lookSprite('Moo', { kind: 'mob', mob: 'cow', color: '#112233' }, []) }, { id: 's2', ...lookSprite('Plain', null, []) }] };
+  const back = fromData(JSON.parse(JSON.stringify(toData(p))));
+  assert.deepEqual(back.sprites[0].look, { kind: 'mob', mob: 'cow', color: '#112233' });
+  assert.ok(!back.sprites[1].look);
+  const shared = cleanSprite({ id: 's1', name: 'Moo', x: 0, y: 0, dir: 90, size: 100, visible: true, rev: 1, look: { kind: 'mob', mob: 'cow' }, code: JSON.stringify({ blocks: { languageVersion: 0, blocks: [] } }), costumes: [{ name: 'c', size: 16, px: '0'.repeat(256) }] });
+  assert.ok(shared, 'shared sprite accepted');
+  assert.deepEqual(shared.look, { kind: 'mob', mob: 'cow' });
+  assert.equal(cleanLook({ kind: 'mob', mob: '../etc' }), null);
+  assert.equal(cleanLook('cow'), null);
 });
 
 if (!process.exitCode) console.log(`blocklabrun tests passed (${passed})`);

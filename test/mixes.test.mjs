@@ -99,7 +99,7 @@ check('short names not shortened', MX.mixName(['Zeus', 'Phoenix', 'Mermaid']) ==
 
 // save round trip: localStorage and world save
 store.clear();
-const def = MX.makeMix(null, 'player', ids3, pool.slice(0, 3));
+const def = MX.makeMix(null, 'player', ids3, pool.slice(0, MX.slotCount(3)));       // all keys filled, so loading changes nothing
 check('save ok', MX.upsertMix(def) === 'ok');
 check('loaded back equal', JSON.stringify(MX.loadMixes()) === JSON.stringify([def]));
 const reg = characterById(def.id);
@@ -117,6 +117,31 @@ let n = 0;
 for (let i = 0; i < 33; i++) if (MX.upsertMix({ ...def, id: `mx-t${String(i).padStart(4, '0')}` }) === 'ok') n++;
 check('max 30 saved', n === MX.MAX_MIXES && MX.loadMixes().length === 30);
 check('customs are not mixed in', !MX.makeMix(null, 'player', ['cc-abc123'], []));
+
+// Mix powers need no unlock list (Survival, nothing unlocked): the members' own powers, each once, members taking turns
+{
+  store.clear();
+  const ids2 = [phoenix.id, mermaid.id], lists = ids2.map(id => MX.poolOf([id], 'player')), want = [];
+  for (let i = 0; want.length < MX.slotCount(2) && lists.some(l => i < l.length); i++)
+    for (const l of lists) if (want.length < MX.slotCount(2) && i < l.length && !want.includes(l[i])) want.push(l[i]);  // members take turns
+  const got = MX.fillSlots([], ids2, 'player');
+  check('survival, empty unlock list: mix gets both members powers', got.join() === want.join() && mermaid.powers.some(k => got.includes(k)) && phoenix.powers.some(k => got.includes(k)), got.join(','));
+  { const zp = MX.fillSlots([], [zeus.id, phoenix.id], 'player');
+    check('Zeus + Phoenix: both bring powers', zeus.powers.some(k => zp.includes(k)) && phoenix.powers.some(k => zp.includes(k)), zp.join(',')); }
+  check('fillSlots keeps wanted, fills the rest, no repeats', (() => { const o = MX.fillSlots([got[1]], ids2, 'player'); return o[0] === got[1] && new Set(o).size === o.length && o.length === got.length; })());
+  check('fillSlots ignores powers outside the pool', MX.fillSlots(['not-a-power'], ids2, 'player').join() === got.join());
+  // custom-character rule: a custom character is never a member, so its powers are never pooled
+  check('custom character powers are not pooled', MX.poolOf(['cc-abc123'], 'player').length === 0 && !MX.makeMix(null, 'player', [zeus.id, 'cc-abc123'], []));
+  // an old mix with empty powers gets filled on load
+  const old = MX.makeMix(null, 'player', ids2, []);
+  store.set(MX.MIX_KEY, JSON.stringify([old]));
+  const loaded = MX.loadMixes();
+  check('old mix with empty powers is filled on load', loaded.length === 1 && loaded[0].powers.join() === got.join(), loaded[0] && loaded[0].powers.join(','));
+  store.set(MX.MIX_KEY, JSON.stringify([{ ...old, powers: [got[1]] }]));
+  check('partial mix is topped up on load', MX.loadMixes()[0].powers[0] === got[1] && MX.loadMixes()[0].powers.length === got.length);
+  check('autofillMix of junk is null', MX.autofillMix(null) === null && MX.autofillMix({ id: 'bad' }) === null);
+  store.clear();
+}
 
 // presence
 const pf = MX.presenceFields(reg);

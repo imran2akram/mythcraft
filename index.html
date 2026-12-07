@@ -348,7 +348,12 @@
   #tHelp  { right: calc(272px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tCp    { right: calc(428px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tAnimals { right: calc(480px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tCraft  { right: calc(532px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tOv    { right: calc(376px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tSel   { right: calc(12px + env(safe-area-inset-right, 0px));  top: calc(58px + env(safe-area-inset-top, 0px)); }
+  #tChoose { right: calc(64px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
+  #tTurn  { right: calc(116px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
+  #tSel.on { background: rgba(255,160,32,.6); }
   #tList  { right: calc(324px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   /* player list, like Minecraft's Tab list */
   #playerList { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); z-index: 14; pointer-events: none;
@@ -676,6 +681,7 @@
   <div class="cb-g"><u>Items</u><div><b>1-9</b> slot · <b>I</b> inventory</div><div><b>T</b> chat · <b>F</b> Recipe book · <b>V</b> camera view</div></div>
   <div class="cb-g"><u>Powers</u><div><b>E Q R</b> powers 1-3 · <b>Z</b> 4th power · <b>N</b> 5th (5-mix)</div></div>
   <div class="cb-g"><u>Extras</u><div><b>U</b> upgrades · <b>L</b> loadout · <b>B</b> shop · <b>O</b> Overmon</div><div><b>J</b> Companion Book · <b>Y</b> Animal Book · <b>M</b> orders</div><div><b>G</b> wave · <b>X</b> dance</div></div>
+  <div class="cb-g"><u>Carry a build</u><div><b>;</b> Select on/off · <b>'</b> Choose (name it)</div><div><b>,</b> turn the ghost · right click twice to place</div></div>
   <div class="cb-g"><u>Screen</u><div><b>C</b> hide this · <b>H</b> help · <b>Tab</b> players</div><div><b>F2</b> photo · <b>F3</b> debug</div></div>
 </div>
 <div id="pickPanel" hidden>
@@ -752,7 +758,7 @@
 <div id="hitBy" hidden></div>
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><p id="hintTip"></p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseUp" type="button" hidden>Upgrades</button><button id="pauseLoad" type="button" hidden>Hunter Loadout</button><button id="pausePick" type="button" hidden>Change Character</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseBook" type="button">Achievements</button><button id="pauseFriends" type="button">Friends 👫</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><p id="hintTip"></p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseUp" type="button" hidden>Upgrades</button><button id="pauseLoad" type="button" hidden>Hunter Loadout</button><button id="pausePick" type="button" hidden>Change Character</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseBook" type="button">Achievements</button><button id="pauseFriends" type="button">Friends 👫</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseSend" type="button" hidden>📨 Send to Claude</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
 <div id="modeBig" hidden></div>
 <div id="modeDark" hidden></div>
 <div id="shopPanel" hidden>
@@ -787,10 +793,14 @@
   <button class="tbtn small" id="tHelp" type="button">Help</button>
   <button class="tbtn small" id="tList" type="button">List</button>
   <button class="tbtn small" id="tOv" type="button">Overmon</button>
+  <button class="tbtn small" id="tSel" type="button">Select</button>
+  <button class="tbtn small" id="tChoose" type="button">Choose</button>
+  <button class="tbtn small" id="tTurn" type="button">Turn</button>
   <button class="tbtn small" id="tCp" type="button">Pals</button>
   <button class="tbtn small" id="tAnimals" type="button">Animals</button>
+  <button class="tbtn small" id="tCraft" type="button">🔨 Craft</button>
 </div>
-<div id="chat" hidden><input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or a /command. Enter sends. Enter on an empty box or Esc closes."></div>
+<div id="chat" hidden><input id="chatInput" maxlength="30010" autocomplete="off" placeholder="Type a message or a /command. Enter sends. Enter on an empty box or Esc closes."></div>
 <div id="helpPanel" hidden>
   <div class="box">
     <h2>How to Play</h2>

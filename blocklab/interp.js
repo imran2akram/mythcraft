@@ -8,10 +8,11 @@ export const STAGE_H = 360;
 export const SPRITE_PX = 64;
 export const MAX_CLONES = 50;
 const STEP_LIMIT = 20000; // block executions per frame before a thread is paused
-const HATS = { bl_when_flag: 'flag', bl_when_key: 'key', bl_when_clicked: 'click', bl_when_receive: 'receive', bl_when_clone: 'clone', bl_when_backdrop: 'backdrop', bl_when_timer: 'timer' };
+const HATS = { bl_when_flag: 'flag', bl_when_key: 'key', bl_when_clicked: 'click', bl_when_receive: 'receive', bl_when_clone: 'clone', bl_when_backdrop: 'backdrop', bl_when_timer: 'timer', bl_when_loud: 'loud' };
 const MAX_LIST = 2000;
 const CALL_DEPTH = 40;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const newFx = () => ({ color: 0, ghost: 0, brightness: 0, fisheye: 0, whirl: 0, pixelate: 0, mosaic: 0 });
 const fxClamp = (name, v) => (name === 'color' ? ((v % 200) + 200) % 200 : name === 'ghost' ? clamp(v, 0, 100) : clamp(v, -100, 100));
 const soundByName = (def, v) => {
   const list = (def && def.sounds) || [];
@@ -24,6 +25,17 @@ const GRAVITY_G = 0.5; // pixels per frame per frame, times the strength
 const FALL_CAP = 12; // fastest fall, pixels per frame
 const BEAT_SECS = 0.5;
 const PEN_DEFAULT = '#2a6df4';
+
+const rad = (d) => (d * Math.PI) / 180;
+export const MATH_OPS = {
+  abs: (x) => Math.abs(x), floor: (x) => Math.floor(x), ceiling: (x) => Math.ceil(x), sqrt: (x) => (x < 0 ? 0 : Math.sqrt(x)),
+  sin: (x) => Math.round(Math.sin(rad(x)) * 1e10) / 1e10, cos: (x) => Math.round(Math.cos(rad(x)) * 1e10) / 1e10,
+  tan: (x) => { const m = ((x % 360) + 360) % 360; return m === 90 ? 1e9 : m === 270 ? -1e9 : Math.round(Math.tan(rad(x)) * 1e10) / 1e10; },
+  asin: (x) => (Math.abs(x) > 1 ? 0 : (Math.asin(x) * 180) / Math.PI), acos: (x) => (Math.abs(x) > 1 ? 0 : (Math.acos(x) * 180) / Math.PI),
+  atan: (x) => (Math.atan(x) * 180) / Math.PI, ln: (x) => (x <= 0 ? 0 : Math.log(x)), log: (x) => (x <= 0 ? 0 : Math.log10(x)),
+  exp: (x) => Math.exp(Math.min(x, 700)), pow10: (x) => Math.pow(10, Math.min(x, 300)),
+};
+const clean = (n) => (Number.isFinite(n) ? n : 0);
 
 class Stop { } // thrown to end one script (delete this clone, stop all)
 
@@ -67,7 +79,7 @@ export class Interp {
       scripts: topBlocks(def.code).filter((b) => HATS[b.type]),
       pen: { down: false, color: PEN_DEFAULT, size: 2 },
       gravity: false, gStr: 1, vy: 0, solid: false,
-      fx: { color: 0, ghost: 0, brightness: 0 }, pitch: 0, isStage: false, defs: this.defsOf(def),
+      fx: newFx(), pitch: 0, isStage: false, rot: 'all', drag: false, defs: this.defsOf(def),
     };
   }
 
@@ -98,6 +110,13 @@ export class Interp {
     this.stage.isStage = true; this.stage.name = 'Stage';
   }
   targets() { return [...this.sprites, this.stage]; }
+  // the blocks were edited while a run is going: scripts that start LATER (a key, a click, a message, a clone) use the new blocks
+  refreshScripts() {
+    for (const sp of this.targets()) {
+      sp.scripts = topBlocks(sp.def.code).filter((b) => HATS[b.type]);
+      sp.defs = this.defsOf(sp.def);
+    }
+  }
   setMonitor(k, name, on, mode, min, max) {
     const key = k + ':' + name;
     if (!on) { this.monitors.delete(key); return; }
@@ -137,23 +156,35 @@ export class Interp {
     this.running = true;
     const first = HATS[top.type] ? nextOf(top) : top;
     for (const o of this.threads) if (o.hat === top) o.dead = true;
-    this.threads.push({ sp, hat: top, dead: false, gen: this.run(sp, first) });
+    this.threads.push({ sp, hat: top, dead: false, done: false, gen: this.run(sp, first) });
   }
   spawn(sp, hat) {
     for (const list of [this.threads, this.cur || []]) for (const o of list) if (o.sp === sp && o.hat === hat) o.dead = true;
-    this.threads.push({ sp, hat, dead: false, gen: this.run(sp, nextOf(hat)) });
+    const t = { sp, hat, dead: false, done: false, gen: this.run(sp, nextOf(hat)) };
+    this.threads.push(t);
+    return t;
   }
   hatsOf(type, test) {
-    for (const sp of this.targets()) for (const h of sp.scripts) if (h.type === type && (!test || test(h))) this.spawn(sp, h);
+    const out = [];
+    for (const sp of this.targets()) for (const h of sp.scripts) if (h.type === type && (!test || test(h))) out.push(this.spawn(sp, h));
+    return out;
+  }
+  warping() { const t = this.curThread; return !!(t && t.warp > 0); }
+  // where a "go to / point towards / glide to" menu points: the mouse, a random spot or another sprite
+  targetXY(sp, name) {
+    if (name === '_mouse_') return { x: this.mouse.x, y: this.mouse.y };
+    if (name === '_random_') return { x: Math.round((this.rand() - 0.5) * STAGE_W * 0.9), y: Math.round((this.rand() - 0.5) * STAGE_H * 0.9) };
+    const o = this.findTarget(name);
+    return o && !o.isStage ? { x: o.x, y: o.y } : null;
   }
   keyDown(name) {
     if (!this.running) return;
     this.keys.add(name);
-    this.hatsOf('bl_when_key', (h) => field(h, 'KEY') === name);
+    this.hatsOf('bl_when_key', (h) => field(h, 'KEY') === name || field(h, 'KEY') === 'any');
   }
   keyUp(name) { this.keys.delete(name); }
   key(name) { this.keyDown(name); }
-  broadcast(msg) { this.hatsOf('bl_when_receive', (h) => String(field(h, 'MSG') || '') === msg); }
+  broadcast(msg) { return this.hatsOf('bl_when_receive', (h) => String(field(h, 'MSG') || '') === msg); }
   submitAnswer(text) { this.answerVal = String(text == null ? '' : text).slice(0, 200); this.asking = null; }
   // stage coordinates (centre origin, y up)
   setMouse(x, y) { this.mouse.x = Math.max(-STAGE_W / 2, Math.min(STAGE_W / 2, x)); this.mouse.y = Math.max(-STAGE_H / 2, Math.min(STAGE_H / 2, y)); }
@@ -168,13 +199,15 @@ export class Interp {
         return;
       }
     }
+    for (const h of this.stage.scripts) if (h.type === 'bl_when_clicked') this.spawn(this.stage, h); // "when stage clicked"
   }
   tick() {
     this.steps = 0;
     for (const sp of this.targets()) {
       for (const h of sp.scripts) {
-        if (h.type !== 'bl_when_timer') continue;
-        const on = this.val(sp, { type: 'bl_timer' }) > num(this.val(sp, input(h, 'SECS')));
+        if (h.type !== 'bl_when_timer' && h.type !== 'bl_when_loud') continue;
+        const on = h.type === 'bl_when_loud' ? this.val(sp, { type: 'bl_loudness' }) > num(this.val(sp, input(h, 'LOUD')))
+          : this.val(sp, { type: 'bl_timer' }) > num(this.val(sp, input(h, 'SECS')));
         if (on && !this.hatWas.get(h)) this.spawn(sp, h);
         this.hatWas.set(h, on);
       }
@@ -192,6 +225,7 @@ export class Interp {
       }
       this.curThread = null;
       if (this.halted) break;
+      if (r.done) t.done = true;
       if (!r.done && !t.dead) this.threads.push(t);
     }
     this.cur = null;
@@ -299,9 +333,14 @@ export class Interp {
       case 'bl_letter_of': { const i = Math.floor(num(v('N'))); const s = String(v('TEXT')); return i >= 1 && i <= s.length ? s[i - 1] : ''; }
       case 'bl_length_of': return String(v('TEXT')).length;
       case 'variables_get': return this.getVar(field(b, 'VAR'));
-      case 'bl_touching_sprite': return this.touchingSprite(sp, field(b, 'NAME'));
+      case 'bl_touching_sprite': {
+        const n = field(b, 'NAME');
+        if (n === '_edge_') return this.touchingEdge(sp);
+        if (n === '_mouse_') { const r = this.rect(sp); return sp.visible && this.mouse.x >= r.l && this.mouse.x <= r.r && this.mouse.y >= r.b && this.mouse.y <= r.t; }
+        return this.touchingSprite(sp, n);
+      }
       case 'bl_touching_edge': return this.touchingEdge(sp);
-      case 'bl_key_pressed': return this.keys.has(field(b, 'KEY'));
+      case 'bl_key_pressed': return field(b, 'KEY') === 'any' ? this.keys.size > 0 : this.keys.has(field(b, 'KEY'));
       case 'bl_mouse_x': return Math.round(this.mouse.x);
       case 'bl_mouse_y': return Math.round(this.mouse.y);
       case 'bl_mouse_down': return !!this.mouse.down;
@@ -312,6 +351,28 @@ export class Interp {
       case 'bl_ypos': return Math.round(sp.y);
       case 'bl_direction': return Math.round(sp.dir);
       case 'bl_costume_num': return sp.costume + 1;
+      case 'bl_costume_name': { const c = (sp.def.costumes || [])[sp.costume]; return c ? c.name : ''; }
+      case 'bl_loudness': return Math.round(clamp(num(this.hooks.loudness ? this.hooks.loudness() : 0), 0, 100));
+      case 'bl_current': {
+        const d = this.hooks.date ? this.hooks.date() : new Date();
+        switch (field(b, 'UNIT')) {
+          case 'YEAR': return d.getFullYear();
+          case 'MONTH': return d.getMonth() + 1;
+          case 'DATE': return d.getDate();
+          case 'DAYOFWEEK': return d.getDay() + 1;
+          case 'HOUR': return d.getHours();
+          case 'MINUTE': return d.getMinutes();
+          default: return d.getSeconds();
+        }
+      }
+      case 'bl_days2000': {
+        const d = this.hooks.date ? this.hooks.date() : new Date();
+        return (d.getTime() - d.getTimezoneOffset() * 60000 - Date.UTC(2000, 0, 1)) / 86400000;
+      }
+      case 'bl_username': return String(this.hooks.username ? this.hooks.username() : 'Player');
+      case 'bl_mathop': { const f = MATH_OPS[field(b, 'OP')]; return f ? clean(f(num(v('NUM')))) : 0; }
+      case 'bl_contains': return String(v('A')).toLowerCase().includes(String(v('B')).toLowerCase());
+      case 'bl_list_index': { const w = String(v('ITEM')).toLowerCase(); return this.listOf(b).findIndex((x) => String(x).toLowerCase() === w) + 1; }
       case 'bl_size_val': return Math.round(sp.size);
       case 'bl_backdrop_num': return this.stage.costume + 1;
       case 'bl_backdrop_name': return this.backdropName();
@@ -485,7 +546,7 @@ export class Interp {
       case 'bl_next_backdrop': this.setBackdrop(this.stage.costume + 1); break;
       case 'bl_fx_change': { const n = String(field(b, 'FX')).toLowerCase(); if (n in sp.fx) sp.fx[n] = fxClamp(n, sp.fx[n] + num(v('VALUE'))); break; }
       case 'bl_fx_set': { const n = String(field(b, 'FX')).toLowerCase(); if (n in sp.fx) sp.fx[n] = fxClamp(n, num(v('VALUE'))); break; }
-      case 'bl_fx_clear': sp.fx = { color: 0, ghost: 0, brightness: 0 }; break;
+      case 'bl_fx_clear': sp.fx = newFx(); break;
       case 'bl_forward_layers': case 'bl_backward_layers': {
         const i = this.sprites.indexOf(sp);
         if (i >= 0) {
@@ -521,9 +582,9 @@ export class Interp {
         if (!d || !t || (t.depth || 0) >= CALL_DEPTH) break;
         const args = {};
         d.params.forEach((p, i) => { const x = v('A' + i); args[p.name] = p.type === 'text' ? String(x).slice(0, 1000) : num(x); });
-        const saved = t.scope;
-        t.scope = args; t.depth = (t.depth || 0) + 1;
-        try { yield* this.run(sp, nextOf(d.block)); } finally { t.scope = saved; t.depth -= 1; }
+        const saved = t.scope; const warp = !!(b.extraState && b.extraState.warp) || !!(d.block.extraState && d.block.extraState.warp);
+        t.scope = args; t.depth = (t.depth || 0) + 1; if (warp) t.warp = (t.warp || 0) + 1;
+        try { yield* this.run(sp, nextOf(d.block)); } finally { t.scope = saved; t.depth -= 1; if (warp) t.warp -= 1; }
         break;
       }
       case 'bl_note': {
@@ -537,17 +598,67 @@ export class Interp {
       case 'bl_wait': yield* this.wait(num(v('SECS'))); break;
       case 'bl_wait_until': while (!this.val(sp, input(b, 'COND'))) yield; break;
       case 'bl_forever':
-        for (;;) { yield* this.run(sp, input(b, 'DO')); yield; }
+        for (;;) { yield* this.run(sp, input(b, 'DO')); if (!this.warping()) yield; else if (++this.steps > STEP_LIMIT) yield; }
       case 'controls_repeat_ext': {
         const n = Math.min(Math.floor(num(v('TIMES'))), 1000000);
-        for (let i = 0; i < n; i++) { yield* this.run(sp, input(b, 'DO')); yield; }
+        for (let i = 0; i < n; i++) { yield* this.run(sp, input(b, 'DO')); if (!this.warping()) yield; else if (++this.steps > STEP_LIMIT) yield; }
         break;
       }
       case 'bl_repeat_until':
-        while (!this.val(sp, input(b, 'COND'))) { yield* this.run(sp, input(b, 'DO')); yield; }
+        while (!this.val(sp, input(b, 'COND'))) { yield* this.run(sp, input(b, 'DO')); if (!this.warping()) yield; else if (++this.steps > STEP_LIMIT) yield; }
         break;
+      case 'bl_stop': {
+        const m = field(b, 'STOP');
+        if (m === 'ALL') { this.halted = true; throw new Stop(); }
+        if (m === 'THIS') throw new Stop();
+        for (const list of [this.threads, this.cur || []]) for (const t of list) if (t.sp === sp && t !== this.curThread) t.dead = true;
+        break;
+      }
+      case 'bl_broadcast_wait': {
+        const ts = this.broadcast(String(field(b, 'MSG') || ''));
+        while (ts.some((t) => !t.done && !t.dead)) yield;
+        break;
+      }
+      case 'bl_clone_of': {
+        const n = field(b, 'NAME');
+        const o = n === '_myself_' ? sp : this.findTarget(n);
+        if (o && !o.isStage) this.makeClone(o);
+        break;
+      }
       case 'bl_stop_all': this.halted = true; throw new Stop();
       case 'bl_clone': this.makeClone(sp); break;
+      case 'bl_drag_mode': sp.drag = field(b, 'DRAG') !== 'NO'; break;
+      case 'bl_pen_stamp': if (this.hooks.onPen) this.hooks.onPen({ stamp: sp }); break;
+      case 'bl_rotation_style': { const m = field(b, 'STYLE'); sp.rot = m === 'LR' ? 'lr' : m === 'NONE' ? 'none' : 'all'; break; }
+      case 'bl_point_towards': {
+        const t = this.targetXY(sp, field(b, 'NAME'));
+        if (t) { const dx = t.x - sp.x; const dy = t.y - sp.y; if (dx || dy) sp.dir = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360; }
+        break;
+      }
+      case 'bl_goto_target': { const t = this.targetXY(sp, field(b, 'NAME')); if (t) this.moveTo(sp, t.x, t.y); break; }
+      case 'bl_glide_target': {
+        const dur = num(v('SECS')); const t = this.targetXY(sp, field(b, 'NAME'));
+        if (!t) break;
+        const x0 = sp.x; const y0 = sp.y; const t0 = this.now();
+        if (dur <= 0) { this.moveTo(sp, t.x, t.y); break; }
+        for (;;) {
+          const k = Math.min(1, (this.now() - t0) / Math.min(dur, 3600));
+          this.moveTo(sp, x0 + (t.x - x0) * k, y0 + (t.y - y0) * k);
+          if (k >= 1) break;
+          yield;
+        }
+        break;
+      }
+      case 'bl_costume_to': {
+        const w = String(field(b, 'COSTUME') == null ? '' : field(b, 'COSTUME'));
+        const list = sp.def.costumes || [];
+        let i = list.findIndex((x) => x.name === w);
+        if (i < 0 && w !== '' && !isNaN(w)) i = Math.round(Number(w)) - 1;
+        if (i >= 0 && i < list.length) sp.costume = i;
+        break;
+      }
+      case 'bl_back': { const i = this.sprites.indexOf(sp); if (i >= 0) { this.sprites.splice(i, 1); this.sprites.unshift(sp); } break; }
+      case 'bl_sound_fx_clear': sp.pitch = 0; break;
       case 'bl_delete_clone':
         if (sp.isClone) {
           this.killThreadsOf(sp);

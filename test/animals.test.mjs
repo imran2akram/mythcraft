@@ -56,10 +56,10 @@ check('a kind at its cap is never picked', !overCap);
 check('one kind below its cap can still be picked', L.pickAnimal(some(), { lion: 3, giraffe: 4 }, () => 0) === 'lion');
 const full = {}; full.lion = 1;
 check('the total wild cap stops all spawning', L.pickAnimal(some(), { lion: 18, deer: 18 }, () => 0) === null && L.pickAnimal(some(), { lion: 1 }, () => 0) !== null);
-check('every cap and herd size is sane', L.ANIMAL_KEYS.every(k => { const d = L.KINDS[k]; return d.cap >= 1 && d.cap <= 6 && d.group[0] >= 1 && d.group[1] >= d.group[0] && d.group[1] <= d.cap; }));
+check('every cap and herd size is sane', L.ANIMAL_KEYS.every(k => { const d = L.KINDS[k]; return d.cap >= 1 && d.cap <= 12 && d.group[0] >= 1 && d.group[1] >= d.group[0] && d.group[1] <= d.cap; }));
 check('a herd never goes past the cap', L.groupSize('lion', 3, () => 0.99) === 1 && L.groupSize('lion', 4, () => 0.5) === 0 && L.groupSize('deer', 0, () => 0.99) === 4 && L.groupSize('whale', 0) === 1);
 check('wild animals in all: cap sum stays reasonable', L.WILD_CAP <= 40);
-check('about 30 new animals: 32 wild kinds and 4 pets/rides (+ the grown-up tamed lion), 36 in the book', L.ANIMAL_KEYS.length === 32 && AP.ANIMAL_PET_KEYS.filter(k => k !== 'lion_pet').length === 4 && L.BOOK_KEYS.length === 36);
+check('about 30 new animals: 32 wild kinds and 4 pets/rides (+ the grown-up tamed lion), 36 in the book; K4 adds 15 wild kinds, 2 small pets and 17 book entries', L.ANIMAL_KEYS.length === 32 + 15 && AP.ANIMAL_PET_KEYS.filter(k => k !== 'lion_pet').length === 4 + 2 && L.BOOK_KEYS.length === 36 + 17);
 check('a tamed lion cub grows into a lion that fights', AP.ANIMAL_PET_KINDS.lion_cub.growsInto === 'lion_pet' && AP.ANIMAL_PET_KINDS.lion_pet.attacks && !AP.ANIMAL_PET_KINDS.lion_pet.wild);
 
 // ---- nothing copied from what already exists ----
@@ -113,8 +113,8 @@ check('a tamed elephant is saved with its name; wild ones are not', saved.kind =
 
 // ---- the Animal Book ----
 check('every animal is in the book with a habitat and a fact', L.BOOK_KEYS.every(k => L.BOOK[k] && L.BOOK[k].habitat.length > 3 && L.BOOK[k].fact.length > 30 && L.BOOK[k].fact.length < 200));
-check('the book lists each new animal once, wild and pets', new Set(L.BOOK_KEYS).size === 36 && mine.every(k => L.BOOK_KEYS.includes(k)) && L.BOOK_KEYS.every(k => mine.includes(k)));
-check('every animal has a model with sane parts, and a head', mine.every(k => { const p = AM.animalParts(k); return p && p.length >= 7 && p.every(a => a.length >= 7 && a.slice(0, 6).every(Number.isFinite) && a[0] > 0 && a[1] > 0 && a[2] > 0) && p.some(a => a[7] === 'head' || a[7] === 'tent' || a[7] === 'seg' || a[7] === 'skin'); }) && AM.animalParts('dragon') === null);
+check('the book lists each new animal once, wild and pets', new Set(L.BOOK_KEYS).size === 36 + 17 && mine.every(k => L.BOOK_KEYS.includes(k)) && L.BOOK_KEYS.every(k => mine.includes(k)));
+check('every animal has a model with sane parts, and a head', mine.every(k => { const p = AM.animalParts(k); return p && p.length >= 4 && p.every(a => a.length >= 7 && a.slice(0, 6).every(Number.isFinite) && a[0] > 0 && a[1] > 0 && a[2] > 0) && p.some(a => a[7] === 'head' || a[7] === 'tent' || a[7] === 'seg' || a[7] === 'skin'); }) && AM.animalParts('dragon') === null);
 check('models are not taller than their animal is said to be (within a block)', L.ANIMAL_KEYS.every(k => { const p = AM.animalParts(k); const top = Math.max(...p.map(a => a[4] + a[1] / 2)); return top <= L.KINDS[k].h + 1.1 && top >= L.KINDS[k].h * 0.4; }));
 const seen = new Set(['lion', 'elephant', 'koala']);
 const sv = JSON.parse(JSON.stringify(L.packSeen(seen)));

@@ -7,6 +7,8 @@ import { B } from './blocks.js';
 import { I } from './items.js';
 import * as Mobs from './mobs.js';
 import * as L from './overmonlogic.js';
+import * as CMD from './overmoncmd.js';
+import * as OR from './overmonorb.js';
 import * as UI from './overmonui.js';
 import { buildOvermon, animateOvermon, nameTagSprite } from './overmonmodel.js';
 
@@ -21,6 +23,7 @@ const wilds = [];                         // wild Overmon in the world
 const squad = [];                         // your squad's bodies: { uid, f (fighter), ... }
 const fighters = new Map();               // uid -> { hp, max, faint } (kept while the squad changes)
 const shots = [];                         // little bolts flying to a target
+let orbT = 0, offerT = 3, order = 'follow', target = null, mineQ = [], mineT = 0, mineWait = 0, mined = 0, armed = null, animalsOk = false, prevPP = null, snapNext = true, checkT = 0;
 let sceneRef = null, spawnT = 3, lastDim = null, squadKey = '', arenaLock = null, arenaT = 0, ctxRef = null;
 
 // ---------- bodies ----------
@@ -56,12 +59,30 @@ function landStep(b, dt, wx, wz, speed) {
 // ---------- wild Overmon ----------
 function addWild(spId, lvl, x, y, z, float = false) {
   const b = makeBody(spId, x, y, z, rnd() * 6.28);
-  b.rec = { sp: spId, lvl }; b.float = float; b.baseY = y;
+  b.rec = { sp: spId, lvl }; b.float = float; b.baseY = y; b.f = L.newFighter(b.rec); b.angry = 0; b.atkCd = 0;
   setTag(b, `${SP[spId].name} Lv${lvl}`);
   wilds.push(b);
   return b;
 }
 function removeWild(b) { dropBody(b); const i = wilds.indexOf(b); if (i >= 0) wilds.splice(i, 1); }
+// A wild Overmon that was hit fights back: it goes for the nearest squad member with its element moves.
+function wildFight(b, dt, ctx) {
+  b.angry -= dt; b.atkCd = Math.max(0, b.atkCd - dt);
+  let tg = null, bd = 14;
+  for (const s of squad) { const d = flat(s.pos, b.pos); if (s.f.faint <= 0 && d < bd) { bd = d; tg = s; } }
+  if (!tg) return false;
+  const sp = SP[b.rec.sp], ranged = L.isRanged(sp), reach = ranged ? CMD.WILD_RANGED_RANGE : CMD.WILD_ATTACK_RANGE;
+  const dx = tg.pos.x - b.pos.x, dz = tg.pos.z - b.pos.z, d = Math.hypot(dx, dz) || 1;
+  b.yaw = Math.atan2(dx, dz);
+  if (d > reach) { if (b.float) { b.speedNow = 0; return true; } landStep(b, dt, dx / d, dz / d, 1.6 + sp.spd / 50); return true; }
+  landStep(b, dt, 0, 0, 0);
+  if (b.atkCd <= 0 && Math.abs(tg.pos.y - b.pos.y) < 3) {
+    b.atkCd = CMD.WILD_COOLDOWN;
+    if (ranged) shot(new THREE.Vector3(b.pos.x, b.pos.y + 0.7, b.pos.z), new THREE.Vector3(tg.pos.x, tg.pos.y + 0.6, tg.pos.z), L.EL_COLOR[sp.el]);
+    if (L.hurtFighter(tg.f, CMD.wildMove(b.rec, tg.m))) ctx.toast('💤 Fainted', `${SP[tg.m.sp].name} needs a rest. It comes back in ${L.FAINT_SECONDS} seconds.`);
+  }
+  return true;
+}
 function wildAI(b, dt, ppos) {
   const hd = flat(b.pos, ppos);
   if (hd < 3.5) {                                            // curious: look at you and stand still
@@ -144,6 +165,24 @@ function syncSquad(ctx) {
     squad.push(b);
   });
 }
+// Overmon Orbs in the bag: new Overmon get an orb, orbs show level and "out", Overmon whose orb left the bag come home.
+function bagOf(ctx) { const bag = ctx.inventory ? [...ctx.inventory()] : []; const c = ctx.cursor && ctx.cursor(); if (c) bag.push(c); return bag; }
+function reconcileOrbs(ctx) {
+  if (!ctx.inventory || !st.started) return;
+  OR.reconcile(st, bagOf(ctx), s => ctx.addStack(s));
+}
+const changed = ctx => { reconcileOrbs(ctx); syncSquad(ctx); };
+// Right-click an Overmon Orb in your hand: send it out or recall it. Returns true when it was an orb.
+export function useOrbItem(stack, ctx) {
+  if (!OR.isOrbStack(stack)) return false;
+  sceneRef = ctx.scene;
+  const r = OR.useOrb(st, stack);
+  ctx.toast(r.action === 'recall' ? '🔴 Recalled' : r.ok ? '⚪ Overmon out!' : '🐾 Orb', r.text);
+  if (r.ok) { reconcileOrbs(ctx); syncSquad(ctx); }
+  return true;
+}
+// Team Battle: you lost your bag. Overmon whose orbs were in it go to the box.
+export function orbsLost(stacks) { return OR.lostOrbs(st, stacks.filter(Boolean)); }
 function shot(from, to, color) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({ color }));
   mesh.position.copy(from); sceneRef.add(mesh);
@@ -168,12 +207,24 @@ function updateSquad(dt, ctx) {
     if (was && f.faint <= 0) ctx.toast('💫 Back up!', `${sp.name} woke up.`);
     if (f.faint > 0) { s.group.rotation.z = Math.PI / 2; s.group.position.y = s.pos.y + 0.3; landStep(s, dt, 0, 0, 0); s.group.position.set(s.pos.x, s.pos.y + 0.3, s.pos.z); continue; }
     s.group.rotation.z = 0;
-    if (flat(s.pos, pp) > L.TELEPORT_DIST || Math.abs(s.pos.y - pp.y) > 20) { s.pos.set(pp.x + (rnd() - 0.5) * 2, pp.y, pp.z + (rnd() - 0.5) * 2); s.vel.set(0, 0, 0); }
+    if (order !== 'stay' && CMD.tooFar(flat(s.pos, pp), s.pos.y - pp.y)) popTo(s, pp);
     s.atkCd = Math.max(0, s.atkCd - dt);
+    let wx = 0, wz = 0, speed = 2.4 + sp.spd / 40;
+    const tp = order === 'battle' && !noFight ? targetPos() : null;
+    if (order === 'stay') { /* wait here */ }
+    else if (tp) {                                             // Battle!: go for the target and hit it with an element move
+      const dx = tp.x - s.pos.x, dz = tp.z - s.pos.z, d = Math.hypot(dx, dz) || 1, reach = (ranged ? CMD.MOVE_RANGE_RANGED : CMD.MOVE_RANGE_MELEE) + (tp.r || 0);
+      s.yaw = Math.atan2(dx, dz);
+      if (d > reach) { wx = dx / d; wz = dz / d; speed = CMD.followSpeed(d, sp.spd); }
+      else if (s.atkCd <= 0 && Math.abs(tp.y - s.pos.y) < 3.5) { s.atkCd = sp.rng > 60 ? 1.1 : 0.9; hitTarget(s, tp, ranged, ctx); if (!ranged) { s.vel.x += dx / d * 4; s.vel.z += dz / d * 4; } }
+    } else if (order === 'mine' && mineQ.length) {             // Mine!: walk to the block
+      const q = mineQ[0], dx = q.x + 0.5 - s.pos.x, dz = q.z + 0.5 - s.pos.z, d = Math.hypot(dx, dz) || 1;
+      s.yaw = Math.atan2(dx, dz);
+      if (d > 1.8) { wx = dx / d; wz = dz / d; speed = CMD.followSpeed(d, sp.spd); }
+    } else {
     // a monster near me or near you: fight it
     let foe = noFight ? null : Mobs.nearestHostile(s.pos, L.AGGRO_RANGE);
     if (!foe && !noFight) foe = Mobs.nearestHostile(pp, L.AGGRO_RANGE - 2);
-    let wx = 0, wz = 0, speed = 2.4 + sp.spd / 40;
     if (foe) {
       const dx = foe.pos.x - s.pos.x, dz = foe.pos.z - s.pos.z, d = Math.hypot(dx, dz) || 1, reach = ranged ? 7 : 1.7;
       s.yaw = Math.atan2(dx, dz);
@@ -187,7 +238,8 @@ function updateSquad(dt, ctx) {
       }
     } else {
       const dx = pp.x - s.pos.x, dz = pp.z - s.pos.z, d = Math.hypot(dx, dz) || 1;
-      if (d > L.FOLLOW_DIST + 0.5 * squad.indexOf(s)) { wx = dx / d; wz = dz / d; speed = Math.min(8, 2.5 + d * 0.9); s.yaw = Math.atan2(dx, dz); }
+      if (d > L.FOLLOW_DIST + 0.5 * squad.indexOf(s)) { wx = dx / d; wz = dz / d; speed = CMD.followSpeed(d, sp.spd); s.yaw = Math.atan2(dx, dz); }
+    }
     }
     landStep(s, dt, wx, wz, speed);
     // monsters next to me hurt me; I faint at 0 and rest for a while
@@ -196,9 +248,126 @@ function updateSquad(dt, ctx) {
   }
 }
 
+// ---------- following ----------
+function popTo(s, pp, i = 0) { s.pos.set(pp.x + (rnd() - 0.5) * 2 + (i - 1) * 0.6, pp.y, pp.z + (rnd() - 0.5) * 2); s.vel.set(0, 0, 0); }
+function snapAll(pp) { squad.forEach((s, i) => popTo(s, pp, i)); }
+
+// ---------- orders: Follow, Stay, Battle!, Mine! ----------
+const rulesOf = ctx => ({ getBlock, need: ctx.needTier, unbreakable: ctx.unbreakable, minable: ctx.minable });
+function setOrder(o, ctx, quiet) {
+  order = o; target = null; mineQ = []; mineT = 0; mineWait = 0; mined = 0; armed = null;
+  if (!quiet) ctx.toast(`🐾 Overmon: ${CMD.ORDER_LABEL[o]}`, o === 'stay' ? 'Your squad waits here.' : 'Your squad follows you.');
+}
+const targetPos = () => (target && target.p) || null;
+function updateTarget(ctx) {
+  if (order !== 'battle') return;
+  const t = target;
+  if (!t) { setOrder('follow', ctx, true); return; }
+  const pp = ctx.player.body.pos;
+  let p = null;
+  if (t.kind === 'mob') { if (t.mob.hp > 0 && Mobs.mobsWithin(t.mob.pos, 1).includes(t.mob)) p = { x: t.mob.pos.x, y: t.mob.pos.y, z: t.mob.pos.z, r: t.mob.half || 0.5 }; }
+  else if (t.kind === 'wild') {
+    if (wilds.includes(t.b)) {
+      if (t.b.f.hp <= 0) { capture(t.b, ctx); setOrder('follow', ctx, true); return; }
+      p = { x: t.b.pos.x, y: t.b.pos.y, z: t.b.pos.z, r: 0.4 };
+    }
+  } else if (t.kind === 'player') {
+    const o = ctx.enemyPlayers().find(e => e.peer === t.peer);
+    if (o && CMD.targetOk(t, { enemyIds: [o.peer], friend: ctx.isFriend })) p = { x: o.x, y: o.y, z: o.z, r: 0.4 };
+  }
+  if (!p || Math.hypot(p.x - pp.x, p.z - pp.z) > 60) { ctx.toast('🐾 Battle won', 'Your squad is back with you.'); setOrder('follow', ctx, true); return; }
+  t.p = p;
+}
+// One element move from squad member s at the target.
+function hitTarget(s, tp, ranged, ctx) {
+  const t = target, att = SP[s.m.sp];
+  const dmg = CMD.moveDamage(L.statOf(s.m, 'atk'), ranged, att.el, t.kind === 'wild' ? SP[t.b.rec.sp].el : null);
+  if (t.kind === 'mob') Mobs.hitMob(t.mob, dmg, s.pos);
+  else if (t.kind === 'wild') { L.hurtFighter(t.b.f, dmg); t.b.angry = 20; }
+  else if (t.kind === 'player') ctx.hitPlayer(t.peer, dmg);
+  if (ranged) shot(new THREE.Vector3(s.pos.x, s.pos.y + 0.7, s.pos.z), new THREE.Vector3(tp.x, tp.y + 0.6, tp.z), L.EL_COLOR[att.el]);
+}
+// A wild Overmon your squad knocked out: it joins your squad (or the box) at its level with full health.
+function capture(b, ctx) {
+  const sp = SP[b.rec.sp], r = CMD.captureWild(st, b.rec.sp, b.rec.lvl);
+  for (let i = 0; i < 12; i++) {                              // the catch effect: a ring of sparks
+    const a = i / 12 * 6.28, from = new THREE.Vector3(b.pos.x, b.pos.y + 0.7, b.pos.z);
+    shot(from, new THREE.Vector3(from.x + Math.cos(a) * 1.4, from.y + 0.8 + (i % 2) * 0.5, from.z + Math.sin(a) * 1.4), L.EL_COLOR[sp.el]);
+  }
+  removeWild(b);
+  reconcileOrbs(ctx);
+  if (!r) { ctx.toast('📦 Your box is full', `${sp.name} got away.`); return; }
+  ctx.toast(`🎉 ${CMD.caughtText(b.rec.sp)}`, `Level ${r.mon.lvl}, full health. ${r.where === 'squad' ? 'It joined your squad.' : 'It is in your Overmon box.'}`);
+  syncSquad(ctx);
+}
+function mineTick(dt, ctx) {
+  if (order !== 'mine') return;
+  const q = mineQ[0], alive = squad.filter(s => s.f.faint <= 0);
+  if (!q || !alive.length) { if (mined) ctx.toast('⛏️ Mined', `${mined} block${mined > 1 ? 's' : ''}. The drops are in your bag.`); setOrder('follow', ctx, true); return; }
+  if (getBlock(q.x, q.y, q.z) !== q.id) { mineQ.shift(); mineT = 0; mineWait = 0; return; }
+  mineWait += dt;
+  const near = alive.some(s => Math.hypot(s.pos.x - (q.x + 0.5), s.pos.y - q.y, s.pos.z - (q.z + 0.5)) < 3.6);
+  if (!near && mineWait < 6) return;                          // walk there first (after 6 seconds they just reach it)
+  mineT += dt;
+  if (mineT < CMD.mineSeconds(L.squadMons(st))) return;
+  ctx.mineBlock(q.x, q.y, q.z); mined++;
+  const c = L.EL_COLOR[SP[alive[0].m.sp].el], from = new THREE.Vector3(alive[0].pos.x, alive[0].pos.y + 0.7, alive[0].pos.z);
+  shot(from, new THREE.Vector3(q.x + 0.5, q.y + 0.5, q.z + 0.5), c);
+  mineQ.shift(); mineT = 0; mineWait = 0;
+}
+// What the player points at: the nearest creature (before any block in the way), else the block.
+function aimedCreature(info, ctx, maxT) {
+  let best = null;
+  const w = raycast(wilds, info.eye, info.dir, Math.min(CMD.BATTLE_REACH, maxT));
+  if (w) best = { t: w.t, kind: 'wild', b: w.b };
+  const m = Mobs.raycastMobs(info.eye, info.dir, Math.min(CMD.BATTLE_REACH, maxT));
+  if (m && (!best || m.t < best.t)) { const d = m.mob.def; best = { t: m.t, kind: d.friendly || d.invulnerable ? 'friendly' : d.animal ? 'animal' : 'mob', mob: m.mob }; }
+  const p = ctx.raycastPlayers ? ctx.raycastPlayers(info.eye, info.dir, Math.min(CMD.BATTLE_REACH, maxT)) : null;
+  if (p && (!best || p.t < best.t)) best = { t: p.t, kind: 'player', peer: p.peer };
+  return best;
+}
+// You hit something: your squad joins in (unless told to Stay, busy mining, or fighting is off here).
+// what: { mob } for a monster you hit, or { peer } for an enemy player.
+export function assist(what, ctx) {
+  if (!st.started || !squad.length || order === 'stay' || order === 'mine' || (ctx.noFight && ctx.noFight())) return;
+  const c = what.mob ? (what.mob.def.friendly || what.mob.def.invulnerable || what.mob.def.animal ? null : { kind: 'mob', mob: what.mob })
+    : what.peer ? { kind: 'player', peer: what.peer } : null;
+  if (!c || !CMD.targetOk(c, { animals: animalsOk, enemyIds: ctx.enemyPlayers().map(o => o.peer), friend: ctx.isFriend })) return;
+  if (order === 'battle' && target && (target.mob ? target.mob === c.mob : target.peer === c.peer)) return;   // already on it
+  setOrder('battle', ctx, true); target = c;
+  ctx.toast('⚔️ Squad attack!', 'Your squad attacks what you hit!');
+}
+// Key P (and the screen buttons). kind: 'auto' (what you point at), 'follow', 'stay', 'battle', 'mine'. info: { eye, dir }.
+export function giveOrder(kind, info, ctx) {
+  sceneRef = ctx.scene;
+  if (!st.started || !squad.length) { ctx.toast('🐾 No squad yet', 'Press O to choose your first Overmon.'); return; }
+  if (kind === 'follow' || kind === 'stay') { setOrder(kind, ctx); return; }
+  const want = kind === 'auto' ? armed : kind;
+  const hit = ctx.raycast(info.eye, info.dir, CMD.MINE_REACH), blockT = hit ? hit.t : Infinity;
+  const c = want === 'mine' ? null : aimedCreature(info, ctx, blockT);
+  if (c && want !== 'mine') {
+    const ok = CMD.targetOk(c, { animals: animalsOk, enemyIds: ctx.enemyPlayers().map(o => o.peer), friend: ctx.isFriend });
+    if (!ok) { ctx.toast('🐾 Not that one', c.kind === 'animal' ? 'Turn on "Battle animals" on the Overmon screen (O) first.' : CMD.targetWhy(c)); armed = null; return; }
+    setOrder('battle', ctx, true); target = c;
+    ctx.toast('⚔️ Battle!', c.kind === 'wild' ? `Your squad goes for the wild ${SP[c.b.rec.sp].name}. Knock it out to catch it!` : 'Your squad attacks!');
+    return;
+  }
+  if (hit && want !== 'battle') {
+    const tier = CMD.squadMineTier(L.squadMons(st)), rules = rulesOf(ctx);
+    const set = CMD.mineSet(hit, tier, rules);
+    if (!set.length) { ctx.toast('⛏️ Mine!', CMD.canMineBlock(getBlock(hit.x, hit.y, hit.z), tier, rules).why || 'The squad cannot mine that.'); armed = null; return; }
+    setOrder('mine', ctx, true); mineQ = set;
+    ctx.toast('⛏️ Mine!', `Your squad mines ${set.length} block${set.length > 1 ? 's' : ''}.`);
+    return;
+  }
+  if (want) { ctx.toast(want === 'mine' ? '⛏️ Mine!' : '⚔️ Battle!', want === 'mine' ? 'Point at a block, then press the full stop key (.).' : 'Point at a monster or a wild Overmon, then press . (full stop).'); return; }
+  setOrder(CMD.toggleStay(order === 'stay' ? 'stay' : 'follow'), ctx);          // nothing aimed at: Follow <-> Stay
+}
+
 // ---------- animation ----------
 function animateAll(dt) {
   for (const b of wilds) {
+    if (b.angry > 0) { const t = `${SP[b.rec.sp].name} Lv${b.rec.lvl} ${Math.ceil(b.f.hp)}/${b.f.max}`; if (b.tagText !== t) setTag(b, t); }
     b.group.position.copy(b.pos);
     let diff = b.yaw - b.group.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     b.group.rotation.y += diff * Math.min(1, dt * 8);
@@ -220,25 +389,35 @@ function animateAll(dt) {
 function uiFor(ctx) {
   return {
     state: () => st, save: () => {},
-    orbs: () => ctx.countItem(ORB()), takeOrb: () => ctx.takeItem(ORB()),
+    // Catch Orbs never run out: you always have one, and throwing it doesn't use it up.
+    orbs: () => { if (!ctx.countItem(ORB())) ctx.addItem(ORB()); return ctx.countItem(ORB()) ? '∞' : 0; }, takeOrb: () => ctx.countItem(ORB()) > 0,
     giveOrbs: n => { let got = 0; for (let i = 0; i < n; i++) if (ctx.addItem(ORB())) got++; return got; },
     health: () => ctx.health(), pause: () => ctx.pause(), toast: (a, b) => ctx.toast(a, b),
+    inBag: uid => OR.uidsIn(bagOf(ctx)).has(uid),
+    callBack: uid => OR.callBack(st, uid),
+    makeOrb: uid => OR.makeOrb(st, uid, s => ctx.addStack(s)),
+    orders: {
+      current: () => order, label: o => CMD.ORDER_LABEL[o], animals: () => animalsOk, setAnimals: v => { animalsOk = !!v; },
+      help: 'Follow and Stay work at once. Battle! and Mine!: close this, point at a monster, a wild Overmon (knock it out to catch it) or a block, and press . (full stop). The same key alone toggles Follow / Stay.',
+      set: o => { if (o === 'follow' || o === 'stay') { setOrder(o, ctx); return false; } armed = o; ctx.toast(`🐾 ${CMD.ORDER_LABEL[o]}`, o === 'mine' ? 'Point at a block and press . (full stop).' : 'Point at a target and press . (full stop).'); return true; },
+    },
   };
 }
 export function openScreen(ctx) {
   if (UI.isOpen()) { UI.close(); return; }
   const ui = uiFor(ctx);
-  if (!st.started) UI.openStarter(ui, () => syncSquad(ctx));
-  else UI.openOvermon(ui, () => syncSquad(ctx));
+  if (!st.started) UI.openStarter(ui, () => changed(ctx));
+  else UI.openOvermon(ui, () => changed(ctx));
 }
 function startCatch(b, ctx) {
   const ui = uiFor(ctx);
-  if (!st.started) { UI.openStarter(ui, () => syncSquad(ctx)); return; }
+  if (!st.started) { UI.openStarter(ui, () => changed(ctx)); return; }
   UI.openCatch(ui, b.rec, kind => {
     if (kind === 'caught') {
       const m = L.addMon(st, b.rec.sp, b.rec.lvl);
       st.txp += 10;
       removeWild(b);
+      reconcileOrbs(ctx);
       if (m) ctx.toast('🎉 Caught!', `${SP[m.sp].name} (level ${m.lvl}) is in your Overmon box.${st.squad.includes(m.uid) ? ' It joined your squad.' : ''}`);
       syncSquad(ctx);
     } else if (kind === 'ran') removeWild(b);
@@ -318,7 +497,7 @@ function arenaTick(dt, ctx, dim, ppos) {
     if (arenaLock || flat(s, ppos) > 3 || Math.abs(ppos.y - (s.y + 1)) > 2.5) continue;
     arenaLock = s;
     const ui = uiFor(ctx);
-    if (!st.started) { UI.openStarter(ui, () => syncSquad(ctx)); return; }
+    if (!st.started) { UI.openStarter(ui, () => changed(ctx)); return; }
     UI.openArenaConfirm(ui, s, () => UI.openBattle(ui, s, r => { if (r) syncSquad(ctx); }));
     return;
   }
@@ -329,14 +508,23 @@ export function update(dt, ctx) {
   sceneRef = ctx.scene; ctxRef = ctx;
   updateShots(dt);
   const dim = ctx.dim(), ppos = ctx.player.body.pos;
+  const dimChanged = lastDim !== null && dim !== lastDim;
   if (dim !== lastDim) { for (const w of [...wilds]) removeWild(w); lastDim = dim; }
+  if (!st.started && offerT > 0 && !UI.isOpen() && !ctx.dead() && (offerT -= dt) <= 0) UI.openStarter(uiFor(ctx), () => changed(ctx));       // a new world: offer the first Overmon (Not now to choose later)
+  orbT -= dt;
+  if (orbT <= 0) { orbT = 0.5; reconcileOrbs(ctx); }
   syncSquad(ctx);
+  // the squad follows through portals, pads, mirrors, /tp, pearls, rides and loading a world
+  if (CMD.shouldSnap(prevPP, ppos, dimChanged, snapNext) && (order !== 'stay' || dimChanged || snapNext)) snapAll(ppos);
+  prevPP = { x: ppos.x, y: ppos.y, z: ppos.z }; snapNext = false;
   for (let i = wilds.length - 1; i >= 0; i--) {
     const b = wilds[i], d = flat(b.pos, ppos);
     if (d > DESPAWN_RANGE || b.pos.y < -5) { removeWild(b); continue; }
     b.animT += dt;
-    wildAI(b, dt, ppos);
+    if (!(b.angry > 0 && wildFight(b, dt, ctx))) wildAI(b, dt, ppos);
   }
+  updateTarget(ctx);
+  mineTick(dt, ctx);
   updateSquad(dt, ctx);
   animateAll(dt);
   spawnTick(dt, ctx, dim, ppos);
@@ -354,6 +542,8 @@ export function command(sub, ctx, rest = []) {
   switch (sub) {
     case 'open': openScreen(ctx); return ['Opened the Overmon screen (key O).'];
     case 'orbs': { const n = Math.max(1, Math.min(64, Number(rest[0]) || 10)); let got = 0; for (let i = 0; i < n; i++) if (ctx.addItem(ORB())) got++; return [`Gave you ${got} Catch Orbs.`]; }
+    case 'follow': case 'stay': setOrder(sub, ctx, true); return [`Your squad will ${sub}.`];
+    case 'orbs2': return ['Use /overmon orbs [n] for Catch Orbs. Overmon Orbs are the items named after each Overmon: right-click one to send it out.'];
     case 'heal': for (const f of fighters.values()) { f.hp = f.max; f.faint = 0; } return ['Your Overmon are healed.'];
     case 'give': {
       if (!st.started) st.started = true;
@@ -362,7 +552,7 @@ export function command(sub, ctx, rest = []) {
     }
     case 'shards': st.shards += Math.max(1, Math.min(10000, Number(rest[0]) || 100)); return [`You have ${st.shards} star shards.`];
     case 'list': return st.team.length ? st.team.map(m => `${SP[m.sp].name} Lv${m.lvl}${st.squad.includes(m.uid) ? ' (squad)' : ''}`) : ['You have no Overmon yet. Press O to choose a starter.'];
-    default: return ['/overmon open|list|orbs [n]|heal|give <species> [level]|shards [n]   (or press O; summon one with /summon flarret)'];
+    default: return ['/overmon open|list|follow|stay|orbs [n]|heal|give <species> [level]|shards [n]   (or press O; summon one with /summon flarret)'];
   }
 }
 export function locate(kind, x, z) {
@@ -373,7 +563,7 @@ export function exportState() { return L.exportState(st); }
 export function importState(scene, raw) {
   sceneRef = scene;
   st = L.importState(raw);
-  squadKey = '';
+  squadKey = ''; snapNext = true; prevPP = null; order = 'follow'; target = null; mineQ = []; armed = null; offerT = 3;
   fighters.clear();
 }
 export function clear(scene) {
@@ -385,7 +575,7 @@ export function clear(scene) {
   for (const s of shots) { scene.remove(s.mesh); }
   shots.length = 0;
   fighters.clear();
-  squadKey = ''; arenaLock = null; lastDim = null;
+  squadKey = ''; arenaLock = null; lastDim = null; snapNext = true; prevPP = null; order = 'follow'; target = null; mineQ = []; armed = null; offerT = 3;
   st = L.newState();
 }
 // The presence field other players use to draw your squad (main.js adds it to the presence message).
@@ -395,3 +585,6 @@ export function presenceExtra() {
 }
 export const started = () => st.started;
 export const stateOf = () => st;
+
+// The Block Lab test world does not interrupt with the first-Overmon offer.
+export function skipStarterOffer() { offerT = 0; }

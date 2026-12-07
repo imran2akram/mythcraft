@@ -6,6 +6,7 @@
 // The code is kept as text because Blockly's nested block objects can be deeper than the database allows (32 levels).
 // `rev` only goes up: the person editing a sprite sets it to max(old + 1, Date.now()), so the newest state always wins.
 import { PALETTE_SIZE, defaultStage } from './spritedata.js';
+import { cleanLook } from './creatures.js';
 import { cleanSounds, soundsForMessage, soundsKey, mergeSounds, cleanVariables, cleanMonitors, monitorsKey } from './projdata.js';
 
 export const DOC_PATH = 'blocklab/shared';
@@ -95,6 +96,7 @@ function cleanProps(p) {
   return {
     name: text(p.name, 24, 'Sprite'), x: num(p.x, -2000, 2000, 0), y: num(p.y, -2000, 2000, 0),
     dir: Number.isFinite(p.dir) ? ((p.dir % 360) + 360) % 360 : 90, size: num(p.size, 10, 500, 100), visible: p.visible !== false,
+    ...(cleanLook(p.look) ? { look: cleanLook(p.look) } : {}),
   };
 }
 
@@ -158,7 +160,7 @@ export function validateDoc(doc) {
 const hexPx = (c) => c.px.map((n) => n.toString(16)).join('');
 export const codeText = (s) => (s.code && isObj(s.code) && isObj(s.code.blocks) ? JSON.stringify(s.code) : '');
 export const costumesKey = (s) => JSON.stringify(s.costumes.map((c) => [c.name, c.size, hexPx(c)]));
-export const propsOf = (s) => ({ name: s.name, x: s.x, y: s.y, dir: s.dir, size: s.size, visible: s.visible !== false });
+export const propsOf = (s) => ({ name: s.name, x: s.x, y: s.y, dir: s.dir, size: s.size, visible: s.visible !== false, ...(cleanLook(s.look) ? { look: cleanLook(s.look) } : {}) });
 export const propsKey = (s) => JSON.stringify(propsOf(s));
 export { soundsKey, soundsForMessage, monitorsKey };
 const varsKey = (list) => JSON.stringify((list || []).map((v) => [v.id, v.name, v.type]));
@@ -180,7 +182,7 @@ export function stageToWire(s) {
 }
 function spriteFromClean(w) {
   return {
-    id: w.id, name: w.name, x: w.x, y: w.y, dir: w.dir, size: w.size, visible: w.visible, rev: w.rev,
+    id: w.id, name: w.name, x: w.x, y: w.y, dir: w.dir, size: w.size, visible: w.visible, rev: w.rev, ...(w.look ? { look: w.look } : {}),
     code: w.code ? JSON.parse(w.code) : null,
     costumes: w.costumes.map((c) => ({ name: c.name, size: c.size, px: c.px.split('').map((h) => parseInt(h, 16)) })),
     ...(w.sounds && w.sounds.length ? { sounds: w.sounds } : {}),
@@ -246,7 +248,7 @@ export function applyRemote(project, msg, heldSprite, opts) {
 }
 
 function sameSprite(a, b) {
-  return a.name === b.name && a.x === b.x && a.y === b.y && a.dir === b.dir && a.size === b.size && (a.visible !== false) === (b.visible !== false)
+  return a.name === b.name && JSON.stringify(cleanLook(a.look)) === JSON.stringify(cleanLook(b.look)) && a.x === b.x && a.y === b.y && a.dir === b.dir && a.size === b.size && (a.visible !== false) === (b.visible !== false)
     && codeText(a) === codeText(b) && costumesKey(a) === costumesKey(b) && soundsKey(a.sounds) === soundsKey(b.sounds);
 }
 

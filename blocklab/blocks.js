@@ -16,17 +16,19 @@ export const CATS = [
   { id: 'mc', name: 'Mythcraft', colour: '#8B6B3E', icon: '⛏' },
 ];
 const COL = Object.fromEntries(CATS.map((c) => [c.id, c.colour]));
-const KEYS = [['space', 'space'], ['up ↑', 'up'], ['down ↓', 'down'], ['left ←', 'left'], ['right →', 'right'],
-  ['w', 'w'], ['a', 'a'], ['s', 's'], ['d', 'd'], ['e', 'e'], ['q', 'q'], ['1', '1'], ['2', '2'], ['3', '3']];
-export const HAT_TYPES = ['bl_when_flag', 'bl_when_key', 'bl_when_clicked', 'bl_when_receive', 'bl_when_clone', 'bl_when_backdrop', 'bl_when_timer', 'bl_define'];
+export const KEYS = [['space', 'space'], ['up ↑', 'up'], ['down ↓', 'down'], ['left ←', 'left'], ['right →', 'right'], ['any', 'any'],
+  ...'abcdefghijklmnopqrstuvwxyz0123456789'.split('').map((k) => [k, k])];
+export const HAT_TYPES = ['bl_when_flag', 'bl_when_key', 'bl_when_clicked', 'bl_when_receive', 'bl_when_clone', 'bl_when_backdrop', 'bl_when_timer', 'bl_when_loud', 'bl_define'];
 
 let spriteNames = () => [];
 let backdropNames = () => [];
 let soundNames = () => [];
+let costumeNames = () => [];
 let monitorApi = { get: () => false, set: () => {} };
 export function setSpriteNamesProvider(fn) { spriteNames = fn; }
 export function setBackdropNamesProvider(fn) { backdropNames = fn; }
 export function setSoundNamesProvider(fn) { soundNames = fn; }
+export function setCostumeNamesProvider(fn) { costumeNames = fn; }
 export function setMonitorApi(api) { monitorApi = api; }
 
 // A dropdown whose choices come from the project (sprite, backdrop or sound names). It keeps a saved value even when that name is
@@ -102,7 +104,7 @@ export function registerBlocks() {
     stmt('bl_set_size', 'set size to %1 %', [V('SIZE')], 'looks'),
     stmt('bl_show', 'show', [], 'looks'),
     stmt('bl_hide', 'hide', [], 'looks'),
-    stmt('bl_front', 'go to front', [], 'looks'),
+    stmt('bl_front', 'go to front layer', [], 'looks'),
     rep('bl_costume_num', 'costume number', [], 'looks'),
     rep('bl_size_val', 'size', [], 'looks'),
     // sound
@@ -158,10 +160,7 @@ export function registerBlocks() {
   B.Blocks.bl_touching_sprite = {
     init() {
       this.appendDummyInput().appendField('touching')
-        .appendField(new B.FieldDropdown(() => {
-          const n = spriteNames();
-          return n.length ? n.map((x) => [x, x]) : [['(none)', '']];
-        }), 'NAME').appendField('?');
+        .appendField(new B.FieldDropdown(() => [...spriteNames().map((x) => [x, x]), ['mouse-pointer', '_mouse_'], ['edge', '_edge_']]), 'NAME').appendField('?');
       this.setOutput(true, 'Boolean');
       this.setColour(COL.sensing);
     },
@@ -174,44 +173,52 @@ const blk = (type, inputs, fields, extra) => ({ kind: 'block', type, ...(inputs 
 
 const CONTENTS = {
   motion: () => [
-    blk('bl_move', { STEPS: n(10) }), blk('bl_move_dir', { STEPS: n(10) }),
-    blk('bl_gravity'), blk('bl_set_gravity', { STR: n(1) }), blk('bl_jump', { POWER: n(10) }), blk('bl_set_solid'), blk('bl_on_ground'),
-    blk('bl_turn_right', { DEG: n(15) }), blk('bl_turn_left', { DEG: n(15) }),
-    blk('bl_goto', { X: n(0), Y: n(0) }), blk('bl_goto_random'), blk('bl_glide', { SECS: n(1), X: n(100), Y: n(50) }),
-    blk('bl_point', { DIR: n(90) }), blk('bl_change_x', { DX: n(10) }), blk('bl_set_x', { X: n(0) }),
-    blk('bl_change_y', { DY: n(10) }), blk('bl_set_y', { Y: n(0) }), blk('bl_bounce'),
-    blk('bl_xpos'), blk('bl_ypos'), blk('bl_direction')],
+    blk('bl_move', { STEPS: n(10) }), blk('bl_turn_right', { DEG: n(15) }), blk('bl_turn_left', { DEG: n(15) }),
+    blk('bl_goto_target'), blk('bl_goto', { X: n(0), Y: n(0) }), blk('bl_glide_target', { SECS: n(1) }), blk('bl_glide', { SECS: n(1), X: n(100), Y: n(50) }),
+    blk('bl_point', { DIR: n(90) }), blk('bl_point_towards'),
+    blk('bl_change_x', { DX: n(10) }), blk('bl_set_x', { X: n(0) }), blk('bl_change_y', { DY: n(10) }), blk('bl_set_y', { Y: n(0) }),
+    blk('bl_bounce'), blk('bl_rotation_style'), blk('bl_xpos'), blk('bl_ypos'), blk('bl_direction'),
+    blk('bl_move_dir', { STEPS: n(10) }),
+    blk('bl_gravity'), blk('bl_set_gravity', { STR: n(1) }), blk('bl_jump', { POWER: n(10) }), blk('bl_set_solid'), blk('bl_on_ground')],
   looks: () => [
     blk('bl_say', { TEXT: t('Hello!'), SECS: n(2) }), blk('bl_say_now', { TEXT: t('Hello!') }),
     blk('bl_think_for', { TEXT: t('Hmm...'), SECS: n(2) }), blk('bl_think', { TEXT: t('Hmm...') }),
-    blk('bl_costume', { NUM: n(1) }), blk('bl_next_costume'), blk('bl_size', { CHANGE: n(10) }), blk('bl_set_size', { SIZE: n(100) }),
-    blk('bl_show'), blk('bl_hide'),
+    blk('bl_costume_to'), blk('bl_next_costume'), blk('bl_backdrop'), blk('bl_next_backdrop'),
+    blk('bl_size', { CHANGE: n(10) }), blk('bl_set_size', { SIZE: n(100) }),
     blk('bl_fx_change', { VALUE: n(25) }), blk('bl_fx_set', { VALUE: n(0) }), blk('bl_fx_clear'),
-    blk('bl_front'), blk('bl_forward_layers', { N: n(1) }), blk('bl_backward_layers', { N: n(1) }),
-    blk('bl_backdrop'), blk('bl_next_backdrop'), blk('bl_costume_num'), blk('bl_size_val'), blk('bl_backdrop_num')],
+    blk('bl_show'), blk('bl_hide'),
+    blk('bl_front'), blk('bl_back'), blk('bl_forward_layers', { N: n(1) }), blk('bl_backward_layers', { N: n(1) }),
+    blk('bl_costume_num'), blk('bl_costume_name'), blk('bl_backdrop_num'), blk('bl_backdrop_name'), blk('bl_size_val')],
   sound: () => [
     blk('bl_sound_play'), blk('bl_sound_start'), blk('bl_sound_stop_all'),
-    blk('bl_note', { NOTE: n(60), BEATS: n(0.5) }),
+    blk('bl_pitch_change', { VALUE: n(10) }), blk('bl_pitch_set', { VALUE: n(100) }), blk('bl_sound_fx_clear'),
     blk('bl_volume', { CHANGE: n(-10) }), blk('bl_set_volume', { VOL: n(100) }), blk('bl_volume_val'),
-    blk('bl_pitch_change', { VALUE: n(10) }), blk('bl_pitch_set', { VALUE: n(100) })],
-  events: () => [blk('bl_when_flag'), blk('bl_when_key'), blk('bl_when_clicked'), blk('bl_when_backdrop'), blk('bl_when_timer', { SECS: n(10) }), blk('bl_broadcast'), blk('bl_when_receive')],
+    blk('bl_note', { NOTE: n(60), BEATS: n(0.5) })],
+  events: () => [
+    blk('bl_when_flag'), blk('bl_when_key'), blk('bl_when_clicked'), blk('bl_when_backdrop'), blk('bl_when_loud', { LOUD: n(10) }), blk('bl_when_timer', { SECS: n(10) }),
+    blk('bl_when_receive'), blk('bl_broadcast'), blk('bl_broadcast_wait')],
   control: () => [
     blk('bl_wait', { SECS: n(1) }), blk('controls_repeat_ext', { TIMES: n(10) }), blk('bl_forever'),
     blk('controls_if'), blk('controls_if', null, null, { extraState: { hasElse: true } }),
-    blk('bl_wait_until'), blk('bl_repeat_until'), blk('bl_stop_all'),
-    blk('bl_clone'), blk('bl_when_clone'), blk('bl_delete_clone')],
+    blk('bl_wait_until'), blk('bl_repeat_until'), blk('bl_stop'),
+    blk('bl_when_clone'), blk('bl_clone_of'), blk('bl_delete_clone')],
   sensing: () => [
-    blk('bl_touching_sprite'), blk('bl_touching_edge'), blk('bl_touching_color'), blk('bl_distance'), blk('bl_key_pressed'), blk('bl_mouse_x'), blk('bl_mouse_y'), blk('bl_mouse_down'),
-    blk('bl_ask', { TEXT: t('What is your name?') }), blk('bl_answer'), blk('bl_timer'), blk('bl_reset_timer'), blk('bl_of')],
+    blk('bl_touching_sprite'), blk('bl_touching_color'), blk('bl_distance'),
+    blk('bl_ask', { TEXT: t('What is your name?') }), blk('bl_answer'),
+    blk('bl_key_pressed'), blk('bl_mouse_down'), blk('bl_mouse_x'), blk('bl_mouse_y'), blk('bl_drag_mode'),
+    blk('bl_loudness'), blk('bl_timer'), blk('bl_reset_timer'), blk('bl_of'),
+    blk('bl_current'), blk('bl_days2000'), blk('bl_username')],
   operators: () => [
     blk('math_arithmetic', { A: n(1), B: n(1) }, { OP: 'ADD' }), blk('math_arithmetic', { A: n(1), B: n(1) }, { OP: 'MINUS' }),
     blk('math_arithmetic', { A: n(1), B: n(1) }, { OP: 'MULTIPLY' }), blk('math_arithmetic', { A: n(1), B: n(1) }, { OP: 'DIVIDE' }),
     blk('math_random_int', { FROM: n(1), TO: n(10) }),
-    blk('logic_compare', { A: n(1), B: n(2) }, { OP: 'GT' }), blk('logic_compare', { A: n(1), B: n(2) }, { OP: 'LT' }), blk('logic_compare', { A: n(1), B: n(2) }, { OP: 'EQ' }),
-    blk('logic_operation', null, { OP: 'AND' }), blk('logic_operation', null, { OP: 'OR' }), blk('logic_negate'), blk('logic_boolean'),
+    blk('logic_compare', { A: n(1), B: n(50) }, { OP: 'GT' }), blk('logic_compare', { A: n(1), B: n(50) }, { OP: 'LT' }), blk('logic_compare', { A: n(1), B: n(50) }, { OP: 'EQ' }),
+    blk('logic_operation', null, { OP: 'AND' }), blk('logic_operation', null, { OP: 'OR' }), blk('logic_negate'),
     blk('bl_join', { A: t('apple '), B: t('banana') }), blk('bl_letter_of', { N: n(1), TEXT: t('apple') }), blk('bl_length_of', { TEXT: t('apple') }),
-    blk('math_modulo', { DIVIDEND: n(10), DIVISOR: n(3) }), blk('math_round', { NUM: n(2.5) })],
-  pen: () => [blk('bl_pen_down'), blk('bl_pen_up'), blk('bl_pen_color'), blk('bl_pen_size', { SIZE: n(2) }), blk('bl_pen_clear')],
+    blk('bl_contains', { A: t('apple'), B: t('a') }),
+    blk('math_modulo', { DIVIDEND: n(10), DIVISOR: n(3) }), blk('math_round', { NUM: n(2.5) }), blk('bl_mathop', { NUM: n(9) }, { OP: 'sqrt' }),
+    blk('logic_boolean')],
+  pen: () => [blk('bl_pen_clear'), blk('bl_pen_stamp'), blk('bl_pen_down'), blk('bl_pen_up'), blk('bl_pen_color'), blk('bl_pen_size', { SIZE: n(2) })],
   mc: () => [
     blk('mc_place', { X: n(1), Y: n(1), Z: n(1) }), blk('mc_give', { COUNT: n(5) }), blk('mc_spawn'), blk('mc_time'),
     blk('mc_chat', { TEXT: t('Hi from Block Lab!') }), blk('mc_teleport', { X: n(0), Y: n(10), Z: n(0) }),
@@ -242,7 +249,7 @@ function variableItems(ws) {
     const id = lists[0].getId();
     items.push(listBlk('bl_list_add', id, { ITEM: t('thing') }), listBlk('bl_list_delete', id, { INDEX: n(1) }), listBlk('bl_list_clear', id),
       listBlk('bl_list_insert', id, { ITEM: t('thing'), INDEX: n(1) }), listBlk('bl_list_replace', id, { INDEX: n(1), ITEM: t('thing') }),
-      listBlk('bl_list_item', id, { INDEX: n(1) }), listBlk('bl_list_length', id), listBlk('bl_list_contains', id, { ITEM: t('thing') }),
+      listBlk('bl_list_item', id, { INDEX: n(1) }), listBlk('bl_list_index', id, { ITEM: t('thing') }), listBlk('bl_list_length', id), listBlk('bl_list_contains', id, { ITEM: t('thing') }),
       listBlk('bl_show_list', id), listBlk('bl_hide_list', id));
   }
   return items;
@@ -251,7 +258,7 @@ function variableItems(ws) {
 // the define hats in the workspace, as [{ name, params }]
 export function definesIn(ws) {
   const out = [];
-  for (const b of ws.getTopBlocks(true)) if (b.type === 'bl_define') out.push({ name: b.bl_name, params: b.bl_params || [] });
+  for (const b of ws.getTopBlocks(true)) if (b.type === 'bl_define') out.push({ name: b.bl_name, params: b.bl_params || [], warp: !!b.bl_warp });
   return out;
 }
 function myBlockItems(ws) {
@@ -259,7 +266,7 @@ function myBlockItems(ws) {
   for (const d of definesIn(ws)) {
     const inputs = {};
     d.params.forEach((p, i) => { inputs['A' + i] = p.type === 'text' ? t('thing') : n(0); });
-    items.push({ kind: 'block', type: 'bl_call', extraState: { name: d.name, params: d.params }, ...(d.params.length ? { inputs } : {}) });
+    items.push({ kind: 'block', type: 'bl_call', extraState: { name: d.name, params: d.params, ...(d.warp ? { warp: true } : {}) }, ...(d.params.length ? { inputs } : {}) });
     for (const p of d.params) items.push({ kind: 'block', type: 'bl_arg', fields: { NAME: p.name } });
   }
   return items;
@@ -405,8 +412,31 @@ export function registerGenerators() {
   F.bl_touching_color = (b) => [`sprite.touchingColor(${q(b.getFieldValue('COLOR'))})`, 0];
   F.bl_distance = (b) => [`sprite.distanceTo(${q(b.getFieldValue('NAME') === '_mouse_' ? 'mouse-pointer' : b.getFieldValue('NAME'))})`, 0];
   F.bl_of = (b) => [`sensing.of(${q(b.getField('PROP').getText())}, ${q(b.getFieldValue('OBJ'))})`, 0];
-  // lists
   const listName = (b) => q(b.getField('LIST').getText());
+  // newer blocks
+  const target = (b) => { const x = b.getFieldValue('NAME'); return q(x === '_mouse_' ? 'mouse-pointer' : x === '_random_' ? 'random position' : x === '_myself_' ? 'myself' : x === '_edge_' ? 'edge' : x); };
+  F.bl_point_towards = (b) => `sprite.pointTowards(${target(b)});\n`;
+  F.bl_goto_target = (b) => `sprite.goTo(${target(b)});\n`;
+  F.bl_glide_target = (b) => `sprite.glide(${val(b, 'SECS', '1')}, ${target(b)});\n`;
+  F.bl_rotation_style = (b) => `sprite.setRotationStyle(${q({ ALL: 'all around', LR: 'left-right', NONE: "don't rotate" }[b.getFieldValue('STYLE')] || 'all around')});\n`;
+  F.bl_costume_to = (b) => `sprite.switchCostume(${q(b.getFieldValue('COSTUME'))});\n`;
+  F.bl_back = call('sprite.goToBack');
+  F.bl_costume_name = reporter('sprite.costumeName');
+  F.bl_backdrop_name = reporter('stage.backdropName');
+  F.bl_sound_fx_clear = call('sound.clearEffects');
+  F.bl_stop = (b) => `stop(${q({ ALL: 'all', THIS: 'this script', OTHERS: 'other scripts in sprite' }[b.getFieldValue('STOP')] || 'all')});\n`;
+  F.bl_clone_of = (b) => `createCloneOf(${target(b)});\n`;
+  F.bl_broadcast_wait = (b) => `broadcastAndWait(${q(b.getFieldValue('MSG'))});\n`;
+  F.bl_drag_mode = (b) => `sprite.setDragMode(${b.getFieldValue('DRAG') === 'NO' ? 'false' : 'true'});\n`;
+  F.bl_loudness = reporter('sensing.loudness');
+  F.bl_days2000 = reporter('sensing.daysSince2000()');
+  F.bl_username = reporter('sensing.username');
+  F.bl_current = (b) => [`sensing.current(${q(String(b.getFieldValue('UNIT')).toLowerCase())})`, 0];
+  F.bl_mathop = (b) => [`mathOp(${q(b.getFieldValue('OP'))}, ${val(b, 'NUM', '0')})`, 0];
+  F.bl_contains = (b) => [`textContains(${val(b, 'A', "''")}, ${val(b, 'B', "''")})`, 0];
+  F.bl_pen_stamp = call('pen.stamp');
+  F.bl_list_index = (b) => [`itemNumberOfList(${val(b, 'ITEM', "''")}, ${listName(b)})`, 0];
+  // lists
   F.bl_list_add = (b) => `addToList(${val(b, 'ITEM', "''")}, ${listName(b)});\n`;
   F.bl_list_delete = (b) => `deleteFromList(${val(b, 'INDEX', '1')}, ${listName(b)});\n`;
   F.bl_list_clear = (b) => `deleteAllOfList(${listName(b)});\n`;
@@ -431,7 +461,8 @@ export function registerGenerators() {
   F.bl_when_clone = (b) => hatCode(b, 'whenIStartAsAClone(() => {');
   F.bl_when_backdrop = (b) => hatCode(b, `whenBackdropSwitchesTo(${q(b.getFieldValue('BACKDROP'))}, () => {`);
   F.bl_when_timer = (b) => hatCode(b, `whenTimerGreaterThan(${val(b, 'SECS', '10')}, () => {`);
-  F.bl_define = (b) => hatCode(b, `defineBlock(${q(b.bl_name)}, [${pnames(b).map(q).join(', ')}], (${pnames(b).join(', ')}) => {`);
+  F.bl_when_loud = (b) => hatCode(b, `whenLoudnessGreaterThan(${val(b, 'LOUD', '10')}, () => {`);
+  F.bl_define = (b) => hatCode(b, `defineBlock(${q(b.bl_name)}, [${pnames(b).map(q).join(', ')}], (${pnames(b).join(', ')}) => {${b.bl_warp ? ' // run without screen refresh' : ''}`);
   function hatCode(b, open) {
     let text = '';
     for (let nb = b.getNextBlock(); nb; nb = nb.getNextBlock()) text += gen.blockToCode(nb, true) || '';
@@ -476,6 +507,7 @@ function defineCustom(B, type, cat, parts, shape, opts = {}) {
         if (typeof p === 'string') pending.push(p);
         else if (p.drop) pending.push({ name: p.drop, field: p.options ? new B.FieldDropdown(p.options) : new ND(p.provider, p.extra) });
         else if (p.col) pending.push({ name: p.col, field: new B.FieldColour(p.def || '#ff0000') });
+        else if (p.text) pending.push({ name: p.text, field: new B.FieldTextInput(p.def || '') });
         else if (p.list) pending.push({ name: p.list, field: new B.FieldVariable('list', null, ['list'], 'list') });
         else if (p.val) { const inp = this.appendValueInput(p.val); if (p.check !== undefined) inp.setCheck(p.check); else inp.setCheck('Number'); addTo(inp); }
       }
@@ -493,7 +525,7 @@ function defineCustom(B, type, cat, parts, shape, opts = {}) {
     },
   };
 }
-const FXMENU = [['colour', 'COLOR'], ['ghost', 'GHOST'], ['brightness', 'BRIGHTNESS']];
+const FXMENU = [['colour', 'COLOR'], ['fisheye', 'FISHEYE'], ['whirl', 'WHIRL'], ['pixelate', 'PIXELATE'], ['mosaic', 'MOSAIC'], ['brightness', 'BRIGHTNESS'], ['ghost', 'GHOST']];
 const PROPS = [['x position', 'X'], ['y position', 'Y'], ['direction', 'DIR'], ['costume number', 'COSTUME'], ['size', 'SIZE'], ['backdrop number', 'BACKDROP']];
 const sounds = () => soundNames();
 
@@ -520,6 +552,37 @@ function registerNewBlocks(B) {
   D('bl_volume_val', 'sound', ['volume'], 'num');
   // events and sensing
   D('bl_when_timer', 'events', ['when timer >', { val: 'SECS' }], 'hat');
+  D('bl_when_loud', 'events', ['when loudness >', { val: 'LOUD' }], 'hat');
+  D('bl_broadcast_wait', 'events', ['broadcast', { text: 'MSG', def: 'go' }, 'and wait'], 'stmt');
+  // motion
+  const TARGETS = (random) => ({ provider: spriteNames, extra: [...(random ? [['random position', '_random_']] : []), ['mouse-pointer', '_mouse_']] });
+  D('bl_point_towards', 'motion', ['point towards', { drop: 'NAME', ...TARGETS(false) }], 'stmt');
+  D('bl_goto_target', 'motion', ['go to', { drop: 'NAME', ...TARGETS(true) }], 'stmt');
+  D('bl_glide_target', 'motion', ['glide', { val: 'SECS' }, 'secs to', { drop: 'NAME', ...TARGETS(true) }], 'stmt');
+  D('bl_rotation_style', 'motion', ['set rotation style', { drop: 'STYLE', options: [['all around', 'ALL'], ['left-right', 'LR'], ["don't rotate", 'NONE']] }], 'stmt');
+  // looks
+  D('bl_costume_to', 'looks', ['switch costume to', { drop: 'COSTUME', provider: () => costumeNames() }], 'stmt');
+  D('bl_back', 'looks', ['go to back layer'], 'stmt');
+  D('bl_costume_name', 'looks', ['costume name'], 'any');
+  D('bl_backdrop_name', 'looks', ['backdrop name'], 'any');
+  D('bl_sound_fx_clear', 'sound', ['clear sound effects'], 'stmt');
+  // control
+  D('bl_stop', 'control', ['stop', { drop: 'STOP', options: [['all', 'ALL'], ['this script', 'THIS'], ['other scripts in sprite', 'OTHERS']] }], 'cap', {
+    onInit() { this.getField('STOP').setValidator((v) => { this.setNextStatement(v === 'OTHERS'); return v; }); },
+  });
+  D('bl_clone_of', 'control', ['create clone of', { drop: 'NAME', provider: spriteNames, extra: [['myself', '_myself_']] }], 'stmt');
+  // sensing
+  D('bl_drag_mode', 'sensing', ['set drag mode', { drop: 'DRAG', options: [['draggable', 'YES'], ['not draggable', 'NO']] }], 'stmt');
+  D('bl_loudness', 'sensing', ['loudness'], 'num');
+  D('bl_days2000', 'sensing', ['days since 2000'], 'num');
+  D('bl_username', 'sensing', ['username'], 'any');
+  D('bl_current', 'sensing', ['current', { drop: 'UNIT', options: [['year', 'YEAR'], ['month', 'MONTH'], ['date', 'DATE'], ['day of week', 'DAYOFWEEK'], ['hour', 'HOUR'], ['minute', 'MINUTE'], ['second', 'SECOND']] }], 'num');
+  // operators
+  D('bl_mathop', 'operators', [{ drop: 'OP', options: [['abs', 'abs'], ['floor', 'floor'], ['ceiling', 'ceiling'], ['sqrt', 'sqrt'], ['sin', 'sin'], ['cos', 'cos'], ['tan', 'tan'], ['asin', 'asin'], ['acos', 'acos'], ['atan', 'atan'], ['ln', 'ln'], ['log', 'log'], ['e ^', 'exp'], ['10 ^', 'pow10']] }, 'of', { val: 'NUM' }], 'num');
+  D('bl_contains', 'operators', [{ val: 'A', check: null }, 'contains', { val: 'B', check: null }, '?'], 'bool');
+  // pen
+  D('bl_pen_stamp', 'pen', ['stamp'], 'stmt');
+  D('bl_list_index', 'variables', ['item # of', { val: 'ITEM', check: null }, 'in', { list: 'LIST' }], 'num');
   D('bl_touching_color', 'sensing', ['touching colour', { col: 'COLOR', def: '#e5736a' }, '?'], 'bool');
   D('bl_distance', 'sensing', ['distance to', { drop: 'NAME', provider: spriteNames, extra: [['mouse-pointer', '_mouse_']] }], 'num');
   D('bl_of', 'sensing', [{ drop: 'PROP', options: PROPS }, 'of', { drop: 'OBJ', provider: spriteNames, extra: [['Stage', 'Stage']] }], 'any');
@@ -546,16 +609,17 @@ function registerNewBlocks(B) {
 
   // my blocks: define hat, call block and argument reporter. Each remembers its name and inputs in extraState.
   const mine = COL.myblocks;
-  const specOf = (blk) => ({ name: blk.bl_name || 'my block', params: blk.bl_params || [] });
+  const specOf = (blk) => ({ name: blk.bl_name || 'my block', params: blk.bl_params || [], ...(blk.bl_warp ? { warp: true } : {}) });
   B.Blocks.bl_define = {
     init() { this.bl_name = 'my block'; this.bl_params = []; this.rebuild(); this.setColour(mine); this.setNextStatement(true); this.hat = 'cap'; this.setTooltip(''); },
     rebuild() {
       for (const i of this.inputList.slice()) this.removeInput(i.name);
       const inp = this.appendDummyInput('HEAD').appendField('define').appendField(new B.FieldLabelSerializable(this.bl_name), 'TITLE');
       for (const p of this.bl_params) inp.appendField(new B.FieldLabelSerializable('(' + p.name + (p.type === 'text' ? ': text' : ': number') + ')'), 'P_' + p.name);
+      if (this.bl_warp) inp.appendField(new B.FieldLabelSerializable('⚡ no refresh'), 'WARP');
     },
     saveExtraState() { return specOf(this); },
-    loadExtraState(st) { this.bl_name = String((st && st.name) || 'my block'); this.bl_params = Array.isArray(st && st.params) ? st.params : []; this.rebuild(); },
+    loadExtraState(st) { this.bl_name = String((st && st.name) || 'my block'); this.bl_params = Array.isArray(st && st.params) ? st.params : []; this.bl_warp = !!(st && st.warp); this.rebuild(); },
   };
   B.Blocks.bl_call = {
     init() { this.bl_name = 'my block'; this.bl_params = []; this.rebuild(); this.setColour(mine); this.setPreviousStatement(true); this.setNextStatement(true); this.setInputsInline(true); this.setTooltip(''); },
@@ -565,7 +629,7 @@ function registerNewBlocks(B) {
       this.bl_params.forEach((p, i) => { const inp = this.appendValueInput('A' + i); if (p.type !== 'text') inp.setCheck('Number'); inp.appendField(p.name); });
     },
     saveExtraState() { return specOf(this); },
-    loadExtraState(st) { this.bl_name = String((st && st.name) || 'my block'); this.bl_params = Array.isArray(st && st.params) ? st.params : []; this.rebuild(); },
+    loadExtraState(st) { this.bl_name = String((st && st.name) || 'my block'); this.bl_params = Array.isArray(st && st.params) ? st.params : []; this.bl_warp = !!(st && st.warp); this.rebuild(); },
   };
   B.Blocks.bl_arg = {
     init() { this.appendDummyInput().appendField(new B.FieldLabelSerializable('input'), 'NAME'); this.setOutput(true); this.setColour(COL.myblocks); this.setTooltip(''); },

@@ -25,9 +25,12 @@ export function init(context) {
 
 // ---------- helpers for main.js ----------
 export const myId = () => F.id;
+export const isFriend = fid => !!(F && fid && F.isFriend(fid));
 export const presenceExtra = () => (F ? F.presenceExtra() : {});
 export const worldFor = typed => (F ? partyWorld(typed, F.group() && F.group().code) : typed);
 export const group = () => (F ? F.group() : null);
+export const friendList = () => (F ? F.list() : []);          // K10 mail: friends, who is a friend, who is blocked
+export const isBlocked = id => !!F && F.isBlocked(id);
 export function setName(n) { if (F) F.setName(n); }
 
 // Called every ~5 seconds in a multiplayer world.

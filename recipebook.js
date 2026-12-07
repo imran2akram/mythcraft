@@ -12,7 +12,9 @@ import { repairMaterial } from './tools.js';
 import { ARMOR_IDS } from './fightrecipes.js';
 import { modOn } from './modgate.js';
 import { FORGE_B } from './forgeblocks.js';
+import { STATION_BLOCKS as K6_SB, STATION_LABEL as K6_SL, bookEntries as k6Book } from './k6logic.js';
 import { PIECES, PIECE_IDS, PIECE_NAMES, FORGE_COST } from './matforge.js';
+import { BOOK_INFO } from './k8logic.js';      // magic: scrolls, potions, the Time Travel portal (k8logic.js)
 
 export const REACH = 5;                       // a table, furnace... counts when it is this close (blocks)
 export const MAX_CRAFT = 999;
@@ -26,8 +28,10 @@ const STATION_BLOCKS = {
 };
 const STATION_LABEL = {
   ...STATION_NAME, hand: 'Inventory (2x2)', furnace: 'Furnace', smoker: 'Smoker', blast: 'Blast Furnace',
-  campfire: 'Campfire', anvil: 'Anvil', cooking: 'Cooking Pot', forge: 'Material Forge',
+  campfire: 'Campfire', anvil: 'Anvil', cooking: 'Cooking Pot', forge: 'Material Forge', k8: 'Magic',
 };
+Object.assign(STATION_BLOCKS, K6_SB);      // kitchen appliances (Food and cooking, k6logic.js)
+Object.assign(STATION_LABEL, K6_SL);
 export const stationLabel = s => STATION_LABEL[s] || s;
 
 // Group ingredient ids into needs: [{ ids: [id, ...], n }]. Plain ingredients have one id.
@@ -92,6 +96,8 @@ export function collectRecipes() {
   }
   // Material Forge: any block makes any piece (info cards: you pick the block at the Forge itself)
   PIECES.forEach((key, i) => all.push({ ...entry({ station: 'forge', info: true, out: [PIECE_IDS[i], 1], list: [B.STONE], needs: [{ ids: [B.STONE], n: FORGE_COST[key], label: 'any block' }] }), name: `Any-block ${PIECE_NAMES[i]}` }));
+  for (const e of k6Book()) all.push(entry(e));      // Food and cooking: dishes made at the appliances (info cards)
+  for (const b of BOOK_INFO) all.push(entry({ station: 'k8', info: true, note: b.note, out: [b.out, 1], list: b.needs.slice(), needs: b.needs.map(id => ({ ids: [id], n: 1 })) }));      // magic: not crafting-table recipes
   cache = all;
   return all;
 }
@@ -284,7 +290,7 @@ function card(ctx, e, have) {
   el.appendChild(head);
   const st = document.createElement('div');
   st.className = 'rbStation';
-  st.textContent = e.station === 'anvil' ? 'Anvil: repair with the material' : e.station === 'forge' ? 'At: Material Forge (any block)' : e.info ? `At: ${stationLabel(e.station)} (with fuel)` : `At: ${stationLabel(e.station)}${e.stationItem ? ' (carry it)' : ''}`;
+  st.textContent = e.note ? e.note : e.station === 'anvil' ? 'Anvil: repair with the material' : e.station === 'forge' ? 'At: Material Forge (any block)' : e.info ? `At: ${stationLabel(e.station)} (with fuel)` : `At: ${stationLabel(e.station)}${e.stationItem ? ' (carry it)' : ''}`;
   el.appendChild(st);
   const grid = document.createElement('div');
   grid.className = 'rbGrid';
@@ -304,7 +310,7 @@ function card(ctx, e, have) {
     m.textContent = miss.map(x => `${x.label} ${x.have}/${x.need}`).join(', ');
     el.appendChild(m);
   } else if (e.info) {
-    const m = document.createElement('div'); m.className = 'rbFar'; m.textContent = e.station === 'anvil' ? 'Use an Anvil to repair' : e.station === 'forge' ? 'Info only: put any block in a Material Forge and pick this piece' : `Info only: use a real ${stationLabel(e.station)} and fuel`; el.appendChild(m);
+    const m = document.createElement('div'); m.className = 'rbFar'; m.textContent = e.note ? 'Info only: do it with the magic block or item named above' : e.station === 'anvil' ? 'Use an Anvil to repair' : e.station === 'forge' ? 'Info only: put any block in a Material Forge and pick this piece' : `Info only: use a real ${stationLabel(e.station)} and fuel`; el.appendChild(m);
   } else if (!ready) {
     const m = document.createElement('div');
     m.className = 'rbFar';

@@ -164,6 +164,23 @@ export function pickSlots(wanted, memberIds, role, unlocked, all = false) {
   return out;
 }
 
+// The slotted powers for a mix: keep the wanted ones that are in the member pool, then fill the empty keys from the pool
+// in member order (each once), up to the slot count. No unlock filter: a mix has its members' powers like a plain character does.
+export function fillSlots(wanted, memberIds, role) {
+  const keep = pickSlots(wanted, memberIds, role, null, true), n = slotCount(memberIds.length);
+  // Take turns between the members (first power of each, then second of each...), so every member brings a power.
+  const lists = memberIds.map(id => poolOf([id], role));
+  const out = keep.slice();
+  for (let i = 0; out.length < n && lists.some(l => i < l.length); i++)
+    for (const l of lists) if (out.length < n && i < l.length && !out.includes(l[i])) out.push(l[i]);
+  return out;
+}
+// An old saved mix with empty or partial powers gets its empty keys filled (null stays null).
+export function autofillMix(def) {
+  const clean = validateMix(def);
+  return clean ? validateMix({ ...clean, powers: fillSlots(clean.powers, clean.members, clean.role) }) : null;
+}
+
 // ---- definitions ----
 // Check one mix. Returns a clean copy or null. `members` must exist in the game and fit the role (up to 5; the limit by
 // role in the game is applied by fitToLimit). Power ids are checked against the members' pool.
@@ -199,7 +216,7 @@ export function renameMix(def, text) {
 export function fitToLimit(def, limit) {
   if (!def || def.members.length <= limit) return { def, dropped: 0 };
   const members = def.members.slice(0, limit);
-  const powers = def.powers.filter(k => poolOf(members, def.role).includes(k)).slice(0, slotCount(limit));
+  const powers = fillSlots(def.powers, members, def.role);
   return { def: validateMix({ ...def, members, powers }), dropped: def.members.length - limit };
 }
 
@@ -228,7 +245,7 @@ export function loadMixes() {
     if (!Array.isArray(raw)) return [];
     const out = [], ids = new Set();
     for (const d of raw) {
-      const m = validateMix(d);
+      const m = autofillMix(d);
       if (m && !ids.has(m.id)) { ids.add(m.id); out.push(m); }
       if (out.length >= MAX_MIXES) break;
     }

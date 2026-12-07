@@ -2,6 +2,7 @@
 // the origin is the feet. Tags: leg (swings), tail, head (nods), trunk, flip (flipper), tent (tentacle), seg (snake body), arm,
 // wl / wr (wings), skin (the octopus changes colour), eyes. animals.js builds them; the Animal Book draws them from the side.
 
+import { K4_MODELS } from './k4models.js';
 const box = (w, h, d, x, y, z, c, tag) => (tag ? [w, h, d, x, y, z, c, tag] : [w, h, d, x, y, z, c]);
 const EYE = 0x161616;
 const legs4 = (hx, zf, zb, lh, lw, c) => [box(lw, lh, lw, -hx, lh / 2, zf, c, 'leg'), box(lw, lh, lw, hx, lh / 2, zf, c, 'leg'), box(lw, lh, lw, -hx, lh / 2, zb, c, 'leg'), box(lw, lh, lw, hx, lh / 2, zb, c, 'leg')];
@@ -275,6 +276,7 @@ const MODELS = {
   shark: sharkParts, whale: whaleParts, octopus: octopusParts, jellyfish: jellyfishParts, seahorse: seahorseParts, crab: crabParts,
   scorpion: scorpionParts, kangaroo: kangarooParts, koala: koalaParts,
 };
+Object.assign(MODELS, K4_MODELS);          // K4 creatures (k4models.js)
 export const MODEL_KEYS = Object.keys(MODELS);
 // The parts of an animal (plain arrays; the helper's `_h` note is dropped). Unknown kinds give null.
 export function animalParts(kind) {

@@ -16,7 +16,7 @@ function audio() {
   } catch (e) { ac = null; }
   return ac;
 }
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   const wake = () => { const a = audio(); if (a && a.state === 'suspended') a.resume().catch(() => {}); };
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, wake, { capture: true, passive: true });
 }
@@ -58,12 +58,23 @@ export function updateMusic(dim, night) {
     const notes = tuneNotes(index);
     const beatSec = 60 / notes.bpm;
     const start = playing && playing.end > now ? playing.end : now + 0.5;
-    const p = { index, beatSec, notes, end: start + notes.beats * beatSec + 4 * beatSec };   // a pause of one bar between loops
+    const p = { index, beatSec, notes, start, end: start + notes.beats * beatSec + 4 * beatSec };   // a pause of one bar between loops
     scheduleLoop(p, start);
     playing = p;
   }
 }
 export const currentTuneName = () => (playing ? TUNES[playing.index].name : '');
+// K9 (dance floors): which beat of the music player's tune it is now, or null when no music is playing.
+export function beatNow() {
+  if (!playing || !ac || ac.currentTime < playing.start || ac.currentTime > playing.start + playing.notes.beats * playing.beatSec) return null;
+  return { beat: Math.floor((ac.currentTime - playing.start) / playing.beatSec), beatSec: playing.beatSec };
+}
+// K9 (karaoke): one short note of the same soft sound, `midi` is the pitch.
+export function playNote(midi, secs = 0.3) {
+  const a = audio();
+  if (!a || a.state !== 'running' || !enabled || volume <= 0) return;
+  note('triangle', midi, a.currentTime + 0.02, secs, 0.6);
+}
 
 // A firework bang: a short burst of noise, louder when close (vol 0 to 1).
 export function bang(vol = 0.3) {
@@ -75,4 +86,19 @@ export function bang(vol = 0.3) {
   src.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 1800; g.gain.value = Math.min(0.6, vol);
   src.connect(lp); lp.connect(g); g.connect(a.destination);
   src.start();
+}
+
+// A short low "moo": a sine that slides down. Played before Florence speaks.
+export function moo() {
+  const a = audio();
+  if (!a || a.state !== 'running' || !enabled || volume <= 0) return;
+  const t = a.currentTime + 0.01, o = a.createOscillator(), g = a.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(170, t);
+  o.frequency.exponentialRampToValueAtTime(95, t + 0.35);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(Math.min(0.5, volume), t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+  o.connect(g); g.connect(a.destination);
+  o.start(t); o.stop(t + 0.45);
 }

@@ -2,6 +2,7 @@
 import { toBase64Url, fromBase64Url } from './modcode.js';
 import { PALETTE_SIZE, defaultSprites, defaultStage } from './spritedata.js';
 import { cleanSounds, cleanMonitors, cleanVariables, collectVariables } from './projdata.js';
+import { cleanLook } from './creatures.js';
 
 const KEY = 'blocklab.projects.v1';
 const CUR = 'blocklab.current.v1';
@@ -40,7 +41,7 @@ export function toData(p) {
     v: 1,
     name: p.name,
     sprites: p.sprites.map((s) => ({
-      name: s.name, x: s.x, y: s.y, dir: s.dir, size: s.size, visible: s.visible, code: s.code || null,
+      name: s.name, x: s.x, y: s.y, dir: s.dir, size: s.size, visible: s.visible, code: s.code || null, ...(cleanLook(s.look) ? { look: cleanLook(s.look) } : {}),
       costumes: packCostumes(s.costumes), ...(s.sounds && s.sounds.length ? { sounds: s.sounds } : {}),
     })),
   };
@@ -69,7 +70,7 @@ export function fromData(d) {
       id: newId(), name: str(s.name, 24, 'Sprite ' + (i + 1)), x: num(s.x), y: num(s.y), costumes, code, sounds: cleanSounds(s.sounds) || [],
       dir: Number.isFinite(s.dir) ? ((s.dir % 360) + 360) % 360 : 90,
       size: Number.isFinite(s.size) ? Math.max(10, Math.min(500, s.size)) : 100,
-      visible: s.visible !== false,
+      visible: s.visible !== false, ...(cleanLook(s.look) ? { look: cleanLook(s.look) } : {}),
     };
   });
   // old projects have no stage: they get the default one

@@ -67,7 +67,13 @@ export class Player {
         }
         return;
       }
-      this.interp.setMouse(x, y); this.interp.mouse.down = true; this.interp.click(x, y);
+      this.interp.setMouse(x, y); this.interp.mouse.down = true;
+      const dragged = this.hit(x, y);
+      if (dragged && dragged.drag) { // "set drag mode: draggable"
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        this.drag = { sp: dragged, dx: dragged.x - x, dy: dragged.y - y, live: true };
+      }
+      this.interp.click(x, y);
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!this.interp) return;
@@ -77,14 +83,14 @@ export class Player {
         const sp = this.drag.sp;
         sp.x = Math.round(Math.max(-STAGE_W / 2 - 60, Math.min(STAGE_W / 2 + 60, x + this.drag.dx)));
         sp.y = Math.round(Math.max(-STAGE_H / 2 - 60, Math.min(STAGE_H / 2 + 60, y + this.drag.dy)));
-        if (this.opts.onDrag) this.opts.onDrag(sp.def, sp.x, sp.y);
+        if (this.opts.onDrag && !this.drag.live) this.opts.onDrag(sp.def, sp.x, sp.y);
         return;
       }
       this.interp.setMouse(x, y);
     });
     const up = () => {
       const d = this.drag; this.drag = null;
-      if (d && d.sp && this.opts.onDragEnd) this.opts.onDragEnd(d.sp.def);
+      if (d && d.sp && !d.live && this.opts.onDragEnd) this.opts.onDragEnd(d.sp.def);
       if (this.interp) this.interp.mouse.down = false;
     };
     canvas.addEventListener('pointerup', up);
@@ -96,6 +102,26 @@ export class Player {
       const m = monAt(x, y);
       if (m && m.k === 'var' && this.opts.onMonitorMenu) { e.preventDefault(); this.opts.onMonitorMenu(m, e.clientX, e.clientY); }
     });
+  }
+
+  // microphone loudness 0..100 for "loudness" blocks (asks for the microphone the first time a script looks; 0 if there is none)
+  loudness() {
+    if (this.mic === undefined) {
+      this.mic = null;
+      try {
+        navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          const ac = new AC(); const an = ac.createAnalyser(); an.fftSize = 512;
+          ac.createMediaStreamSource(stream).connect(an);
+          this.mic = { an, buf: new Uint8Array(an.fftSize) };
+        }).catch(() => { /* no microphone: loudness stays 0 */ });
+      } catch (e) { /* no microphone */ }
+    }
+    if (!this.mic) return 0;
+    this.mic.an.getByteTimeDomainData(this.mic.buf);
+    let sum = 0;
+    for (const v of this.mic.buf) sum += ((v - 128) / 128) ** 2;
+    return Math.min(100, Math.round(Math.sqrt(sum / this.mic.buf.length) * 300));
   }
 
   // the topmost visible sprite under a stage point
@@ -122,6 +148,8 @@ export class Player {
       onSound: (e) => (this.silent ? 0 : playSound(e.sound, e.volume, e.pitch)),
       onStopSounds: () => stopAllSounds(),
       touchingColor: (sp, hex) => this.touchingColor(sp, hex),
+      loudness: () => this.loudness(),
+      username: () => (this.opts.username ? this.opts.username() : 'Player'),
       onAsk: (q) => { this.askShown = q; if (this.opts.onAsk) this.opts.onAsk(q); },
       onError: () => this.log('Something went wrong in a script, so it stopped.'),
     });
@@ -161,6 +189,7 @@ export class Player {
   penEvent(e) {
     const c = this.penCtx;
     if (e.clear) { this.clearPen(); return; }
+    if (e.stamp) { this.drawSprite(c, e.stamp, true); return; }
     c.strokeStyle = e.color; c.fillStyle = e.color; c.lineWidth = e.size; c.lineCap = 'round';
     c.beginPath();
     c.moveTo(STAGE_W / 2 + e.x1, STAGE_H / 2 - e.y1);
@@ -232,7 +261,8 @@ export class Player {
       if ((sp.fx.color || sp.fx.brightness) && 'filter' in ctx) ctx.filter = `hue-rotate(${Math.round(sp.fx.color * 1.8)}deg) brightness(${(1 + sp.fx.brightness / 100).toFixed(2)})`;
     }
     ctx.translate(STAGE_W / 2 + sp.x, STAGE_H / 2 - sp.y);
-    ctx.rotate(((sp.dir - 90) * Math.PI) / 180);
+    if (sp.rot === 'lr') { if (((sp.dir % 360) + 360) % 360 > 180) ctx.scale(-1, 1); } // facing left: mirror, never turn
+    else if (sp.rot !== 'none') ctx.rotate(((sp.dir - 90) * Math.PI) / 180);
     ctx.drawImage(costumeCanvas(cos), -px / 2, -px / 2, px, px);
     ctx.restore();
   }

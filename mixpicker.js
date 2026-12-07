@@ -3,7 +3,7 @@
 // power keys (E Q R Z, N for a 5-mix) to put the pooled powers on. The mix is saved as you go (see mixes.js).
 import { CHARACTERS } from './progress.js';
 import { POWERS } from './powers.js';
-import { isMemberOk, poolOf, slotCount, pickSlots, makeMix, upsertMix, deleteMix, renameMix, loadMixes, MAX_CNAME } from './mixes.js';
+import { isMemberOk, poolOf, slotCount, fillSlots, makeMix, upsertMix, deleteMix, renameMix, loadMixes, MAX_CNAME } from './mixes.js';
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -15,7 +15,7 @@ export const SLOT_LABELS = ['E', 'Q', 'R', 'Z', 'N'];
 const byId = id => CHARACTERS.find(c => c.id === id);
 
 // root: the element to fill. opts: role() 'player'|'hunter', limit() max members now (3, or 5 for a Captain),
-// pool() unlocked power ids, current() the chosen character id, select(id) choose a character in the picker.
+// current() the chosen character id, select(id) choose a character in the picker.
 export function makeMixBar(root, opts) {
   const st = { adding: false };
   root.className = 'mixbar';
@@ -27,12 +27,10 @@ export function makeMixBar(root, opts) {
     if (c && isMemberOk(c, opts.role())) return { mix: null, members: [c.id] };
     return null;
   }
-  // Save a mix with these members: keep the powers it had, then fill the keys from the pool.
+  // Save a mix with these members: keep the powers it had, then fill the empty keys from the members' pool.
   function save(id, members, wanted) {
-    const role = opts.role(), ok = new Set(opts.pool());
-    const pool = poolOf(members, role).filter(k => ok.has(k));
-    const keep = pickSlots(wanted, members, role, ok);
-    const powers = keep.concat(pool.filter(k => !keep.includes(k))).slice(0, slotCount(members.length));
+    const role = opts.role();
+    const powers = fillSlots(wanted, members, role);       // the members' own powers, no unlock filter
     const old = id ? loadMixes().find(x => x.id === id) : null;
     const def = makeMix(id, role, members, powers, old && old.cname);       // the name you gave it stays
     if (!def) return 'Something is not right with this mix.';
@@ -118,8 +116,7 @@ export function makeMixBar(root, opts) {
     }
     root.appendChild(parts);
     // power keys
-    const ok = new Set(opts.pool());
-    const pool = poolOf(cur.members, opts.role()).filter(k => ok.has(k));
+    const pool = poolOf(cur.members, opts.role());
     const sels = [];
     for (let i = 0; i < slotCount(n); i++) {
       const sel = el('select');

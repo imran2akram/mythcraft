@@ -7,6 +7,8 @@ const REVEAL = 16;                       // how far around you the picture fills
 const SCALE = 2;                         // screen pixels per block
 const maps = {};                         // map id -> { ox, oz, cells: Uint8Array } (cells: the top block's id, 0 = not seen yet)
 
+export const getMap = id => maps[id] || null;                                                            // K10 map codes
+export const putMap = (id, m) => { maps[id] = { ox: m.ox | 0, oz: m.oz | 0, cells: m.cells }; };
 export const newMapId = () => `m${Math.random().toString(36).slice(2, 10)}`;
 
 // Colours of the top blocks; grass and leaves are tinted in the game, so they get a fixed green here.

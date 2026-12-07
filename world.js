@@ -5,8 +5,10 @@ import { shapeBoxes, boxesHit } from './buildblocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
 import { createLegends } from './legends.js';
 import { createMythPlaces } from './mythplaces.js';
+import { createK5 } from './k5places.js';
 import { createOvermonPlaces } from './overmonplaces.js';
 import { MYTH_DIMS, upsideChunk, dreamChunk, crystalChunk } from './mythdims.js';
+import { longagoChunk, enchantedForestChunk } from './k8dims.js';      // Long Ago and the Enchanted Forest patches (k8dims.js)
 import { moonChunk, findMoonBase, moonHeight } from './moon.js';
 import { marsChunk, seasonTint } from './extras.js';
 import { createStructures } from './structures.js';
@@ -612,6 +614,7 @@ const GENERATORS = {
   upside: (c, x0, z0, put) => upsideChunk(SEED, x0, z0, CHUNK, put),        // the Upside-down, Dream and Crystal worlds (mythdims.js)
   dream: (c, x0, z0, put) => dreamChunk(SEED, x0, z0, CHUNK, put),
   crystal: (c, x0, z0, put) => crystalChunk(SEED, x0, z0, CHUNK, put),
+  longago: (c, x0, z0, put) => longagoChunk(SEED, x0, z0, CHUNK, put),
 };
 
 // The Moon (see moon.js): grey craters, no water, Moon Bases.
@@ -715,6 +718,7 @@ function fillOverworld(c, x0, z0, put) {
     }
   }
 
+  k5.writeChunk(x0, z0, CHUNK, put);           // K5 places: zoo, museum, airport... (k5places.js); first of all, so every other structure wins where they meet
   ovPlaces.writeChunk(x0, z0, CHUNK, put);     // Overmon Orb Stops and Arenas (overmonplaces.js); first, so every other structure wins where they meet
   if (STRUCTURES) placeCities(x0, z0, put);
   if (STRUCTURES) placeRuinedPortals(x0, z0, put);
@@ -725,6 +729,7 @@ function fillOverworld(c, x0, z0, put) {
   places.writeChunk(x0, z0, CHUNK, put);       // mythical places (they check for themselves whether they are on)
   legends.writeChunk(x0, z0, CHUNK, put);      // ice dragon lairs, pirate ships, goblin shops, haunted houses, slime arenas
   myth.writeChunk('overworld', x0, z0, CHUNK, put);   // Mythcraft places: underwater train, candy castle, beanstalk... (mythplaces.js)
+  if (TYPE !== 'flat') enchantedForestChunk(seed, x0, z0, CHUNK, put, columnInfo);       // Enchanted Forest patches: glowing trees, a Fairy Ring (k8dims.js)
 }
 
 // ---------- Minecraft-style structures (overworld) ----------
@@ -773,6 +778,11 @@ const myth = createMythPlaces({
 export const findMyth = (kind, x, z) => myth.find(kind, x, z);
 export const mythChestAt = (x, y, z) => myth.chestAt(DIM, x, y, z);
 export const mythSiteIn = (kind, rx, rz) => myth.siteIn(kind, rx, rz);
+// K5 places (k5places.js): zoo, aquarium, museum, airport, harbour, castle town... in the Overworld.
+const k5 = createK5({ seed: () => SEED, col: columnInfo, hash: hash2, enabled: () => STRUCTURES && TYPE !== 'flat' && DIM === 'overworld' });
+export const findK5 = (kind, x, z) => k5.find(kind, x, z);
+export const k5ChestAt = (x, y, z) => k5.chestAt(x, y, z);
+export const k5PensNear = (x, z, r) => k5.pensNear(x, z, r);
 // The nearest Moon Base (only on the Moon).
 export const findMoonBaseNear = (x, z) => (DIM === 'moon' ? findMoonBase(SEED, x, z) : null);
 
@@ -1725,8 +1735,9 @@ export const MOON_KIT = { frame: B.MOON_PORTAL_FRAME, platform: B.MOON_PANEL, po
 export const UPSIDE_KIT = { frame: B.UPSIDE_FRAME, platform: B.DIRT, portal: B.UPSIDE_PORTAL };
 export const DREAM_KIT = { frame: B.DREAM_FRAME, platform: B.DREAM_PINK, portal: B.DREAM_PORTAL };
 export const CRYSTAL_KIT = { frame: B.CRYSTAL_FRAME, platform: B.CALCITE, portal: B.CRYSTAL_PORTAL };
+export const LONGAGO_KIT = { frame: B.TIME_FRAME, platform: B.GRASS, portal: B.TIME_PORTAL };       // the Time Travel portal (k8blocks.js)
 // The kit of each portal dimension (the Nether is the default).
-export const DIM_KITS = { moon: MOON_KIT, upside: UPSIDE_KIT, dream: DREAM_KIT, crystal: CRYSTAL_KIT };
+export const DIM_KITS = { moon: MOON_KIT, upside: UPSIDE_KIT, dream: DREAM_KIT, crystal: CRYSTAL_KIT, longago: LONGAGO_KIT };
 // Every frame block and the dimension its portal leads to, and every portal block (for main.js).
 export const FRAME_DIMS = new Map(Object.entries(DIM_KITS).map(([dim, k]) => [k.frame, dim]));
 export const PORTAL_DIMS = new Map(Object.entries(DIM_KITS).map(([dim, k]) => [k.portal, dim]));
@@ -1792,6 +1803,7 @@ export function generateWorld(seed = 1, opts = {}) {
   places.clear();
   legends.clear();
   myth.clear();
+  k5.clear();
   ovPlaces.clear();
   structs.clear();
   lairCache.clear();

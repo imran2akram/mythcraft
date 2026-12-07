@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { florenceReady, FLORENCE_SAY, FLORENCE_CHAT, FLORENCE_SHOWN } from './florence.js';
 import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt, biomeAt, BIOME } from './world.js';
 import { fxSpawn } from './fx.js';
 import { B } from './blocks.js';
@@ -7,6 +8,7 @@ import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.j
 import { LEGEND_MOBS, legendStep, splitKinds } from './legendmobs.js';
 import { STRUCT_MOB_DEFS } from './structmobdefs.js';
 import { MOBS2, mob2Step, pickMob2, creakingZone, partyNear, phantomCap } from './mobs2.js';
+import * as PandaPlay from './pandaplay.js';       // pandas sneeze and play with bamboo (pandaplay.js)
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
 function humanoid(skin, shirt, pants, arm = skin) {
@@ -42,7 +44,7 @@ export const MOBS = {
 
   // Farm animals: they wander, run away for a few seconds when hit, and drop food. They spawn on grass by day.
   // (`animal` mobs are never counted as monsters: powers, allies and Peaceful leave them alone.)
-  cow:     { name: 'Cow',     animal: true, w: 0.9, h: 1.4, hp: 10, speed: 1.5, jump: true, parts: [
+  cow:     { name: 'Florence',     animal: true, w: 0.9, h: 1.4, hp: 10, speed: 1.5, jump: true, parts: [
     [0.8, 0.7, 1.3, 0, 0.95, 0, 0x4a3226], [0.4, 0.3, 0.02, -0.2, 1.1, 0.66, 0xf0f0f0], [0.3, 0.4, 0.02, 0.41, 1.0, -0.1, 0xf0f0f0],
     [0.6, 0.55, 0.5, 0, 1.2, 0.85, 0x5a3e30], [0.32, 0.2, 0.1, 0, 1.1, 1.12, 0xd8b8a0],
     [0.08, 0.2, 0.08, -0.25, 1.55, 0.85, 0xe8e0c0], [0.08, 0.2, 0.08, 0.25, 1.55, 0.85, 0xe8e0c0],
@@ -203,6 +205,27 @@ function nameTag(text) {
   sprite.position.y = 2.35;
   return sprite;
 }
+
+// A speech bubble above a mob's head that goes away by itself.
+function sayBubble(mob, text, secs) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,0.92)';
+  g.fillRect(0, 0, 512, 64);
+  g.fillStyle = '#222';
+  g.font = '34px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 34);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sprite.scale.set(2.4, 0.3, 1);
+  sprite.position.y = (mob.def.h || 1.4) + 0.6;
+  mob.group.add(sprite);
+  setTimeout(() => { mob.group.remove(sprite); sprite.material.map.dispose(); sprite.material.dispose(); }, secs * 1000);
+}
+let onCowTalk = () => {};
+export function setCowTalkListener(fn) { onCowTalk = typeof fn === 'function' ? fn : () => {}; }
 
 function buildModel(def, tint) {
   const group = new THREE.Group();
@@ -467,11 +490,11 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'moon') { spawnMoonOne(scene, playerPos, { scale: opts.scale }, night); return; }
   if (opts.dim === 'nether') {
-    if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress, bastion: opts.bastion });
+    if (hostiles < 12 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress, bastion: opts.bastion });
     return;
   }
   if (!night) return;                      // like Minecraft: monsters only spawn at night
-  const cap = 40 * (opts.capMul || 1);
+  const cap = 20 * (opts.capMul || 1);      // fewer monsters (was 40)
   if (hostiles < cap) spawnOne(scene, playerPos, { scale: opts.scale });
 }
 
@@ -635,8 +658,8 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       if (getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.3), Math.floor(m.pos.z)) === B.WATER) m.burnT = 0;
     }
     if (m.ttl !== undefined) { m.ttl -= dt; if (m.ttl <= 0) m.hp = 0; }       // vexes fade away
-    // zombies and skeletons burn in daylight, like in Minecraft
-    if (opts.day && (m.key === 'zombie' || m.key === 'skeleton') && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; }
+    // hostile monsters burn in daylight (zombies, skeletons and the other overworld monsters; not bosses)
+    if (opts.day && MOB_KEYS.includes(m.key) && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; if (Math.random() < 0.4) fxSpawn(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z, 0, 0.8, 0, 0xff7a1a, 0.5, 4); }
     m.fearT = Math.max(0, m.fearT - dt);
     const speedMul = (m.slowT > 0 ? m.slowMul : 1) * (opts.mobSpeed || 1);      // Slow-Mo Monsters
 
@@ -834,6 +857,7 @@ function bambooNear(pos) {
 function pandaBehave(m, dt, callbacks) {
   const a = m.act || (m.act = { kind: '', t: 0, cd: 3 + rnd() * 5, face: rnd() * 6, food: null });
   if (m.wanderDir.lengthSq() > 0.01) a.face = Math.atan2(m.wanderDir.x, m.wanderDir.y);
+  if (PandaPlay.tick(m, a, dt)) { m.group.rotation.y = a.face; return; }          // sneezing or playing with a bamboo stick (pandaplay.js)
   if (a.kind === 'eat') {
     m.wanderDir.set(0, 0);
     a.t -= dt;
@@ -847,8 +871,10 @@ function pandaBehave(m, dt, callbacks) {
   } else if ((a.cd -= dt) <= 0) {
     a.cd = 6 + rnd() * 8;
     const food = bambooNear(m.pos);
-    if (food && rnd() < 0.7) { a.kind = 'eat'; a.t = 2.5; a.food = food; }
-    else if (rnd() < 0.5) { a.kind = 'roll'; a.t = 1.6; }
+    const act = PandaPlay.pick(rnd(), rnd(), !!food);
+    if (act === 'eat') { a.kind = 'eat'; a.t = 2.5; a.food = food; }
+    else if (act === 'roll') { a.kind = 'roll'; a.t = 1.6; }
+    else if (act) PandaPlay.start(m, a, act);               // 'sneeze' or 'play'
   }
   m.group.rotation.y = a.face;
 }
@@ -1078,6 +1104,10 @@ export function hitMob(mob, dmg, from) {
   if (mob.def.shulker && mob.sh && mob.sh.open < 0.5) dmg *= 0.3;           // a closed Shulker's shell takes most of the blow
   if (mob.def.invulnerable) return;              // goblins, friendly ghosts and moon bunnies can't be hurt
   mob.hp -= dmg;
+  if (florenceReady(mob, performance.now() / 1000)) {            // cows are called Florence
+    try { sayBubble(mob, FLORENCE_SAY, FLORENCE_SHOWN); } catch (e) { /* no canvas: skip the bubble */ }
+    onCowTalk(FLORENCE_CHAT);
+  }
   if (mob.heads && hydraHit(mob.heads, dmg)) mob.headsDirty = true;      // a head may fall off
   mob.hurt = 0.25;
   mob.playerHit = 5;

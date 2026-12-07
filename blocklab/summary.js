@@ -6,6 +6,7 @@ const field = (b, n) => (b && b.fields ? b.fields[n] : undefined);
 const input = (b, n) => { const i = b && b.inputs && b.inputs[n]; return i ? (i.block || i.shadow || null) : null; };
 const nextOf = (b) => (b && b.next && b.next.block) || null;
 
+const tname = (n) => ({ _mouse_: 'mouse-pointer', _random_: 'random position', _edge_: 'edge', _myself_: 'myself' }[n] || n);
 const listName = (b, vars) => { const f = field(b, 'LIST'); return (vars && f && vars[f.id]) || 'list'; };
 
 export function exprText(b, vars) {
@@ -22,7 +23,16 @@ export function exprText(b, vars) {
     case 'math_modulo': return `(${e('DIVIDEND')} mod ${e('DIVISOR')})`;
     case 'math_random_int': return `random ${e('FROM')} to ${e('TO')}`;
     case 'variables_get': { const f = field(b, 'VAR'); return (vars && f && vars[f.id]) || 'variable'; }
-    case 'bl_touching_sprite': return `touching ${field(b, 'NAME')}`;
+    case 'bl_touching_sprite': return `touching ${tname(field(b, 'NAME'))}`;
+    case 'bl_costume_name': return 'costume name';
+    case 'bl_backdrop_name': return 'backdrop name';
+    case 'bl_loudness': return 'loudness';
+    case 'bl_days2000': return 'days since 2000';
+    case 'bl_username': return 'username';
+    case 'bl_current': return `current ${String(field(b, 'UNIT')).toLowerCase()}`;
+    case 'bl_mathop': return `${field(b, 'OP')} of ${e('NUM')}`;
+    case 'bl_contains': return `${e('A')} contains ${e('B')}`;
+    case 'bl_list_index': return `item # of ${e('ITEM')} in ${listName(b, vars)}`;
     case 'bl_touching_edge': return 'touching edge';
     case 'bl_xpos': return 'x position';
     case 'bl_ypos': return 'y position';
@@ -65,6 +75,19 @@ function stmtText(b, vars) {
     case 'bl_when_clone': return 'when I start as a clone';
     case 'bl_when_backdrop': return `when backdrop switches to ${field(b, 'BACKDROP')}`;
     case 'bl_when_timer': return `when timer > ${e('SECS')}`;
+    case 'bl_when_loud': return `when loudness > ${e('LOUD')}`;
+    case 'bl_point_towards': return `point towards ${tname(field(b, 'NAME'))}`;
+    case 'bl_goto_target': return `go to ${tname(field(b, 'NAME'))}`;
+    case 'bl_glide_target': return `glide ${e('SECS')} secs to ${tname(field(b, 'NAME'))}`;
+    case 'bl_rotation_style': return `set rotation style ${String(field(b, 'STYLE')).toLowerCase()}`;
+    case 'bl_costume_to': return `switch costume to ${field(b, 'COSTUME')}`;
+    case 'bl_back': return 'go to back layer';
+    case 'bl_sound_fx_clear': return 'clear sound effects';
+    case 'bl_stop': return `stop ${String(field(b, 'STOP')).toLowerCase()}`;
+    case 'bl_clone_of': return `create clone of ${tname(field(b, 'NAME'))}`;
+    case 'bl_broadcast_wait': return `broadcast ${field(b, 'MSG')} and wait`;
+    case 'bl_drag_mode': return field(b, 'DRAG') === 'NO' ? 'set not draggable' : 'set draggable';
+    case 'bl_pen_stamp': return 'stamp';
     case 'bl_define': return `define ${b.extraState && b.extraState.name}${((b.extraState && b.extraState.params) || []).map((p) => ' (' + p.name + ')').join('')}`;
     case 'bl_call': return `${b.extraState && b.extraState.name}${((b.extraState && b.extraState.params) || []).map((p, i) => ' ' + e('A' + i)).join('')}`;
     case 'bl_backdrop': return `switch backdrop to ${field(b, 'BACKDROP')}`;

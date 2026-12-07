@@ -127,6 +127,100 @@ check('winged species have two wings and a height under 2 blocks', L.SPECIES.eve
 check('the Catch Orb item is 1297 and has a name and a drawing', OVERMON_I.CATCH_ORB === 1297 && OVERMON_ITEMS[1297].name === 'Catch Orb' && typeof OVERMON_ITEMS[1297].draw === 'function');
 
 // ---- things that need Three.js ----
+// ---- squad orders: follow everywhere, Battle!, Mine!, capture by battle (overmoncmd.js) ----
+const C = await import('../overmoncmd.js');
+const P0 = { x: 0, y: 30, z: 0 };
+check('the squad pops to you after a dimension change, a teleport (portal, pad, mirror, /tp, pearl) and after loading', C.shouldSnap(P0, { x: 1, y: 30, z: 0 }, true) && C.shouldSnap(P0, { x: 300, y: 30, z: 0 }, false) && C.shouldSnap(P0, { x: 0, y: 70, z: 0 }, false) && C.shouldSnap(null, P0, false) && C.shouldSnap(P0, P0, false, true));
+check('walking, falling or riding for one frame does not snap the squad', !C.shouldSnap(P0, { x: 0.4, y: 30, z: 0.1 }, false) && !C.shouldSnap(P0, { x: 3, y: 26, z: 3 }, false));
+check('an Overmon more than 24 blocks away (or 20 up) pops to you; nearer ones keep walking', C.SNAP_DIST === 24 && L.TELEPORT_DIST === 24 && C.tooFar(25, 0) && C.tooFar(5, 21) && !C.tooFar(23, 5));
+check('followers run fast enough to keep up with a ride', C.followSpeed(20, 95) > 8 && C.followSpeed(20, 95) <= 14 && C.followSpeed(2, 95) >= 2.4);
+check('orders are Follow, Stay, Battle! and Mine!; P at nothing toggles Follow and Stay', C.ORDERS.join() === 'follow,stay,battle,mine' && C.toggleStay('follow') === 'stay' && C.toggleStay('stay') === 'follow' && C.toggleStay('mine') === 'stay' && C.ORDER_LABEL.battle === 'Battle!' && C.ORDER_LABEL.mine === 'Mine!');
+// blocks: 1 dirt, 2 stone (needs 1), 3 iron ore (needs 2), 4 diamond (needs 3), 5 obsidian (needs 4), 6 bedrock (needs 5, unbreakable), 7 chest-like (not minable), 0 air
+const NEED = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 0 };
+const grid = new Map();
+const mkRules = () => ({ getBlock: (x, y, z) => grid.get(`${x},${y},${z}`) || 0, need: id => NEED[id] || 0, unbreakable: id => id === 6, minable: id => id > 0 && id !== 7 });
+const fillWall = (id, x0, y0, z0) => { grid.clear(); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) grid.set(`${x0 + a},${y0 + b},${z0}`, id); };
+check('pickaxe tier from level: 1-2 wood, 3-5 stone, 6-8 iron, 9+ diamond; never netherite', [1, 2, 3, 5, 6, 8, 9, 10, 99].map(C.mineTier).join() === '1,1,2,2,3,3,4,4,4' && C.squadMineTier([{ lvl: 2 }, { lvl: 7 }]) === 3);
+const rr = mkRules();
+check('wood tier mines dirt and stone but not iron ore; stone tier mines iron ore not diamond; iron tier mines diamond not obsidian; diamond mines obsidian', C.canMineBlock(1, 1, rr).ok && C.canMineBlock(2, 1, rr).ok && !C.canMineBlock(3, 1, rr).ok && C.canMineBlock(3, 2, rr).ok && !C.canMineBlock(4, 2, rr).ok && C.canMineBlock(4, 3, rr).ok && !C.canMineBlock(5, 3, rr).ok && C.canMineBlock(5, 4, rr).ok);
+check('bedrock and unbreakables are never mined, at any level; containers and air are refused', !C.canMineBlock(6, 4, rr).ok && !C.canMineBlock(6, 99, rr).ok && !C.canMineBlock(7, 4, rr).ok && !C.canMineBlock(0, 4, rr).ok);
+fillWall(2, 10, 10, 5);
+let set = C.mineSet({ x: 10, y: 10, z: 5, nx: 0, ny: 0, nz: 1 }, 2, mkRules());
+check('a 3x3 wall of one kind is mined together: 9 blocks, all inside the 3x3', set.length === 9 && set.every(b => Math.abs(b.x - 10) <= 1 && Math.abs(b.y - 10) <= 1 && b.z === 5) && new Set(set.map(b => `${b.x},${b.y}`)).size === 9);
+grid.set('11,11,5', 1);
+set = C.mineSet({ x: 10, y: 10, z: 5, nx: 0, ny: 0, nz: 1 }, 2, mkRules());
+check('one different block in the 3x3 means only the pointed-at block is mined', set.length === 1 && set[0].x === 10 && set[0].y === 10);
+fillWall(2, 10, 10, 5);
+fillWall(3, 10, 10, 5);
+check('a 3x3 of iron ore is not mined with a wood pickaxe tier (nothing)', C.mineSet({ x: 10, y: 10, z: 5, nx: 0, ny: 0, nz: 1 }, 1, mkRules()).length === 0);
+fillWall(6, 10, 10, 5);
+check('a bedrock wall gives nothing even for a diamond squad', C.mineSet({ x: 10, y: 10, z: 5, nx: 0, ny: 0, nz: 1 }, 4, mkRules()).length === 0);
+grid.clear(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) grid.set(`${10 + a},5,${5 + b}`, 1);
+set = C.mineSet({ x: 10, y: 5, z: 5, nx: 0, ny: 1, nz: 0 }, 1, mkRules());
+check('pointing at a floor takes the flat 3x3 of the floor; a wall facing x takes the wall plane', set.length === 9 && set.every(b => b.y === 5));
+check('mining is never more than 9 blocks, and is quicker for a higher level or a bigger squad', C.MINE_MAX === 9 && C.mineSeconds([{ lvl: 9 }]) < C.mineSeconds([{ lvl: 1 }]) && C.mineSeconds([{ lvl: 3 }, { lvl: 3 }, { lvl: 3 }]) < C.mineSeconds([{ lvl: 3 }]) && C.mineSeconds([{ lvl: 1 }]) <= 3 && C.mineSeconds([{ lvl: 99 }]) >= 0.5);
+// battle targets
+const opts = { enemyIds: ['e1', 'e2'], friend: p => p === 'e2' };
+check('Battle! may target monsters and wild Overmon', C.targetOk({ kind: 'mob' }, opts) && C.targetOk({ kind: 'wild' }, opts) && !C.targetOk({ kind: 'mob', ally: true }, opts));
+check('animals only when you chose to', !C.targetOk({ kind: 'animal' }, { animals: false }) && C.targetOk({ kind: 'animal' }, { animals: true }) && !C.targetOk({ kind: 'friendly' }, opts));
+check('players: only the other side; teammates and friends are never hit, nor anyone with no Team Battle or manhunt', C.targetOk({ kind: 'player', peer: 'e1' }, opts) && !C.targetOk({ kind: 'player', peer: 'mate' }, opts) && !C.targetOk({ kind: 'player', peer: 'e2' }, opts) && !C.targetOk({ kind: 'player', peer: 'e1' }, { enemyIds: [] }) && !C.targetOk({ kind: 'player', peer: 'e1' }, {}) && !C.targetOk({ kind: 'player', peer: 'e1' }, { enemyIds: ['e1'], mate: () => true }) && !C.targetOk(null, opts));
+// element damage
+check('element moves: advantage x1.4, disadvantage x0.75, never above 10, at least 1', C.moveDamage(14, false, 'ember', 'bloom') > C.moveDamage(14, false, 'ember', 'stone') && C.moveDamage(14, false, 'bloom', 'ember') < C.moveDamage(14, false, 'bloom', 'tide') && C.moveDamage(14, false, 'ember', null) === L.worldHit(14));
+check('no move ever does more than 10, even at level 99 with the advantage', L.SPECIES.every(sp => L.ELEMENTS.every(el => [1, 20, 99].every(lvl => { const d = C.moveDamage(L.statOf({ sp: sp.id, lvl }, 'atk'), L.isRanged(sp), sp.el, el); return d >= 1 && d <= 10; }))) && C.moveDamage(500, false, 'ember', 'bloom') === 10 && C.moveDamage(1, true, 'bloom', 'ember') === 1);
+check('wild Overmon fight back with element moves that are capped too', L.SPECIES.every(a => L.SPECIES.every(b => { const d = C.wildMove({ sp: a.id, lvl: 99 }, { sp: b.id }); return d >= 1 && d <= 10; })) && C.wildMove({ sp: 'flarret', lvl: 5 }, { sp: 'mossnib' }) >= C.wildMove({ sp: 'flarret', lvl: 5 }, { sp: 'puddlup' }));
+// capture on defeat
+const cs = L.newState(); L.chooseStarter(cs, 'flarret');
+let got = C.captureWild(cs, 'tidalune', 7);
+check('a wild Overmon you knock out joins the squad when there is room, at its level, full health', got && got.where === 'squad' && got.mon.sp === 'tidalune' && got.mon.lvl === 7 && cs.squad.includes(got.mon.uid) && got.fighter.hp === got.fighter.max && got.fighter.max === L.statOf(got.mon, 'hp') && got.fighter.faint === 0);
+check('it shows "You caught Tidalune!"', C.caughtText('tidalune') === 'You caught Tidalune!');
+L.addMon(cs, 'zaplet', 3);
+got = C.captureWild(cs, 'pebblor', 4);
+check('with a full squad of 3 it goes to the box', got && got.where === 'box' && !cs.squad.includes(got.mon.uid) && cs.team.some(m => m.uid === got.mon.uid) && cs.squad.length === 3);
+check('a captured one works like the starter: it levels, can be added to the squad, saves and loads', (() => { const m = got.mon; const up = L.addXp(m, 120); const t = L.toggleSquad(cs, cs.squad[0]); const t2 = L.toggleSquad(cs, m.uid); const back = L.importState(JSON.parse(JSON.stringify(L.exportState(cs)))); return up >= 1 && t.ok && t2.ok && back.team.some(x => x.sp === 'pebblor' && x.lvl === m.lvl) && back.squad.includes(m.uid); })());
+const fullBox = L.newState(); L.chooseStarter(fullBox, 'flarret'); while (fullBox.team.length < L.BOX_MAX) L.addMon(fullBox, 'zaplet', 1);
+check('a full box catches nothing (the Overmon runs off)', C.captureWild(fullBox, 'zaplet', 2) === null && fullBox.team.length === L.BOX_MAX);
+check('presence still sends the species and levels only', L.packSquad(cs) === L.squadMons(cs).map(m => `${m.sp}:${m.lvl}`).join(',') && L.unpackSquad(L.packSquad(cs)).length === 3);
+
+// ---- Overmon Orbs: Overmon carried as items (overmonorb.js) ----
+const O = await import('../overmonorb.js');
+const OI = await import('../overmonitems.js');
+check('13 Overmon Orb items, ids 1350 to 1362 in species order, each named and drawn', OI.ORB_FIRST === 1350 && L.SPECIES.every((sp, i) => OI.ORB_IDS[sp.id] === 1350 + i && OI.OVERMON_ITEMS[1350 + i].name === sp.name + ' Orb' && typeof OI.OVERMON_ITEMS[1350 + i].draw === 'function') && OI.isOrbId(1362) && !OI.isOrbId(1324) && !OI.isOrbId(1297) && OI.orbSpecies(1350) === 'flarret');
+const os = L.newState(); L.chooseStarter(os, 'flarret'); L.addMon(os, 'zaplet', 4); os.squad = [1];           // (a new Overmon joins the squad when there is room; keep just the starter out here)
+let bag = [null, null, null, null];
+const give = s => { const i = bag.findIndex(x => !x); if (i < 0) return false; bag[i] = s; return true; };
+O.reconcile(os, bag, give);
+const orbStacks = () => bag.filter(Boolean);
+check('every new Overmon gets an unstackable orb stack with its data and name "Species Lv n"', orbStacks().length === 2 && orbStacks().every(x => x.count === 1 && x.om && x.om.uid && O.isOrbStack(x)) && orbStacks()[1].om.sp === 'zaplet' && orbStacks()[1].om.lvl === 4 && os.team.every(m => m.orb === 1));
+check('the starter shows as out (in the squad), the other is not', orbStacks()[0].name === 'Flarret Lv 2 (out)' && orbStacks()[1].name === 'Zaplet Lv 4');
+let r = O.useOrb(os, orbStacks()[1]);
+check('right-click sends an orb out (joins the squad) and again recalls it', r.ok && r.action === 'out' && os.squad.length === 2 && (O.reconcile(os, bag, give), orbStacks()[1].name === 'Zaplet Lv 4 (out)') && (r = O.useOrb(os, orbStacks()[1])).action === 'recall' && os.squad.length === 1);
+L.addMon(os, 'pebblor', 2); L.addMon(os, 'puddlup', 2); os.squad = [1];
+O.reconcile(os, bag, give);
+bag.forEach(s => { if (s && s.om.sp !== 'flarret') O.useOrb(os, s); });
+check('a squad never has more than 3 out; the fourth orb says the squad is full', os.squad.length === 3 && (r = O.useOrb(os, bag.find(s => s && s.om.sp === 'puddlup'))).ok === false && r.text.includes('full') && os.squad.length === 3);
+// orb leaves the bag: a chest, the ender chest
+const zap = bag.findIndex(s => s && s.om.sp === 'zaplet'), moved = bag[zap]; bag[zap] = null;
+check('an orb moved into a chest takes its Overmon out of the squad (it is stored)', O.reconcile(os, bag, give) && !os.squad.includes(moved.om.uid) && L.monOf(os, moved.om.uid).orb === 1 && os.team.length === 4);
+check('a stack held on the mouse still counts as being in the bag', (() => { const keep = [...os.squad]; const m = L.monOf(os, os.squad[0]); const held = bag.findIndex(s => s && s.om.uid === m.uid); const cur = bag[held]; bag[held] = null; O.reconcile(os, [...bag, cur], give); const ok = os.squad.join() === keep.join(); bag[held] = cur; return ok; })());
+check('the orb put back in the bag can be sent out again', (r = O.useOrb(os, moved)).ok && os.squad.includes(moved.om.uid));
+check('orbs track level ups', (() => { const m = L.monOf(os, moved.om.uid); L.addXp(m, 500); O.reconcile(os, [...bag, moved], give); return moved.om.lvl === m.lvl && moved.name.startsWith(`Zaplet Lv ${m.lvl}`); })());
+check('an empty or unknown orb does nothing', O.useOrb(os, { id: 1350, count: 1, om: { uid: 999, sp: 'flarret' } }).action === 'stale' && O.useOrb(os, { id: 1350, count: 1 }).ok === false);
+// full bag: new Overmon stay in the box
+const fb = L.newState(); L.chooseStarter(fb, 'mossnib'); L.addMon(fb, 'zaplet', 2);
+const fullBag = [{ id: 3, count: 1 }]; const give1 = s => { if (fullBag.length >= 2) return false; fullBag.push(s); return true; };
+O.reconcile(fb, fullBag, give1);
+check('when the bag is full a new Overmon stays in the box (orb 0) and can get an orb later', fb.team[0].orb === 1 && fb.team[1].orb === 0 && O.makeOrb(fb, fb.team[1].uid, () => false) === false && O.makeOrb(fb, fb.team[1].uid, () => true) && fb.team[1].orb === 1);
+// migration of an old save
+const old = L.importState({ started: true, team: [{ uid: 1, sp: 'flarret', lvl: 3, xp: 0 }, { uid: 2, sp: 'zaplet', lvl: 2, xp: 0 }, { uid: 3, sp: 'pebblor', lvl: 2, xp: 0 }], squad: [1, 2], uid: 4 });
+check('an old save has no orb field on its Overmon', old.team.every(m => m.orb === undefined) && !('orb' in L.exportState(old).team[0]));
+let ob = [null, null]; O.reconcile(old, ob, s => { const i = ob.findIndex(x => !x); if (i < 0) return false; ob[i] = s; return true; });
+check('migration: squad and box Overmon get orbs while there is room, the rest stay in the box', ob.filter(Boolean).length === 2 && old.team[0].orb === 1 && old.team[1].orb === 1 && old.team[2].orb === 0 && old.squad.join() === '1,2');
+check('orb flags save and load', (() => { const back = L.importState(JSON.parse(JSON.stringify(L.exportState(old)))); return back.team.map(m => m.orb).join() === '1,1,0'; })());
+// Team Battle: the bag is lost
+const lost = L.newState(); L.chooseStarter(lost, 'flarret'); L.addMon(lost, 'zaplet', 2);
+const lostBag = [null, null, null]; O.reconcile(lost, lostBag, s => { const i = lostBag.findIndex(x => !x); if (i < 0) return false; lostBag[i] = s; return true; });
+check('losing the bag sends its Overmon to the box (never lost for ever)', O.lostOrbs(lost, lostBag) === 2 && lost.team.length === 2 && lost.team.every(m => m.orb === 0) && O.callBack(lost, 1));
+
 const three = process.env.THREE_MODULE;
 if (three) {
   const hook = `export async function resolve(s, c, n) { return s === 'three' ? { url: ${JSON.stringify(pathToFileURL(three).href)}, shortCircuit: true } : n(s, c); }`;
@@ -163,6 +257,13 @@ if (three) {
   for (let cx = Math.floor((arena.x - 16) / 16); cx <= Math.floor((arena.x + 16) / 16); cx++) for (let cz = Math.floor((arena.z - 16) / 16); cz <= Math.floor((arena.z + 16) / 16); cz++) places.writeChunk(cx * 16, cz * 16, 16, put);
   check('an Arena has a lantern in the middle and glowing pillar caps', written.get(`${arena.x},${arena.y},${arena.z}`) === BL.SEA_LANTERN && written.get(`${arena.x + 6},${arena.y + 5},${arena.z + 6}`) !== undefined && written.get(`${arena.x + 6},${arena.y + 1},${arena.z + 6}`) === BL.STONE_BRICKS);
   check('the middle plate is clear above for walking in', written.get(`${arena.x + 1},${arena.y + 1},${arena.z + 1}`) === 0 && written.get(`${arena.x + 1},${arena.y + 2},${arena.z}`) === 0);
+  const { sameKind } = await import('../enchantx.js');
+  check('two Overmon Orbs of the same kind never stack', !sameKind({ id: 1350, count: 1, om: { uid: 1 } }, { id: 1350, count: 1, om: { uid: 2 } }) && !sameKind(orbStacks()[0], { ...orbStacks()[0] }));
+  const F = await import('../fighting.js');
+  const stack = orbStacks()[0], back = F.unpackStack(JSON.parse(JSON.stringify(F.packStack(stack))), id => id > 0);
+  check('packStack and unpackStack keep the om data and name; a broken om is dropped', back.om.uid === stack.om.uid && back.om.sp === stack.om.sp && back.name === stack.name && back.count === 1 && F.unpackStack({ id: 1350, count: 5, om: 'x' }, id => id > 0).om === undefined);
+  const { bundleAdd } = await import('../tools.js');
+  check('a Bundle refuses an Overmon Orb (it would lose the data)', bundleAdd({ id: 1 }, stack) === 0);
 } else console.log('recipe, id, biome and place checks skipped: set THREE_MODULE to a local three.module.js');
 
 console.log(failed ? `${failed} FAILED` : 'all Overmon tests passed');

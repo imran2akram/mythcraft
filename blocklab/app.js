@@ -2,7 +2,7 @@
 import { el } from './dom.js';
 import { newProject, saveProject, deleteProject, loadAll, loadProject, getCurrentId, setCurrentId, makeProjectId, exportCode, importCode, newId, lsGet, lsSet } from './store.js';
 import { blankCostume, costumeCanvas, defaultStage } from './spritedata.js';
-import { registerBlocks, registerGenerators, makeToolbox, paletteItems, paletteSig, setSpriteNamesProvider, setBackdropNamesProvider, setSoundNamesProvider, setMonitorApi, lineCodeFromWorkspace, lineCodeFromJson, definesIn, CATS } from './blocks.js';
+import { registerBlocks, registerGenerators, makeToolbox, paletteItems, paletteSig, setSpriteNamesProvider, setBackdropNamesProvider, setSoundNamesProvider, setCostumeNamesProvider, setMonitorApi, lineCodeFromWorkspace, lineCodeFromJson, definesIn, CATS } from './blocks.js';
 import { createSpritesTab } from './sprites.js';
 import { createSoundsTab } from './soundtab.js';
 import { createDialogs } from './dialogs.js';
@@ -142,6 +142,7 @@ mainPlayer.worldView = worldView;
 const spriteNames = () => (app.project ? app.project.sprites.map((s) => s.name) : []);
 setSpriteNamesProvider(spriteNames);
 setBackdropNamesProvider(() => (app.project && app.project.stage ? app.project.stage.costumes.map((c) => c.name) : []));
+setCostumeNamesProvider(() => (app.project && app.target() ? (app.target().costumes || []).map((x) => x.name) : []));
 setSoundNamesProvider(() => (app.project && app.target() ? (app.target().sounds || []).map((x) => x.name) : []));
 
 function syncCode() {
@@ -186,7 +187,7 @@ let mythBtnTimer = 0;
 function refreshMythBtn() {
   if (!app.project) return;
   syncCode();
-  $('#mythTest').disabled = !usesMythcraft(app.project);
+  $('#mythTest').disabled = !app.project.sprites.length; // every project can be tested: its sprites stand in the real game and run their scripts
 }
 // the stage shows the sprites as they start: show edits to costumes and backdrops right away (a run in progress is left alone)
 let stageTimer = 0;
@@ -527,12 +528,12 @@ function addBlockParam(type) {
 }
 function makeMyBlock() {
   blockParams = []; renderBlockParams();
-  $('#blockName').value = '';
+  $('#blockName').value = ''; $('#blockWarp').checked = false;
   showDialog($('#blockDlg'));
   setTimeout(() => $('#blockName').focus(), 0);
 }
 function finishMyBlock() {
-  const spec = blockSpec($('#blockName').value || 'my block', blockParams);
+  const spec = blockSpec($('#blockName').value || 'my block', blockParams, $('#blockWarp').checked);
   if (!spec.name) return;
   const taken = new Set(definesIn(app.ws).map((d) => d.name));
   let name = spec.name;
@@ -586,6 +587,7 @@ function setupBlockly() {
     if (e.isUiEvent) return;
     scheduleSave();
     scheduleLine();
+    if (mainPlayer.running) { syncCode(); try { mainPlayer.interp.refreshScripts(); } catch (err) { /* keep running with the old blocks */ } }
     clearTimeout(mythBtnTimer); mythBtnTimer = setTimeout(refreshMythBtn, 300);
   });
   refreshPalette(true);
@@ -677,8 +679,8 @@ document.querySelectorAll('.tab').forEach((b, i, all) => b.addEventListener('key
 $('#stageChip').addEventListener('click', () => { if (!app.stageSel) selectSprite(-1); });
 
 // ---------- stage controls ----------
-$('#playBtn').addEventListener('click', () => { syncCode(); mainPlayer.load(app.project); mainPlayer.play(); });
-$('#stopBtn').addEventListener('click', () => { mainPlayer.stop(); });
+$('#playBtn').addEventListener('click', (e) => { syncCode(); mainPlayer.load(app.project); mainPlayer.play(); if (e.detail) e.currentTarget.blur(); });
+$('#stopBtn').addEventListener('click', (e) => { mainPlayer.stop(); if (e.detail) e.currentTarget.blur(); });
 $('#askBar').addEventListener('submit', (e) => { e.preventDefault(); mainPlayer.submitAnswer($('#askInput').value); });
 document.querySelectorAll('.keys .key').forEach((b) => {
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); mainPlayer.keyDown(b.dataset.key); });
@@ -717,7 +719,7 @@ function setTurbo(on) { mainPlayer.turbo = on; previewPlayer.turbo = on; lsSet('
 
 // Test in real Mythcraft (the game side is built separately)
 const mythTest = createMythTest({
-  buildCode: () => { syncCode(); return encodeMod(extractMod(app.project).mod); },
+  buildCode: () => { syncCode(); return encodeMod(extractMod(app.project, { sprites: 'always' }).mod); },
   note: (t) => note(t),
   onSend: () => sendToClaude(),
 });
@@ -763,11 +765,12 @@ window.addEventListener('keydown', (e) => {
   const k = KEYMAP[e.key] || (e.key.length === 1 ? e.key.toLowerCase() : null);
   if (!k) return;
   const t = e.target;
-  if (KEYMAP[e.key] && active.running && !(t && t.tagName === 'BUTTON' && e.key === ' ')) e.preventDefault();
+  if (KEYMAP[e.key] && active.running) e.preventDefault(); // a running game owns space and the arrows: a focused button (like the green flag) must not also "click"
   if (!e.repeat) active.keyDown(k);
 });
 window.addEventListener('keyup', (e) => {
   const k = KEYMAP[e.key] || (e.key.length === 1 ? e.key.toLowerCase() : null);
+  if (k && KEYMAP[e.key] && (mainPlayer.running || previewPlayer.running) && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) e.preventDefault(); // (a button clicks when space is let go)
   if (k) { mainPlayer.keyUp(k); previewPlayer.keyUp(k); }
 });
 

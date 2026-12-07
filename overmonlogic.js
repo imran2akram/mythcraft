@@ -142,7 +142,7 @@ export const HIT_CAP = 10;
 export const worldHit = atk => Math.max(1, Math.min(HIT_CAP, Math.round(atk * 0.4)));
 export const MOB_HIT_PER_SECOND = 3;         // what a monster next to an Overmon does to it each second
 export const FAINT_SECONDS = 25, RECOVER_FRACTION = 0.5, REST_HEAL_PER_SECOND = 0.02;
-export const FOLLOW_DIST = 3, TELEPORT_DIST = 28, AGGRO_RANGE = 12;
+export const FOLLOW_DIST = 3, TELEPORT_DIST = 24, AGGRO_RANGE = 12;
 // An Overmon in the world: { hp, max, faint } from a box entry.
 export function newFighter(m) { const max = statOf(m, 'hp'); return { hp: max, max, faint: 0 }; }
 // Hurt one (never below 0); it faints at 0. Returns true when it just fainted.
@@ -359,7 +359,7 @@ export function unpackSquad(s) {
 const int = (v, lo, hi, d = 0) => (Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Math.floor(Number(v)))) : d);
 export function exportState(st) {
   return { started: st.started, shards: st.shards, txp: st.txp, wins: st.wins, uid: st.uid, powers: { ...st.powers }, squad: [...st.squad],
-    team: st.team.map(m => ({ uid: m.uid, sp: m.sp, lvl: m.lvl, xp: Math.floor(m.xp) })), stops: { ...st.stops } };
+    team: st.team.map(m => ({ uid: m.uid, sp: m.sp, lvl: m.lvl, xp: Math.floor(m.xp), ...(m.orb === 0 || m.orb === 1 ? { orb: m.orb } : {}) })), stops: { ...st.stops } };
 }
 // Read a save (anything may be wrong in it). Always returns a good state.
 export function importState(raw) {
@@ -372,7 +372,7 @@ export function importState(raw) {
     if (!m || !isSpecies(m.sp) || seen.has(m.uid) || !Number.isInteger(m.uid) || m.uid < 1) continue;
     seen.add(m.uid);
     const lvl = int(m.lvl, 1, MAX_LEVEL, 1);
-    st.team.push({ uid: m.uid, sp: m.sp, lvl, xp: lvl >= MAX_LEVEL ? 0 : int(m.xp, 0, xpToNext(lvl) - 1) });
+    st.team.push({ uid: m.uid, sp: m.sp, lvl, xp: lvl >= MAX_LEVEL ? 0 : int(m.xp, 0, xpToNext(lvl) - 1), ...(m.orb === 0 || m.orb === 1 ? { orb: m.orb } : {}) });       // orb: 1 carried as an item, 0 in the box, missing = not decided yet (old saves, new catches)
   }
   st.uid = Math.max(int(raw.uid, 1, 1e9, 1), ...st.team.map(m => m.uid + 1), 1);
   for (const u of Array.isArray(raw.squad) ? raw.squad : []) if (seen.has(u) && !st.squad.includes(u) && st.squad.length < SQUAD_MAX) st.squad.push(u);

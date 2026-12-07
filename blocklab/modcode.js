@@ -51,6 +51,38 @@ export function makeAction(kind, a) {
   }
 }
 
+// Sprite actions (see ../blocklabrun.js): they control the entity of the sprite whose script they are in. Returns an action or null.
+const r2 = (v, lo, hi) => Math.round(clamp(v, lo, hi) * 100) / 100;
+export function makeSpriteAction(kind, a) {
+  const C = 2000;
+  switch (kind) {
+    case 'spGo': { const o = { do: kind }; if (a.x !== undefined) o.x = r2(a.x, -C, C); if (a.y !== undefined) o.y = r2(a.y, -C, C); return o.x === undefined && o.y === undefined ? null : o; }
+    case 'spShift': return { do: kind, dx: r2(a.dx, -C, C), dy: r2(a.dy, -C, C) };
+    case 'spMove': return { do: kind, n: r2(a.n, -C, C) };
+    case 'spTurn': return { do: kind, deg: r2(a.deg, -3600, 3600) };
+    case 'spPoint': return { do: kind, dir: r2(((Number(a.dir) % 360) + 360) % 360, 0, 360) };
+    case 'spGlide': return { do: kind, secs: r2(a.secs, 0, 60), x: r2(a.x, -C, C), y: r2(a.y, -C, C) };
+    case 'spBounce': case 'spNext': return { do: kind };
+    case 'spSay': {
+      const text = String(a.text == null ? '' : a.text).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, L.maxText);
+      if (!text) return null;
+      const o = { do: kind, text };
+      if (a.secs !== undefined) o.secs = r2(a.secs, 0, 60);
+      if (a.think) o.think = true;
+      return o;
+    }
+    case 'spShow': return { do: kind, on: !!a.on };
+    case 'spSize': return { do: kind, pct: r2(a.pct, 10, 500) };
+    case 'spGrow': return { do: kind, by: r2(a.by, -500, 500) };
+    case 'spCostume': return { do: kind, n: int(a.n, 1, 100) };
+    case 'broadcast': {
+      const msg = String(a.msg == null ? '' : a.msg).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
+      return msg ? { do: kind, msg } : null;
+    }
+    default: return null;
+  }
+}
+
 export function withDelay(action, seconds) {
   const d = Math.round(clamp(seconds, 0, L.maxDelay) * 100) / 100;
   return d > 0 ? { ...action, d } : action;
@@ -68,7 +100,8 @@ export function iconFor(a) {
     case 'setGravity': return '🌍';
     case 'jump': return '🦘';
     case 'movePlayer': return '🚶';
-    default: return '•';
+    case 'broadcast': return '📣';
+    default: return a.do && a.do.startsWith('sp') ? '🐾' : '•';
   }
 }
 export function describeAction(a) {
@@ -82,7 +115,9 @@ export function describeAction(a) {
     case 'setGravity': return `🌍 turned gravity ${a.on ? 'on' : 'off'}`;
     case 'jump': return `🦘 jumped (power ${a.power})`;
     case 'movePlayer': return `🚶 moved ${a.n} ${a.dir}`;
-    default: return '';
+    case 'broadcast': return `📣 broadcast ${a.msg}`;
+    case 'spSay': return `💬 sprite said ${a.text}`;
+    default: return a.do && a.do.startsWith('sp') ? '🐾 sprite moved' : '';
   }
 }
 
@@ -100,7 +135,7 @@ export function fromBase64Url(s) {
   return out;
 }
 
-export function modIsEmpty(mod) { return !mod || !mod.t || mod.t.every((t) => !t.a.length); }
+export function modIsEmpty(mod) { return !mod || !mod.t || (mod.t.every((t) => !t.a.length) && !(mod.s && mod.s.length)); }
 export function encodeMod(mod) {
   return PREFIX + toBase64Url(new TextEncoder().encode(JSON.stringify(mod)));
 }

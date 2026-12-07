@@ -131,7 +131,7 @@ export const monitorsKey = (list) => JSON.stringify(list || []);
 
 // ----- my blocks: block definitions live in the define hats of a target's code -----
 export const cleanBlockName = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 30);
-export function blockSpec(name, params) {
+export function blockSpec(name, params, warp) {
   const seen = new Set();
   const ps = [];
   for (const p of params || []) {
@@ -140,5 +140,5 @@ export function blockSpec(name, params) {
     seen.add(n);
     ps.push({ name: n, type: p.type === 'text' ? 'text' : 'number' });
   }
-  return { name: cleanBlockName(name), params: ps };
+  return { name: cleanBlockName(name), params: ps, ...(warp ? { warp: true } : {}) };
 }
