@@ -52,7 +52,7 @@ A world option (Create New World, **World** tab; Multiplayer screen too; saved w
   Drone, Mech Suit or Cyborg) or the plain Minecraft Player. Each has two hunter-only powers, unlocked by
   hunter challenges (hit and catch players). They only work, and only count, in Manhunt games.
   Players can't pick hunter characters, and Hunters can't pick myths.
-- **Player list:** hold Tab (or tap List) to see everyone, their side and their hearts.
+- **Player list:** hold F6 (or tap List) to see everyone, their side and their hearts.
 - **Quest tracker:** click a challenge on the Power Challenges screen to pin it. Pinned quests (up to 5)
   stay in a list on the side of the screen with what to do and how far along you are.
 - **Levels:** the green bar above the hotbar. Experience comes from defeating monsters, mining ores,
@@ -102,7 +102,7 @@ Two teams, **Red** and **Blue**, of any size (like 7 against 14). Pick the mode 
 is multiplayer only). The first player in a world picks the **Battle type** (next to Mode); everyone who joins plays that
 type. Everyone picks **My team**: Red, Blue, or Auto (joins the smaller team). Press **R** (or Start Round on the pause
 screen) to start. **Team chat** (`/t <message>`, only your team, never from spectators), **team colours** (name tags, models,
-the player list), **no friendly fire** and the **scoreboard** (Tab) work the same in all three types. Multiplayer worlds are
+the player list), **no friendly fire** and the **scoreboard** (F6) work the same in all three types. Multiplayer worlds are
 not saved, so play a whole battle in one sitting. Files: `teambattle.js` (teams and Survive), `teamgames.js` (Capture the
 Flag and Hide and Seek, pure rules plus one player's game), `flagmesh.js` (the flag model), `peace.js`, `hunterkit.js`,
 `upgrades.js`, `modes.js` (wiring), `mp.js` (room options and presence), `main.js` (menu, respawn).
@@ -114,7 +114,7 @@ time** (0 to 3 days) and **Hunters in round 1** (Red or Blue). **Recommended:** 
 28 minutes a round and about 1 hour for both rounds. Peace time, Captain and Deputy, Babies and Upgrades, and the Hunter
 Loadout below only exist in Survive.
 
-- **Hunters and Players.** One team hunts and the other plays; name tags, models and the player list (Tab) are in team
+- **Hunters and Players.** One team hunts and the other plays; name tags, models and the player list (F6) are in team
   colours with 🎯 for hunters. The Manhunt rules apply: Hunters pick hunter characters (with hunter powers), Players pick
   myths. The role changes by itself each round; if your character does not fit, you become the plain Player (Players) or
   the Wolf (Hunters). During peace time, **Change Character** on the pause screen lets you pick another. No AI Hunter.
@@ -142,7 +142,7 @@ Loadout below only exist in Survive.
   Deputies stay unless changed. **Final result:** the team that won more rounds wins the battle; 1 to 1 goes to the team with
   more enemy defeats in total (still equal: a draw). The winners get coins and a trophy.
 - **Chat:** `/t <message>` is team chat (only your team sees it, never from spectators).
-- **Scoreboard (Tab):** each team with its role, players alive, defeats, Captain and Deputy, the round, rounds won and days left.
+- **Scoreboard (F6):** each team with its role, players alive, defeats, Captain and Deputy, the round, rounds won and days left.
 
 ### Battle type 2: Capture the Flag (`teamgames.js`)
 No hunters and players, no peace time, no Captains, no Babies: two teams and two flags. **Time limit** 5, 10 or 15 minutes.
@@ -170,7 +170,7 @@ One team hides and the other seeks. **Seek time** per round: 5, 10 or 15 minutes
 ### Ultra Hunters and Baby Players (Survive)
 - **Pressure plates and tripwires** that players built (Redstone 2) are set off by every other player in the room, whatever their team: there is no team immunity (`R2.playerPresence`).
 - **Hunters are always Ultra (Super) Hunters** in Team Battle, whatever the numbers: no powers, half damage, faster, hits
-  hard. During peace time each hunter opens the **Hunter Loadout** (key **L**, or the pause button) and picks one option for
+  hard. During peace time each hunter opens the **Hunter Loadout** (key **F7**, or the pause button) and picks one option for
   each slot; the gear arrives when peace time ends (and again in round 2 for the new hunters). Netherite tools are always
   included, and so are 16 steaks.
   - The Loadout screen (4 columns, mouse or keyboard; hover an option to read about it) has 6 armour sets, 8 weapons, 6 ranged
@@ -229,6 +229,8 @@ leaves is replaced by a robot AI after 5 seconds. Players who arrive during a ro
 | R | report a body (stand close). In the lobby (or after a round) R starts a round. |
 | E or right-click | use: do a job at a station, or call an emergency meeting at the red table (once, after 20 s) |
 | T / Z / V / H | Death Stalker: **T** transform Ally/Foe, **Z** type a name to kill (2 times, as a Foe), **V** type a ghost's name to bring it back (your one save; the same save also lets you survive one kill), **H** half-dead: invisible, through walls, no jobs, ends by itself after 20 s |
+
+**Role card, messages and touch (trustcard.js, trustui.js).** At round start a big **role card** shows your role, your goal and every power with what it does, how to use it, its key and its touch button name (keys come from the key map, so they match the controls). The HUD keeps a one-line role reminder and a **My role** button; the key **F9** (`roleCard` action, Numpad0 in the Minecraft preset) or the touch **Role** button reopens the card. When somebody gets you, tries to (a failed kill, a Death Stalker save, a Deafling bounce, a type-kill) or you are voted out, a big red message names who did it (a `big` flag on the existing `toast` events; on the wire the 4th item of a `t` event inside gm kind `wt` / `ev`). On touch screens a button cluster (Kill / Recruit, Switch, Type-kill, Save, Half-dead, Report, Use, Role, and Start round in the lobby) presses the same keys; the character's own Power E/Q/R/Z touch buttons hide during a round and go to the mode first, so they can no longer swallow role powers. Robot AIs vote for real (suspects, robots near the body, sometimes a hunch, otherwise skip); the result screen says "X was voted out! They were an Ally/Foe".
 
 In the round there is **no free-text chat** (a typed message is refused, team chat is off) and names are limited to 10 letters and numbers. Meetings use
 **buttons only**: preset phrases, a "SUS" button per robot (2 per meeting), a vote for each robot or Skip. Most votes ejects a robot; a tie or more
@@ -508,9 +510,11 @@ For people who know real Minecraft (`mclike.js`, `keysui.js`, tested by `test/mc
 | Camera view | V | F5 |
 | Powers 1-4 (5th) | E Q R Z (N) | R G Z C (N) |
 | Chat / command | T / / | T / / |
-| Player list, hide HUD, debug | Tab, F1, F3 | Tab, F1, F3 |
+| Inventory (then Crafting, Recipe Book) | Tab (fixed) | Tab (fixed) |
+| Player list (hold), hide HUD, debug | F6, F1, F3 | F6, F1, F3 |
 | Controls box / How to Play | C / H | H / F4 |
-| Shop, Overmon, Friends, Upgrades, Loadout | B O K U L | B O K U L |
+| Shop, Overmon, Friends, Upgrades | B O K U | B O K U |
+| Hunter Loadout / Squad come here! | F7 / L | F7 / L |
 | Wave / dance | G / X | , / X |
 | Overmon squad order | . | . |
 | Carry a build: Select, Choose, Turn | ; ' , | ; ' -  |
@@ -535,7 +539,7 @@ Press **How to Play** on the title or pause screen (or **H** in the game) for th
 - **O** opens the Overmon screen (your box, squad and powers; Esc or O closes it). On phones, the **Overmon** button in the top row.
 - **. (full stop)** gives your Overmon squad an order at what you point at: Battle! a monster or wild Overmon, Mine! a block; the same key at nothing toggles Follow / Stay (see Overmon).
 - **Who Can You Trust?** (multiplayer): while a round runs the mode owns **Q** (kill), **R** (report), **E** (use a job station), **T** (transform), **H** (play half dead), **Z** (Death Stalker: type-kill) and **V** (Death Stalker: revive); outside a round (lobby or after the round) they go back to their usual jobs, except R which starts the next round.
-- E, Q and R use your powers (gods also have a 4th power on Z; F opens the Recipe Book; V switches camera view). G waves, X dances. U upgrades, L loadout, B shop.
+- E, Q and R use your powers (gods also have a 4th power on Z; F opens the Recipe Book; V switches camera view). G waves, X dances. U upgrades, F7 loadout, L squad come here, B shop. Tab opens the Inventory.
 - T or / opens the chat. You can start a command with `/` or with the word `command`, e.g. `command powers`. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
 - F1 hides the HUD, F2 photo mode, F3 shows the debug screen
 

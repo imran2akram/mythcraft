@@ -17,9 +17,9 @@ for (const preset of KM.PRESETS) {
 const mc = KM.presetMap('Minecraft'), my = KM.presetMap('Mythcraft');
 check('Mythcraft keys are the old ones (I, E Q R Z N, F, C, H, V, G, X)', my.inventory === 'KeyI' && ['KeyE', 'KeyQ', 'KeyR', 'KeyZ', 'KeyN'].every((k, i) => my[`power${i + 1}`] === k)
   && my.book === 'KeyF' && my.controlsBox === 'KeyC' && my.help === 'KeyH' && my.view === 'KeyV' && my.wave === 'KeyG' && my.dance === 'KeyX');
-check('Minecraft: E inventory, Q drop, F off-hand, F5 camera, 1-9, T and /, Tab, F1, F3, Space, Shift, Ctrl',
+check('Minecraft: E inventory, Q drop, F off-hand, F5 camera, 1-9, T and /, F6, F1, F3, Space, Shift, Ctrl',
   mc.inventory === 'KeyE' && mc.drop === 'KeyQ' && mc.offhand === 'KeyF' && mc.view === 'F5' && mc.slot9 === 'Digit9' && mc.chat === 'KeyT' && mc.command === 'Slash'
-  && mc.players === 'Tab' && mc.hideHud === 'F1' && mc.debug === 'F3' && mc.jump === 'Space' && mc.sneak === 'ShiftLeft' && mc.sprint === 'ControlLeft');
+  && mc.players === 'F6' && mc.hideHud === 'F1' && mc.debug === 'F3' && mc.jump === 'Space' && mc.sneak === 'ShiftLeft' && mc.sprint === 'ControlLeft');
 check('Minecraft: powers on R G Z C, controls box on H', ['KeyR', 'KeyG', 'KeyZ', 'KeyC'].every((k, i) => mc[`power${i + 1}`] === k) && mc.controlsBox === 'KeyH');
 check('presets: Minecraft locks the mouse at 100%, Mythcraft has Free Mouse at 60%',
   KM.presetSettings('Minecraft').freeMouse === false && KM.presetSettings('Minecraft').sensitivity === 100 && KM.presetSettings('Mythcraft').freeMouse === true && KM.presetSettings('Mythcraft').sensitivity === 60);
@@ -129,6 +129,13 @@ if (!three) {
   check('k9 / k10 actions have their own game codes (no clash with a real key)', K.every(id => !/^(Key|Digit|Period|Quote|Comma|Semicolon)/.test(KM.actionById(id).canon)) && new Set(KM.ACTIONS.map(a => a.canon)).size === KM.ACTIONS.length);
   check('every action has a different key in each preset', [my, mc].every(m => new Set(KM.ACTION_IDS.map(id => m[id])).size === KM.ACTION_IDS.length));
   check('the new keys are named for the controls box', KM.keyName('Equal') === '=' && KM.keyName('Backquote') === '`' && KM.keyName('Digit0') === '0');
+}
+{
+  // Tab is always the Inventory; the player list, loadout and squad call have their own keys
+  check('Tab is a fixed key: no action may use it', KM.FIXED_KEYS.includes('Tab') && KM.ACTIONS.every(a => my[a.id] !== 'Tab' && mc[a.id] !== 'Tab') && !KM.keyAllowed('Tab'));
+  check('Tab does nothing in the key map (the game opens the Inventory itself)', KM.canon(my, 'Tab') === 'Tab' && KM.canon(mc, 'Tab') === 'Tab');
+  check('player list F6, loadout F7, squad call L in both presets', [my, mc].every(m => m.players === 'F6' && m.loadout === 'F7' && m.overmonCall === 'KeyL'));
+  check('F6 is the player list, L calls the squad (game codes)', KM.canon(my, 'F6') === 'PlayerList' && KM.canon(my, 'KeyL') === 'OvCall' && KM.canon(mc, 'F7') === 'KeyL');
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');

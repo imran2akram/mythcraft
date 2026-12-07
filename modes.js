@@ -363,7 +363,7 @@ function startTrust() {
   TR = TRG.create({
     scene: ctx.scene, me, name: () => ctx.name(), players: () => ctx.players(), send, toast: (a, b) => ctx.toast(a, b), chat: t => ctx.chat(t),
     tp: (x, y, z) => ctx.tp(x, y, z), pos: () => ctx.pos(), spawn, put, flatten, rebuild: () => ctx.rebuild(), now,
-    rightHeld: () => ctx.rightHeld(), setSelfLook: l => ctx.setSelfLook(l), rng: Math.random,
+    rightHeld: () => ctx.rightHeld(), setSelfLook: l => ctx.setSelfLook(l), rng: Math.random, keyOf: c => (ctx.keyOf ? ctx.keyOf(c) : c.replace(/^Key/, '')),
   }, { n: meta.tn, foes: meta.tf, roles: meta.tr });
   TR.askHost();                                    // somebody may be playing already: ask them what is going on
 }

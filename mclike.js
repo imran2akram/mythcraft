@@ -28,9 +28,10 @@ export const ACTIONS = [
   A('power3', 'Power 3 (also starts a round)', 'Powers', 'KeyR', 'KeyR', 'KeyZ'),
   A('power4', 'Power 4', 'Powers', 'KeyZ', 'KeyZ', 'KeyC'),
   A('power5', 'Power 5 (5-mix)', 'Powers', 'KeyN', 'KeyN'),
+  A('roleCard', 'Who Can You Trust?: show my role card', 'Powers', 'WTRole', 'F9', 'Numpad0'),
   A('chat', 'Chat', 'Screen', 'KeyT', 'KeyT'),
   A('command', 'Command', 'Screen', 'Slash', 'Slash'),
-  A('players', 'Player list (hold)', 'Screen', 'Tab', 'Tab'),
+  A('players', 'Player list (hold)', 'Screen', 'PlayerList', 'F6'),
   A('hideHud', 'Hide the HUD', 'Screen', 'F1', 'F1'),
   A('debug', 'Debug screen', 'Screen', 'F3', 'F3'),
   A('controlsBox', 'Show or hide the controls box', 'Screen', 'KeyC', 'KeyC', 'KeyH'),
@@ -39,7 +40,8 @@ export const ACTIONS = [
   A('sensUp', 'Mouse faster', 'Screen', 'BracketRight', 'BracketRight'),
   A('shop', 'Shop', 'Extras', 'KeyB', 'KeyB'),
   A('upgrades', 'Upgrades (Team Battle)', 'Extras', 'KeyU', 'KeyU'),
-  A('loadout', 'Hunter Loadout', 'Extras', 'KeyL', 'KeyL'),
+  A('loadout', 'Hunter Loadout (Team Battle)', 'Extras', 'KeyL', 'F7'),
+  A('overmonCall', 'Overmon squad: come here!', 'Extras', 'OvCall', 'KeyL'),
   A('overmon', 'Overmon', 'Extras', 'KeyO', 'KeyO'),
   A('companionBook', 'Companion Book', 'Extras', 'KeyJ', 'KeyJ'),
   A('companionOrders', 'Companion orders', 'Extras', 'KeyM', 'KeyM'),
@@ -62,7 +64,7 @@ const BY_ID = Object.fromEntries(ACTIONS.map(a => [a.id, a]));
 export const actionById = id => BY_ID[id] || null;
 
 // Keys that always do the same thing and can not be given to an action.
-export const FIXED_KEYS = ['Escape', 'F2', 'KeyP', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'];
+export const FIXED_KEYS = ['Escape', 'F2', 'Tab', 'KeyP', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'];
 const KEY_OK = /^(Key[A-Z]|Digit[0-9]|F([1-9]|1[0-2])|Space|Tab|ShiftLeft|ControlLeft|AltLeft|Slash|Backslash|BracketLeft|BracketRight|Comma|Period|Semicolon|Quote|Backquote|Minus|Equal|Backspace|Numpad[0-9])$/;
 export const keyAllowed = code => typeof code === 'string' && KEY_OK.test(code) && !FIXED_KEYS.includes(code);
 
