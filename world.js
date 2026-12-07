@@ -21,6 +21,7 @@ import * as WR from './worldrules.js';
 import {
   netherBiomeAt, netherFloorBlock, basaltPillarAt, fungus, placeBastions, findBastion, bastionWithin, clearBastions,
 } from './mcplacesnether.js';
+import { voidSpot, placeNether as placeVoidNether } from './voidgen.js';      // the Nether's one Void Block (voidgen.js)
 import { fillOuterEnd, findCities, gatewayBlocks, landingSpot, landingGateway, GATEWAY_BACK } from './endgen.js';
 
 // The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
@@ -1476,6 +1477,13 @@ function fillNether(c, x0, z0, put) {
   placeFungi(x0, z0, put);
   if (STRUCTURES) placeFortresses(x0, z0, put);
   if (STRUCTURES) placeBastions(NETHER_ENV, x0, z0, CHUNK, put, H);     // bastion remnants (mcplacesnether.js)
+  placeVoidNether(SEED, x0, z0, CHUNK, put, B.NETHERRACK);              // the world's one Void Block, buried in netherrack
+}
+
+// Has the Nether's Void Block been taken? (Void Compass, voidgame.js.) Only looks at the player's edits.
+export function voidBlockMined() {
+  const s = voidSpot(SEED), m = editsByDim.nether.get(ckey(s.cx, s.cz)), id = m && m.get(`${s.x},${s.y},${s.z}`);
+  return id !== undefined && id !== B.VOID_BLOCK;
 }
 
 // What the Nether biome code (mcplacesnether.js) may use from here.

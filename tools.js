@@ -154,7 +154,7 @@ export function playHorn() {
 // What repairs an item, or 0 if it can't be repaired with a material.
 export function repairMaterial(id) {
   const a = F.armorOf(id);
-  if (a) return { leather: I.LEATHER, iron: I.IRON_INGOT, diamond: I.DIAMOND, netherite: I.NETHERITE_INGOT }[a.tier] || I.IRON_INGOT;
+  if (a) return { leather: I.LEATHER, iron: I.IRON_INGOT, diamond: I.DIAMOND, netherite: I.NETHERITE_INGOT, void: B.VOID_BLOCK, nightmare: B.MAGMA_BLOCK }[a.tier] || I.IRON_INGOT;
   if (id === I.BOW) return I.STRING;
   if (id === I.BATTLE_SHIELD) return B.PLANKS;
   if (id === TI.CROSSBOW || id === TI.SHEARS) return I.IRON_INGOT;

@@ -77,8 +77,10 @@ import {
   findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, buildEndGateway, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
   BIOME, findKrakenLair, findHydraLair, krakenLairWithin, findMermaidKingdom, mermaidKingdomWithin,
   H, findBiome, findNetherBiome, netherBastionWithin, findNetherBastion, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
-  getData, setData, exportBlockData, importBlockData, DIM_KITS, FRAME_DIMS, PORTAL_DIMS, findMyth, worldSeed, findK5, k5ChestAt, k5PensNear,
+  getData, setData, exportBlockData, importBlockData, DIM_KITS, FRAME_DIMS, PORTAL_DIMS, findMyth, worldSeed, findK5, k5ChestAt, k5PensNear, voidBlockMined,
 } from './world.js';
+import { createVoid } from './voidgame.js';      // the Void Compass, void damage and rescue (voidgame.js)
+import { hasRoomFor } from './voidlogic.js';
 import { MYTH_DIMS, MYTH_DIM_NAMES, MYTH_DIM_TITLES, MYTH_DIM_ICONS, MYTH_DIM_TEXT, MYTH_LOOK, gravityMulOf, DREAM_FALL_SPEED, nearestDreamSpot, UPSIDE_FLOOR } from './mythdims.js';
 import * as Pets from './pets.js';
 import { createTools } from './toolgame.js';      // compass, crossbow, brush, anvil, jukebox... (toolgame.js, tools.js)
@@ -923,6 +925,7 @@ function takeOutput() {
   const size = STATION_SIZE[screen];
   const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
   if (!recipe) return;
+  if (!hasRoomFor(inv, recipe.out[0], recipe.out[1], STACK, UNSTACKABLE.has(recipe.out[0]))) { toast('🎒 Inventory full', 'Make some room first.'); return; }      // big crafts (1 Void Block makes 64) never lose items
   const kept = recipe.upgrade ? F.upgradeExtras(craft.find(c => c && c.id === recipe.upgrade[0]), recipe.upgrade[1]) : null;
   for (let i = 0; i < craft.length; i++) {
     if (craft[i]) {
@@ -1440,7 +1443,7 @@ function damage(n, src = '', from = null) {
   player.invuln = 0.5;
   player.sinceHurt = 0;
   player.hurtFlash = 0.35;
-  if (src !== 'fall' && src !== 'drown') wearArmor(n);
+  if (src !== 'fall' && src !== 'drown' && src !== 'void') wearArmor(n);
   if (player.health <= 0) die();
   return false;
 }
@@ -2661,6 +2664,14 @@ const toolCtx = {
   tagMob: (m, text) => { const sp = Pets.nameSprite(text); if (sp) { sp.position.y = m.height + 0.6; m.group.add(sp); } },
 };
 const Tg = createTools(toolCtx);
+// Void: the Void Compass line, damage below the world and the armour rescue (voidgame.js).
+const VoidG = createVoid({
+  held: () => inv[slot], pos: () => player.body.pos, yaw: () => player.yaw, dim: () => dimension(), seed: () => worldSeed(), mined: () => voidBlockMined(),
+  gamemode: () => gamemode, flying: () => player.flying, onGround: () => player.body.onGround, vel: () => player.body.vel,
+  worn: () => loadout.armor, tierOf: s => { const a = F.armorOfStack(s); return a ? a.tier : ''; },
+  hurt: n => damage(n, 'void'), teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  toast: (t, x) => toast(t, x), respawn: () => respawn(),
+});
 
 // Spyglass: hold right click to zoom in (the view narrows to a quarter).
 let zoomK = 1;
@@ -3164,6 +3175,7 @@ function checkDreamVoid() {
 function checkEndVoid() {
   const body = player.body;
   if (dimension() !== 'end' || body.pos.y >= -2 || player.dead) return false;
+  if (gamemode !== 'creative' && VoidG.protectedNow()) return false;      // Void and Nightmare armour: voidgame.js floats you back
   if (gamemode === 'creative') {
     const a = endArrival();
     body.pos.set(a.x, a.y, a.z);
@@ -3806,8 +3818,9 @@ function update(dt) {
   if (board) keepOnLiquid(prevX, prevZ);
   { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
   checkDreamVoid();
+  VoidG.update(dt);                          // void damage below the world; Void and Nightmare armour float you back (voidgame.js)
   if (checkEndVoid()) return;
-  if (body.pos.y < -10) respawn();
+  if (body.pos.y < VoidG.respawnY()) respawn();
   // Auto-Jump: hop up a block when walking into it
   if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) { body.vel.y = JUMP * mods.jumpMul * Modes.jumpMul(); jumped = true; }
 
@@ -3928,6 +3941,7 @@ function update(dt) {
       p.lastMineKey = null;
     } else if (UNBREAKABLE.has(id) && gamemode !== 'creative' && !F.canBreakUnbreakable(id, heldTool())) {
       lookTarget = `${BLOCKS[id].name} can't be broken${id === B.BEDROCK ? ' (only a Netherite Pickaxe can)' : ''}`;
+      if (id === B.VOID_BLOCK) { lookTarget = BLOCKS[B.NETHERRACK].name; VoidG.wontBreak(); }      // it looks like Netherrack: only the toast gives it away
       mineProgress = 0;
       p.lastMineKey = null;
     } else {
@@ -4191,7 +4205,7 @@ function updateHud() {
   $('xpLevel').textContent = lv.level > 0 ? String(lv.level) : '';
   renderPlayerList();
   $('hudMagic').textContent = magicLines();
-  $('hudTools').textContent = Tg.hud();
+  $('hudTools').textContent = Tg.hud() || VoidG.hud(I.VOID_COMPASS);
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
   $('ink').style.opacity = String(Math.min(1, inkT) * 0.95);
