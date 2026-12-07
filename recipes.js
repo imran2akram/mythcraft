@@ -21,6 +21,7 @@ import { STORE_RECIPES } from './storerecipes.js';
 import { BALANCE_RECIPES } from './balancerecipes.js';
 import { OVERMON_RECIPES } from './overmonrecipes.js';
 import { WIRELESS_RECIPES } from './wirelessrecipes.js';
+import { DOCTOR_RECIPES } from './doctorrecipes.js';
 import { TRAP_RECIPES } from './traprecipes.js';
 import { K6_RECIPES } from './k6recipes.js';
 import { FORGE_RECIPES } from './forgerecipes.js';
@@ -217,6 +218,8 @@ export const RECIPES = [
   ...OVERMON_RECIPES,
   // Wireless Remote
   ...WIRELESS_RECIPES,
+  // Doctor Potion (Real Sword Fighting)
+  ...DOCTOR_RECIPES,
   // Food and cooking: flour, sugar, sushi, kitchen appliances
   ...K6_RECIPES,
   ...FORGE_RECIPES,

@@ -8,6 +8,8 @@ import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.j
 import { LEGEND_MOBS, legendStep, splitKinds } from './legendmobs.js';
 import { STRUCT_MOB_DEFS } from './structmobdefs.js';
 import { MOBS2, mob2Step, pickMob2, creakingZone, partyNear, phantomCap } from './mobs2.js';
+import * as RS from './realsword.js';             // Real Sword Fighting: body parts of humanoid mobs (realsword.js)
+import { popLimb, woundHeart } from './limbfx.js';
 import * as PandaPlay from './pandaplay.js';       // pandas sneeze and play with bamboo (pandaplay.js)
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
@@ -244,6 +246,10 @@ function buildModel(def, tint) {
 }
 
 const mobs = [];
+// Real Sword Fighting (world option): humanoid mobs (not bosses, animals or passive ones) get body parts.
+let rsOn = false;
+export function setRealSword(on) { rsOn = !!on; }
+const rsMob = (def) => rsOn && !def.boss && !def.animal && !def.passive && RS.isHumanoidParts(def.parts);
 let spawnTimer = 0;
 let onKill = null;
 const rnd = Math.random;
@@ -376,6 +382,7 @@ function makeMob(scene, key, pos, opts = {}) {
     knockT: 0, kx: 0, kz: 0,              // knockback after being hit
     playerHit: 0,                         // seconds since the player (or their powers) last hit it
   };
+  if (rsMob(def)) m.rs = RS.newBody(m.maxHp);
   if (def.kraken) addTentacles(m);
   if (def.hydraBoss) { m.heads = newHydraHeads(); m.baseMats = group.userData.mats; rebuildHeads(m); }
   mobs.push(m);
@@ -657,11 +664,15 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       if (Math.random() < 0.4) fxSpawn(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z, 0, 0.8, 0, 0xff7a1a, 0.5, 4);
       if (getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.3), Math.floor(m.pos.z)) === B.WATER) m.burnT = 0;
     }
+    if (m.rs && m.rs.wl > 0) {                           // Wounded: a little heart and 1 hp every 2 seconds
+      const lose = RS.tickWound(m.rs, dt);
+      if (lose) { m.hp -= lose; m.playerHit = Math.max(m.playerHit, 1); if (m.group.parent) woundHeart(m.group.parent, m.pos.x, m.pos.y + m.height, m.pos.z); }
+    }
     if (m.ttl !== undefined) { m.ttl -= dt; if (m.ttl <= 0) m.hp = 0; }       // vexes fade away
     // hostile monsters burn in daylight (zombies, skeletons and the other overworld monsters; not bosses)
     if (opts.day && MOB_KEYS.includes(m.key) && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; if (Math.random() < 0.4) fxSpawn(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z, 0, 0.8, 0, 0xff7a1a, 0.5, 4); }
     m.fearT = Math.max(0, m.fearT - dt);
-    const speedMul = (m.slowT > 0 ? m.slowMul : 1) * (opts.mobSpeed || 1);      // Slow-Mo Monsters
+    const speedMul = (m.slowT > 0 ? m.slowMul : 1) * (opts.mobSpeed || 1) * (m.rs ? RS.penalties(m.rs).speedMul : 1);      // Slow-Mo Monsters
 
     // allies: fight the nearest monster, otherwise follow the player
     if (m.ally) {
@@ -801,7 +812,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
       if (def.hunter && getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.5), Math.floor(m.pos.z)) === B.WATER) m.vel.y = 3;   // swims
       moveBody(m, dt);
-      if (m.knockT <= 0 && m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;
+      if (m.knockT <= 0 && m.onGround && (m.bumpX || m.bumpZ) && def.jump && !(m.rs && !RS.penalties(m.rs).canJump)) m.vel.y = 8;
       if (m.onGround && m.vel.y < 0) m.vel.y = 0;
       if (def.hunter && chase) huntLikeAPlayer(m, dt, hd, dy, callbacks);
     }
@@ -833,7 +844,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       }
     } else if (!def.kraken && !def.hydraBoss && chase && m.atkCd <= 0 && hd < def.w / 2 + 0.5 && Math.abs(dy) < def.h + 1) {
       m.atkCd = 1;
-      callbacks.onHurt(def.dmg * (opts.dmgMul || 1), m.pos, def.name);
+      callbacks.onHurt(def.dmg * (opts.dmgMul || 1) * (m.rs ? RS.penalties(m.rs).meleeMul : 1), m.pos, def.name, m.height);
     }
 
     // face movement direction and sync
@@ -1100,7 +1111,8 @@ export function raycastMobs(o, d, maxD) {
 }
 
 // Damage a monster and knock it back, away from `from`. Big monsters are pushed less.
-export function hitMob(mob, dmg, from) {
+export function hitMob(mob, dmg, from, at) {
+  if (mob.rs && at && rsOn) dmg = rsMobHit(mob, dmg, at);
   if (mob.def.shulker && mob.sh && mob.sh.open < 0.5) dmg *= 0.3;           // a closed Shulker's shell takes most of the blow
   if (mob.def.invulnerable) return;              // goblins, friendly ghosts and moon bunnies can't be hurt
   mob.hp -= dmg;
@@ -1120,6 +1132,24 @@ export function hitMob(mob, dmg, from) {
   mob.knockT = 0.3;
   if (!mob.def.fly && !mob.def.water) mob.vel.y = 5;
   if (mob.def.animal) { mob.fleeT = 4; mob.fleeX = dx / l; mob.fleeZ = dz / l; }   // run away from whoever hit it
+}
+
+// Real Sword Fighting: pick the part from the hit point `at` ({ x, y, z }), change the damage and drop a limb if it comes off.
+// Returns the damage to use.
+function rsMobHit(mob, dmg, at) {
+  const fy = (at.y - mob.pos.y) / mob.height;
+  const lat = RS.sideOf(at.x, at.z, mob.pos.x, mob.pos.z, mob.group.rotation.y, mob.half);
+  const res = RS.applyHit(mob.rs, RS.pickPart(fy, lat), dmg);
+  mob.lastPart = res.part;
+  for (const part of res.lost) {
+    const idx = RS.PART_MESH[part], mesh = mob.group.children[idx];
+    if (mesh) {
+      mesh.visible = false;
+      const wp = new THREE.Vector3(); mesh.getWorldPosition(wp);
+      if (mob.group.parent) popLimb(mob.group.parent, wp.x, wp.y, wp.z, mob.def.parts[idx][6], 0.22, mob.pos.y);
+    }
+  }
+  return res.dmg + res.extra;
 }
 
 export function blastMobs(cx, cy, cz, radius, dmg) {
