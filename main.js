@@ -4557,11 +4557,14 @@ function setupTouch() {
   tap('tDoctor', () => { if (!screen && !player.dead && !spectating()) JR.callDoctor(); });
   tap('tSpy', () => { if (!screen && !player.dead && !spectating()) JR.spyBurst(); });
   hold('tMine', () => { mouseLeft = true; attackQueued = true; }, () => { mouseLeft = false; });
-  hold('tE', () => { keys.KeyE = true; activatePower(0); }, () => { keys.KeyE = false; });
-  hold('tQ', () => { if (!player.dead && !spectating() && throwOrb()) return; if (Modes.key('KeyQ')) return; keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
+  // Who Can You Trust? owns E Q R Z while a round is on: the touch buttons must go to the mode first, not to the character's powers
+  const tPower = (code, i) => () => { if (Modes.trustKey(code)) return; keys[code] = true; activatePower(i); };
+  const tPowerUp = code => () => { Modes.trustKeyUp(code); keys[code] = false; };
+  hold('tE', tPower('KeyE', 0), tPowerUp('KeyE'));
+  hold('tQ', () => { if (!player.dead && !spectating() && !Modes.trust() && throwOrb()) return; if (Modes.trustKey('KeyQ')) return; if (Modes.key('KeyQ')) return; keys.KeyQ = true; activatePower(1); }, tPowerUp('KeyQ'));      // an orb in hand: throw it; Q also starts a mode's round
   hold('tPlace', startRightClick, () => { mouseRight = false; });
-  hold('tR', () => { keys.KeyR = true; activatePower(2); }, () => { keys.KeyR = false; });
-  hold('tF', () => { keys.KeyZ = true; activatePower(3); }, () => { keys.KeyZ = false; });
+  hold('tR', tPower('KeyR', 2), tPowerUp('KeyR'));
+  hold('tF', tPower('KeyZ', 3), tPowerUp('KeyZ'));
   tap('tInv', () => openScreen('hand'));
   tap('tView', () => { view3 = !view3; });
   tap('tBook', () => { if (!screen && !player.dead) openScreen('book'); });
@@ -6107,6 +6110,7 @@ Modes.init({
   tp: (x, y, z) => commandCtx.tp(x, y, z),
   setView: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   setFlying: v => { player.flying = !!v && gamemode === 'creative'; },
+  keyOf: canon => { const a = KM.ACTIONS.find(x => x.canon === canon); return a ? KM.keyName(kmap()[a.id]) : canon; },     // the key's name for an action (Who Can You Trust? role card)
   rightHeld: () => mouseRight, setSelfLook: look => { forcedLook = look ? parseLook(look) : null; if (char) rebuildPlayerModel(); },
   gamemode: () => gamemode, setMode: m => commandCtx.setMode(m), cheats: () => !!(world && world.cheats),
   softHit: from => {                              // a snowball: one heart and a push, but never the last heart
