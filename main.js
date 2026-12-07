@@ -3177,6 +3177,15 @@ function fillFrame(x, y, z, id) {
 
 // Right click an Eye of Ender in the Overworld: it points at the nearest stronghold. Like a thrown eye, it
 // sometimes breaks (1 time in 5).
+// Q with an orb in your hand: an Overmon's orb sends it out (or calls it back); a Catch Orb is thrown at the wild Overmon you look at.
+function throwOrb() {
+  const s = inv[slot];
+  if (!s) return false;
+  if (Overmon.useOrbItem(s, ovCtx)) return true;
+  if (s.id !== I.CATCH_ORB) return false;
+  if (!Overmon.use({ eye: eyePos(), dir: lookDir(), blockT: Infinity }, ovCtx)) toast('⚪ Catch Orb', 'Look at a wild Overmon, then press Q to throw the orb.');
+  return true;
+}
 function useEye() {
   if (dimension() !== 'overworld') { toast('👁️ The eye is quiet', 'Eyes of Ender only find strongholds in the Overworld.'); return; }
   const p = player.body.pos;
@@ -4321,6 +4330,12 @@ function setupInput() {
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
     if (/^F([13-9])$/.test(e.code)) e.preventDefault();               // F1, F3-F9 are the game's (F5 is the camera view in the Minecraft keys)
+    if (e.code === 'Tab' && !e.repeat && !player.dead && !spectating() && (screen ? ['hand', 'crafting', 'book'].includes(screen) : !MP.active())) {   // Tab: open the Inventory, then the next menu (in multiplayer with no menu open, Tab is still the player list)
+      e.preventDefault(); if (document.activeElement) document.activeElement.blur();
+      const CYCLE = ['hand', 'crafting', 'book'], i = CYCLE.indexOf(screen);
+      openScreen(screen ? CYCLE[(i + 1) % CYCLE.length] : 'hand'); return;
+    }
+    if (screen === 'book' && e.code === 'Tab') { e.preventDefault(); return; }
     if (screen === 'book' && e.code === 'Enter' && !e.repeat) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); openScreen('hand'); return; }   // Enter in the Recipe Book: back to the Inventory
     if (MUI.typing()) { if (e.code === 'Escape') document.activeElement.blur(); return; }       // typing in the Recipe Book search or the Anvil name
     if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text'))) return;      // typing in a box
@@ -4355,6 +4370,7 @@ function setupInput() {
     if (!e.repeat && code === 'KeyY' && !player.dead && !spectating()) { openAnimalBook(); return; }     // the Animal Book (J is the Companion Book)
     if (!e.repeat && code === 'Period' && !MUI.typing() && !player.dead && !spectating()) { Overmon.giveOrder('auto', { eye: eyePos(), dir: lookDir() }, ovCtx); return; }     // Period: Overmon Battle! / Mine! at what you point at (at nothing it toggles Follow/Stay)
     if (!e.repeat && code === 'KeyO' && !player.dead && !spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
+    if (!e.repeat && (code === 'KeyQ' || e.code === 'KeyQ') && !screen && !player.dead && !spectating() && throwOrb()) return;     // Q with an orb in your hand: throw it
     if (!e.repeat && code === 'KeyJ' && !player.dead && !spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
     if (!e.repeat && code === 'KeyM' && !player.dead && !spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
     if (!e.repeat && code === 'K9Cycle' && !MUI.typing() && !player.dead && !spectating() && K9.cycle(inv[slot] ? inv[slot].id : 0)) return;               // next arena / ball (Sports Kit, Sports Ball)
@@ -4527,7 +4543,7 @@ function setupTouch() {
   tap('tSpy', () => { if (!screen && !player.dead && !spectating()) JR.spyBurst(); });
   hold('tMine', () => { mouseLeft = true; attackQueued = true; }, () => { mouseLeft = false; });
   hold('tE', () => { keys.KeyE = true; activatePower(0); }, () => { keys.KeyE = false; });
-  hold('tQ', () => { if (Modes.key('KeyQ')) return; keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
+  hold('tQ', () => { if (!player.dead && !spectating() && throwOrb()) return; if (Modes.key('KeyQ')) return; keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
   hold('tPlace', startRightClick, () => { mouseRight = false; });
   hold('tR', () => { keys.KeyR = true; activatePower(2); }, () => { keys.KeyR = false; });
   hold('tF', () => { keys.KeyZ = true; activatePower(3); }, () => { keys.KeyZ = false; });
@@ -4596,13 +4612,18 @@ function chatLines(lines) {
 const commandCtx = {
   cheats: () => !!world && world.cheats,
   seed: () => builtSeed,
-  powers: () => {
-    const lines = [`Powers unlocked: ${unlocked.size} of ${CHALLENGES.length}`];
+  powers: (all = false) => {        // your own powers last, so they are what you see at the bottom of the chat
+    const locked = CHALLENGES.filter(ch => !unlocked.has(ch.power));
+    const lines = [];
+    if (all) for (const ch of locked) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
+    else if (locked.length) lines.push(`🔒 ${locked.length} powers still locked (type /powers all to see how to unlock them)`);
+    else lines.push('You unlocked every power! 🎉');
+    lines.push(`⚡ ${char.name}'s powers (unlocked ${unlocked.size} of ${CHALLENGES.length}):`);
     if (char.powers.length === 0) lines.push(`${char.name} has no powers of its own.`);
-    char.powers.forEach((k, i) => lines.push(`${slotName(i)}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ you can use it' : '🔒 locked'}`));
-    lines.push('Still locked:');
-    for (const ch of CHALLENGES) if (!unlocked.has(ch.power)) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
-    if (unlocked.size === CHALLENGES.length) lines.push('Nothing. You unlocked them all! 🎉');
+    char.powers.forEach((k, i) => {
+      const ch = CHALLENGES.find(c => c.power === k);
+      lines.push(`${slotName(i)}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ ready' : `🔒 locked${ch ? ' (' + ch.text + ')' : ''}`}`);
+    });
     return lines;
   },
   setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (m === 'spectator') { player.flying = true; blocking = false; } if (screen) renderScreen(); },

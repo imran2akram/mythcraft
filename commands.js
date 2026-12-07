@@ -43,7 +43,7 @@ export function modNames() {
 
 export const HELP = [
   '/mod <MC1:code>   (run a mod made in Block Lab; /mod stop stops it)',
-  '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
+  '/powers  or  command powers   (your powers; /powers all lists every locked one; works with cheats off)',
   '/gamemode survival|creative|spectator   (spectator: fly through blocks, touch nothing)',
   '/gamerule <rule> [true|false|number]   (' + visibleRules().join(', ') + ')',
   '/give <item> [count]   e.g. /give diamond 64, /give furnace, /give wheat_seeds, /give cooked_beef 8, /give bedrock_chestplate, /give dirt_sword',
@@ -112,7 +112,7 @@ export function runCommand(text, ctx) {
   if (!cmd) return [];
   if (cmd === 'help') return HELP;
   if (cmd === 'seed') return [`Seed: ${ctx.seed()}`];
-  if (cmd === 'powers') return ctx.powers();
+  if (cmd === 'powers') return ctx.powers(parts[0] === 'all');
   if (!ctx.cheats()) return ['Cheats are off. Turn on "Allow Cheats" in Settings to use commands.'];
 
   switch (cmd) {
