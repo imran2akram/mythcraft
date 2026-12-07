@@ -33,6 +33,8 @@ import { K10_RECIPES } from './k10recipes.js';
 import { COMPANION_RECIPES } from './companionrecipes.js';
 import { K3_RECIPES } from './k3recipes.js';
 import { K7_RECIPES } from './k7recipes.js';
+import { VOID_RECIPES } from './voidrecipes.js';
+import { CRAFTALL_RECIPES } from './craftall.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
 
@@ -239,6 +241,10 @@ export const RECIPES = [
   ...TRAP_RECIPES,
   // K7 vehicles: fire engine ... tank
   ...K7_RECIPES,
+  // Void Block x64, Void and Nightmare Armour, Echo Shard, Void Compass (voidrecipes.js)
+  ...VOID_RECIPES,
+  // a recipe for every block and item that had none (craftall.js)
+  ...CRAFTALL_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.

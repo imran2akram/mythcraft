@@ -20,6 +20,7 @@ import { K4_B, K4_BLOCKS, K4_TILE_NAMES, K4_COLORS, paintK4Tile } from './k4bloc
 import { K8_B, K8_BLOCKS, K8_TILE_NAMES, K8_COLORS, paintK8Tile } from './k8blocks.js';
 import { K9_B, K9_BLOCKS, K9_TILE_NAMES, K9_COLORS, paintK9Tile } from './k9blocks.js';
 import { K10_B, K10_BLOCKS, K10_TILE_NAMES, K10_COLORS, paintK10Tile } from './k10blocks.js';
+import { VOID_B, VOID_BLOCKS, FIRST_ID as VOID_FIRST_ID, drawVoidBlockIcon } from './voidblocks.js';      // the Void Block (one per world, in the Nether)
 import { MB, MACHINE_BLOCKS, MACHINE_TILES, MACHINE_COLORS, paintMachineTile } from './machineblocks.js';
 
 // Ids: blocks are 1..ITEM_BASE-1 (chunks store them as Uint16), items start at ITEM_BASE (see items.js).
@@ -78,10 +79,12 @@ Object.assign(B, K6_B);         // kitchen appliances, Fridge, Shop Counter, Pic
 Object.assign(B, K4_B);         // the Fish Bowl (k4blocks.js)
 Object.assign(B, K8_B);         // magic blocks: Spell Table, cauldron, circles, runes... (k8blocks.js)
 Object.assign(B, K10_B);        // K10 mailbox, shop counter, bank, town hall, claims, guild hall, plinth (k10blocks.js)
+Object.assign(B, VOID_B);       // Void Block (voidblocks.js): id 616
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.TREASURE_CHEST, B.END_GATEWAY]);
 // Blocks that explosions (creepers, ghast fireballs) leave alone: obsidian keeps portal frames safe.
+UNBREAKABLE.add(B.VOID_BLOCK);       // only a Bedrock Pickaxe breaks it (fighting.js canBreakUnbreakable)
 export const BLASTPROOF = new Set([...UNBREAKABLE, B.OBSIDIAN, B.NETHER_PORTAL, B.END_PORTAL, B.MOON_PORTAL_FRAME, B.MOON_PORTAL, B.ANCIENT_DEBRIS,
   B.UPSIDE_FRAME, B.UPSIDE_PORTAL, B.DREAM_FRAME, B.DREAM_PORTAL, B.CRYSTAL_FRAME, B.CRYSTAL_PORTAL, B.TIME_FRAME, B.TIME_PORTAL]);
 
@@ -219,6 +222,8 @@ BLOCKS.push(...K4_BLOCKS);
 BLOCKS.push(...K8_BLOCKS);
 BLOCKS.push(...K9_BLOCKS);
 BLOCKS.push(...K10_BLOCKS);
+BLOCKS.length = Math.max(BLOCKS.length, VOID_FIRST_ID);      // empty holes up to the Void Block's id
+BLOCKS.push(...VOID_BLOCKS);
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
 // Blocks that hide the faces of their neighbours. Glass is solid but see-through, so it does not.
@@ -630,6 +635,7 @@ const DECOR_ICONS = {
 };
 
 for (const [key, f] of FURNITURE) DECOR_ICONS[B[key]] = FURNITURE_ICONS[key];   // furniture is drawn like decorations
+DECOR_ICONS[B.VOID_BLOCK] = drawVoidBlockIcon;      // in the world it looks like Netherrack; the icon shows what it really is
 
 // Isometric cube icon for hotbar and inventory slots, drawn from the atlas.
 const iconCache = {};
