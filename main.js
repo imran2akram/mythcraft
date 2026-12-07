@@ -33,6 +33,7 @@ import * as TG from './teamgames.js';
 import { STEALTH_RANGE } from './upgrades.js';
 import { HUNTER_BOWS, HIT_CAP } from './hunteritems.js';
 import * as Social from './social.js';
+import * as ZC from './zombiecurse.js';          // Zombie Curse: lightning turns you into a zombie (zombiecurse.js)
 import * as Friends from './friendsui.js';        // friends, groups and kid-safety chat rules (friends.js)
 import * as Store from './storegame.js';
 import { usableMods, loadUnlocked as loadUnlockedMods } from './storelogic.js';
@@ -1562,6 +1563,7 @@ function die(reason, force) {
   Tg.died(player.body.pos.x, player.body.pos.y, player.body.pos.z, dimension());
   XF.Rides.dismount(true);
   player.dead = true;
+  ZC.onDeath();                                // Zombie Curse: death lifts it
   nightAlive = false;
   stopFishing();
   sleep = null; bedRest = 0;
@@ -3534,8 +3536,18 @@ function checkRoof(dt) {
 
 // Lightning only starts a fire if the game has a fire block.
 function lightningStrike(x, y, z) {
+  ZC.onStrike(player.body.pos, x, z);      // Zombie Curse: a bolt that hits you
   if (B.FIRE && getBlock(x, y, z) === B.GRASS && getBlock(x, y + 1, z) === 0) { changeBlock(x, y + 1, z, B.FIRE); meshDirty = true; }
 }
+
+// Zombie Curse wiring: what the module needs from the game (it does the rest).
+ZC.init({
+  toast: (t, s) => toast(t, s), burnMsg: t => showHitBy('', '', t), damage: n => damage(n, 'fire'),
+  rebuild: () => { if (char) rebuildPlayerModel(); }, enabled: () => !(world && world.cl),      // off in Classic rules
+  solid: (x, y, z) => isSolid(x, y, z),
+  state: () => ({ dim: dimension(), day: dimension() === 'overworld' && lastLight >= 0.4, wet: inWater(), rain: getWeather().precip === 'rain',
+    helmet: !!loadout.armor[0], gm: gamemode, x: player.body.pos.x, y: player.body.pos.y, z: player.body.pos.z }),
+});
 
 // The day the weather plan reads: it stands still while the Weather cycle rule is off.
 let frozenWeatherDay = 0;
@@ -4038,12 +4050,13 @@ function update(dt) {
 
   // eating: hold right click with food in hand
   const foodItem = inv[slot] && S.FOODS[inv[slot].id] ? inv[slot] : null;
-  if (mouseRight && rightEat && foodItem && gamemode !== 'creative' && p.hunger.food < S.MAX_FOOD && active()) {
+  if (mouseRight && rightEat && foodItem && gamemode !== 'creative' && (p.hunger.food < S.MAX_FOOD || (ZC.isCursed() && foodItem.id === I.GOLDEN_APPLE)) && active()) {      // (a Golden Apple can cure the Zombie Curse even when full)
     eatT += dt;
     lookTarget = `😋 Eating ${Math.round(100 * Math.min(1, eatT / S.EAT_TIME))}%`;
     if (eatT >= S.EAT_TIME) {
       eatT = 0;
       S.eat(p.hunger, foodItem.id);
+      ZC.onEat(foodItem.id, I.GOLDEN_APPLE);         // Zombie Curse: a Golden Apple cures it (the game has no Weakness effect)
       K6.onEat();                                  // a bonus heart on a picnic blanket
       consumeSelected();
     }
@@ -4067,7 +4080,7 @@ function update(dt) {
   Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: { ...presenceFields(characterById(world ? world.charId : 'player')), ...MX.presenceFields(characterById(world ? world.charId : 'player')) }, role: manhunt ? manhunt.role : 'player',
-    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...Comp.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra(), ...(RSR.active() ? { lp: RSR.lostString() } : {}), ...JR.presence() }, world ? world.charId : 'player') });
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...Comp.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra(), ...ZC.presenceExtra(), ...(RSR.active() ? { lp: RSR.lostString() } : {}), ...JR.presence() }, world ? world.charId : 'player') });
   friendsT -= dt;
   if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); Friends.setName(char.name); Friends.tick(); }       // the Friends list
   Modes.update(dt);
@@ -4077,6 +4090,7 @@ function update(dt) {
   updateBossLairs(dt);
   inkT = Math.max(0, inkT - dt);
   updateFire(dt, lava && !board);
+  ZC.tick(dt);                                   // Zombie Curse: the sun burns zombies
   updateDecor(dt, body.pos.x, body.pos.z, dimension());
   updateBursts(dt);
   updatePortal(dt);
@@ -4120,7 +4134,7 @@ function update(dt) {
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0 || K3.invisible() || gamemode === 'spectator', invisRange: p.invisT > 0 ? 3 : K3.invisRange(), friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
+  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0 || K3.invisible() || gamemode === 'spectator', invisRange: p.invisT > 0 ? 3 : K3.invisRange(), friendly: mods.friendlyMobs, camo: ZC.active(), peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
   if (endVictory) { endVictory = false; finishDragon(); }
   Legends.update(dt);
   XF.update(dt, { dim, night: dayTime > 0.5, day: dayCount, seed: builtSeed || 1 });    // seasons, party, eggs, fireworks, music (extrasfx.js)
@@ -4725,6 +4739,7 @@ const commandCtx = {
   },
   dimension: () => dimension(),
   setWeather: k => setWeather(k),
+  zombie: on => ZC.command(on),
   extras: (sub, arg) => XF.command(sub, arg, { seed: builtSeed || 1 }),
   locateSky: () => {
     const p = player.body.pos;
@@ -4888,7 +4903,7 @@ let trustFlew = false;
 // Make the player model again (a new character, or a new skin from the skin editor).
 function rebuildPlayerModel() {
   scene.remove(playerModel.group);
-  playerModel = buildPlayer(forcedLook || XF.lookWithSkin(lookId, lookFor(lookId)));
+  playerModel = buildPlayer(ZC.look() || forcedLook || XF.lookWithSkin(lookId, lookFor(lookId)));      // Zombie Curse: the zombie look
   armorKey = '';                                        // show the armour on the new model
   if (RSR.active()) playerModel.setLost(RSR.bodyState().lost);      // Real Sword Fighting: lost limbs stay hidden
   playerModel.group.visible = false;
@@ -4989,6 +5004,7 @@ function startWorld(meta, save) {
   });
   loadout.off = F.unpackStack(save && save.off, isValidId);
   effects = F.cleanEffects(save && save.fxe);
+  ZC.load(save && save.zc); if (ZC.isCursed() && char) rebuildPlayerModel();      // Zombie Curse (one boolean)
   enchSeed = save && Number.isInteger(save.eseed) ? save.eseed : 1;
   bowT = 0; drinkT = 0; blocking = false; armorKey = '';
   clearArrows(scene);
@@ -5100,7 +5116,7 @@ function saveWorld() {
     blocks: exportBlocks(), blockData: exportBlockData(), wlOn: WL.exportState(), traps: KT.exportState(), carts: M.exportCarts(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(F.packStack),
-    armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, eseed: enchSeed,        // fighting gear
+    armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, zc: ZC.save() || undefined, eseed: enchSeed,        // fighting gear
     dayCount, insomnia: insomnia.nights, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,

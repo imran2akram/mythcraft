@@ -11,6 +11,7 @@ import { sizeOfStage } from './upgrades.js';
 import { makeFlag } from './flagmesh.js';
 import { K9_MODE_IDS } from './k9modes.js';
 import { readPresence } from './customchars.js';
+import * as ZC from './zombiecurse.js';       // Zombie Curse: presence field zc:1 = a plain zombie, no name tag
 import { cleanId, cleanCode } from './friends.js';       // friends and groups: presence fields fid (device id) and gc (group code)
 import { cleanClassic } from './mclike.js';
 import { readMixPresence } from './mixes.js';
@@ -31,6 +32,7 @@ const remotes = new Map();  // peer -> { model, tag, last }
 let presenceT = 0;
 let worldOpts = null;       // the world's settings (game mode, seed, ...), shared with anyone who joins later
 let myDim = 'overworld';    // the dimension this player is in; other players' changes elsewhere don't show here
+let myZc = false;           // am I cursed? (then other players' name tags are hidden)
 let myTeam = '';            // this player's Team Battle team ('r' or 'b'), from the presence we send
 let ready = false;          // false while the world is still being made: block changes wait in `pending`
 const pending = [];
@@ -335,6 +337,7 @@ function dropRemote(peer) {
 export function update(dt, me) {
   if (!world) return;
   myDim = cleanDim(me.dim);
+  myZc = ZC.readPresence(me.extra);
   myTeam = me.extra && (me.extra.tm === 'r' || me.extra.tm === 'b') ? me.extra.tm : '';
   presenceT -= dt;
   if (presenceT <= 0) {
@@ -360,15 +363,16 @@ export function update(dt, me) {
     const label = `${hooks.tagPrefix ? hooks.tagPrefix(p.peer) : ''}${(cp && cp.cname) || nameOf(p)}`;       // 👑 Captain, ⭐ Deputy; a hybrid shows its creature name
     const lookKey = cp ? pr.cl : '';
     const sk = !cp && charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
+    const zc = ZC.readPresence(pr);                                                  // a cursed player looks like a plain zombie
     const rb = typeof pr.rb === 'string' && /^[0-9a-f]{6}$/.test(pr.rb) ? pr.rb : '';                  // Who Can You Trust?: a lightbulb robot in this colour
-    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.sk !== sk || r.lookKey !== lookKey || r.rb !== rb) {
+    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.zc !== zc || r.sk !== sk || r.lookKey !== lookKey || r.rb !== rb) {
       dropRemote(p.peer);
       const skin = decodeSkin(sk);
-      const model = buildPlayer(rb ? parseLook(robotLook(rb)) : cp ? cp.look : skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
+      const model = buildPlayer(zc ? ZC.ZOMBIE_LOOK : rb ? parseLook(robotLook(rb)) : cp ? cp.look : skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
       const tag = nameTag(label, tmNow === 'r' ? '#ff7070' : tmNow === 'b' ? '#70a8ff' : '#ffffff');   // team-coloured name tag
       model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: label, charId, tag, tm: tmNow, sk, rb, lookKey, powers: cp ? cp.powers : [], lp: '?' };
+      r = { zc, model, name: label, charId, tag, tm: tmNow, sk, rb, lookKey, powers: cp ? cp.powers : [], lp: '?' };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }
@@ -379,7 +383,7 @@ export function update(dt, me) {
     const hid = !!(hooks.peaceHides && hooks.peaceHides(p.peer));       // Team Battle peace time: enemies can't see each other
     g.visible = !hid;
     const spy = !!(hooks.spySees && hooks.spySees()) && pr.tm && pr.tm !== myTeam;    // a Spy sees enemy name tags for a few seconds
-    r.tag.visible = (pr.hd !== 1 || spy) && !hid;                    // hiders in Hide and Seek have no name tag
+    r.tag.visible = (pr.hd !== 1 || spy) && !hid && !zc && !myZc;                    // hiders in Hide and Seek have no name tag
     if ((pr.qt === 1) !== !!r.faded) {                      // Shadow armour: half as easy to see
       r.faded = pr.qt === 1;
       g.traverse(o => { if (o.material && o.material !== r.tag.material) { o.material.transparent = r.faded; o.material.opacity = r.faded ? 0.5 : 1; o.material.needsUpdate = true; } });

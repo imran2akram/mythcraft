@@ -10,6 +10,7 @@ import { STRUCT_MOB_DEFS } from './structmobdefs.js';
 import { MOBS2, mob2Step, pickMob2, creakingZone, partyNear, phantomCap } from './mobs2.js';
 import * as RS from './realsword.js';             // Real Sword Fighting: body parts of humanoid mobs (realsword.js)
 import { popLimb, woundHeart } from './limbfx.js';
+import * as ZC from './zombiecurse.js';       // Zombie Curse: monsters ignore a zombie player (zombiecurse.js)
 import * as PandaPlay from './pandaplay.js';       // pandas sneeze and play with bamboo (pandaplay.js)
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
@@ -728,6 +729,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     let chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > (opts.invisRange || 3))
       && (!def.neutral || m.angry > 0) && !def.passive;          // piglins leave you alone until you hit one
     if (opts.friendly && !m.boss && m.playerHit <= 0) chase = false;      // Friendly Monsters mod: they only fight back
+    if (ZC.ignores(opts.camo, m)) chase = false;                         // Zombie Curse: monsters ignore a zombie until it hits them
 
     if (m.freezeT > 0) { frozenStep(m, dt); continue; }
 
@@ -1123,6 +1125,7 @@ export function hitMob(mob, dmg, from, at) {
   if (mob.heads && hydraHit(mob.heads, dmg)) mob.headsDirty = true;      // a head may fall off
   mob.hurt = 0.25;
   mob.playerHit = 5;
+  mob.zcHit = true;                              // Zombie Curse: this one fights back from now on
   if (mob.def.neutral) mob.angry = 30;           // a piglin you hit fights back
   const dx = mob.pos.x - from.x, dz = mob.pos.z - from.z;
   const l = Math.hypot(dx, dz) || 1;
