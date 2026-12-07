@@ -687,7 +687,7 @@ function startRace() {
   R = { L: raceLayout(spawn), state: 'idle', auto: !mp, idle: 0, lap: 0, cp: 0, lapStart: 0, t0: 0, goAt: 0, laps: [], order: [], hint: 0, msg: '', msgT: 0 };
   if (mp || !st.built.race) { buildTrack(R.L); st.built.race = true; ctx.rebuild(); }
   placeOnTrack(0);
-  ctx.toast('🏁 Race!', mp ? 'Press R to start the race for everyone. 3 laps, checkpoints in order.' : 'The race starts in a moment. 3 laps, checkpoints in order. Press R to restart.');
+  ctx.toast('🏁 Race!', mp ? 'Press Q to start the race for everyone. 3 laps, checkpoints in order.' : 'The race starts in a moment. 3 laps, checkpoints in order. Press R to restart.');
 }
 
 function placeOnTrack(slotNo) {
@@ -780,7 +780,7 @@ function raceResult(peer, ms) {
 const HIDE_MS = 30000, ROUND_MS = 300000;
 function startSeek() {
   HS = { state: 'lobby', t0: 0, seekers: new Set(), hiders: new Set(), tags: {}, scores: {}, checkT: 0 };
-  ctx.toast('🙈 Hide and Seek', 'Press R to start a round. One seeker is picked. The seeker counts to 30 while everyone hides.');
+  ctx.toast('🙈 Hide and Seek', 'Press Q to start a round. One seeker is picked. The seeker counts to 30 while everyone hides.');
 }
 
 function beginSeek(seeker, t0) {
@@ -846,7 +846,7 @@ function tagged(who, by) {
 const VIEW_MS = 15000;
 function startContest() {
   BC = { state: 'idle', auto: !mp, idle: 0, mins: meta.cm || 10, endAt: 0, plots: [], votes: {}, prevMode: null, mineIdx: 0 };
-  ctx.toast('🏗️ Building Contest', mp ? 'Press R to start the contest. Everyone gets a plot.' : `Build anything on your plot in ${BC.mins} minutes. It starts in a moment. Press R to restart.`);
+  ctx.toast('🏗️ Building Contest', mp ? 'Press Q to start the contest. Everyone gets a plot.' : `Build anything on your plot in ${BC.mins} minutes. It starts in a moment. Press R to restart.`);
 }
 
 // Build Battle themes: each contest round has one, the same for every player.
@@ -948,7 +948,7 @@ function startSnow() {
   SB = { state: 'idle', teams: {}, score: { r: 0, b: 0 }, A: arenaLayout(spawn) };
   if (mp || !st.built.arena) { buildArena(SB.A); st.built.arena = true; ctx.rebuild(); }
   for (let k = ctx.countItem(I.SNOWBALL); k < 16; k++) ctx.addItem(I.SNOWBALL);
-  ctx.toast('❄️ Snowball Fight', 'Press R to start a round. Right-click to throw snowballs. First team to 20 hits wins!');
+  ctx.toast('❄️ Snowball Fight', 'Press Q to start a round. Right-click to throw snowballs. First team to 20 hits wins!');
 }
 
 function beginSnow() {
@@ -1069,7 +1069,7 @@ export function key(code) {
   if (code === 'KeyB') { openShop(); return true; }
   if (code === 'KeyU' && upgradesOn()) { openUpgrades(); return true; }
   if (code === 'KeyL' && survive()) { openLoadout(); return true; }
-  if (code === 'KeyR' && needsStart()) { startRound(); return true; }
+  if ((code === 'KeyR' || code === 'KeyQ') && needsStart()) { startRound(); return true; }
   return false;
 }
 // Digits 1-5 vote while viewing a plot. Returns true when used (so the hotbar slot does not change).
@@ -1298,7 +1298,7 @@ export function hudLines() {
       lines.push(`🏁 Lap ${R.lap}/${LAPS} · Checkpoint ${R.cp}/${R.L.cps.length} · ${S.fmtTime(t - R.t0)}`);
       if (R.msgT > 0) lines.push(R.msg);
     } else {
-      lines.push(`🏁 Race${R.state === 'count' ? ': get ready!' : ': press R to start'}${st.bestRace !== null ? ` · best ${S.fmtTime(st.bestRace)}` : ''}`);
+      lines.push(`🏁 Race${R.state === 'count' ? ': get ready!' : ': press Q to start'}${st.bestRace !== null ? ` · best ${S.fmtTime(st.bestRace)}` : ''}`);
     }
   }
   if (MG) lines.push(...MG.hud());
@@ -1311,17 +1311,17 @@ export function hudLines() {
   }
   if (HS) lines.push(seekLine(t));
   if (BC) lines.push(contestLine(t));
-  if (SB) lines.push(SB.state === 'play' ? `❄️ ${SB.teams[me()] === 'r' ? 'RED' : 'BLUE'} team · Red ${SB.score.r} - Blue ${SB.score.b} (first to ${SNOW_GOAL})` : '❄️ Snowball Fight: press R to start');
+  if (SB) lines.push(SB.state === 'play' ? `❄️ ${SB.teams[me()] === 'r' ? 'RED' : 'BLUE'} team · Red ${SB.score.r} - Blue ${SB.score.b} (first to ${SNOW_GOAL})` : '❄️ Snowball Fight: press Q to start');
   return lines;
 }
 function seekLine(t) {
-  if (HS.state === 'lobby') return '🙈 Hide and Seek: press R to start a round';
+  if (HS.state === 'lobby') return '🙈 Hide and Seek: press Q to start a round';
   const role = HS.seekers.has(me()) ? '🔍 Seeker' : '🙈 Hider';
   if (HS.state === 'hide') return `${role} · ${HS.seekers.has(me()) ? 'counting' : 'hide!'} ${Math.ceil((HS.t0 + HIDE_MS - t) / 1000)}s`;
   return `${role} · ${HS.hiders.size} hider${HS.hiders.size === 1 ? '' : 's'} left · ${mmss(HS.t0 + HIDE_MS + ROUND_MS - t)}`;
 }
 function contestLine(t) {
-  if (BC.state === 'idle') return '🏗️ Building Contest: press R to start';
+  if (BC.state === 'idle') return '🏗️ Building Contest: press Q to start';
   if (BC.state === 'build') return `🏗️ Build ${BC.theme}! ${mmss(BC.endAt - t)} left`;
   const idx = Math.max(0, BC.viewIdx);
   const p = BC.plots[idx];

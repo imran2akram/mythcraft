@@ -222,7 +222,7 @@ export function createTeamBattle(env) {
       const ph = api.phase();
       if (s.game && s.game.mayHit) return s.game.mayHit(peer);    // Hide and Seek: only seekers tag hiders
       if (!pvpAllowed(s.team, t, ph)) {
-        env.toast('🕊️ No fighting yet', ph === 'lobby' ? 'Press R to start the battle.' : ph === 'over' ? 'The battle is over.' : 'Peace time: build your base and traps!');
+        env.toast('🕊️ No fighting yet', ph === 'lobby' ? 'Press Q to start the battle.' : ph === 'over' ? 'The battle is over.' : 'Peace time: build your base and traps!');
         return false;
       }
       return true;
@@ -365,7 +365,7 @@ export function createTeamBattle(env) {
       const job = r.c === me ? ' 👑 Captain' : r.d === me ? ' ⭐ Deputy' : '';
       const head = `⚔️ ${t.icon} ${t.name} ${api.role() === 'hunter' ? 'Hunters 🎯' : 'Players'}${job} (${c[s.team]} v ${c[other(s.team)]}) · Round ${s.round}/${ROUNDS}`;
       const out = s.meOut ? ["👻 You're out! Fly around and watch the battle."] : [];
-      if (ph === 'lobby') return [`${head} · press R to start the battle`, ...out];
+      if (ph === 'lobby') return [`${head} · press Q to start the battle`, ...out];
       const di = daysInfo(api.elapsed(), s.gd, s.pd);
       const state = ph === 'peace' ? `🕊️ peace ${Math.ceil(di.peaceMs / 60000)} min` : ph === 'over' ? 'over' : `${di.daysLeft} day${di.daysLeft === 1 ? '' : 's'} left`;
       return [`${head} · Day ${di.day}/${s.gd} · ${state}`, `Alive: 🔴 ${api.alive('r')}  🔵 ${api.alive('b')} · defeats 🔴 ${s.kills.r}  🔵 ${s.kills.b}`, ...out];

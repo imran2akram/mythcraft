@@ -10,12 +10,12 @@ import { K8_MINI, createK8Game, K8_IDS } from './k8modes.js';      // Magic Carp
 
 // ---------- the list (modes.js adds these to its PLAYS) ----------
 export const MINI = [
-  { id: 'parkour', name: 'Parkour', mp: false, desc: 'A jumping course north of spawn with checkpoints. Press R to start the timer; fall and you go back to the last checkpoint.' },
-  { id: 'tntrun', name: 'TNT Run', mp: false, desc: 'Run on a sand floor: every block you step on disappears. Press R to start; fall and your time is saved.' },
+  { id: 'parkour', name: 'Parkour', mp: false, desc: 'A jumping course north of spawn with checkpoints. Press Q to start the timer; fall and you go back to the last checkpoint.' },
+  { id: 'tntrun', name: 'TNT Run', mp: false, desc: 'Run on a sand floor: every block you step on disappears. Press Q to start; fall and your time is saved.' },
   { id: 'spleef', name: 'Spleef', mp: true, desc: 'Multiplayer: break the snow floor under the other players. The last one standing wins.' },
   { id: 'koth', name: 'King of the Hill', mp: true, desc: 'Multiplayer: stand on top of the hill to score points for 3 minutes. Push the others off!' },
-  { id: 'waves', name: 'Zombie Waves', mp: false, desc: 'Waves of zombies, a bigger one each time. Press R to start. How many waves can you beat?' },
-  { id: 'bossrush', name: 'Boss Rush', mp: false, desc: 'Five tough creatures in a row. Press R to call the first one.' },
+  { id: 'waves', name: 'Zombie Waves', mp: false, desc: 'Waves of zombies, a bigger one each time. Press Q to start. How many waves can you beat?' },
+  { id: 'bossrush', name: 'Boss Rush', mp: false, desc: 'Five tough creatures in a row. Press Q to call the first one.' },
   { id: 'scavenger', name: 'Scavenger Hunt', mp: false, desc: 'Find and collect everything on your list. The list is the same for the same world.' },
   { id: 'story', name: 'Story Mode', mp: false, desc: 'A short adventure of 7 quests, from chopping wood to beating a boss.' },
   ...K8_MINI,
@@ -220,12 +220,12 @@ export function create(play, env) {
     hud() {
       const e = g.extra;
       const lines = [];
-      if (play === 'parkour') lines.push(g.state === 'run' ? `🧗 Parkour · ${env.fmtTime(env.now() - g.t0)} · checkpoint ${e.cp === null ? 'start' : e.cp + 1}` : `🧗 Parkour: press R to start${env.st.bestParkour != null ? ` · best ${env.fmtTime(env.st.bestParkour)}` : ''}`);
-      if (play === 'tntrun') lines.push(g.state === 'play' ? `🏃 TNT Run · ${env.fmtTime(env.now() - g.t0)}` : `🏃 TNT Run: press R to start${env.st.bestTnt != null ? ` · best ${env.fmtTime(env.st.bestTnt)}` : ''}`);
-      if (play === 'spleef') lines.push(g.state === 'play' ? `❄️ Spleef · ${e.alive ? e.alive.size : 1} left${e.lost ? ' · you are out!' : ''}` : '❄️ Spleef: press R to start');
-      if (play === 'koth') lines.push(g.state === 'play' ? `👑 King of the Hill · you ${e.mine} points${bestOther()} · ${mmss(KOTH_MS - (env.now() - g.t0))}` : '👑 King of the Hill: press R to start');
-      if (play === 'waves') lines.push(g.state === 'play' ? `🧟 Wave ${e.wave} · ${env.mobCount('zombie')} zombies left` : `🧟 Zombie Waves: press R to start${env.st.bestWave ? ` · best wave ${env.st.bestWave}` : ''}`);
-      if (play === 'bossrush') lines.push(g.state === 'play' ? `👹 Boss Rush ${Math.max(1, e.i + 1)}/${BOSS_ORDER.length}` : `👹 Boss Rush: press R to start${env.st.bestBoss ? ` · best ${env.st.bestBoss}/${BOSS_ORDER.length}` : ''}`);
+      if (play === 'parkour') lines.push(g.state === 'run' ? `🧗 Parkour · ${env.fmtTime(env.now() - g.t0)} · checkpoint ${e.cp === null ? 'start' : e.cp + 1}` : `🧗 Parkour: press Q to start${env.st.bestParkour != null ? ` · best ${env.fmtTime(env.st.bestParkour)}` : ''}`);
+      if (play === 'tntrun') lines.push(g.state === 'play' ? `🏃 TNT Run · ${env.fmtTime(env.now() - g.t0)}` : `🏃 TNT Run: press Q to start${env.st.bestTnt != null ? ` · best ${env.fmtTime(env.st.bestTnt)}` : ''}`);
+      if (play === 'spleef') lines.push(g.state === 'play' ? `❄️ Spleef · ${e.alive ? e.alive.size : 1} left${e.lost ? ' · you are out!' : ''}` : '❄️ Spleef: press Q to start');
+      if (play === 'koth') lines.push(g.state === 'play' ? `👑 King of the Hill · you ${e.mine} points${bestOther()} · ${mmss(KOTH_MS - (env.now() - g.t0))}` : '👑 King of the Hill: press Q to start');
+      if (play === 'waves') lines.push(g.state === 'play' ? `🧟 Wave ${e.wave} · ${env.mobCount('zombie')} zombies left` : `🧟 Zombie Waves: press Q to start${env.st.bestWave ? ` · best wave ${env.st.bestWave}` : ''}`);
+      if (play === 'bossrush') lines.push(g.state === 'play' ? `👹 Boss Rush ${Math.max(1, e.i + 1)}/${BOSS_ORDER.length}` : `👹 Boss Rush: press Q to start${env.st.bestBoss ? ` · best ${env.st.bestBoss}/${BOSS_ORDER.length}` : ''}`);
       if (play === 'scavenger') lines.push(`🔍 Scavenger Hunt ${e.list.filter(x => x.done).length}/5`);
       if (play === 'story') lines.push(QUESTS[e.s.i] ? `📖 Quest ${e.s.i + 1}/${QUESTS.length}: ${QUESTS[e.s.i].title}` : '📖 Story complete!');
       if (g.msgT > 0) lines.push(g.msg);

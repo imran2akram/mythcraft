@@ -393,7 +393,7 @@ export function create(env, setupIn) {
   function endRound(why) {
     g.phase = 'lobby'; g.host = null; g.sim = null; g.bots = null; g.pub = null; g.priv = null;
     clearViews(); ui.hideMeeting(); ui.closeTask(); ui.hold(null); env.setSelfLook(null);
-    env.chat(`💡 ${why} Press R to start a new round.`);
+    env.chat(`💡 ${why} Press Q to start a new round.`);
   }
   // Hold right-click (or E) next to a "hold" job for 3 seconds.
   function holdJob(dt) {
@@ -410,7 +410,7 @@ export function create(env, setupIn) {
   function hud() {
     const lines = [];
     if (g.phase === 'lobby') {
-      lines.push(`💡 Who Can You Trust? · press R to start a round (${g.setup.n} players, ${g.setup.foes} Foe${g.setup.foes === 1 ? '' : 's'}; robot AIs fill empty seats)`);
+      lines.push(`💡 Who Can You Trust? · press Q to start a round (${g.setup.n} players, ${g.setup.foes} Foe${g.setup.foes === 1 ? '' : 's'}; robot AIs fill empty seats)`);
     } else if (g.spectator) {
       lines.push('👀 Watching this round as a ghost');
     } else if (g.priv && g.pub) {
