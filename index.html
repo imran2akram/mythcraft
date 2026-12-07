@@ -364,6 +364,9 @@
   #tHelp  { right: calc(272px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tCp    { right: calc(428px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tAnimals { right: calc(480px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #startGame { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 31; pointer-events: auto;
+    font: bold 22px system-ui, sans-serif; color: #fff; background: #2e9d3a; border: 3px solid #fff; border-radius: 14px; padding: 12px 28px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+  #startGame:active { background: #237a2c; }
   #tCraft  { right: calc(532px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tOv    { right: calc(376px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tSel   { right: calc(12px + env(safe-area-inset-right, 0px));  top: calc(58px + env(safe-area-inset-top, 0px)); }
@@ -909,5 +912,6 @@
 </div>
 
 <script type="module" src="main.js"></script>
+<button id="startGame" type="button" style="display:none">▶ Start Game</button>
 </body>
 </html>

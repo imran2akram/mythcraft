@@ -1342,6 +1342,9 @@ export function questRows() {
 function paintHud() {
   if (TR) TR.ui.paintControls(TR.active(), TRG.KEY_LINES);       // list the mode's keys in the controls box
   setText('hudMode', hudLines().join('\n'));
+  const sg = el('startGame');                                     // the Start Game pop-up: tap or click it instead of pressing Q or R
+  const idle = play === 'race' ? !!R && R.state === 'idle' : play === 'seek' ? !!HS && HS.state === 'lobby' : play === 'contest' ? !!BC && BC.state === 'idle' : play === 'snow' ? !!SB && SB.state === 'idle' : true;
+  if (sg) { const on = needsStart() && idle && !(ctx && ctx.dead && ctx.dead()); sg.style.display = on ? '' : 'none'; if (on) sg.textContent = `▶ Start ${modeName()}`; }
   // big text in the middle: the race countdown (set above), and the seeker's dark screen
   const dark = el('modeDark');
   if (dark) {

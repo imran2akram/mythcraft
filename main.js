@@ -4419,6 +4419,7 @@ function setupInput() {
   }, { passive: true });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in arrowKeys) arrowKeys[k] = false; rightDown = null; mouseLeft = false; mouseRight = false; });
   $('respawn').addEventListener('click', revive);
+  $('startGame').addEventListener('click', e => { e.stopPropagation(); if (Modes.needsStart()) Modes.key('KeyR'); });   // the Start Game pop-up (no keyboard needed)
   $('invClose').addEventListener('click', () => closeScreen());
   $('chatInput').addEventListener('keydown', e => {
     e.stopPropagation();
