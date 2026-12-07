@@ -28,6 +28,7 @@ export const ACTIONS = [
   A('power3', 'Power 3 (also starts a round)', 'Powers', 'KeyR', 'KeyR', 'KeyZ'),
   A('power4', 'Power 4', 'Powers', 'KeyZ', 'KeyZ', 'KeyC'),
   A('power5', 'Power 5 (5-mix)', 'Powers', 'KeyN', 'KeyN'),
+  A('roleCard', 'Who Can You Trust?: show my role card', 'Powers', 'WTRole', 'Minus', 'Numpad0'),
   A('chat', 'Chat', 'Screen', 'KeyT', 'KeyT'),
   A('command', 'Command', 'Screen', 'Slash', 'Slash'),
   A('players', 'Player list (hold)', 'Screen', 'Tab', 'Tab'),

@@ -23,6 +23,23 @@ function addStyle(d) {
   .wtDot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 6px; vertical-align: middle; border: 1px solid #000; }
   .wtLog { background: rgba(255,255,255,.08); padding: 6px; min-height: 40px; font-size: 12px; }
   .wtNote { font-size: 12px; color: #ffe9a8; text-align: center; }
+  .wtCard { background: rgba(40,30,70,.95); border: 3px solid #ffe14a; padding: 12px; border-radius: 10px; }
+  .wtCard h1 { font-size: 22px; margin: 0; text-align: center; }
+  .wtPow { background: rgba(255,255,255,.1); padding: 8px; border-radius: 6px; font-size: 13px; }
+  .wtPow b { color: #ffe14a; font-size: 15px; }
+  .wtPow .how { color: #9ff0ff; }
+  .wtBig { position: fixed; left: 50%; top: 28%; transform: translateX(-50%); width: min(520px, 92vw); z-index: 70; background: rgba(120,0,0,.93); border: 4px solid #fff; border-radius: 12px;
+    color: #fff; font-family: monospace; font-size: 20px; text-align: center; padding: 16px; box-sizing: border-box; cursor: pointer; }
+  .wtBig.good { background: rgba(0,70,110,.93); }
+  .wtBig small { display: block; font-size: 12px; margin-top: 8px; opacity: .8; }
+  #wtRoleBtn { position: fixed; left: 8px; top: 96px; z-index: 14; font: 12px monospace; padding: 6px 8px; background: rgba(0,0,0,.55); color: #fff; border: 2px solid #ffe14a; border-radius: 8px; cursor: pointer; }
+  #wtTouch { position: fixed; left: 10px; bottom: 240px; z-index: 16; display: none; flex-wrap: wrap; gap: 6px; max-width: 216px; }
+  body.is-touch #wtTouch.on { display: flex; }
+  #wtTouch button { width: 66px; height: 50px; padding: 0; border-radius: 12px; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.6); color: #fff; font: 11px monospace; touch-action: none; }
+  #wtTouch button:active { background: rgba(255,255,255,.35); }
+  #wtTouch button.wide { width: 138px; }
+  body.wt-on #tE, body.wt-on #tQ, body.wt-on #tR, body.wt-on #tF { display: none !important; }
+  @media (max-height: 520px) { #wtTouch { bottom: 150px; left: 150px; max-width: 300px; } }
   #wtHold { position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%); width: 220px; height: 16px; border: 2px solid #fff; background: rgba(0,0,0,.6); z-index: 14; }
   #wtHold > div { height: 100%; width: 0; background: #ffe14a; }`;
   d.head.appendChild(s);
@@ -53,10 +70,76 @@ export function createUI(env) {
   const d = doc();
   const api = { open: new Set() };
   if (!d) {                                                         // Node: nothing to draw
-    for (const k of ['taskLevers', 'taskWires', 'askName', 'closeTask', 'showMeeting', 'hideMeeting', 'showEnd', 'hideEnd', 'hold', 'paintControls', 'destroy']) api[k] = () => {};
+    for (const k of ['showCard', 'hideCard', 'showAlert', 'roleButton', 'paintTouch', 'taskLevers', 'taskWires', 'askName', 'closeTask', 'showMeeting', 'hideMeeting', 'showEnd', 'hideEnd', 'hold', 'paintControls', 'destroy']) api[k] = () => {};
     return api;
   }
   addStyle(d);
+
+  // ---- the role card: your role, your goal and every power with its key and touch button ----
+  api.showCard = card => {
+    const { p, box } = panel(d, 'wtCardPanel');
+    const c = el(d, 'div', undefined, 'wtCard'); c.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+    c.appendChild(el(d, 'h1', `${card.emoji} You are ${card.article} ${card.name}!`));
+    c.appendChild(el(d, 'div', `You are on the ${card.team}`, 'wtNote'));
+    c.appendChild(el(d, 'div', `🎯 Your goal: ${card.goal}`, 'wtPow'));
+    for (const pw of card.powers) {
+      const row = el(d, 'div', undefined, 'wtPow');
+      row.appendChild(el(d, 'b', pw.name));
+      row.appendChild(el(d, 'div', pw.what));
+      row.appendChild(el(d, 'div', `How: ${pw.how}`, 'how'));
+      row.appendChild(el(d, 'div', `⌨️ Key: ${pw.key}    👆 Touch button: ${pw.touch}`));
+      c.appendChild(row);
+    }
+    c.appendChild(el(d, 'div', card.again, 'wtNote'));
+    const ok = el(d, 'button', "Got it, let's play!"); ok.addEventListener('click', e => { e.stopPropagation(); p.hidden = true; });
+    c.appendChild(ok);
+    box.appendChild(c);
+    p.hidden = false; unlock(d);
+  };
+  api.hideCard = () => { const p = d.getElementById('wtCardPanel'); if (p) p.hidden = true; };
+
+  // ---- a big message: somebody got you, tried to get you, you were voted out... (tap it to close) ----
+  let alertTimer = 0;
+  api.showAlert = (text, good) => {
+    let a = d.getElementById('wtAlert');
+    if (!a) { a = el(d, 'div'); a.id = 'wtAlert'; a.addEventListener('pointerdown', e => { e.stopPropagation(); a.hidden = true; }); d.body.appendChild(a); }
+    a.className = `wtBig${good ? ' good' : ''}`;
+    a.textContent = '';
+    a.appendChild(el(d, 'div', text));
+    a.appendChild(el(d, 'small', '(tap to close)'));
+    a.hidden = false;
+    clearTimeout(alertTimer);
+    alertTimer = setTimeout(() => { a.hidden = true; }, 9000);
+  };
+
+  // ---- the small "Role" button (always there in a round) ----
+  api.roleButton = (show, open) => {
+    let b = d.getElementById('wtRoleBtn');
+    if (!b) { b = el(d, 'button', '🪪 My role'); b.id = 'wtRoleBtn'; b.type = 'button'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (api.onRole) api.onRole(); }); d.body.appendChild(b); }
+    api.onRole = open;
+    b.hidden = !show;
+  };
+
+  // ---- touch buttons for the role's powers: items [{ id, label, code }], down(code) / up(code) ----
+  let touchSig = '';
+  api.paintTouch = (items, down, up, roundOn) => {
+    let box = d.getElementById('wtTouch');
+    if (!box) { box = el(d, 'div'); box.id = 'wtTouch'; d.body.appendChild(box); }
+    const sig = items ? items.map(i => i.id).join(',') : '';
+    d.body.classList.toggle('wt-on', !!roundOn);
+    box.classList.toggle('on', !!items && items.length > 0);
+    if (sig === touchSig) return;
+    touchSig = sig;
+    box.textContent = '';
+    for (const it of items || []) {
+      const b = el(d, 'button', it.label); b.type = 'button'; b.id = `wt_${it.id}`;
+      if (it.id === 'start') b.className = 'wide';
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } down(it.code); });
+      const end = () => { if (up) up(it.code); };
+      b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+      box.appendChild(b);
+    }
+  };
 
   // ---- the lever job: flip the 4 levers in the order shown ----
   api.taskLevers = (order, flip, done, cancel) => {
@@ -182,7 +265,10 @@ export function createUI(env) {
       });
       box.appendChild(el(d, 'div', lines.join('\n') || 'Nobody voted.', 'wtLog'));
       const e = m.ejected;
-      box.appendChild(el(d, 'h2', e ? `${e.name} was ${e.wasFoe ? 'a FOE 😈' : 'NOT a Foe 😇'} (${ROLE_INFO[e.role] ? ROLE_INFO[e.role].name : e.role}).` : 'Nobody was voted out.'));
+      const big = el(d, 'h1', e ? `🗳️ ${e.name} was voted out!` : '🗳️ Nobody was voted out.');
+      big.style.cssText = 'text-align:center;font-size:24px;margin:8px 0';
+      box.appendChild(big);
+      box.appendChild(el(d, 'h2', e ? `${e.id === view.meId ? 'You were' : 'They were'} ${e.wasFoe ? 'a Foe 😈' : 'an Ally 😇'}${e.role === 'deathstalker' || e.role === 'deafling' ? ` (the ${ROLE_INFO[e.role].name})` : ''}.` : 'Skip won, or it was a tie, so everybody stays.'));
     }
     const log = el(d, 'div', undefined, 'wtLog');
     log.textContent = m.chat.map(([n, t]) => `${n}: ${t}`).join('\n') || 'Nobody has said anything yet.';
@@ -230,6 +316,6 @@ export function createUI(env) {
     }
     for (const gr of box.querySelectorAll('.cb-g')) if (gr !== g && /powers 1-3/.test(gr.textContent)) gr.hidden = on;     // E Q R Z belong to the mode
   };
-  api.destroy = () => { ctlOn = null; for (const id of ['wtTaskPanel', 'wtNamePanel', 'wtMeetPanel', 'wtEndPanel', 'wtHold']) { const e = d.getElementById(id); if (e) e.remove(); } api.paintControls(false, []); };
+  api.destroy = () => { ctlOn = null; for (const id of ['wtCardPanel', 'wtAlert', 'wtRoleBtn', 'wtTouch', 'wtTaskPanel', 'wtNamePanel', 'wtMeetPanel', 'wtEndPanel', 'wtHold']) { const e = d.getElementById(id); if (e) e.remove(); } api.paintControls(false, []); d.body.classList.remove('wt-on'); touchSig = ''; };
   return api;
 }

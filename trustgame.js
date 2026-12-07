@@ -10,18 +10,19 @@ import * as SIM from './trustsim.js';
 import * as BOTS from './trustbots.js';
 import * as W from './trustworld.js';
 import { createUI } from './trustui.js';
+import * as CARD from './trustcard.js';
 import { buildPlayer } from './playermodel.js';
 import { parseLook } from './characters.js';
 
 export const KEY_LINES = [
   'Q| kill (Foes)', 'R| report a body', 'E / right-click| use: jobs, meeting table', 'T| transform (Death Stalker)',
-  'Z| type-kill', 'V| revive', 'H| half-dead',
+  'Z| type-kill', 'V| revive', 'H| half-dead', '-| my role card',
 ];
 const SEND_EVERY = 0.5, BOT_EVERY = 0.2, GONE_SECONDS = 5;
-const ROUND_KEYS = new Set(['KeyQ', 'KeyR', 'KeyE', 'KeyT', 'KeyZ', 'KeyV', 'KeyH']);
+const ROUND_KEYS = new Set(['KeyQ', 'KeyR', 'KeyE', 'KeyT', 'KeyZ', 'KeyV', 'KeyH', 'WTRole']);
 
 // env: { scene, me(), name(), players(), send(msg), toast(a, b), chat(t), tp(x, y, z), pos(), spawn,
-//        put(x,y,z,id), flatten(x0,z0,x1,z1,y), rebuild(), rightHeld(), setSelfLook(look|null), rng() }
+//        put(x,y,z,id), flatten(x0,z0,x1,z1,y), rebuild(), rightHeld(), setSelfLook(look|null), rng(), keyOf(canon) (the key's name) }
 export function create(env, setupIn) {
   const g = {
     setup: SIM.cleanSetup(setupIn), phase: 'lobby',               // 'lobby' | 'play' | 'meeting' | 'ended'
@@ -29,7 +30,7 @@ export function create(env, setupIn) {
     pub: null, priv: null, privAt: 0, spectator: false,
     sim: null, bots: null, sendT: 0, botT: 0, lastPub: '', gone: new Map(), toldEnd: false,
     view: new Map(),                                                   // roster id -> { model, tag, x, y, st } (robots we draw)
-    bodies: new Map(), holdT: 0, eHeld: false, taskOpen: false, msg: '', msgT: 0, nameAsk: false,
+    bodies: new Map(), cardRound: 0, holdT: 0, eHeld: false, taskOpen: false, msg: '', msgT: 0, nameAsk: false,
   };
   const me = () => env.me();
   const send = m => env.send({ k: 'wt', ...m });
@@ -65,7 +66,7 @@ export function create(env, setupIn) {
     g.phase = 'play'; g.pub = null; g.priv = null; g.toldEnd = false; g.gone.clear(); g.lastPub = '';
     g.spectator = !roster.some(r => r.id === me());
     clearViews();
-    ui.hideEnd(); ui.hideMeeting(); ui.closeTask();
+    ui.hideEnd(); ui.hideMeeting(); ui.closeTask(); ui.hideCard();
     W.buildShip(env, g.origin);
     env.setSelfLook(g.spectator ? null : SIM.robotLook(roster.find(r => r.id === me()).color));
     if (iAmHost) {
@@ -76,7 +77,7 @@ export function create(env, setupIn) {
       sendPrivate(true); sendPublic(true);
     } else { g.sim = null; g.bots = null; }
     if (g.spectator) { env.toast('👀 Round started', 'This round is full, so you can watch as a ghost.'); return; }
-    env.toast('💡 Who Can You Trust?', 'The round has started! Your role is secret. Look at the lines under your name.');
+    env.toast('💡 Who Can You Trust?', 'The round has started! Your role card is coming up. Your role is secret.');
   }
 
   // ---------------------------------------------------------------- the host's referee
@@ -138,7 +139,7 @@ export function create(env, setupIn) {
       if (p.id === me()) { for (const e of evs) onEvent(e); continue; }
       let batch = [];
       for (const e of evs) {
-        const wire = e.type === 'tp' ? ['p', Math.round(e.x * 10) / 10, Math.round(e.y * 10) / 10] : ['t', String(e.text).slice(0, 160), e.sfx || ''];
+        const wire = e.type === 'tp' ? ['p', Math.round(e.x * 10) / 10, Math.round(e.y * 10) / 10] : ['t', String(e.text).slice(0, 200), e.sfx || '', e.big ? 1 : 0];
         if (JSON.stringify(batch.concat([wire])).length > 800) { send({ t: 'ev', to: p.id, e: batch }); batch = []; }
         batch.push(wire);
       }
@@ -178,7 +179,7 @@ export function create(env, setupIn) {
     const clean = { type: a.type };
     if (a.station !== undefined) clean.station = Number(a.station);
     if (a.name !== undefined) clean.name = String(a.name).slice(0, 10);
-    if (a.target !== undefined) clean.target = String(a.target).slice(0, 12);
+    if (a.target !== undefined) clean.target = String(a.target).slice(0, 64);
     if (a.i !== undefined) clean.i = Number(a.i);
     SIM.act(g.sim, peer, clean);
   }
@@ -189,7 +190,7 @@ export function create(env, setupIn) {
       case 'go': if (Array.isArray(d.ro) && typeof d.h === 'string') onGo(d, peer); break;
       case 'pub': if (d.r === g.round && !isHost() && d.s && Array.isArray(d.s.al) && peer === g.host) { g.pub = d.s; g.phase = d.s.ph; onPublic(); } break;
       case 'prv': if (d.to === me() && d.r === g.round && peer === g.host && d.s) { g.priv = d.s; g.privAt = env.now(); } break;
-      case 'ev': if (d.to === me() && peer === g.host && Array.isArray(d.e)) for (const e of d.e) onEvent(Array.isArray(e) && e[0] === 'p' ? { type: 'tp', x: Number(e[1]), y: Number(e[2]) } : { type: 'toast', text: String(e[1] || '').slice(0, 160), sfx: e[2] }); break;
+      case 'ev': if (d.to === me() && peer === g.host && Array.isArray(d.e)) for (const e of d.e) onEvent(Array.isArray(e) && e[0] === 'p' ? { type: 'tp', x: Number(e[1]), y: Number(e[2]) } : { type: 'toast', text: String(e[1] || '').slice(0, 200), sfx: e[2], big: e[3] ? 1 : 0 }); break;
       case 'bt': if (d.r === g.round && peer === g.host && !isHost() && Array.isArray(d.b)) applyBots(d.b); break;
       case 'act': onAct(d.a, peer); break;
       case 'q': if (isHost() && g.sim && g.phase !== 'ended') {          // a late joiner asks what is going on: tell them (they can watch)
@@ -213,7 +214,7 @@ export function create(env, setupIn) {
 
   // Our own events: a message, or "go to this spot on the ship".
   function onEvent(e) {
-    if (e.type === 'toast') { env.toast('💡', String(e.text)); }
+    if (e.type === 'toast') { env.toast('💡', String(e.text)); if (e.big) ui.showAlert(String(e.text), /SAVED|shielded|bounced/.test(String(e.text))); }
     else if (e.type === 'tp' && Number.isFinite(e.x) && Number.isFinite(e.y)) {
       const w = W.toWorld(g.origin, e.x, e.y);
       env.tp(w.x, g.origin.y0 + 1.2, w.z);
@@ -227,6 +228,7 @@ export function create(env, setupIn) {
     if (p.ph === 'meeting' && p.meet) {
       meetView();
     } else ui.hideMeeting();
+    if (p.ph === 'meeting') ui.hideCard();
     if (p.ph === 'ended' && p.winner && !g.toldEnd) {
       g.toldEnd = true;
       ui.showEnd(p.winner);
@@ -235,7 +237,7 @@ export function create(env, setupIn) {
     drawBodies();
   }
   const meetView = () => ui.showMeeting({
-    pub: g.pub, roster: g.roster, me: myIdx(), alive: myAlive() === 1, myVote: g.priv ? g.priv.vote : '',
+    pub: g.pub, roster: g.roster, me: myIdx(), meId: me(), alive: myAlive() === 1, myVote: g.priv ? g.priv.vote : '',
     send: a => { doAct(a); if (a.type === 'vote' && g.priv) g.priv.vote = a.target; meetView(); },
   });
 
@@ -333,6 +335,7 @@ export function create(env, setupIn) {
     if (code === 'KeyR' && (g.phase === 'lobby' || g.phase === 'ended')) { startRound(); return true; }
     if (!ROUND_KEYS.has(code)) return false;
     if (g.phase === 'lobby') return false;
+    if (code === 'WTRole') { if (inRound() && g.priv) showCard(); return true; }
     if (!inRound() || g.phase !== 'play' || g.taskOpen || g.nameAsk) return true;
     const form = g.priv ? g.priv.form : 'ally', role = g.priv ? g.priv.role : 'ally';
     if (code === 'KeyR') doAct({ type: 'report' });
@@ -340,7 +343,7 @@ export function create(env, setupIn) {
     else if (code === 'KeyE') { g.eHeld = true; use(); }
     else if (code === 'KeyT') doAct({ type: 'transform' });
     else if (code === 'KeyH') doAct({ type: 'halfDead' });
-    else if (code === 'KeyZ' && role === 'deathstalker' && form === 'foe') askName('💀 Type a name to kill (you have ' + (g.priv.tk) + ' left)', null, 'typeKill');
+    else if (code === 'KeyZ' && role === 'deathstalker' && form === 'foe') askName('💀 Pick a robot to take out (you have ' + (g.priv.tk) + ' left)', livingNames(), 'typeKill');
     else if (code === 'KeyV' && role === 'deathstalker') askName('💀 Type a ghost\'s name to bring back (1 save)', g.priv.ghosts, 'revive');
     return true;
   }
@@ -349,6 +352,7 @@ export function create(env, setupIn) {
     ui.askName(title, names, name => { g.nameAsk = false; doAct({ type, name }); });
     const watch = setInterval(() => { const p = typeof document !== 'undefined' && document.getElementById('wtNamePanel'); if (!p || p.hidden) { g.nameAsk = false; clearInterval(watch); } }, 300);
   }
+  const livingNames = () => g.roster.filter((r, i) => i !== myIdx() && g.pub && g.pub.al[i] === 1).map(r => r.name);
   const keyUp = code => { if (code === 'KeyE') g.eHeld = false; };
 
   // E or right-click: use what is near: a job, or the meeting table.
@@ -376,9 +380,36 @@ export function create(env, setupIn) {
     return true;
   }
 
+  // ---------------------------------------------------------------- the role card and the touch buttons
+  const keyOf = c => (env.keyOf ? env.keyOf(c) : c.replace(/^Key/, ''));
+  function showCard() {
+    if (!g.priv) return;
+    ui.showCard(CARD.roleCard(g.priv.role, SIM.ROLE_INFO[g.priv.role] || SIM.ROLE_INFO.ally, keyOf, keyOf('WTRole')));
+  }
+  // Which touch buttons the player needs right now (null: none).
+  function touchItems() {
+    const T = CARD.TOUCH, it = id => ({ id, label: T[id].label, code: T[id].code });
+    if (g.phase === 'lobby' || g.phase === 'ended') return [it('start')];
+    if (!inRound() || g.phase !== 'play' || !g.priv) return null;
+    const role = g.priv.role, ds = role === 'deathstalker', foeForm = g.priv.form === 'foe';
+    const out = [];
+    if (role === 'foe') out.push(it('kill'));
+    if (role === 'deafling') out.push(it('recruit'));
+    if (ds) { out.push(it('transform')); if (foeForm) out.push(it('kill'), it('typeKill')); out.push(it('revive'), it('half')); }
+    out.push(it('report'), it('use'), it('role'));
+    return out;
+  }
+  function paintExtras() {
+    const inR = g.phase !== 'lobby' && inRound() && !!g.priv;
+    ui.roleButton(inR, showCard);
+    if (inR && g.cardRound !== g.round && g.phase === 'play') { g.cardRound = g.round; showCard(); }
+    ui.paintTouch(touchItems(), code => key(code), code => keyUp(code), inRound() && g.phase !== 'lobby');
+  }
+
   // ---------------------------------------------------------------- every frame
   function update(dt) {
     g.msgT = Math.max(0, g.msgT - dt);
+    paintExtras();
     if (g.phase === 'lobby') { ui.hold(null); return; }
     if (isHost() && g.sim && g.phase !== 'ended') hostStep(dt);
     updateViews(dt);
@@ -416,7 +447,8 @@ export function create(env, setupIn) {
     } else if (g.priv && g.pub) {
       const p = g.priv, info = SIM.ROLE_INFO[p.role] || SIM.ROLE_INFO.ally;
       const team = p.foe ? 'Foe team' : 'Ally team';
-      lines.push(`${info.emoji} You are a ${info.name} (${team})${p.role === 'deathstalker' ? ` · form: ${p.form === 'foe' ? '😈 Foe' : '😇 Ally'}` : ''}${p.alive ? '' : ' · 👻 GHOST'}${p.half ? ' · 🌫️ half-dead' : ''}`);
+      lines.push(`${info.emoji} You are ${/^[AEIOU]/.test(info.name) ? 'an' : 'a'} ${info.name} (${team})${p.role === 'deathstalker' ? ` · form: ${p.form === 'foe' ? '😈 Foe' : '😇 Ally'}` : ''}${p.alive ? '' : ' · 👻 GHOST'}${p.half ? ' · 🌫️ half-dead' : ''}`);
+      lines.push(`🔑 ${CARD.reminder(p.role, p.form, keyOf)} · 🪪 My role button`);
       if (p.mates.length) lines.push(`😈 Your team: ${p.mates.join(', ')}`);
       if (p.foe || (p.role === 'deathstalker' && p.form === 'foe')) lines.push(left(p.kill) > 0 ? `🔪 ${p.role === 'deafling' ? 'Recruit' : 'Kill'} ready in ${left(p.kill)} s` : `🔪 ${p.role === 'deafling' ? 'Recruit' : 'Kill'} ready! (Q)`);
       if (p.role === 'deathstalker') lines.push(`💀 type-kills left ${p.tk} · save ${p.sv ? 'ready (V)' : 'used'} · half-dead ${p.half ? `${left(p.hf)} s left` : left(p.hf) > 0 ? `in ${left(p.hf)} s` : 'ready (H)'}`);
@@ -458,7 +490,7 @@ export function create(env, setupIn) {
     canEdit: () => g.phase === 'lobby',
     needsStart: () => g.phase === 'lobby' || g.phase === 'ended',
     askHost: () => { if (g.phase === 'lobby') send({ t: 'q' }); },
-    destroy() { clearViews(); ui.destroy(); env.setSelfLook(null); },
+    destroy() { clearViews(); ui.paintTouch(null, null, null); ui.destroy(); env.setSelfLook(null); },
   };
   return api;
 }
