@@ -130,6 +130,13 @@ export function buildPlayer(look = null) {
   return {
     group,
     setArmor,
+    // Real Sword Fighting (realsword.js): hide the limbs that came off. `lost` is a list of 'la', 'ra', 'll', 'rl'.
+    setLost(lost) {
+      const l = lost || [];
+      armL.visible = !l.includes('la'); armR.visible = !l.includes('ra');
+      legL.visible = !l.includes('ll'); legR.visible = !l.includes('rl');
+    },
+    limbColors: { la: shirt.color.getHex(), ra: shirt.color.getHex(), ll: pants.color.getHex(), rl: pants.color.getHex() },
     // Start or stop an emote animation (null stops it).
     setEmote(kind) {
       if (kind === emote) return;

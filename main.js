@@ -35,6 +35,7 @@ import * as TG from './teamgames.js';
 import { STEALTH_RANGE } from './upgrades.js';
 import { HUNTER_BOWS, HIT_CAP } from './hunteritems.js';
 import * as Social from './social.js';
+import * as ZC from './zombiecurse.js';          // Zombie Curse: lightning turns you into a zombie (zombiecurse.js)
 import * as Friends from './friendsui.js';        // friends, groups and kid-safety chat rules (friends.js)
 import * as Store from './storegame.js';
 import { usableMods, loadUnlocked as loadUnlockedMods } from './storelogic.js';
@@ -54,6 +55,11 @@ import * as MF from './matforge.js';          // Material Forge: armour and tool
 import * as EX from './enchantx.js';          // enchant everything, enchanted blocks (enchantx.js)
 import * as MCU from './mcui.js';             // Recipe Book panel, Enchanted Books, Anvil screen: the rules (mcui.js)
 import * as MUI from './mcuiui.js';           // ... and their screens (mcuiui.js)
+import * as RSR from './rsrun.js';              // Real Sword Fighting: the player's body parts (rsrun.js, rules in realsword.js)
+import * as RW from './realsword.js';
+import * as TJ from './teamjobs.js';
+import * as JR from './jobsrun.js';             // Team Battle jobs, Doctor Potions, Call Doctor (jobsrun.js)
+import { updateLimbFx, clearLimbFx } from './limbfx.js';
 import * as WR from './worldrules.js';        // game modes, world types and Game Rules (worldrules.js)
 import { FORGE_B, FORGE_NEEDS } from './forgeblocks.js';
 import * as K1 from './k1game.js';                 // K1 doors, lifts, belts, bridges, statues, switches, fireplaces (k1game.js)
@@ -79,8 +85,10 @@ import {
   findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, buildEndGateway, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
   BIOME, findKrakenLair, findHydraLair, krakenLairWithin, findMermaidKingdom, mermaidKingdomWithin,
   H, findBiome, findNetherBiome, netherBastionWithin, findNetherBastion, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
-  getData, setData, exportBlockData, importBlockData, DIM_KITS, FRAME_DIMS, PORTAL_DIMS, findMyth, worldSeed, findK5, k5ChestAt, k5PensNear,
+  getData, setData, exportBlockData, importBlockData, DIM_KITS, FRAME_DIMS, PORTAL_DIMS, findMyth, worldSeed, findK5, k5ChestAt, k5PensNear, voidBlockMined,
 } from './world.js';
+import { createVoid } from './voidgame.js';      // the Void Compass, void damage and rescue (voidgame.js)
+import { hasRoomFor } from './voidlogic.js';
 import { MYTH_DIMS, MYTH_DIM_NAMES, MYTH_DIM_TITLES, MYTH_DIM_ICONS, MYTH_DIM_TEXT, MYTH_LOOK, gravityMulOf, DREAM_FALL_SPEED, nearestDreamSpot, UPSIDE_FLOOR } from './mythdims.js';
 import * as Pets from './pets.js';
 import { createTools } from './toolgame.js';      // compass, crossbow, brush, anvil, jukebox... (toolgame.js, tools.js)
@@ -124,7 +132,7 @@ import { initFx, fxSpawn, fxBurst, fxUpdate, fxClear } from './fx.js';
 import { initWeather, updateWeather, weatherLook, setWeather, getWeather, resetWeather, hideWeather, nextWeather } from './weather.js';
 import { newMapId, showMap, hideMap, exportMaps, importMaps, setGroupMarks } from './maps.js';
 import {
-  mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, setCowTalkListener, clearMobs, blastMobs, setKillListener, raiseAllies,
+  mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, setCowTalkListener, clearMobs, blastMobs, setKillListener, raiseAllies, setRealSword, mobList,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots, igniteMob,
   spawnMob, mobsOfKey, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
 } from './mobs.js';
@@ -165,7 +173,7 @@ let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel, renderer
 let char = null, builtSeed = null;
 // Out of a Team Battle, or in Spectator mode: watch only (fly through blocks, touch nothing).
 const spectating = () => Modes.spectating() || gamemode === 'spectator';
-const extraHp = () => (char && char.bonus && char.bonus.hp) || 0;      // a hybrid's Giant Heart
+const extraHp = () => ((char && char.bonus && char.bonus.hp) || 0) + (RSR.active() ? RSR.maxHp() - 20 : 0);      // a hybrid's Giant Heart
 let world = null;                    // the world being played: its saved details (name, mode, cheats, ...)
 let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
@@ -304,8 +312,8 @@ function refreshMods(bump = false) {
 const strengthMul = () => (effects.strength > 0 ? F.STRENGTH_MUL : 1) * Modes.damageMul();      // Potion of Strength
 
 // Monster hits: Glass Cannon and friends make them stronger, One-Hit Monsters kills non-bosses at once.
-function hitMob(m, dmg, from) {
-  hitMobRaw(m, mods.oneHit && !m.boss ? 9999 : dmg * mods.hitMul, from);
+function hitMob(m, dmg, from, at) {
+  hitMobRaw(m, mods.oneHit && !m.boss ? 9999 : dmg * mods.hitMul, from, at);
 }
 
 const player = {
@@ -663,6 +671,7 @@ function dropHeld(all) {
 // F (Minecraft keys): swap the held item with the off-hand (the slot next to the armour).
 function swapOffhand() {
   if (player.dead || spectating() || (!inv[slot] && !loadout.off)) return;
+  if (!RSR.canShield()) { toast('💨 No left arm', 'No shield or off-hand without your left arm.'); return; }
   [inv[slot], loadout.off] = [loadout.off, inv[slot]];
   toast('🖐️ Off-hand', loadout.off ? `${MF.stackName(loadout.off) || itemName(loadout.off.id)} is in your off-hand.` : 'Your off-hand is empty.');
 }
@@ -808,7 +817,7 @@ const trapCtx = {
   toast: (t, x) => toast(t, x), chat: text => chatLines([text]),
   addItem: id => addItem(id), consume: () => consumeSelected(), gamemode: () => gamemode,
   sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
-  hurt: (n, from) => damage(n, 'trap', from),
+  hurt: (n, from) => { if (JR.teamTrap(from)) return; damage(n, 'trap', from); },      // a Trapper's traps do not hurt their team
   teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
   enemies: () => enemyPlayers(), hitPlayer: (peer, dmg) => hitPlayer(peer, dmg),
   remotePlayers: () => R2.playerPresence(MP.players(), dimension()),
@@ -925,6 +934,7 @@ function takeOutput() {
   const size = STATION_SIZE[screen];
   const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
   if (!recipe) return;
+  if (!hasRoomFor(inv, recipe.out[0], recipe.out[1], STACK, UNSTACKABLE.has(recipe.out[0]))) { toast('🎒 Inventory full', 'Make some room first.'); return; }      // big crafts (1 Void Block makes 64) never lose items
   const kept = recipe.upgrade ? F.upgradeExtras(craft.find(c => c && c.id === recipe.upgrade[0]), recipe.upgrade[1]) : null;
   for (let i = 0; i < craft.length; i++) {
     if (craft[i]) {
@@ -1417,8 +1427,9 @@ function respawn(announce = true) {
 // ---------- health ----------
 // `src` is what hurt you ('fall' and 'drown' ignore armour) and `from` is where a hit came from ({ x, z }), which lets a
 // shield block it. Returns true if a shield blocked the whole hit.
-function damage(n, src = '', from = null) {
+function damage(n, src = '', from = null, part = '', hit = null) {
   if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative' || gamemode === 'spectator') return false;
+  if (RSR.koActive()) return false;                 // Real Sword Fighting: a Knocked out player can't be hurt more
   if (src === 'fall' && !WR.rule('fallDamage')) return false;               // Game Rules: fall, drowning and fire damage
   if (src === 'drown' && !WR.rule('drowningDamage')) return false;
   if (superHunter()) n /= 2;              // Super Hunters take half damage
@@ -1438,11 +1449,17 @@ function damage(n, src = '', from = null) {
     : F.reduceDamage(n, { points: F.armorPoints(worn), toughness: F.armorToughness(worn), protection: F.protectionLevels(worn, src), src });   // armour like Minecraft
   n = Math.max(1, Math.round(n * mods.takeMul));   // Iron Skin, Glass Cannon
   n *= fx.shieldMul();                    // Divine Shield and friends
-  player.health = Math.max(0, player.health - n);
+  let rsStatus = '';
+  if (RSR.active() && src !== 'fall' && src !== 'drown') {      // Real Sword Fighting: a body part takes the hit (head x1.5, a limb may pop off)
+    const hp = part || RW.attackPart(1.8);
+    const r = RSR.onDamage(n, hp, { fy: hit ? hit.fy : 0.5, lat: hit ? hit.lat : 0, health: player.health });
+    n = r.n; rsStatus = r.status; lastHitPart = r.part;
+  }
+  player.health = rsStatus ? Math.max(1, player.health - n) : Math.max(0, player.health - n);      // Downed / Knocked out: you do not die from this hit
   player.invuln = 0.5;
   player.sinceHurt = 0;
   player.hurtFlash = 0.35;
-  if (src !== 'fall' && src !== 'drown') wearArmor(n);
+  if (src !== 'fall' && src !== 'drown' && src !== 'void') wearArmor(n);
   if (player.health <= 0) die();
   return false;
 }
@@ -1470,28 +1487,35 @@ function wearShield(uses) {
 }
 
 // Shows who or what is hurting you, e.g. "Zombie is hitting you" or "Sam is hitting you with Diamond Sword".
-let hitByT = 0;
-function showHitBy(who, weapon = '', text = '') {
+let hitByT = 0, lastHitPart = '';
+function showHitBy(who, weapon = '', text = '', part = '') {
   const el = $('hitBy');
   if (!el) return;
-  el.textContent = text || (weapon ? `⚠️ ${who} is hitting you with ${weapon}` : `⚠️ ${who} is hitting you`);
+  const where = RSR.active() && part ? ` ${RW.hitPhrase(part)}` : '';        // Real Sword Fighting: "in the leg"
+  el.textContent = text || (weapon ? `⚠️ ${who} is hitting you${where} with ${weapon}` : `⚠️ ${who} is hitting you${where}`);
   el.hidden = false;
   clearTimeout(hitByT);
   hitByT = setTimeout(() => { el.hidden = true; }, 2500);
 }
 
 // A monster (or its arrow) hit you from `from`.
-function mobHurt(n, from, who = 'A monster') {
+function mobHurt(n, from, who = 'A monster', mobH = 1.8, at = null) {
   lastAttacker = '';
   const before = player.health;
   Pets.playerHurt(player.body.pos);      // tamed wolves defend you
-  const blocked = damage(n, 'mob', from);
-  if (player.health < before) showHitBy(who);
+  lastHitPart = '';
+  const blocked = damage(n, 'mob', from, RSR.active() ? (at ? arrowPart(at) : RW.attackPart(mobH)) : '');       // Real Sword Fighting: the mob's attack height picks the part (an arrow: where it hit)
+  if (player.health < before) showHitBy(who, '', '', lastHitPart);
   if ((player.health < before || blocked) && from) knockPlayer(from, 8);
   if (player.health < before) {                       // Thorns: the attacker takes a little damage
     const th = loadout.armor.reduce((a, st) => a + EX.thornsDamage(F.enchLevel(st, 'thorns'), Math.random()), 0);
     if (th > 0 && from) for (const m of hostilesWithin(player.body.pos, 3).slice(0, 1)) hitMob(m, Math.min(4, th), player.body.pos);
   }
+}
+// Real Sword Fighting: the body part an arrow hit on the player (from its height and side).
+function arrowPart(at) {
+  const b = player.body.pos;
+  return RW.pickPart((at.y - b.y) / PLAYER_H, RW.sideOf(at.x, at.z, b.x, b.z, player.yaw, 0.35));
 }
 const mobDmgMul = () => mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT;
 
@@ -1510,6 +1534,8 @@ function knockPlayer(from, force) {
 
 function heal(n) {
   if (player.dead) return;
+  n = RSR.healAmount(n);                 // Real Sword Fighting: nothing heals while a limb is missing (except a Doctor Potion)
+  if (n <= 0) return;
   player.health = Math.min(Math.max(20, (Modes.maxHealth() + extraHp())), player.health + n);
 }
 
@@ -1539,6 +1565,7 @@ function die(reason, force) {
   Tg.died(player.body.pos.x, player.body.pos.y, player.body.pos.z, dimension());
   XF.Rides.dismount(true);
   player.dead = true;
+  ZC.onDeath();                                // Zombie Curse: death lifts it
   nightAlive = false;
   stopFishing();
   sleep = null; bedRest = 0;
@@ -1576,7 +1603,7 @@ function spectate(why) {
   stopFishing();
   if (trial) { clearTrial(scene); trial = null; }
   clearAllItems();
-  player.health = 20;
+  player.health = RSR.startHp();
   player.dead = false;
   player.flying = true;
   toast("👻 You're out!", `${why} You can fly around and watch the battle.`);
@@ -1599,7 +1626,8 @@ function teamRole(role) {
 function newRound() {
   clearAllItems();
   Pets.dropRider();
-  player.health = 20;
+  player.health = RSR.startHp();
+  RSR.onRespawn();
   player.hunger = S.newHunger();
   player.dead = false;
   player.flying = false;
@@ -1611,7 +1639,8 @@ function newRound() {
 
 function revive() {
   $('dead').style.display = 'none';
-  player.health = 20;
+  player.health = RSR.startHp();
+  RSR.onRespawn();             // Real Sword Fighting: Downed, Knocked out and Wounded are cleared (lost limbs stay lost)
   player.hunger = S.newHunger();
   player.dead = false;
   player.air = AIR_MAX;
@@ -1628,8 +1657,16 @@ function revive() {
 
 // ---------- generic powers (powerfx.js) ----------
 // Hit another player. A hunter's hits count for the hunter challenges.
-function hitPlayer(peer, dmg) {
-  MP.sendHit(peer, dmg, inv[slot] ? itemName(inv[slot].id) : 'their fist');
+// The point on the line of sight at distance t (Real Sword Fighting: where a melee hit lands).
+function hitPointOf(t) { const e = eyePos(), d = lookDir(); return { x: e.x + d.x * t, y: e.y + d.y * t, z: e.z + d.z * t }; }
+// The body part of a hit on another player: from the aim point if we are looking at them, else the body.
+function partOfPeer(peer, hit) {
+  if (!RSR.active()) return '';
+  const h = hit && hit.peer === peer ? hit : MP.raycastPlayers(eyePos(), lookDir(), 8);
+  return h && h.peer === peer ? RW.pickPart(h.fy, h.lat) : 'b';
+}
+function hitPlayer(peer, dmg, part = '', hit = null) {
+  MP.sendHit(peer, dmg, inv[slot] ? itemName(inv[slot].id) : 'their fist', part || partOfPeer(peer, hit));
   Overmon.assist({ peer }, ovCtx);                     // your Overmon squad joins in
   if (manhunt && manhunt.role === 'hunter') record('hunt:hit');
 }
@@ -2038,6 +2075,7 @@ function placeBlock() {
   if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id) || !Build.canPlace(buildCtx, x, y, z, id)) return;
   changeBlock(x, y, z, id, EX.placedData(inv[slot], hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined));      // an enchanted block keeps its enchantments
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
+  JR.placed(x, y, z, id);                // a Trapper tells the team where a trap is
   KT.placed(x, y, z, id, lookDir());     // gate facing, lock owners, keypad code (trapgame.js)
   Tg.placed(x, y, z, id);                // an Ender Chest asks for its code (toolgame.js)
   const look = lookDir(), aimY = eyePos().y + look.y * hit.t;
@@ -2071,6 +2109,7 @@ function useBlock() {
   if (sleep) return true;
   if (Modes.frozen()) return false;
   const held = inv[slot] ? inv[slot].id : 0;
+  if (held === I.DOCTOR_POTION) return JR.useHeldPotion();         // Doctor Potion: only a Doctor can use it (jobsrun.js)
   if (held >= ITEM_BASE && K9.use(held, null, lookDir(), !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // Sports Kit, balls, golf club, sled, skis, kite, paper plane
   if (held === I.WIRELESS_REMOTE) return WL.useRemote(!!(keys.ShiftLeft || keys.ShiftRight));      // toggle its channel (sneak: pick the channel)
   if (held === I.CARRY_BUILD && !Carry.selecting()) return Carry.useHeld(inv[slot], reachHit(eyePos(), lookDir(), REACH), !!(keys.ShiftLeft || keys.ShiftRight));      // a carried build: ghost, then put down
@@ -2663,6 +2702,14 @@ const toolCtx = {
   tagMob: (m, text) => { const sp = Pets.nameSprite(text); if (sp) { sp.position.y = m.height + 0.6; m.group.add(sp); } },
 };
 const Tg = createTools(toolCtx);
+// Void: the Void Compass line, damage below the world and the armour rescue (voidgame.js).
+const VoidG = createVoid({
+  held: () => inv[slot], pos: () => player.body.pos, yaw: () => player.yaw, dim: () => dimension(), seed: () => worldSeed(), mined: () => voidBlockMined(),
+  gamemode: () => gamemode, flying: () => player.flying, onGround: () => player.body.onGround, vel: () => player.body.vel,
+  worn: () => loadout.armor, tierOf: s => { const a = F.armorOfStack(s); return a ? a.tier : ''; },
+  hurt: n => damage(n, 'void'), teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  toast: (t, x) => toast(t, x), respawn: () => respawn(),
+});
 
 // Spyglass: hold right click to zoom in (the view narrows to a quarter).
 let zoomK = 1;
@@ -3134,6 +3181,15 @@ function fillFrame(x, y, z, id) {
 
 // Right click an Eye of Ender in the Overworld: it points at the nearest stronghold. Like a thrown eye, it
 // sometimes breaks (1 time in 5).
+// Q with an orb in your hand: an Overmon's orb sends it out (or calls it back); a Catch Orb is thrown at the wild Overmon you look at.
+function throwOrb() {
+  const s = inv[slot];
+  if (!s) return false;
+  if (Overmon.useOrbItem(s, ovCtx)) return true;
+  if (s.id !== I.CATCH_ORB) return false;
+  if (!Overmon.use({ eye: eyePos(), dir: lookDir(), blockT: Infinity }, ovCtx)) toast('⚪ Catch Orb', 'Look at a wild Overmon, then press Q to throw the orb.');
+  return true;
+}
 function useEye() {
   if (dimension() !== 'overworld') { toast('👁️ The eye is quiet', 'Eyes of Ender only find strongholds in the Overworld.'); return; }
   const p = player.body.pos;
@@ -3166,6 +3222,7 @@ function checkDreamVoid() {
 function checkEndVoid() {
   const body = player.body;
   if (dimension() !== 'end' || body.pos.y >= -2 || player.dead) return false;
+  if (gamemode !== 'creative' && VoidG.protectedNow()) return false;      // Void and Nightmare armour: voidgame.js floats you back
   if (gamemode === 'creative') {
     const a = endArrival();
     body.pos.set(a.x, a.y, a.z);
@@ -3481,8 +3538,18 @@ function checkRoof(dt) {
 
 // Lightning only starts a fire if the game has a fire block.
 function lightningStrike(x, y, z) {
+  ZC.onStrike(player.body.pos, x, z);      // Zombie Curse: a bolt that hits you
   if (B.FIRE && getBlock(x, y, z) === B.GRASS && getBlock(x, y + 1, z) === 0) { changeBlock(x, y + 1, z, B.FIRE); meshDirty = true; }
 }
+
+// Zombie Curse wiring: what the module needs from the game (it does the rest).
+ZC.init({
+  toast: (t, s) => toast(t, s), burnMsg: t => showHitBy('', '', t), damage: n => damage(n, 'fire'),
+  rebuild: () => { if (char) rebuildPlayerModel(); }, enabled: () => !(world && world.cl),      // off in Classic rules
+  solid: (x, y, z) => isSolid(x, y, z),
+  state: () => ({ dim: dimension(), day: dimension() === 'overworld' && lastLight >= 0.4, wet: inWater(), rain: getWeather().precip === 'rain',
+    helmet: !!loadout.armor[0], gm: gamemode, x: player.body.pos.x, y: player.body.pos.y, z: player.body.pos.z }),
+});
 
 // The day the weather plan reads: it stands still while the Weather cycle rule is off.
 let frozenWeatherDay = 0;
@@ -3611,6 +3678,9 @@ function update(dt) {
   updateVolcano(dt);
   tickCopper(dt);
   fxUpdate(dt);
+  updateLimbFx(scene, dt);            // lost limb cubes and Wounded hearts (limbfx.js)
+  RSR.tick(dt);                       // Wounded, Downed and Knocked out timers (rsrun.js)
+  JR.tick(dt);                        // Doctor Potions grow back, the Spy's burst, Call Doctor marker (jobsrun.js)
   updateSpells(dt);
   Gadgets.update(dt);
   K3.update(dt);
@@ -3636,18 +3706,20 @@ function update(dt) {
 
   for (const k of Object.keys(p.cd)) p.cd[k] = Math.max(0, p.cd[k] - dt);
   attackCd = Math.max(0, attackCd - dt);
+  if (!RSR.canAct()) { attackQueued = false; mouseLeft = false; }              // Real Sword Fighting: Downed / Knocked out
+  JR.builderRepeat(dt, mouseRight && rightEat);                                 // a Builder who holds right click keeps placing blocks
   p.invuln = Math.max(0, p.invuln - dt);
   p.hurtFlash = Math.max(0, p.hurtFlash - dt);
   p.rushT = Math.max(0, p.rushT - dt);
   p.invisT = Math.max(0, p.invisT - dt);
   fx.update(dt);
   for (const k of Object.keys(effects)) effects[k] = Math.max(0, effects[k] - dt);
-  if (effects.regen > 0 && p.health > 0) p.health = Math.min(20, p.health + dt);       // Totem: heal 1 a second
+  if (effects.regen > 0 && p.health > 0 && !RSR.healBlocked()) p.health = Math.min(20, p.health + dt);       // Totem: heal 1 a second
   // a shield held up (right click) blocks hits from the front, and slows you down; a bow in hand draws instead
-  blocking = mouseRight && !screen && !!shieldStack() && !(inv[slot] && inv[slot].id === I.BOW) && !p.dead;
+  blocking = mouseRight && !screen && RSR.canShield() && !!shieldStack() && !(inv[slot] && inv[slot].id === I.BOW) && !p.dead;
   p.sinceHurt += dt;
   // you heal on your own, but not while you are starving
-  if (!mods.noRegen && WR.rule('naturalRegeneration') && p.sinceHurt > 5 && p.health > 0 && p.health < Math.max(20, (Modes.maxHealth() + extraHp())) && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(Math.max(20, (Modes.maxHealth() + extraHp())), p.health + dt * ((Modes.maxHealth() + extraHp()) > 20 ? 2 : 0.5));
+  if (!mods.noRegen && !RSR.healBlocked() && WR.rule('naturalRegeneration') && p.sinceHurt > 5 && p.health > 0 && p.health < Math.max(20, (Modes.maxHealth() + extraHp())) && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(Math.max(20, (Modes.maxHealth() + extraHp())), p.health + dt * ((Modes.maxHealth() + extraHp()) > 20 ? 2 : 0.5));
   let jumped = false;
 
   // movement input
@@ -3655,8 +3727,8 @@ function update(dt) {
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
   if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
-  if (!Modes.canSprint()) sprinting = false;              // Team Battle Babies can't sprint
-  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * K3.walkMul(inWater()) * K8.walkMul() * K9.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * KT.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0));
+  if (!Modes.canSprint() || !RSR.canSprint()) sprinting = false;              // Team Battle Babies can't sprint
+  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * K3.walkMul(inWater()) * K8.walkMul() * K9.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * KT.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0)) * RSR.speedMul();      // Real Sword Fighting: lost legs, Downed, Knocked out
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -3684,7 +3756,7 @@ function update(dt) {
     wx += f.x * -touchMove.y + r.x * touchMove.x;
     wz += f.z * -touchMove.y + r.z * touchMove.x;
   }
-  { const mh = (Modes.maxHealth() + extraHp()); if (player.health > mh) player.health = mh; if (Modes.regen() > 0 && !player.dead && player.health < mh) player.health = Math.min(mh, player.health + dt * Modes.regen()); }   // Team Battle hearts and Regeneration
+  { const mh = (Modes.maxHealth() + extraHp()); if (player.health > mh) player.health = mh; if (Modes.regen() > 0 && !player.dead && !RSR.healBlocked() && player.health < mh) player.health = Math.min(mh, player.health + dt * Modes.regen()); }   // Team Battle hearts and Regeneration
   { const g = playerModel.group; if (g.userData.base === undefined) g.userData.base = g.scale.x; g.scale.setScalar(g.userData.base * Modes.bodySize()); }     // Babies are small
   if (spectating()) { player.flying = true; player.invuln = 1; attackQueued = false; mouseLeft = false; mouseRight = false; }   // out of a Team Battle: watch only
   { const tf = Modes.trustFlies(); if (tf) { player.flying = true; player.invuln = 1; trustFlew = true; } else if (trustFlew) { trustFlew = false; player.flying = false; } }     // Who Can You Trust?: ghosts and half-dead robots fly
@@ -3764,7 +3836,7 @@ function update(dt) {
       if (dimension() === 'dream') body.vel.y = Math.max(body.vel.y, -DREAM_FALL_SPEED);       // slow falling in the Dream World
       const glideKey = SLOT_KEYS[char.powers.indexOf('glide')];
       if ((hasPower('glide') && keys[glideKey] || fx.floating()) && body.vel.y < -3) body.vel.y = -3;
-      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul() * Modes.jumpMul() * K3.jumpMul() * K8.jumpMul(); jumped = true; }
+      if (keys.Space && body.onGround && !frz && RSR.canJump()) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul() * Modes.jumpMul() * K3.jumpMul() * K8.jumpMul(); jumped = true; }
       levitate(body);
     }
   }
@@ -3808,8 +3880,9 @@ function update(dt) {
   if (board) keepOnLiquid(prevX, prevZ);
   { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
   checkDreamVoid();
+  VoidG.update(dt);                          // void damage below the world; Void and Nightmare armour float you back (voidgame.js)
   if (checkEndVoid()) return;
-  if (body.pos.y < -10) respawn();
+  if (body.pos.y < VoidG.respawnY()) respawn();
   // Auto-Jump: hop up a block when walking into it
   if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) { body.vel.y = JUMP * mods.jumpMul * Modes.jumpMul(); jumped = true; }
 
@@ -3894,7 +3967,7 @@ function update(dt) {
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
       if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
-      else if (manhunt && isEnemyOf(playerHit)) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(HIT_CAP, meleeBase() * fx.strMul() * strengthMul()));
+      else if (manhunt && isEnemyOf(playerHit)) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(HIT_CAP, JR.attack(meleeBase() * fx.strMul() * strengthMul() * RSR.meleeMul(), HIT_CAP)), '', playerHit);
       attackCd = Modes.swingCd(swingTime()) * K3.swingMul();
     }
     mineProgress = 0;
@@ -3907,7 +3980,7 @@ function update(dt) {
       const sword = heldTool();
       const smash = inv[slot] && inv[slot].id === TI.MACE && !p.body.onGround ? TL.maceBonus(p.fallPeak - p.body.pos.y) : 0;      // Mace: smash after a fall
       const swing = (meleeBase(!smash) + smash + K3.meleeAdd()) * K3.meleeMul() * fx.strMul() * strengthMul();
-      hitMob(mobHit.mob, swing, eye);   // Minecraft numbers; falling = critical x1.5
+      hitMob(mobHit.mob, JR.attack(swing * RSR.meleeMul(), 10), eye, hitPointOf(mobHit.t));   // Minecraft numbers; falling = critical x1.5 (Real Sword Fighting: right arm, Attacker job, the hit point picks the body part)
       afterMeleeHit(mobHit.mob, swing, inv[slot]);       // Knockback, Lifesteal, Sweeping Edge, TNT swords
       K3.afterMelee(mobHit.mob, inv[slot] ? inv[slot].id : 0, eye);      // Whip pull, Ice Sword slow, Shockwave Hammer
       if (smash) { p.fallPeak = p.body.pos.y; toast('💥 Smash!', `+${smash} damage from the fall.`); }
@@ -3930,6 +4003,7 @@ function update(dt) {
       p.lastMineKey = null;
     } else if (UNBREAKABLE.has(id) && gamemode !== 'creative' && !F.canBreakUnbreakable(id, heldTool())) {
       lookTarget = `${BLOCKS[id].name} can't be broken${id === B.BEDROCK ? ' (only a Netherite Pickaxe can)' : ''}`;
+      if (id === B.VOID_BLOCK) { lookTarget = BLOCKS[B.NETHERRACK].name; VoidG.wontBreak(); }      // it looks like Netherrack: only the toast gives it away
       mineProgress = 0;
       p.lastMineKey = null;
     } else {
@@ -3978,12 +4052,13 @@ function update(dt) {
 
   // eating: hold right click with food in hand
   const foodItem = inv[slot] && S.FOODS[inv[slot].id] ? inv[slot] : null;
-  if (mouseRight && rightEat && foodItem && gamemode !== 'creative' && p.hunger.food < S.MAX_FOOD && active()) {
+  if (mouseRight && rightEat && foodItem && gamemode !== 'creative' && (p.hunger.food < S.MAX_FOOD || (ZC.isCursed() && foodItem.id === I.GOLDEN_APPLE)) && active()) {      // (a Golden Apple can cure the Zombie Curse even when full)
     eatT += dt;
     lookTarget = `😋 Eating ${Math.round(100 * Math.min(1, eatT / S.EAT_TIME))}%`;
     if (eatT >= S.EAT_TIME) {
       eatT = 0;
       S.eat(p.hunger, foodItem.id);
+      ZC.onEat(foodItem.id, I.GOLDEN_APPLE);         // Zombie Curse: a Golden Apple cures it (the game has no Weakness effect)
       K6.onEat();                                  // a bonus heart on a picnic blanket
       consumeSelected();
     }
@@ -4007,7 +4082,7 @@ function update(dt) {
   Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
   MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: { ...presenceFields(characterById(world ? world.charId : 'player')), ...MX.presenceFields(characterById(world ? world.charId : 'player')) }, role: manhunt ? manhunt.role : 'player',
-    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...Comp.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra() }, world ? world.charId : 'player') });
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...Comp.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra(), ...ZC.presenceExtra(), ...(RSR.active() ? { lp: RSR.lostString() } : {}), ...JR.presence() }, world ? world.charId : 'player') });
   friendsT -= dt;
   if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); Friends.setName(char.name); Friends.tick(); }       // the Friends list
   Modes.update(dt);
@@ -4017,6 +4092,7 @@ function update(dt) {
   updateBossLairs(dt);
   inkT = Math.max(0, inkT - dt);
   updateFire(dt, lava && !board);
+  ZC.tick(dt);                                   // Zombie Curse: the sun burns zombies
   updateDecor(dt, body.pos.x, body.pos.z, dimension());
   updateBursts(dt);
   updatePortal(dt);
@@ -4060,16 +4136,16 @@ function update(dt) {
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0 || K3.invisible() || gamemode === 'spectator', invisRange: p.invisT > 0 ? 3 : K3.invisRange(), friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
+  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0 || K3.invisible() || gamemode === 'spectator', invisRange: p.invisT > 0 ? 3 : K3.invisRange(), friendly: mods.friendlyMobs, camo: ZC.active(), peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
   if (endVictory) { endVictory = false; finishDragon(); }
   Legends.update(dt);
   XF.update(dt, { dim, night: dayTime > 0.5, day: dayCount, seed: builtSeed || 1 });    // seasons, party, eggs, fireworks, music (extrasfx.js)
   Legends.updateSky(camera, dt);
   updateArrows(scene, dt, {
     player: { x: body.pos.x, y: body.pos.y, z: body.pos.z },
-    hurtPlayer: (d, from) => mobHurt(d * mobDmgMul(), from, 'An arrow'),
-    enemies: () => enemyPlayers().map(o => ({ peer: o.peer, x: o.x, y: o.y, z: o.z })),
-    hitPeer: (peer, d) => hitPlayer(peer, Math.min(F.ARROW_PVP_CAP, d)),
+    hurtPlayer: (d, from, at) => mobHurt(d * mobDmgMul(), from, 'An arrow', 1.8, at),
+    enemies: () => enemyPlayers().map(o => ({ peer: o.peer, x: o.x, y: o.y, z: o.z, yw: o.yw })),
+    hitPeer: (peer, d, at, e) => hitPlayer(peer, Math.min(F.ARROW_PVP_CAP, d), RSR.active() && at && e ? RW.pickPart((at.y - e.y) / 1.85, RW.sideOf(at.x, at.z, e.x, e.z, (e.yw || 0) + Math.PI, 0.35)) : ''),
     canPickUp: () => gamemode !== 'creative' && inv.some(st => !st || (st.id === I.ARROW && st.count < STACK)),
     pickUp: () => addItem(I.ARROW),
     stuckAt: (x, y, z) => M.arrowHit(x, y, z),            // an arrow hit a target block
@@ -4141,7 +4217,7 @@ function updateHud() {
     : `${char.name} has no powers. ${unlocked.size} of ${CHALLENGES.length} powers unlocked: see Power Challenges on the pause screen.`;
   const mh = Math.max(20, (Modes.maxHealth() + extraHp()));
   const full = mh > 20 ? Math.min(10, Math.ceil(player.health / mh * 10)) : Math.ceil(player.health / 2);       // a Legend (50 hearts): ten hearts show the share left, plus a number
-  $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full) + (mh > 20 ? ` ${Math.ceil(player.health / 2)}/${mh / 2}` : '') + (player.burnT > 0 ? ' 🔥' : '');
+  $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full) + (mh > 20 ? ` ${Math.ceil(player.health / 2)}/${mh / 2}` : '') + (player.burnT > 0 ? ' 🔥' : '') + (RSR.hudInfo() ? ` ${RSR.hudInfo()}` : '');
   // 10 bubbles, shown only while some breath is used up
   const bubbles = Math.ceil(player.air / AIR_MAX * 10);
   $('bubbles').hidden = player.air >= AIR_MAX || gamemode === 'creative';
@@ -4193,7 +4269,7 @@ function updateHud() {
   $('xpLevel').textContent = lv.level > 0 ? String(lv.level) : '';
   renderPlayerList();
   $('hudMagic').textContent = magicLines();
-  $('hudTools').textContent = Tg.hud();
+  $('hudTools').textContent = Tg.hud() || VoidG.hud(I.VOID_COMPASS);
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
   $('ink').style.opacity = String(Math.min(1, inkT) * 0.95);
@@ -4270,6 +4346,12 @@ function setupInput() {
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
     if (/^F([13-9])$/.test(e.code)) e.preventDefault();               // F1, F3-F9 are the game's (F5 is the camera view in the Minecraft keys)
+    if (e.code === 'Tab' && !e.repeat && !player.dead && !spectating() && (screen ? ['hand', 'crafting', 'book'].includes(screen) : !MP.active())) {   // Tab: open the Inventory, then the next menu (in multiplayer with no menu open, Tab is still the player list)
+      e.preventDefault(); if (document.activeElement) document.activeElement.blur();
+      const CYCLE = ['hand', 'crafting', 'book'], i = CYCLE.indexOf(screen);
+      openScreen(screen ? CYCLE[(i + 1) % CYCLE.length] : 'hand'); return;
+    }
+    if (screen === 'book' && e.code === 'Tab') { e.preventDefault(); return; }
     if (screen === 'book' && e.code === 'Enter' && !e.repeat) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); openScreen('hand'); return; }   // Enter in the Recipe Book: back to the Inventory
     if (MUI.typing()) { if (e.code === 'Escape') document.activeElement.blur(); return; }       // typing in the Recipe Book search or the Anvil name
     if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text'))) return;      // typing in a box
@@ -4290,7 +4372,9 @@ function setupInput() {
     if (code === 'Escape' && freeMode() && freePlaying && !player.dead) { document.exitPointerLock(); return; }   // Esc pauses in Free Mouse mode
     if (screen || !active()) return;
     if (!e.repeat && code === 'Drop') { e.preventDefault(); dropHeld(e.ctrlKey); return; }               // Q in the Minecraft keys
-    if (!e.repeat && code === 'OffHand') { e.preventDefault(); swapOffhand(); return; }                 // F in the Minecraft keys
+    if (!e.repeat && code === 'OffHand') { e.preventDefault(); swapOffhand(); return; }
+    if (!e.repeat && code === 'RsCallDoctor' && !player.dead && !spectating()) { JR.callDoctor(); return; }       // Call Doctor (Real Sword Fighting, Team Battle)
+    if (!e.repeat && code === 'RsSpy' && !player.dead && !spectating()) { JR.spyBurst(); return; }              // the Spy's invisibility burst                 // F in the Minecraft keys
     if (!e.repeat && Modes.trustKey(code)) return;                  // Who Can You Trust?: Q kill, R report, E use, T Z V H Death Stalker (the mode owns these keys)
     if (!e.repeat && (code === 'BracketLeft' || code === 'BracketRight')) {                                       // [ and ] change sensitivity
       changeSetting('sensitivity', Ctl.stepSensitivity(settings.sensitivity, code === 'BracketLeft' ? -1 : 1));
@@ -4298,10 +4382,11 @@ function setupInput() {
       return;
     }
     if (freeMode() && code.startsWith('Arrow')) { arrowKeys[code] = true; e.preventDefault(); return; }   // arrows turn the camera
-    if (!e.repeat && (code === 'KeyR' || code === 'KeyB' || code === 'KeyU' || code === 'KeyL') && Modes.key(code)) return;     // start a round / the shop
+    if (!e.repeat && (code === 'KeyR' || code === 'KeyQ' || code === 'KeyB' || code === 'KeyU' || code === 'KeyL') && Modes.key(code)) return;     // start a round / the shop
     if (!e.repeat && code === 'KeyY' && !player.dead && !spectating()) { openAnimalBook(); return; }     // the Animal Book (J is the Companion Book)
     if (!e.repeat && code === 'Period' && !MUI.typing() && !player.dead && !spectating()) { Overmon.giveOrder('auto', { eye: eyePos(), dir: lookDir() }, ovCtx); return; }     // Period: Overmon Battle! / Mine! at what you point at (at nothing it toggles Follow/Stay)
     if (!e.repeat && code === 'KeyO' && !player.dead && !spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
+    if (!e.repeat && (code === 'KeyQ' || e.code === 'KeyQ') && !screen && !player.dead && !spectating() && throwOrb()) return;     // Q with an orb in your hand: throw it
     if (!e.repeat && code === 'KeyJ' && !player.dead && !spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
     if (!e.repeat && code === 'KeyM' && !player.dead && !spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
     if (!e.repeat && code === 'K9Cycle' && !MUI.typing() && !player.dead && !spectating() && K9.cycle(inv[slot] ? inv[slot].id : 0)) return;               // next arena / ball (Sports Kit, Sports Ball)
@@ -4350,6 +4435,7 @@ function setupInput() {
   }, { passive: true });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in arrowKeys) arrowKeys[k] = false; rightDown = null; mouseLeft = false; mouseRight = false; });
   $('respawn').addEventListener('click', revive);
+  $('startGame').addEventListener('click', e => { e.stopPropagation(); if (Modes.needsStart()) Modes.key('KeyR'); });   // the Start Game pop-up (no keyboard needed)
   $('invClose').addEventListener('click', () => closeScreen());
   $('chatInput').addEventListener('keydown', e => {
     e.stopPropagation();
@@ -4380,6 +4466,7 @@ function decideRight() {
 }
 
 function startRightClick() {
+  if (!RSR.canAct()) return;                                                    // Real Sword Fighting: Downed and Knocked out players can't use things
   if (Modes.trustRight()) { mouseRight = true; rightEat = false; return; }        // Who Can You Trust?: use a job station or the meeting table
   if (spectating()) return;
   mouseRight = true;
@@ -4469,9 +4556,11 @@ function setupTouch() {
     }
   }, () => { keys.Space = false; });
   hold('tDown', () => { keys.ShiftLeft = true; }, () => { keys.ShiftLeft = false; });
+  tap('tDoctor', () => { if (!screen && !player.dead && !spectating()) JR.callDoctor(); });
+  tap('tSpy', () => { if (!screen && !player.dead && !spectating()) JR.spyBurst(); });
   hold('tMine', () => { mouseLeft = true; attackQueued = true; }, () => { mouseLeft = false; });
   hold('tE', () => { keys.KeyE = true; activatePower(0); }, () => { keys.KeyE = false; });
-  hold('tQ', () => { keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
+  hold('tQ', () => { if (!player.dead && !spectating() && throwOrb()) return; if (Modes.key('KeyQ')) return; keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
   hold('tPlace', startRightClick, () => { mouseRight = false; });
   hold('tR', () => { keys.KeyR = true; activatePower(2); }, () => { keys.KeyR = false; });
   hold('tF', () => { keys.KeyZ = true; activatePower(3); }, () => { keys.KeyZ = false; });
@@ -4540,13 +4629,18 @@ function chatLines(lines) {
 const commandCtx = {
   cheats: () => !!world && world.cheats,
   seed: () => builtSeed,
-  powers: () => {
-    const lines = [`Powers unlocked: ${unlocked.size} of ${CHALLENGES.length}`];
+  powers: (all = false) => {        // your own powers last, so they are what you see at the bottom of the chat
+    const locked = CHALLENGES.filter(ch => !unlocked.has(ch.power));
+    const lines = [];
+    if (all) for (const ch of locked) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
+    else if (locked.length) lines.push(`🔒 ${locked.length} powers still locked (type /powers all to see how to unlock them)`);
+    else lines.push('You unlocked every power! 🎉');
+    lines.push(`⚡ ${char.name}'s powers (unlocked ${unlocked.size} of ${CHALLENGES.length}):`);
     if (char.powers.length === 0) lines.push(`${char.name} has no powers of its own.`);
-    char.powers.forEach((k, i) => lines.push(`${slotName(i)}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ you can use it' : '🔒 locked'}`));
-    lines.push('Still locked:');
-    for (const ch of CHALLENGES) if (!unlocked.has(ch.power)) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
-    if (unlocked.size === CHALLENGES.length) lines.push('Nothing. You unlocked them all! 🎉');
+    char.powers.forEach((k, i) => {
+      const ch = CHALLENGES.find(c => c.power === k);
+      lines.push(`${slotName(i)}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ ready' : `🔒 locked${ch ? ' (' + ch.text + ')' : ''}`}`);
+    });
     return lines;
   },
   setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (m === 'spectator') { player.flying = true; blocking = false; } if (screen) renderScreen(); },
@@ -4647,6 +4741,7 @@ const commandCtx = {
   },
   dimension: () => dimension(),
   setWeather: k => setWeather(k),
+  zombie: on => ZC.command(on),
   extras: (sub, arg) => XF.command(sub, arg, { seed: builtSeed || 1 }),
   locateSky: () => {
     const p = player.body.pos;
@@ -4810,8 +4905,9 @@ let trustFlew = false;
 // Make the player model again (a new character, or a new skin from the skin editor).
 function rebuildPlayerModel() {
   scene.remove(playerModel.group);
-  playerModel = buildPlayer(forcedLook || XF.lookWithSkin(lookId, lookFor(lookId)));
+  playerModel = buildPlayer(ZC.look() || forcedLook || XF.lookWithSkin(lookId, lookFor(lookId)));      // Zombie Curse: the zombie look
   armorKey = '';                                        // show the armour on the new model
+  if (RSR.active()) playerModel.setLost(RSR.bodyState().lost);      // Real Sword Fighting: lost limbs stay hidden
   playerModel.group.visible = false;
   scene.add(playerModel.group);
 }
@@ -4841,6 +4937,10 @@ function applyCharacter(c, playerName) {
 function startWorld(meta, save) {
   if (!settings.mcAsked && !TOUCH && !ModRun.isTempWorld(meta)) { askControlsOnce(() => startWorld(meta, save)); return; }
   world = meta;
+  RSR.start(meta.rs === true, save && save.rs, false);       // Real Sword Fighting (world option): body parts, saved with the player
+  setRealSword(meta.rs === true);
+  clearLimbFx(scene);
+  JR.start(meta);                                           // Team Battle job and its numbers
   migrateSave(save);
   refreshMods();
   wardenWoken.clear();
@@ -4906,6 +5006,7 @@ function startWorld(meta, save) {
   });
   loadout.off = F.unpackStack(save && save.off, isValidId);
   effects = F.cleanEffects(save && save.fxe);
+  ZC.load(save && save.zc); if (ZC.isCursed() && char) rebuildPlayerModel();      // Zombie Curse (one boolean)
   enchSeed = save && Number.isInteger(save.eseed) ? save.eseed : 1;
   bowT = 0; drinkT = 0; blocking = false; armorKey = '';
   clearArrows(scene);
@@ -4917,7 +5018,7 @@ function startWorld(meta, save) {
   player.cd = {};
   player.rushT = 0;
   player.invisT = 0;
-  player.health = 20;
+  player.health = RSR.startHp();
   player.dead = false;
   player.air = AIR_MAX;
   player.drownT = 0;
@@ -4955,7 +5056,7 @@ function startWorld(meta, save) {
     player.body.pos.set(save.pos[0], save.pos[1], save.pos[2]);
     player.yaw = save.yaw || 0;
     player.pitch = save.pitch || 0;
-    player.health = save.health || 20;
+    player.health = save.health || RSR.startHp();
     player.xp = save.xp || 0;
     player.fallPeak = save.pos[1];
     if (save.dim) setDimension(save.dim);          // missing (an old save) means the Overworld
@@ -5017,7 +5118,7 @@ function saveWorld() {
     blocks: exportBlocks(), blockData: exportBlockData(), wlOn: WL.exportState(), traps: KT.exportState(), carts: M.exportCarts(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(F.packStack),
-    armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, eseed: enchSeed,        // fighting gear
+    armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, zc: ZC.save() || undefined, eseed: enchSeed,        // fighting gear
     dayCount, insomnia: insomnia.nights, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
@@ -5027,7 +5128,7 @@ function saveWorld() {
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     tools: Tg.exportState(),                                                      // ender chest and last death
     k6: K6.exportState(),                                                         // fridges, shop counters, dishes cooked
-    food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
+    food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn, rs: RSR.save(),
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
 }
@@ -5142,6 +5243,21 @@ function initThree() {
   initWeather(scene);
 
   KT.init(trapCtx);
+  JR.init({                                 // Team Battle jobs, Doctor Potions, Call Doctor (jobsrun.js)
+    player, toast: (t, x) => toast(t, x), addItem: id => addItem(id), consumeSelected: () => consumeSelected(),
+    countItem: id => inv.reduce((n, st) => n + (st && st.id === id ? st.count : 0), 0),
+    itemId: name => I[name] ?? B[name], isTrap: id => KT.isTrapBlock(id),
+    placeBlock: () => placeBlock(), heldIsBlock: () => !!(inv[slot] && inv[slot].id && inv[slot].id < ITEM_BASE),
+    setInvis: secs => { player.invisT = Math.max(player.invisT, secs); },
+    players: () => MP.players(), myPeer: () => MP.myPeer(), send: msg => MP.sendGame(msg), name: () => char.name, yaw: () => player.yaw, dim: () => dimension(),
+  });
+  RSR.init({                                // Real Sword Fighting: the player's body parts (rsrun.js)
+    player, get scene() { return scene; }, toast: (t, x) => toast(t, x),
+    setLost: list => { if (playerModel && playerModel.setLost) playerModel.setLost(list); },
+    limbColor: part => (playerModel && playerModel.limbColors ? playerModel.limbColors[part] : 0xd9a477),
+    directHurt: n => { player.health = Math.max(0, player.health - n); player.hurtFlash = 0.2; if (player.health <= 0) die(); },
+    die: why => { toast('💫 Out', why); player.health = 0; die(undefined, true); },
+  });
   M.init({
     scene, player, keys, inv,
     set: changeBlock, rebuild: rebuildMesh, toast, addItem: (id, ex) => (gamemode === 'spectator' ? false : addItem(id, ex)), consumeSelected, changed: renderHotbar,
@@ -5500,6 +5616,8 @@ const MODE_DESC = {
   Spectator: 'Fly through blocks and watch. You cannot touch anything and nothing can touch you.',
 };
 const TYPE_NAMES = WR.TYPE_LABELS;
+// The Team Battle job picker (teamjobs.js): '' means no job.
+const JOBS_UI = { label: j => (j ? TJ.jobLabel(j) : 'None'), next: j => { const L = ['', ...TJ.JOB_IDS]; return L[(L.indexOf(j) + 1) % L.length]; } };
 const TYPE_DESC = WR.TYPE_INFO;
 
 // The Game Rules screen: edits the full rules object it is given, then goes back to `back`.
@@ -5538,7 +5656,7 @@ function setupMenu() {
   // Manhunt choices on the Multiplayer screen
   const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];
   const BT = TG.BATTLE_TYPES;
-  const mpOpts = { tl: 0, role: 'player', robot: false, goal: 100, team: 'auto', peace: 2, hf: 'r', bt: 'survive' };   // AI Hunter only if you pick it
+  const mpOpts = { job: '', tl: 0, role: 'player', robot: false, goal: 100, team: 'auto', peace: 2, hf: 'r', bt: 'survive' };   // AI Hunter only if you pick it
   const paintMp = () => {
     $('mpRole').textContent = mpOpts.role === 'hunter' ? 'Hunter' : 'Player';
     $('mpRoleDesc').textContent = mpOpts.role === 'hunter'
@@ -5586,7 +5704,7 @@ function setupMenu() {
   $('mpTrD').addEventListener('click', () => { mpT.d = !mpT.d; paintMpWorld(); });
   $('mpTrE').addEventListener('click', () => { mpT.e = !mpT.e; paintMpWorld(); });
   // the same world settings as Create New World
-  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10, classic: false, biome: 'Plains', rules: WR.defaultRules() };
+  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10, classic: false, rs: false, biome: 'Plains', rules: WR.defaultRules() };
   const paintMpWorld = () => {
     const hardcore = mpW.mode === 'Hardcore';
     $('mpMode').textContent = mpW.mode;
@@ -5601,6 +5719,8 @@ function setupMenu() {
     $('mpStructures').textContent = mpW.structures ? 'ON' : 'OFF';
     $('mpBonus').textContent = mpW.bonus ? 'ON' : 'OFF';
     $('mpClassic').textContent = mpW.classic ? 'ON' : 'OFF';
+    $('mpRealSword').textContent = mpW.rs ? 'ON' : 'OFF';
+    $('mpJob').textContent = JOBS_UI.label(mpOpts.job);
     const pl = Modes.PLAYS.find(x => x.id === mpW.play);
     $('mpPlay').textContent = pl.name;
     $('mpPlayDesc').textContent = pl.desc;
@@ -5617,6 +5737,8 @@ function setupMenu() {
   $('mpStructures').addEventListener('click', () => { mpW.structures = !mpW.structures; paintMpWorld(); });
   $('mpBonus').addEventListener('click', () => { mpW.bonus = !mpW.bonus; paintMpWorld(); });
   $('mpClassic').addEventListener('click', () => { mpW.classic = !mpW.classic; paintMpWorld(); });
+  $('mpRealSword').addEventListener('click', () => { mpW.rs = !mpW.rs; paintMpWorld(); });
+  $('mpJob').addEventListener('click', () => { mpOpts.job = JOBS_UI.next(mpOpts.job); paintMpWorld(); });
   $('mpPlay').addEventListener('click', () => {
     mpW.play = cyc(Modes.PLAY_IDS, mpW.play);
     if (mpW.play === 'trust') mpW.difficulty = 'Peaceful';           // no monsters on the spaceship
@@ -5638,7 +5760,7 @@ function setupMenu() {
     const seedText = $('mpSeed').value.trim();
     const mine = {
       mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
-      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt, tl: mpOpts.tl, cl: mpW.classic, biome: mpW.type === 'single' ? mpW.biome : undefined, rules: WR.changedRules(mpW.rules),
+      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt, tl: mpOpts.tl, cl: mpW.classic, rs: mpW.rs, biome: mpW.type === 'single' ? mpW.biome : undefined, rules: WR.changedRules(mpW.rules),
       tn: trustSetup().n, tf: trustSetup().foes, tr: trustSetup().roles,
       seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
     };
@@ -5667,19 +5789,21 @@ function setupMenu() {
         if (who) M.hear(m[2], { x: who.x, y: who.y, z: who.z });
       },
       notice: text => chatLines([text]),
-      game: (d, peer) => { if (PT.onGame(d) || WL.onGame(d) || K10.onGame(d, peer)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
+      game: (d, peer) => { if (JR.onGame(d, peer) || PT.onGame(d) || WL.onGame(d) || K10.onGame(d, peer)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
       allowChat: Friends.allowChat,
       // a player we hit was defeated: that is a catch (counts for hunter challenges)
       onDied: (by, peer) => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); Modes.onDied(by, peer); },
       tagPrefix: peer => Friends.tagPrefix(peer) + Modes.tagPrefix(peer),
       peaceHides: peer => Modes.peaceHides(peer),
       onEmp: secs => { if (manhunt && manhunt.role === 'player') fx.empFor(secs); },
-      onHit: (dmg, from, name, peer, weapon) => {
+      spySees: () => JR.spySees(),
+      onHit: (dmg, from, name, peer, weapon, part) => {
         if (Modes.onPvpHit(dmg, from, name, peer)) return;     // Hide and Seek, Snowball Fight
         lastAttacker = name;
         const before = player.health;
-        const blocked = damage(dmg, dmg > HIT_CAP ? 'legend' : 'pvp', from);       // a Legend's fist (over 9 damage) cuts through armour
-        if (player.health < before) showHitBy(name || 'A player', weapon);
+        lastHitPart = '';
+        const blocked = damage(dmg, dmg > HIT_CAP ? 'legend' : 'pvp', from, part);       // a Legend's fist (over 9 damage) cuts through armour (Real Sword Fighting: the part comes with the hit)
+        if (player.health < before) showHitBy(name || 'A player', weapon, '', lastHitPart);
         if (player.health < before || blocked) knockPlayer(from, 8);
       },
       maxBlockId: BLOCKS.length - 1,
@@ -5691,7 +5815,7 @@ function setupMenu() {
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
       mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
-      bonus: mpW.bonus, tl: o.tl || 0, ptHost: joined ? joined.host : true, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr, cl: o.cl === true, biome: o.biome, rules: o.rules || {},
+      bonus: mpW.bonus, tl: o.tl || 0, ptHost: joined ? joined.host : true, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr, cl: o.cl === true, rs: o.rs === true, job: mpW.play === 'team' ? mpOpts.job : '', biome: o.biome, rules: o.rules || {},
       charId: c.id, playerName: o.play === 'trust' ? cleanName($('mpName').value.trim() || c.name) : ($('mpName').value.trim() || c.name).slice(0, 16),     // Who Can You Trust?: 10 letters and numbers
       role: o.play === 'trust' ? 'player' : mpOpts.role, robot: o.play === 'trust' ? false : mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
@@ -5850,6 +5974,7 @@ function setupMenu() {
     $('cwBiome').textContent = cw.biome;
     $('cwStructures').textContent = cw.structures ? 'ON' : 'OFF';
     $('cwBonus').textContent = cw.bonus ? 'ON' : 'OFF';
+    $('cwRealSword').textContent = cw.rs ? 'ON' : 'OFF';
     $('cwRobot').textContent = cw.robot ? 'ON' : 'OFF';
     $('cwGoal').textContent = `Survive ${cw.goal} day${cw.goal === 1 ? '' : 's'}`;
     $('cwGoal').disabled = !cw.robot;
@@ -5861,7 +5986,7 @@ function setupMenu() {
   };
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   function resetCreate() {
-    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', biome: 'Plains', rules: WR.defaultRules(), structures: true, bonus: false, robot: false, goal: 100, play: 'normal', cm: 10 });
+    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', biome: 'Plains', rules: WR.defaultRules(), structures: true, bonus: false, rs: false, robot: false, goal: 100, play: 'normal', cm: 10 });
     const n = listWorlds().length;
     $('worldName').value = n ? `New World (${n})` : 'New World';
     $('seed').value = '';
@@ -5887,6 +6012,7 @@ function setupMenu() {
   $('rulesDone').addEventListener('click', () => showMenu(rulesBack));
   $('cwStructures').addEventListener('click', () => { cw.structures = !cw.structures; paint(); });
   $('cwBonus').addEventListener('click', () => { cw.bonus = !cw.bonus; paint(); });
+  $('cwRealSword').addEventListener('click', () => { cw.rs = !cw.rs; paint(); });
   $('cwRobot').addEventListener('click', () => { cw.robot = !cw.robot; paint(); });
   $('cwPlay').addEventListener('click', () => { cw.play = cycle(Modes.playsFor(false).map(x => x.id), cw.play); paint(); });
   $('cwMins').addEventListener('click', () => { cw.cm = cycle(Modes.CONTEST_MINUTES, cw.cm); paint(); });
@@ -5907,7 +6033,7 @@ function setupMenu() {
       biome: cw.type === 'single' ? cw.biome : undefined,
       rules: WR.changedRules(cw.rules),
       structures: cw.structures,
-      bonus: cw.bonus,
+      bonus: cw.bonus, rs: cw.rs,
       robot: cw.robot, goalDays: cw.goal, role: 'player', play: cw.play, cm: cw.cm,
       seed: seedFrom(seedText),
       charId: c.id,
@@ -6200,5 +6326,5 @@ setCowTalkListener(t => { chatLines([t]); try { moo(); } catch (e) { /* no sound
 blocklabTestLaunch();                  // (needs everything above to be set up, so it runs last)
 // Test hook: with ?debug in the address, a script can drive the game (used by the browser checks).
 if (location.search.includes('debug')) {
-  window.mythcraftDebug = { blSprites: () => blSpriteStage, modMgr, openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
+  window.mythcraftDebug = { blSprites: () => blSpriteStage, modMgr, rs: { hitMob: (m, d, f, at) => hitMob(m, d, f, at), mobs: () => mobList(), RSR, JR, damage: (n, src, from, part) => damage(n, src, from, part) }, openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
 }

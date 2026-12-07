@@ -132,6 +132,7 @@ export function toolOfStack(stack) {
   const m = stack.mat !== undefined ? matStats(stack.mat) : null;
   const t = { kind: TOOL_KINDS[i - 4], tier: m ? m.tier : 1, mat: m ? m.mat : 'wood' };
   if (i === 8) t.battle = true;
+  if (m && m.block === B.BEDROCK && t.kind === 'pickaxe') { t.tier = 6; t.bedrock = true; }      // the Bedrock Pickaxe: the only thing that breaks the Void Block
   if (m && m.half) t.half = true;
   return t;
 }

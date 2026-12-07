@@ -5,8 +5,8 @@ import { B } from './blocks.js';
 import * as L from './k8logic.js';
 
 export const K8_MINI = [
-  { id: 'carpetrace', name: 'Magic Carpet Race', mp: false, desc: 'Fly your Magic Carpet through 8 golden rings in the sky, in order. Press R: a carpet appears, hop on it (right-click) and race! Best time is saved.' },
-  { id: 'wizardduel', name: 'Wizard Duel', mp: true, desc: 'Multiplayer: two wizards, spells only! Each round has 10 duel hearts. Press R to start. Right-click casts your scrolls. Best of 3 wins.' },
+  { id: 'carpetrace', name: 'Magic Carpet Race', mp: false, desc: 'Fly your Magic Carpet through 8 golden rings in the sky, in order. Press Q: a carpet appears, hop on it (right-click) and race! Best time is saved.' },
+  { id: 'wizardduel', name: 'Wizard Duel', mp: true, desc: 'Multiplayer: two wizards, spells only! Each round has 10 duel hearts. Press Q to start. Right-click casts your scrolls. Best of 3 wins.' },
 ];
 export const K8_IDS = K8_MINI.map(m => m.id);
 
@@ -25,7 +25,7 @@ export function createK8Game(play, env) {
   function startCarpet() {
     const course = g.extra.course = L.carpetCourse(env.spawn);
     course.forEach((c, i) => { for (const [x, y, z] of L.gateRing(c, i)) env.put(x, y, z, i === 0 ? B.GOLD_BLOCK : B.GLOWSTONE); });
-    say('Rings are up in the sky, north of spawn. Press R to start.');
+    say('Rings are up in the sky, north of spawn. Press Q to start.');
   }
   function updateCarpet() {
     const e = g.extra, gate = e.course[e.i];
@@ -51,7 +51,7 @@ export function createK8Game(play, env) {
     env.flatten(A.cx - A.half - 1, A.cz - A.half - 1, A.cx + A.half + 1, A.cz + A.half + 1, A.y, B.STONE_BRICKS);
     for (const [dx, dz] of [[-A.half, -A.half], [A.half, -A.half], [-A.half, A.half], [A.half, A.half]]) for (let y = 1; y <= 4; y++) env.put(A.cx + dx, A.y + y, A.cz + dz, y === 4 ? B.GLOWSTONE : B.STONE_BRICKS);
     g.extra.d = L.newDuel();
-    say('The arena is east of spawn. Two wizards, press R to start the duel!');
+    say('The arena is east of spawn. Two wizards, press Q to start the duel!');
   }
   function beginRound() {
     const A = g.extra.A, s = arenaSpots(A)[mySide()];
@@ -136,10 +136,10 @@ export function createK8Game(play, env) {
       const lines = [];
       if (duel) {
         const d = g.extra.d;
-        lines.push(g.state === 'play' || g.state === 'wait' ? `🧙 Duel round ${d.round}/${L.DUEL_ROUNDS} · you ${d.hp} · them ${d.foeHp} · wins ${d.wins}-${d.foeWins}${d.shieldT > 0 ? ' · 🛡️' : ''}` : '🧙 Wizard Duel: press R to start');
+        lines.push(g.state === 'play' || g.state === 'wait' ? `🧙 Duel round ${d.round}/${L.DUEL_ROUNDS} · you ${d.hp} · them ${d.foeHp} · wins ${d.wins}-${d.foeWins}${d.shieldT > 0 ? ' · 🛡️' : ''}` : '🧙 Wizard Duel: press Q to start');
       } else {
         const e = g.extra;
-        lines.push(g.state === 'run' ? `🧞 Carpet race · ring ${e.i + 1}/${e.course.length} · ${env.fmtTime(env.now() - g.t0)}` : `🧞 Carpet Race: press R to start${env.st.bestCarpet != null ? ` · best ${env.fmtTime(env.st.bestCarpet)}` : ''}`);
+        lines.push(g.state === 'run' ? `🧞 Carpet race · ring ${e.i + 1}/${e.course.length} · ${env.fmtTime(env.now() - g.t0)}` : `🧞 Carpet Race: press Q to start${env.st.bestCarpet != null ? ` · best ${env.fmtTime(env.st.bestCarpet)}` : ''}`);
       }
       if (g.msgT > 0) lines.push(g.msg);
       return lines;

@@ -13,6 +13,7 @@ import { cleanCarry } from './carrylogic.js';
 import { TI } from './toolitems.js';
 import { CI } from './creatureitems.js';
 import { K3_ARMOUR, K3_DUR, K3_I } from './k3items.js';
+import { canMineVoid } from './voidlogic.js';
 import { armourFactor, TOUGHNESS, PROTECTION_PER_LEVEL, TOTAL_CAP, bowDamage, BOW_MAX } from './balance.js';
 
 // ---------- armour ----------
@@ -25,6 +26,7 @@ const TIERS = {
   shadow:    { first: I.SHADOW_HELMET,    points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0x1a1a26, knock: 0.1 },       // Hunter Loadout sets (specials in hunteritems.js)
   storm:     { first: I.STORM_HELMET,     points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0x4aa3ff, knock: 0.1 },
   frost:     { first: I.FROST_HELMET,     points: [3, 8, 6, 3], dur: [407, 592, 555, 481],  color: 0xbfe9ff, knock: 0.1 },
+  nightmare: { first: I.NIGHTMARE_HELMET, points: [3, 8, 6, 3], dur: [420, 610, 570, 495], color: 0x4a0a14, knock: 0.1 },       // dark red-black (voidblocks.js); with Void Armour it keeps you safe in the void
   void:      { first: I.VOID_HELMET,      points: VOID_POINTS, dur: [450, 650, 610, 530],   color: 0x3b1659, knock: 0.12 },       // Team Battle hunters
 };
 export const ARMOR = {};
@@ -167,7 +169,7 @@ export const featherFall = (dmg, level) => Math.max(0, Math.round(dmg * (1 - 0.1
 // Damage after armour and Protection. `src` 'fall' and 'drown' ignore armour (Feather Falling handles falls).
 // Like Minecraft: armour points and toughness (see balance.js), then Protection (4% a level); together at most 80% off.
 export function reduceDamage(n, { points = 0, protection = 0, toughness = 0, src = '' }) {
-  if (src === 'fall' || src === 'drown') return n;
+  if (src === 'fall' || src === 'drown' || src === 'void') return n;       // (the void ignores armour)
   const armor = armourFactor(n, points, toughness);
   const prot = 1 - Math.max(0, protection) * PROTECTION_PER_LEVEL;
   const cap = points > 21 ? VOID_MAX_REDUCTION : TOTAL_CAP;                // 22+ points is Void Armour: 85% at most
@@ -286,6 +288,7 @@ export function useTotem(inv, slot, gear) {
 // Survival can't break Bedrock, Reinforced Deepslate, End Portal Frames or Treasure Chests, except one thing:
 // a Netherite Pickaxe breaks Bedrock (and nothing else on that list).
 export function canBreakUnbreakable(blockId, tool) {
+  if (blockId === B.VOID_BLOCK) return canMineVoid(tool);      // only the Bedrock Pickaxe
   return blockId === B.BEDROCK && !!tool && tool.kind === 'pickaxe' && tool.tier >= 5;
 }
 

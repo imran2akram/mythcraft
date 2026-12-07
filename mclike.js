@@ -24,7 +24,7 @@ export const ACTIONS = [
   A('book', 'Recipe Book', 'Items', 'KeyF', 'KeyF', 'KeyV'),
   A('view', 'Camera view (first / third person)', 'Items', 'KeyV', 'KeyV', 'F5'),
   A('power1', 'Power 1', 'Powers', 'KeyE', 'KeyE', 'KeyR'),
-  A('power2', 'Power 2', 'Powers', 'KeyQ', 'KeyQ', 'KeyG'),
+  A('power2', 'Power 2 (also starts a game round)', 'Powers', 'KeyQ', 'KeyQ', 'KeyG'),
   A('power3', 'Power 3 (also starts a round)', 'Powers', 'KeyR', 'KeyR', 'KeyZ'),
   A('power4', 'Power 4', 'Powers', 'KeyZ', 'KeyZ', 'KeyC'),
   A('power5', 'Power 5 (5-mix)', 'Powers', 'KeyN', 'KeyN'),
@@ -53,6 +53,8 @@ export const ACTIONS = [
   A('carrySelect', 'Carry a build: Select', 'Extras', 'Semicolon', 'Semicolon'),
   A('carryChoose', 'Carry a build: Choose', 'Extras', 'Quote', 'Quote'),
   A('carryTurn', 'Carry a build: Turn the ghost', 'Extras', 'Comma', 'Comma', 'Minus'),
+  A('callDoctor', 'Call Doctor (Real Sword Fighting, Team Battle)', 'Extras', 'RsCallDoctor', 'Minus', 'Backslash'),
+  A('spyBurst', 'Spy: invisibility burst (Team Battle job)', 'Extras', 'RsSpy', 'F8'),
   A('k9cycle', 'Next arena / ball / stop the song (Sports Kit, Sports Ball)', 'Extras', 'K9Cycle', 'Equal'),
 ];
 export const ACTION_IDS = ACTIONS.map(a => a.id);
@@ -148,7 +150,7 @@ export function controlGroups(map, preset, extra) {
       mc ? '<b>Move mouse</b> look (locked mouse)' : '<b>Right-drag, arrows, screen edge</b> look',
       ...(mc ? ['<b>Wheel</b> choose hotbar slot'] : []), `<b>${k('sensDown')} ${k('sensUp')}</b> mouse slower / faster`, '<b>Esc</b> pause']],
     ['Items', [`<b>1-9</b> hotbar slot`, `<b>${k('inventory')}</b> inventory and crafting`, `<b>${k('book')}</b> Recipe Book`, `<b>${k('drop')}</b> drop (Ctrl: all)`, `<b>${k('offhand')}</b> swap with off-hand`, `<b>${k('view')}</b> camera view (1st / 3rd person)`]],
-    ['Powers', [`<b>${k('power1')}</b> <b>${k('power2')}</b> <b>${k('power3')}</b> <b>${k('power4')}</b> powers 1 to 4`, `<b>${k('power3')}</b> also starts a round`, `<b>${k('power5')}</b> 5th power (5-mix)`]],
+    ['Powers', [`<b>${k('power1')}</b> <b>${k('power2')}</b> <b>${k('power3')}</b> <b>${k('power4')}</b> powers 1 to 4`, `<b>${k('power2')}</b> or <b>${k('power3')}</b> also starts a round (on a tablet: the Q button)`, `<b>${k('power5')}</b> 5th power (5-mix)`]],
     ['Building', ['<b>Right</b> place the held block', '<b>Left</b> hold: break it', `<b>${k('shop')}</b> next blueprint (holding one)`]],
     ['Chat', [`<b>${k('chat')}</b> chat`, `<b>${k('command')}</b> chat with a command`, '<b>/g</b> group chat, <b>/t</b> team chat', `<b>${k('players')}</b> hold: player list`]],
     ['Screens', [`<b>${k('shop')}</b> shop`, `<b>${k('overmon')}</b> Overmon, <b>${k('companionBook')}</b> Companion Book, <b>${k('animalBook')}</b> Animal Book`,

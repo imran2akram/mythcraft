@@ -31,7 +31,7 @@ export function createCookComp(env, ms = COOK_MS) {
     needsStart: () => g.state === 'idle' || g.state === 'done',
     start() {
       buildKitchen();
-      env.toast('👩‍🍳 Cooking Competition', 'Press R to start. Cook as many dishes as you can in 5 minutes: new dishes score extra!');
+      env.toast('👩‍🍳 Cooking Competition', 'Press Q to start. Cook as many dishes as you can in 5 minutes: new dishes score extra!');
     },
     startRound(fromNet = false, t = env.now()) {
       if (!api.needsStart()) return;
@@ -79,7 +79,7 @@ export function createCookComp(env, ms = COOK_MS) {
     hud() {
       if (g.state === 'cook') return [`👩‍🍳 Cooking · ${mmss(g.t0 + ms - env.now())} left · ${g.points} points · ${g.dishes} dishes`];
       if (g.state === 'vote') { const o = g.order[g.idx]; return o ? [`⭐ ${nameOf(o)}: ${(g.cooks[o] || {}).points || 0} points${o === env.me() ? ' (yours)' : ' · press 1-5 to vote'}`] : []; }
-      return ['👩‍🍳 Cooking Competition: press R to start'];
+      return ['👩‍🍳 Cooking Competition: press Q to start'];
     },
     questRows: () => [],
   };

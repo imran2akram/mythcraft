@@ -200,7 +200,7 @@ export function createUI(env) {
     const list = el(d, 'div', undefined, 'wtLog'); list.style.whiteSpace = 'pre-line';
     list.textContent = winner.roster.map(([n, , role, rec, won]) => `${won ? '🏆' : '  '} ${n}: ${(ROLE_INFO[role] || ROLE_INFO.ally).emoji} ${(ROLE_INFO[role] || ROLE_INFO.ally).name}${rec ? ' (turned into a Foe)' : ''}`).join('\n');
     box.appendChild(list);
-    box.appendChild(el(d, 'div', 'Press R to play another round.', 'wtNote'));
+    box.appendChild(el(d, 'div', 'Press Q to play another round.', 'wtNote'));
     const b = el(d, 'button', 'OK'); b.addEventListener('click', e => { e.stopPropagation(); p.hidden = true; if (onClose) onClose(); });
     box.appendChild(b);
     p.hidden = false; unlock(d);

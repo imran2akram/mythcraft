@@ -43,7 +43,7 @@ export function modNames() {
 
 export const HELP = [
   '/mod <MC1:code>   (run a mod made in Block Lab; /mod stop stops it)',
-  '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
+  '/powers  or  command powers   (your powers; /powers all lists every locked one; works with cheats off)',
   '/gamemode survival|creative|spectator   (spectator: fly through blocks, touch nothing)',
   '/gamerule <rule> [true|false|number]   (' + visibleRules().join(', ') + ')',
   '/give <item> [count]   e.g. /give diamond 64, /give furnace, /give wheat_seeds, /give cooked_beef 8, /give bedrock_chestplate, /give dirt_sword',
@@ -78,6 +78,7 @@ export const HELP = [
   '/locate biome crimson|warped|soul_sand_valley|basalt_deltas   or   /locate bastion   (Nether biomes and Bastion Remnants; they are found in Nether coordinates)',
   '/locate ocean_ruins|igloo|trail_ruins|desert_well   (more Minecraft-style structures)',
   '/weather clear|rain|thunder|snow',
+  '/zombie on|off   (test the Zombie Curse)',
   '/extras party|winter|season <name>|eggs|photo   (the fun extras: party mode, the winter event, a season, the golden egg count, photo mode)',
   '/dimension overworld|nether|end|moon|mars|upside|dream|crystal   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
@@ -112,7 +113,7 @@ export function runCommand(text, ctx) {
   if (!cmd) return [];
   if (cmd === 'help') return HELP;
   if (cmd === 'seed') return [`Seed: ${ctx.seed()}`];
-  if (cmd === 'powers') return ctx.powers();
+  if (cmd === 'powers') return ctx.powers(parts[0] === 'all');
   if (!ctx.cheats()) return ['Cheats are off. Turn on "Allow Cheats" in Settings to use commands.'];
 
   switch (cmd) {
@@ -309,6 +310,11 @@ export function runCommand(text, ctx) {
     case 'trader':
       return [ctx.summonTrader() ? 'A Wandering Trader appeared nearby.' : 'No room for a trader here. Try another spot.'];
     case 'extras': return ctx.extras(parts[0], parts[1]);
+    case 'zombie': {
+      const w = (parts[0] || '').toLowerCase();
+      if (w !== 'on' && w !== 'off') return ['Usage: /zombie on|off'];
+      return ctx.zombie(w === 'on') ? [] : [w === 'on' ? 'You cannot be a zombie here (or already are).' : 'You are not a zombie.'];
+    }
     case 'weather': {
       const k = (parts[0] || '').toLowerCase();
       if (!ctx.setWeather(k)) return ['Usage: /weather clear|rain|thunder|snow'];

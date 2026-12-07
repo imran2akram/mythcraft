@@ -142,7 +142,7 @@ export function updateWeather(dt, ctx) {
     strikeT -= dt;
     if (strikeT <= 0) {
       strikeT = 5 + Math.random() * 9;
-      const a = Math.random() * Math.PI * 2, d = 25 + Math.random() * 45;
+      const a = Math.random() * Math.PI * 2, d = !ctx.covered && Math.random() < 0.12 ? 0 : 25 + Math.random() * 45;      // (now and then a bolt lands right on an uncovered player: Zombie Curse)
       const x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d);
       const y = ctx.groundY(x, z);
       showBolt(x + 0.5, y + 1, z + 0.5);

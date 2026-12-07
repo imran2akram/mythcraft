@@ -61,7 +61,7 @@ export function armourFactor(dmg, def, toughness = 0) {
   const eff = Math.min(20, Math.max(def / 5, def - dmg / (2 + toughness / 4)));
   return 1 - eff / 25;
 }
-export const TOUGHNESS = { leather: 0, iron: 0, diamond: 2, netherite: 3, void: 3, shadow: 3, storm: 3, frost: 3 };    // each piece (the Loadout sets are netherite-like)
+export const TOUGHNESS = { leather: 0, iron: 0, diamond: 2, netherite: 3, void: 3, nightmare: 3, shadow: 3, storm: 3, frost: 3 };    // each piece (the Loadout sets are netherite-like)
 export const PROTECTION_PER_LEVEL = 0.04;     // 4% a level
 export const TOTAL_CAP = 0.8;                 // armour and Protection together never block more than 80%
 export const VOID_CAP = 0.85;                 // Void Armour (Team Battle hunters) is the exception

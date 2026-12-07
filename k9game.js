@@ -608,7 +608,7 @@ export function create(play, env) {
       }
       g.extra.score = { a: 0, b: 0, n: 0 };
       env.tp(startPos.x, startPos.y, startPos.z);
-      env.toast(`${MODE_ICON[kind]} ${modeName()}`, g.state === 'idle' && api.needsStart() ? 'Press R to start.' : 'Have fun!');
+      env.toast(`${MODE_ICON[kind]} ${modeName()}`, g.state === 'idle' && api.needsStart() ? 'Press Q to start.' : 'Have fun!');
     },
 
     startRound(fromNet = false, t = env.now()) {
@@ -731,17 +731,17 @@ export function create(play, env) {
       const e = g.extra, out = [];
       const ms = env.now() - g.t0;
       const idle = g.state === 'idle';
-      if (kind === 'football') out.push(idle ? '⚽ Football Match: press R to start' : `⚽ Red ${e.score.a} - ${e.score.b} Blue${env.mp ? ' · you: ' + e.team : ''} · ${mmss(120000 - ms)}`);
-      else if (kind === 'basket') out.push(idle ? '🏀 Basketball Shootout: press R to start' + (bestOf('basket') ? ` · best ${bestOf('basket')}` : '') : `🏀 Baskets ${e.score.n} · ${mmss(60000 - ms)}`);
+      if (kind === 'football') out.push(idle ? '⚽ Football Match: press Q to start' : `⚽ Red ${e.score.a} - ${e.score.b} Blue${env.mp ? ' · you: ' + e.team : ''} · ${mmss(120000 - ms)}`);
+      else if (kind === 'basket') out.push(idle ? '🏀 Basketball Shootout: press Q to start' + (bestOf('basket') ? ` · best ${bestOf('basket')}` : '') : `🏀 Baskets ${e.score.n} · ${mmss(60000 - ms)}`);
       else if (kind === 'golf') out.push(`⛳ Mini Golf: ${e.strokes || 0} shots · par ${arena ? arena.info.par : 5}${bestOf('golf') ? ` · best ${bestOf('golf')}` : ''}${golfHeld > 0 ? ' · power ' + '█'.repeat(Math.round(L.golfPower(golfHeld) * 10)) : ''}`);
-      else if (kind === 'bowling') out.push(idle ? '🎳 Bowling: press R to start' : `🎳 Rack ${Math.min(3, e.b.rack)}/3 · roll ${e.b.roll} · score ${e.b.total}`);
-      else if (kind === 'obstacle') out.push(idle ? '🧗 Obstacle Course: press R to start' + (bestOf('obstacle') ? ` · best ${MS(bestOf('obstacle'))}` : '') : `🧗 ${MS(ms)} · checkpoint ${Math.min(e.cs.i + 1, e.course.checkpoints.length)}/${e.course.checkpoints.length}`);
-      else if (kind === 'track') out.push(idle ? '🏁 Racing Track: press R to start' + (bestOf('track') ? ` · best ${MS(bestOf('track'))}` : '') : `🏁 Lap ${e.cs.lap + 1}/3 · ${MS(ms)}`);
-      else if (kind === 'fishing') out.push(idle ? '🎣 Fishing Tournament: press R to start' : `🎣 ${e.pts} points${env.mp ? others() : ''} · ${mmss(L.FISH_MS - ms)}`);
-      else if (kind === 'dive') out.push(idle ? '🤿 Treasure Dive: press R to start' : `🤿 ${e.found}/6 treasures · ${mmss(L.DIVE_MS - ms)}`);
+      else if (kind === 'bowling') out.push(idle ? '🎳 Bowling: press Q to start' : `🎳 Rack ${Math.min(3, e.b.rack)}/3 · roll ${e.b.roll} · score ${e.b.total}`);
+      else if (kind === 'obstacle') out.push(idle ? '🧗 Obstacle Course: press Q to start' + (bestOf('obstacle') ? ` · best ${MS(bestOf('obstacle'))}` : '') : `🧗 ${MS(ms)} · checkpoint ${Math.min(e.cs.i + 1, e.course.checkpoints.length)}/${e.course.checkpoints.length}`);
+      else if (kind === 'track') out.push(idle ? '🏁 Racing Track: press Q to start' + (bestOf('track') ? ` · best ${MS(bestOf('track'))}` : '') : `🏁 Lap ${e.cs.lap + 1}/3 · ${MS(ms)}`);
+      else if (kind === 'fishing') out.push(idle ? '🎣 Fishing Tournament: press Q to start' : `🎣 ${e.pts} points${env.mp ? others() : ''} · ${mmss(L.FISH_MS - ms)}`);
+      else if (kind === 'dive') out.push(idle ? '🤿 Treasure Dive: press Q to start' : `🤿 ${e.found}/6 treasures · ${mmss(L.DIVE_MS - ms)}`);
       else if (kind === 'fireworks' || kind === 'talent') {
         const nm = kind === 'fireworks' ? '🎆 Fireworks Contest' : '🌟 Talent Show';
-        if (idle) out.push(`${nm}: press R to start`);
+        if (idle) out.push(`${nm}: press Q to start`);
         else if (e.phase === 'show') out.push(`${nm} · ${mmss(L.SHOW_MS - ms)} · ${kind === 'fireworks' ? 'shows' : 'tricks'}: ${e.acts}`);
         else out.push(`${nm}: ${env.mp ? 'vote! ' + peers().filter(p => !isMe(p)).map((p, i) => `${i + 1} ${nameOf(p)}`).join('  ') : 'the judges are voting...'}`);
       }

@@ -20,6 +20,7 @@ import { FORGE_I } from './forgeblocks.js';
 import { K8_I, K8_ITEMS } from './k8items.js';
 import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
 import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
+import { DOCTOR_I, DOCTOR_ITEMS } from './doctoritems.js';
 import { CARRY_I, CARRY_ITEMS } from './carryitems.js';
 import { CP_I, CP_ITEMS } from './companionitems.js';
 import { K1_I, K1_ITEMS } from './k1blocks.js';
@@ -30,6 +31,7 @@ import { K7_I, K7_ITEMS } from './k7data.js';
 import { K6_I, K6_ITEMS } from './k6items.js';
 import { K9_I, K9_ITEMS } from './k9blocks.js';
 import { K10_I, K10_ITEMS } from './k10blocks.js';
+import { VOID_I, VOID_ITEMS } from './voidblocks.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -75,6 +77,7 @@ Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (ba
 Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
 Object.assign(I, CARRY_I);        // the Carried Build (carryitems.js)
 Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
+Object.assign(I, DOCTOR_I);       // the Doctor Potion (doctoritems.js)
 Object.assign(I, MCUI_I);         // the Enchanted Book (mcuiitems.js)
 Object.assign(I, K8_I);          // magic: scrolls, runes, potions, broomstick (k8items.js)
 Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
@@ -83,6 +86,7 @@ Object.assign(I, K1_I);           // Sculptor Chisel, Wallpaper Roll (k1blocks.j
 Object.assign(I, TRAP_I);         // Robot Guard, Maze Builder (trapblocks.js)
 Object.assign(I, K7_I);           // K7 vehicles: fire engine ... tank (k7data.js)
 Object.assign(I, K6_I);          // Food and cooking: ingredients, dishes, Recipe Cards (k6items.js)
+Object.assign(I, VOID_I);         // Void Compass, Echo Shard, Nightmare Armour (voidblocks.js)
 Object.assign(I, K10_I);          // Newspaper, Party Hat (k10blocks.js)
 Object.assign(I, CP_I);           // Myth Treat, Golden Offering, Hero's Banner (companionitems.js)
 Object.assign(I, K3_I);           // K3 weapons and armour: Boomerang, Whip, Space Suit, Wizard Robe... (k3items.js)
@@ -179,6 +183,7 @@ Object.assign(ITEMS, EXTRA_ITEMS);
 Object.assign(ITEMS, STORE_ITEMS);
 Object.assign(ITEMS, OVERMON_ITEMS);
 Object.assign(ITEMS, WIRELESS_ITEMS);
+Object.assign(ITEMS, DOCTOR_ITEMS);
 Object.assign(ITEMS, CARRY_ITEMS);
 Object.assign(ITEMS, K8_ITEMS);
 Object.assign(ITEMS, CP_ITEMS);
@@ -190,6 +195,7 @@ Object.assign(ITEMS, K7_ITEMS);
 Object.assign(ITEMS, K6_ITEMS);
 Object.assign(ITEMS, K9_ITEMS);
 Object.assign(ITEMS, K10_ITEMS);
+Object.assign(ITEMS, VOID_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
