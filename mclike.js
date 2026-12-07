@@ -53,6 +53,8 @@ export const ACTIONS = [
   A('carrySelect', 'Carry a build: Select', 'Extras', 'Semicolon', 'Semicolon'),
   A('carryChoose', 'Carry a build: Choose', 'Extras', 'Quote', 'Quote'),
   A('carryTurn', 'Carry a build: Turn the ghost', 'Extras', 'Comma', 'Comma', 'Minus'),
+  A('callDoctor', 'Call Doctor (Real Sword Fighting, Team Battle)', 'Extras', 'RsCallDoctor', 'Minus', 'Backslash'),
+  A('spyBurst', 'Spy: invisibility burst (Team Battle job)', 'Extras', 'RsSpy', 'F8'),
   A('k9cycle', 'Next arena / ball / stop the song (Sports Kit, Sports Ball)', 'Extras', 'K9Cycle', 'Equal'),
 ];
 export const ACTION_IDS = ACTIONS.map(a => a.id);
