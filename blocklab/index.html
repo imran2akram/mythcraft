@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Lab</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eceff3;
+    --panel: #ffffff;
+    --panel2: #f3f5f8;
+    --text: #2a2f36;
+    --muted: #667080;
+    --line: #d3d9e1;
+    --accent: #4f7fa8;
+    --accent-text: #ffffff;
+    --danger: #b5594f;
+    --stage: #e2e8ef;
+    --code-bg: #f1f3f6;
+    --bubble: #ffffff;
+    --bubble-text: #2a2f36;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1a1d22;
+      --panel: #23272e;
+      --panel2: #2a2f38;
+      --text: #e2e5e9;
+      --muted: #9aa3ae;
+      --line: #3a404b;
+      --accent: #6f9fc8;
+      --accent-text: #10161c;
+      --danger: #d9877d;
+      --stage: #2b323c;
+      --code-bg: #1e2227;
+      --bubble: #e9edf1;
+      --bubble-text: #23272e;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1a1d22;
+    --panel: #23272e;
+    --panel2: #2a2f38;
+    --text: #e2e5e9;
+    --muted: #9aa3ae;
+    --line: #3a404b;
+    --accent: #6f9fc8;
+    --accent-text: #10161c;
+    --danger: #d9877d;
+    --stage: #2b323c;
+    --code-bg: #1e2227;
+    --bubble: #e9edf1;
+    --bubble-text: #23272e;
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  body { background: var(--bg); color: var(--text); }
+</style>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/blockly_compressed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/blocks_compressed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/javascript_compressed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@10.4.3/msg/en.js"></script>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <h1><span class="logo" aria-hidden="true"></span>Block Lab</h1>
+    <nav class="menubar" aria-label="Menus">
+      <button id="fileMenu" class="btn small menu-btn" type="button" aria-haspopup="menu">File</button>
+      <button id="editMenu" class="btn small menu-btn" type="button" aria-haspopup="menu">Edit</button>
+    </nav>
+    <input id="titleInput" class="title-input" type="text" maxlength="40" aria-label="Project title" autocomplete="off" spellcheck="false">
+    <span class="spacer"></span>
+    <div id="peers" class="peers" aria-label="Who is coding together" role="group"></div>
+    <button id="collabBtn" class="btn" type="button" aria-pressed="false" aria-haspopup="dialog" hidden>👥 Code together</button>
+    <button id="sendClaude" class="btn primary" type="button">📨 Send to Claude</button>
+    <button id="copyClaude" class="btn" type="button">📋 Copy for Claude</button>
+    <button id="themeBtn" class="btn icon" type="button" aria-label="Switch light or dark" title="Light / dark">🌓</button>
+  </header>
+  <p id="note" class="note" role="status" aria-live="polite" hidden></p>
+
+  <div class="main">
+    <nav id="catCol" class="cats" aria-label="Block categories"></nav>
+
+    <section class="editor">
+      <div class="editor-bar">
+        <div class="tabs" role="tablist" aria-label="Block Lab sections">
+          <button class="tab" role="tab" id="tab-code" data-tab="code" aria-selected="true" aria-controls="panel-code" type="button">🧩 Code</button>
+          <button class="tab" role="tab" id="tab-sprites" data-tab="sprites" aria-selected="false" aria-controls="panel-sprites" type="button">🎨 <span id="tabSpritesLabel">Costumes</span></button>
+          <button class="tab" role="tab" id="tab-sounds" data-tab="sounds" aria-selected="false" aria-controls="panel-sounds" type="button">🔊 Sounds</button>
+        </div>
+        <button id="lineBtn" class="btn small" type="button" aria-pressed="false" aria-controls="linePanel">⌨ Line code</button>
+      </div>
+
+      <p id="roBanner" class="ro-banner" role="status" aria-live="polite" hidden></p>
+
+      <div id="panel-code" class="panel code-panel" role="tabpanel" aria-labelledby="tab-code">
+        <div class="blocks-wrap">
+          <div id="blocklyDiv" class="blockly-div"></div>
+          <p id="noBlockly" class="card" hidden>Blockly could not load (no internet?). The Costumes tab and the stage still work.</p>
+        </div>
+        <aside id="linePanel" class="card line-panel" hidden>
+          <div class="line-head"><h2>Line code</h2><button id="copyLine" class="btn small" type="button">📋 Copy line code</button></div>
+          <div id="lineCode" class="line-code" role="region" aria-label="Line code, read only" tabindex="0"></div>
+        </aside>
+      </div>
+
+      <div id="panel-sprites" class="panel scroll-panel" role="tabpanel" aria-labelledby="tab-sprites" hidden></div>
+      <div id="panel-sounds" class="panel scroll-panel" role="tabpanel" aria-labelledby="tab-sounds" hidden></div>
+    </section>
+
+    <aside class="right">
+      <div id="stageBox" class="stage-box">
+        <div class="stage-bar">
+          <button id="playBtn" class="btn go" type="button" aria-label="Run"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 3v18l3-1V4z" fill="currentColor"/><path d="M10 4c3-2 5 2 9 0v9c-4 2-6-2-9 0z" fill="currentColor"/></svg></button>
+          <button id="stopBtn" class="btn stop" type="button" aria-label="Stop"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg></button>
+          <span class="spacer"></span>
+          <div class="seg" role="group" aria-label="Stage size">
+            <button id="stageSmall" class="btn small icon" type="button" aria-pressed="false" aria-label="Small stage" title="Small stage"></button>
+            <button id="stageLarge" class="btn small icon" type="button" aria-pressed="true" aria-label="Large stage" title="Large stage"></button>
+          </div>
+          <div class="seg" role="group" aria-label="Stage view">
+            <button id="view2d" class="btn small" type="button" aria-pressed="true">2D stage</button>
+            <button id="viewWorld" class="btn small" type="button" aria-pressed="false">🌍 Mythcraft world</button>
+          </div>
+          <button id="mythTest" class="btn small" type="button" title="Play your sprites and blocks in the real game">🌍 Test in real Mythcraft</button>
+          <button id="fullBtn" class="btn small icon" type="button" aria-label="Full screen stage" title="Full screen">⛶</button>
+        </div>
+        <div id="stageFrame" class="stage-frame">
+          <canvas id="stage" class="stage" width="480" height="360" aria-label="Game stage"></canvas>
+          <div id="world" class="world" hidden></div>
+          <div id="overlay" class="overlay" aria-live="polite"><div id="toast" class="toast" hidden></div><div id="chat" class="chat"></div></div>
+        </div>
+        <form id="askBar" class="ask-bar" hidden>
+          <label id="askQ" for="askInput"></label>
+          <input id="askInput" class="text-input" type="text" maxlength="200" autocomplete="off">
+          <button class="btn small primary" type="submit">OK</button>
+        </form>
+        <div class="keys" aria-label="Touch keys">
+          <button class="btn key" type="button" data-key="left" aria-label="left key">◀</button>
+          <button class="btn key" type="button" data-key="up" aria-label="up key">▲</button>
+          <button class="btn key" type="button" data-key="down" aria-label="down key">▼</button>
+          <button class="btn key" type="button" data-key="right" aria-label="right key">▶</button>
+          <button class="btn key wide" type="button" data-key="space" aria-label="space key">space</button>
+        </div>
+      </div>
+
+      <section class="card sprite-pane" aria-label="Sprites">
+        <div class="sprite-info" id="spriteInfo">
+          <label class="fld grow">Sprite<input id="spName" class="text-input" type="text" maxlength="24"></label>
+          <label class="fld">x<input id="spX" class="text-input num" type="number" step="1"></label>
+          <label class="fld">y<input id="spY" class="text-input num" type="number" step="1"></label>
+          <label class="fld">Size<input id="spSize" class="text-input num" type="number" step="5" min="10" max="500"></label>
+          <label class="fld">Direction<input id="spDir" class="text-input num" type="number" step="15"></label>
+          <div class="fld">Show
+            <div class="seg">
+              <button id="spShow" class="btn small" type="button" aria-pressed="true" aria-label="Show sprite">👁</button>
+              <button id="spHide" class="btn small" type="button" aria-pressed="false" aria-label="Hide sprite">🚫</button>
+            </div>
+          </div>
+        </div>
+        <div class="target-row">
+          <div id="spriteBar" class="sprite-bar" aria-label="Choose a sprite"></div>
+          <button id="stageChip" class="stage-chip" type="button" aria-current="false" aria-label="Stage"></button>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<dialog id="projectsDlg" class="dlg">
+  <div class="dlg-head"><h2>📁 Projects</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+  <div class="row wrap">
+    <button id="newProj" class="btn" type="button">➕ New project</button>
+    <button id="copyProj" class="btn" type="button">📋 Copy project code</button>
+  </div>
+  <h3>Saved on this device</h3>
+  <ul id="projList" class="proj-list"></ul>
+  <h3>Open a project code</h3>
+  <textarea id="importBox" class="text-area" rows="3" placeholder="Paste a project code that starts with BL1:" aria-label="Project code"></textarea>
+  <div class="row wrap"><button id="importBtn" class="btn" type="button">Open code</button><span id="importMsg" class="muted" role="status"></span></div>
+</dialog>
+
+<dialog id="previewDlg" class="dlg">
+  <div class="dlg-head"><h2 id="previewTitle">Preview</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+  <div class="row"><button id="pvPlay" class="btn primary big" type="button">▶ Run</button><button id="pvStop" class="btn big" type="button">⏹ Stop</button></div>
+  <canvas id="pvStage" class="stage" width="480" height="360" aria-label="Preview stage"></canvas>
+  <ul id="pvLog" class="game-log" aria-live="polite"></ul>
+</dialog>
+
+<dialog id="collabDlg" class="dlg">
+  <div class="dlg-head"><h2>👥 Code together</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+  <p id="collabText" role="status" aria-live="polite"></p>
+  <div id="collabBtns" class="row wrap"></div>
+</dialog>
+
+<dialog id="copyDlg" class="dlg">
+  <div class="dlg-head"><h2>Copy this text</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+  <p class="muted">Your browser did not let me copy by myself. The text is selected: copy it, then paste it to Claude.</p>
+  <textarea id="copyBox" class="text-area tall" readonly aria-label="Text to copy"></textarea>
+  <div class="row"><button id="selectAll" class="btn" type="button">Select all</button></div>
+</dialog>
+
+<dialog id="promptDlg" class="dlg">
+  <form id="promptForm" method="dialog">
+    <h2 id="promptTitle"></h2>
+    <p id="promptBody" class="muted" hidden></p>
+    <input id="promptInput" class="text-input big-input" type="text" maxlength="60" autocomplete="off" aria-labelledby="promptTitle">
+    <div class="row wrap end">
+      <button id="promptSign" class="btn big" type="button" aria-label="Plus or minus" hidden>± plus / minus</button>
+      <button id="promptCancel" class="btn big" type="button">Cancel</button>
+      <button id="promptOk" class="btn big primary" type="submit">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="blockDlg" class="dlg">
+  <form id="blockForm" method="dialog">
+    <div class="dlg-head"><h2>Make a Block</h2><button class="btn icon" type="button" data-close aria-label="Close">✕</button></div>
+    <label class="lbl" for="blockName">Name of your block</label>
+    <input id="blockName" class="text-input big-input" type="text" maxlength="30" autocomplete="off" placeholder="jump around">
+    <div id="blockParams" class="param-list" aria-label="Inputs"></div>
+    <div class="row wrap">
+      <button id="addNumParam" class="btn" type="button">➕ Add a number input</button>
+      <button id="addTextParam" class="btn" type="button">➕ Add a text input</button>
+    </div>
+    <label class="chk"><input id="blockWarp" type="checkbox"> ⚡ Run without screen refresh (do it all at once)</label>
+    <div class="row wrap end">
+      <button id="blockCancel" class="btn big" type="button">Cancel</button>
+      <button id="blockOk" class="btn big primary" type="submit">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="mythOverlay" class="myth-overlay" role="dialog" aria-label="Real Mythcraft" hidden>
+  <div class="myth-bar">
+    <button id="mythBack" class="btn big" type="button">✕ Back to coding</button>
+    <button id="mythRerun" class="btn big primary" type="button">🔁 Run again</button>
+    <button id="mythSend" class="btn big" type="button">📨 Send to Claude</button>
+  </div>
+  <div id="mythBody" class="myth-body"></div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -213,5 +213,23 @@ check('message: junk ignored', msg('http://a', 'hi') === null && msg('http://a',
   check('the saying', F.FLORENCE_SAY === 'Moo moo cow is Florence! Yay! 🐄' && F.FLORENCE_CHAT === '🐄 Florence: Moo moo cow is Florence! Yay!');
 }
 
+// sprites: the manager hands the sprite list and each sprite's actions to the game, and ends them on stop
+{
+  const calls = [];
+  const h = fakeHost({ spriteStart: (defs, o) => calls.push(['start', defs.length, defs[0].look.mob, o.fz]), spriteStop: () => calls.push(['stop']), sprite: (i, a) => calls.push(['act', i, a.do, a.n]), facing: () => ({ fx: 0, fz: -1 }) });
+  const m = R.createModManager(h);
+  const r = m.start(enc({ v: 1, s: [{ name: 'Moo', look: { kind: 'mob', mob: 'cow' } }, { name: 'Zed', look: { kind: 'mob', mob: 'zombie', color: '#00ff00' } }],
+    t: [{ on: 'key', key: 'd', sp: 0, a: [{ do: 'spMove', n: 5 }] }, { on: 'key', key: 'd', sp: 1, a: [{ do: 'spMove', n: 9 }] }] }));
+  check('sprite mod starts and the game gets both sprites', r.ok && calls[0] && calls[0][1] === 2 && calls[0][2] === 'cow' && calls[0][3] === -1, JSON.stringify(r));
+  m.onKey('KeyD'); m.tick(0.05);
+  check('each sprite\'s action goes to its own index', JSON.stringify(calls.filter(c => c[0] === 'act')) === JSON.stringify([['act', 0, 'spMove', 5], ['act', 1, 'spMove', 9]]), JSON.stringify(calls));
+  m.stop();
+  check('stop ends the sprites', calls[calls.length - 1][0] === 'stop');
+  // a host without sprite support just ignores them (old games stay working)
+  const m2 = R.createModManager(fakeHost());
+  check('a host with no sprite support still runs the mod', m2.start(enc({ v: 1, s: [{ name: 'Moo', look: { kind: 'mob', mob: 'cow' } }], t: [{ on: 'start', sp: 0, a: [{ do: 'spShow', on: true }] }] })).ok);
+  check('a plain MC1 mod never starts sprites', (() => { const c = []; const mm = R.createModManager(fakeHost({ spriteStart: () => c.push(1) })); mm.start(mod(start({ do: 'chat', text: 'x' }))); return c.length === 0; })());
+}
+
 console.log(failed ? `${failed} FAILED` : 'all modrun tests passed');
 process.exit(failed ? 1 : 0);

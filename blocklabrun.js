@@ -11,6 +11,18 @@
 //           | { do:"movePlayer", n:-100..100, dir:"forward"|"back"|"left"|"right", d? }   (added: n blocks, relative to where the player faces)
 //   d = optional delay in seconds after the trigger fires.
 //
+// SPRITES (added; every older code still parses and runs the same):
+//   { v:1, t:[...], s:[ sprite, ... ] }                        s is optional, at most 20 sprites
+//   sprite  = { name, look, size?:10..500, x?, y?, dir?:0..360, shown? }       (x, y: Block Lab stage numbers, dir 90 = right)
+//   look    = { kind:"mob", mob:"cow", color?:"#rrggbb" }                       the game's own model of that creature
+//           | { kind:"pixels", px:[ "<256 hex digits>", ... up to 4 costumes ], color? }   a painted 16x16 costume, drawn as a blocky figure
+//   trigger may also be { on:"click" } (the sprite was clicked) or { on:"msg", msg:"go" } (a broadcast), and any trigger may carry
+//   sp:<index into s>: its actions then control THAT sprite's own entity. "every" may be as short as 0.1 s when it has sp.
+//   sprite actions (only in a trigger with sp):
+//     spGo{x?,y?}  spShift{dx,dy}  spMove{n}  spTurn{deg}  spPoint{dir}  spGlide{secs,x,y}  spBounce  spSay{text,secs?,think?}
+//     spShow{on}  spSize{pct}  spGrow{by}  spCostume{n}  spNext
+//   broadcast{msg} may be used by any trigger.
+//
 // Nothing here evals code; the mod is plain data that is validated strictly
 // and then dispatched to the game-supplied api.
 
@@ -31,7 +43,9 @@ export const MOD_LIMITS = Object.freeze({
   maxName: 40,
 });
 
-export const MOD_ACTIONS = Object.freeze(['placeBlock', 'giveItem', 'spawnMob', 'setTime', 'chat', 'teleport', 'setGravity', 'jump', 'movePlayer']);
+export const SPRITE_ACTIONS = Object.freeze(['spGo', 'spShift', 'spMove', 'spTurn', 'spPoint', 'spGlide', 'spBounce', 'spSay', 'spShow', 'spSize', 'spGrow', 'spCostume', 'spNext']);
+export const MOD_ACTIONS = Object.freeze(['placeBlock', 'giveItem', 'spawnMob', 'setTime', 'chat', 'teleport', 'setGravity', 'jump', 'movePlayer', 'broadcast', ...SPRITE_ACTIONS]);
+export const SPRITE_LIMITS = Object.freeze({ maxSprites: 20, maxFrames: 4, minEverySecs: 0.1, coord: 2000 });
 export const MOVE_DIRS = Object.freeze(['forward', 'back', 'left', 'right']);
 
 const NAME_RE = /^[a-z][a-z0-9_]{0,39}$/;
@@ -64,12 +78,49 @@ function checkName(v, set, kind, where) {
   return v;
 }
 
-function parseAction(a, wl, where) {
+const COLOR_RE = /^#[0-9a-f]{6}$/;
+const PX_RE = /^[0-9a-f]{256}$/;
+const MSG_RE = /^[^\u0000-\u001f\u007f]{1,40}$/;
+
+function parseLook(l, where) {
+  if (!isPlain(l)) bad(`${where}: look must be an object`);
+  const out = {};
+  if (l.kind === 'mob') {
+    onlyKeys(l, ['kind', 'mob', 'color'], where);
+    if (typeof l.mob !== 'string' || !NAME_RE.test(l.mob)) bad(`${where}: bad mob name`);
+    out.kind = 'mob'; out.mob = l.mob;
+  } else if (l.kind === 'pixels') {
+    onlyKeys(l, ['kind', 'px', 'color'], where);
+    if (!Array.isArray(l.px) || l.px.length < 1 || l.px.length > SPRITE_LIMITS.maxFrames || !l.px.every((p) => typeof p === 'string' && PX_RE.test(p))) bad(`${where}: bad costume pixels`);
+    out.kind = 'pixels'; out.px = l.px.slice();
+  } else bad(`${where}: unknown look`);
+  if (hasOwn(l, 'color')) { if (typeof l.color !== 'string' || !COLOR_RE.test(l.color)) bad(`${where}: bad colour`); out.color = l.color; }
+  return out;
+}
+
+function parseSprite(sp, where) {
+  if (!isPlain(sp)) bad(`${where}: sprite must be an object`);
+  onlyKeys(sp, ['name', 'look', 'size', 'x', 'y', 'dir', 'shown'], where);
+  const C = SPRITE_LIMITS.coord;
+  if (typeof sp.name !== 'string' || sp.name.length < 1 || sp.name.length > 24 || CTRL_RE.test(sp.name)) bad(`${where}: bad name`);
+  const out = { name: sp.name, look: parseLook(sp.look, where) };
+  if (hasOwn(sp, 'size')) { if (!inRange(sp.size, 10, 500)) bad(`${where}: bad size`); out.size = sp.size; }
+  if (hasOwn(sp, 'x')) { if (!inRange(sp.x, -C, C)) bad(`${where}: bad x`); out.x = sp.x; }
+  if (hasOwn(sp, 'y')) { if (!inRange(sp.y, -C, C)) bad(`${where}: bad y`); out.y = sp.y; }
+  if (hasOwn(sp, 'dir')) { if (!inRange(sp.dir, 0, 360)) bad(`${where}: bad direction`); out.dir = sp.dir; }
+  if (hasOwn(sp, 'shown')) { if (typeof sp.shown !== 'boolean') bad(`${where}: bad shown`); out.shown = sp.shown; }
+  return out;
+}
+
+function parseAction(a, wl, where, hasSprite) {
   if (!isPlain(a)) bad(`${where}: action must be an object`);
   if (typeof a.do !== 'string' || !MOD_ACTIONS.includes(a.do)) bad(`${where}: unknown action`);
   const L = MOD_LIMITS;
   const out = { do: a.do };
   const need = (k, ok, label) => { if (!hasOwn(a, k) || !ok(a[k])) bad(`${where}: bad ${label || k}`); out[k] = a[k]; };
+  const opt = (k, ok, label) => { if (hasOwn(a, k)) { if (!ok(a[k])) bad(`${where}: bad ${label || k}`); out[k] = a[k]; } };
+  const SC = SPRITE_LIMITS.coord;
+  if (SPRITE_ACTIONS.includes(a.do) && !hasSprite) bad(`${where}: sprite action needs a sprite`);
   switch (a.do) {
     case 'placeBlock':
       onlyKeys(a, ['do', 'name', 'x', 'y', 'z', 'd'], where);
@@ -114,6 +165,58 @@ function parseAction(a, wl, where) {
       need('n', (v) => inRange(v, -100, 100), 'steps');
       need('dir', (v) => MOVE_DIRS.includes(v));
       break;
+    case 'broadcast':
+      onlyKeys(a, ['do', 'msg', 'd'], where);
+      need('msg', (v) => typeof v === 'string' && MSG_RE.test(v), 'message');
+      break;
+    case 'spGo':
+      onlyKeys(a, ['do', 'x', 'y', 'd'], where);
+      opt('x', (v) => inRange(v, -SC, SC)); opt('y', (v) => inRange(v, -SC, SC));
+      break;
+    case 'spShift':
+      onlyKeys(a, ['do', 'dx', 'dy', 'd'], where);
+      need('dx', (v) => inRange(v, -SC, SC)); need('dy', (v) => inRange(v, -SC, SC));
+      break;
+    case 'spMove':
+      onlyKeys(a, ['do', 'n', 'd'], where);
+      need('n', (v) => inRange(v, -SC, SC), 'steps');
+      break;
+    case 'spTurn':
+      onlyKeys(a, ['do', 'deg', 'd'], where);
+      need('deg', (v) => inRange(v, -3600, 3600), 'degrees');
+      break;
+    case 'spPoint':
+      onlyKeys(a, ['do', 'dir', 'd'], where);
+      need('dir', (v) => inRange(v, 0, 360), 'direction');
+      break;
+    case 'spGlide':
+      onlyKeys(a, ['do', 'secs', 'x', 'y', 'd'], where);
+      need('secs', (v) => inRange(v, 0, 60)); need('x', (v) => inRange(v, -SC, SC)); need('y', (v) => inRange(v, -SC, SC));
+      break;
+    case 'spBounce': case 'spNext':
+      onlyKeys(a, ['do', 'd'], where);
+      break;
+    case 'spSay':
+      onlyKeys(a, ['do', 'text', 'secs', 'think', 'd'], where);
+      need('text', (v) => typeof v === 'string' && v.length >= 1 && v.length <= L.maxText && !CTRL_RE.test(v));
+      opt('secs', (v) => inRange(v, 0, 60)); opt('think', (v) => typeof v === 'boolean');
+      break;
+    case 'spShow':
+      onlyKeys(a, ['do', 'on', 'd'], where);
+      need('on', (v) => typeof v === 'boolean');
+      break;
+    case 'spSize':
+      onlyKeys(a, ['do', 'pct', 'd'], where);
+      need('pct', (v) => inRange(v, 10, 500), 'size');
+      break;
+    case 'spGrow':
+      onlyKeys(a, ['do', 'by', 'd'], where);
+      need('by', (v) => inRange(v, -500, 500));
+      break;
+    case 'spCostume':
+      onlyKeys(a, ['do', 'n', 'd'], where);
+      need('n', (v) => isInt(v, 1, 100), 'costume');
+      break;
   }
   if (hasOwn(a, 'd')) {
     if (!inRange(a.d, 0, L.maxDelay)) bad(`${where}: bad delay`);
@@ -122,28 +225,40 @@ function parseAction(a, wl, where) {
   return out;
 }
 
-function parseTrigger(t, wl, where) {
+function parseTrigger(t, wl, where, nSprites) {
   if (!isPlain(t)) bad(`${where}: trigger must be an object`);
   const L = MOD_LIMITS;
   const out = {};
+  const hasSp = hasOwn(t, 'sp');
+  if (hasSp && !(isInt(t.sp, 0, SPRITE_LIMITS.maxSprites - 1) && t.sp < nSprites)) bad(`${where}: bad sprite`);
   if (t.on === 'start') {
-    onlyKeys(t, ['on', 'a'], where);
+    onlyKeys(t, ['on', 'a', 'sp'], where);
     out.on = 'start';
   } else if (t.on === 'key') {
-    onlyKeys(t, ['on', 'key', 'a'], where);
+    onlyKeys(t, ['on', 'key', 'a', 'sp'], where);
     if (typeof t.key !== 'string' || !KEY_RE.test(t.key)) bad(`${where}: bad key`);
     out.on = 'key';
     out.key = t.key;
   } else if (t.on === 'every') {
-    onlyKeys(t, ['on', 'secs', 'a'], where);
-    if (!inRange(t.secs, L.minSecs, L.maxSecs)) bad(`${where}: bad seconds`);
+    onlyKeys(t, ['on', 'secs', 'a', 'sp'], where);
+    if (!inRange(t.secs, hasSp ? SPRITE_LIMITS.minEverySecs : L.minSecs, L.maxSecs)) bad(`${where}: bad seconds`);
     out.on = 'every';
     out.secs = t.secs;
+  } else if (t.on === 'click') {
+    onlyKeys(t, ['on', 'a', 'sp'], where);
+    if (!hasSp) bad(`${where}: click needs a sprite`);
+    out.on = 'click';
+  } else if (t.on === 'msg') {
+    onlyKeys(t, ['on', 'msg', 'a', 'sp'], where);
+    if (typeof t.msg !== 'string' || !MSG_RE.test(t.msg)) bad(`${where}: bad message`);
+    out.on = 'msg';
+    out.msg = t.msg;
   } else {
     bad(`${where}: unknown trigger`);
   }
+  if (hasSp) out.sp = t.sp;
   if (!Array.isArray(t.a)) bad(`${where}: missing action list`);
-  out.a = t.a.map((a, i) => parseAction(a, wl, `${where} action ${i + 1}`));
+  out.a = t.a.map((a, i) => parseAction(a, wl, `${where} action ${i + 1}`, hasSp));
   return out;
 }
 
@@ -173,22 +288,28 @@ export function parseModCode(str, whitelist) {
     let data;
     try { data = JSON.parse(decodeBase64Url(b64)); } catch (e) { bad('code could not be read'); }
     if (!isPlain(data)) bad('code has the wrong shape');
-    onlyKeys(data, ['v', 't'], 'mod');
+    onlyKeys(data, ['v', 't', 's'], 'mod');
     if (data.v !== 1) bad('unsupported mod version');
     if (!Array.isArray(data.t)) bad('mod has no triggers');
     if (data.t.length > MOD_LIMITS.maxTriggers) bad('too many triggers');
-    const t = data.t.map((x, i) => parseTrigger(x, wl, `trigger ${i + 1}`));
+    let sprites;
+    if (hasOwn(data, 's')) {
+      if (!Array.isArray(data.s) || data.s.length > SPRITE_LIMITS.maxSprites) bad('bad sprite list');
+      sprites = data.s.map((x, i) => parseSprite(x, `sprite ${i + 1}`));
+    }
+    const t = data.t.map((x, i) => parseTrigger(x, wl, `trigger ${i + 1}`, sprites ? sprites.length : 0));
     const total = t.reduce((n, x) => n + x.a.length, 0);
     if (total > MOD_LIMITS.maxActions) bad(`too many actions (max ${MOD_LIMITS.maxActions})`);
-    return { ok: true, mod: { v: 1, t } };
+    return { ok: true, mod: sprites ? { v: 1, t, s: sprites } : { v: 1, t } };
   } catch (e) {
     if (e instanceof Bad) return { ok: false, error: e.message };
     return { ok: false, error: 'code could not be read' };
   }
 }
 
-function dispatch(api, a) {
+function dispatch(api, a, sp) {
   try {
+    if (SPRITE_ACTIONS.includes(a.do)) { if (typeof api.sprite === 'function' && Number.isInteger(sp)) api.sprite(sp, a); return; }
     switch (a.do) {
       case 'placeBlock': if (typeof api.placeBlock === 'function') api.placeBlock(a.name, a.x, a.y, a.z); break;
       case 'giveItem': if (typeof api.giveItem === 'function') api.giveItem(a.name, a.n); break;
@@ -199,6 +320,7 @@ function dispatch(api, a) {
       case 'setGravity': if (typeof api.setGravity === 'function') api.setGravity(a.on); break;
       case 'jump': if (typeof api.jump === 'function') api.jump(a.power); break;
       case 'movePlayer': if (typeof api.movePlayer === 'function') api.movePlayer(a.n, a.dir); break;
+      case 'broadcast': if (typeof api.broadcast === 'function') api.broadcast(a.msg); break;
       default: break; // unknown actions are ignored
     }
   } catch (e) {
@@ -221,15 +343,17 @@ export function runMod(mod, api) {
   const schedule = (t, base) => {
     for (const a of t.a || []) {
       if (queue.length >= MAX_QUEUE) return;
-      queue.push({ at: base + (typeof a.d === 'number' ? a.d : 0), a });
+      queue.push({ at: base + (typeof a.d === 'number' ? a.d : 0), a, sp: t.sp });
     }
   };
+  const message = (msg) => { for (const t of triggers) if (t.on === 'msg' && t.msg === msg) schedule(t, clock); };
+  const callApi = api && typeof api === 'object' ? { ...api, broadcast: (m) => { message(m); if (typeof api.broadcast === 'function') api.broadcast(m); } } : api;
   const flush = () => {
     if (!queue.length) return;
     const due = queue.filter((q) => q.at <= clock).sort((p, q) => p.at - q.at);
     if (!due.length) return;
     queue = queue.filter((q) => q.at > clock);
-    for (const q of due) { if (stopped) return; dispatch(api, q.a); }
+    for (const q of due) { if (stopped) return; dispatch(callApi, q.a, q.sp); }
   };
 
   for (const t of triggers) if (t.on === 'start') schedule(t, 0);
@@ -249,6 +373,16 @@ export function runMod(mod, api) {
     onKey(key) {
       if (stopped) return;
       for (const t of triggers) if (t.on === 'key' && t.key === key) schedule(t, clock);
+      flush();
+    },
+    onClick(sp) {
+      if (stopped) return;
+      for (const t of triggers) if (t.on === 'click' && t.sp === sp) schedule(t, clock);
+      flush();
+    },
+    onMessage(msg) {
+      if (stopped) return;
+      message(String(msg));
       flush();
     },
     stop() { stopped = true; queue = []; },
