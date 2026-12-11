@@ -3,7 +3,12 @@
 export const SETTINGS = [
   { id: 'fov',            name: 'Field of View',     type: 'range',  min: 30, max: 110, step: 1, def: 70,
     show: v => (v === 70 ? 'Normal' : v === 110 ? 'Quake Pro' : String(v)) },
-  { id: 'sensitivity',    name: 'Mouse Sensitivity', type: 'range',  min: 10, max: 200, step: 5, def: 100, show: v => `${v}%` },
+  { id: 'sensitivity',    name: 'Mouse Sensitivity', type: 'range',  min: 10, max: 200, step: 5, def: 60, show: v => `${v}%` },
+  { id: 'freeMouse',      name: 'Free Mouse (cursor always shown)', type: 'toggle', def: true },
+  { id: 'smoothing',      name: 'Camera Smoothing',  type: 'toggle', def: true },
+  { id: 'edgeTurn',       name: 'Turn at Screen Edge (Free Mouse)', type: 'toggle', def: true },
+  { id: 'aimAssist',      name: 'Aim Assist',        type: 'toggle', def: true },
+  { id: 'bigCrosshair',   name: 'Big Crosshair (locked mouse)', type: 'toggle', def: false },
   { id: 'invertMouse',    name: 'Invert Mouse',      type: 'toggle', def: false },
   { id: 'renderDistance', name: 'Render Distance',   type: 'range',  min: 2, max: 8, step: 1, def: 5, show: v => `${v} chunks` },
   { id: 'brightness',     name: 'Brightness',        type: 'range',  min: 0, max: 100, step: 5, def: 50,
@@ -14,6 +19,10 @@ export const SETTINGS = [
   { id: 'autoJump',       name: 'Auto-Jump',         type: 'toggle', def: false },
   { id: 'showCoords',     name: 'Show Coordinates',  type: 'toggle', def: false },
   { id: 'debug',          name: 'Debug Screen (F3)', type: 'toggle', def: false },
+  { id: 'dayLength',      name: 'Day Length',        type: 'range',  min: 1, max: 20, step: 1, def: 4,
+    show: v => (v === 4 ? '4 minutes (normal)' : v === 1 ? '1 minute' : `${v} minutes`) },
+  { id: 'music',          name: 'Music',             type: 'toggle', def: true },
+  { id: 'musicVolume',    name: 'Music Volume',      type: 'range',  min: 0, max: 100, step: 5, def: 30, show: v => `${v}%` },
   { id: 'showControls',   name: 'Show Controls (C)', type: 'toggle', def: true },
 ];
 

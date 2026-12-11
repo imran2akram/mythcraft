@@ -6,6 +6,7 @@ import { shulkerStep, updateShulkerBullets, clearShulkerBullets } from './shulke
 import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.js';
 import { LEGEND_MOBS, legendStep, splitKinds } from './legendmobs.js';
 import { STRUCT_MOB_DEFS } from './structmobdefs.js';
+import { MOBS2, mob2Step, pickMob2, creakingZone, partyNear, phantomCap } from './mobs2.js';
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
 function humanoid(skin, shirt, pants, arm = skin) {
@@ -23,7 +24,7 @@ export const MOBS = {
   ...STRUCT_MOB_DEFS,                      // villagers, golems, raiders, guardians... (structmobdefs.js, behaviour in structmobs.js)
   // Ordinary monsters
   zombie:    { name: 'Zombie',    w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.3, jump: true, parts: humanoid(0x5b8f3a, 0x2f7fa8, 0x3b3f8a) },
-  skeleton:  { name: 'Skeleton',  w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.5, jump: true, bow: { range: 15, keep: 6, cd: 2.4, dmg: 4, speed: 18 }, parts: humanoid(0xd9d9d9, 0xd0d0d0, 0xc8c8c8, 0xd9d9d9) },
+  skeleton:  { name: 'Skeleton',  w: 0.6, h: 1.95, hp: 20, dmg: 3, speed: 2.5, jump: true, bow: { range: 15, keep: 6, cd: 2.4, dmg: 3, speed: 18 }, parts: humanoid(0xd9d9d9, 0xd0d0d0, 0xc8c8c8, 0xd9d9d9) },
   spider:    { name: 'Spider',    w: 1.2, h: 0.9,  hp: 16, dmg: 2, speed: 3.2, jump: true, parts: [
     [0.6, 0.5, 0.6, 0, 0.5, 0.6, 0x2b2b2b], [0.9, 0.6, 0.8, 0, 0.45, -0.3, 0x2b2b2b],
     [1.6, 0.08, 0.08, 0, 0.3, 0, 0x1a1a1a], [0.08, 0.08, 1.4, -0.4, 0.3, 0, 0x1a1a1a]] },
@@ -175,8 +176,9 @@ export const MOBS = {
     [0.7, 0.9, 0.7, -1.2, 0.45, -0.8, 0x24552a], [0.7, 0.9, 0.7, 1.2, 0.45, -0.8, 0x24552a],
     [0.7, 0.5, 2.4, 0, 1.0, -2.2, 0x2e6b2e], [2.6, 0.2, 1.8, 0, 2.15, -0.1, 0x3f8f3f]] },
 };
+Object.assign(MOBS, MOBS2);                // Minecraft mobs part 2: goats, dolphins, phantoms, witches, the Creaking... (mobs2.js)
 Object.assign(MOBS, LEGEND_MOBS);          // Legends: ice dragon, pirates, goblin, ghosts, slimes, moon mobs (see legendmobs.js)
-const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].legend && !MOBS[k].animal && !MOBS[k].passive && !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].legend && !MOBS[k].m2 && !MOBS[k].animal && !MOBS[k].passive && !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -391,7 +393,9 @@ function spawnOne(scene, playerPos, opts) {
 function spawnNetherOne(scene, playerPos, opts) {
   const roll = rnd();
   let key = roll < 0.4 ? 'piglin' : 'magma_cube';
+  if (roll > 0.7 && roll < 0.82 && mobs.filter(m => m.key === 'hoglin').length < 3) key = 'hoglin';
   if (opts.fortress && roll < 0.5) key = 'blaze';
+  else if (opts.bastion && roll < 0.8) key = 'piglin';                     // piglins gather at a bastion remnant
   else if (roll > 0.88 && mobs.filter(m => m.key === 'ghast').length < 2) key = 'ghast';
   const def = MOBS[key];
   for (let tries = 0; tries < 6; tries++) {
@@ -410,11 +414,12 @@ function spawnNetherOne(scene, playerPos, opts) {
 
 // An enderman on the End island, a little way from the player. There are never more than 4.
 function spawnEndOne(scene, playerPos, opts) {
-  if (mobs.filter(m => m.key === 'enderman').length >= 4) return;
+  if (rnd() < 0.08 && mobs.filter(m => m.key === 'endermite').length < 2) opts = { ...opts, mite: true };
+  if (!opts.mite && mobs.filter(m => m.key === 'enderman').length >= 4) return;
   const angle = rnd() * Math.PI * 2, dist = 12 + rnd() * 16;
   const x = Math.floor(playerPos.x + Math.cos(angle) * dist), z = Math.floor(playerPos.z + Math.sin(angle) * dist);
   for (let y = 36; y >= 2; y--) {
-    if (standableAt(x, y, z)) return makeMob(scene, 'enderman', new THREE.Vector3(x + 0.5, y, z + 0.5), opts);
+    if (standableAt(x, y, z)) return makeMob(scene, opts.mite ? 'endermite' : 'enderman', new THREE.Vector3(x + 0.5, y, z + 0.5), opts);
   }
 }
 
@@ -455,12 +460,14 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   spawnTimer = 1.2;
   if (opts.dim === 'overworld' && opts.biome === BIOME.BAMBOO) spawnPandaOne(scene, playerPos, { scale: opts.scale });
   if (opts.dim === 'moon' && !opts.peaceful) spawnBunnyOne(scene, playerPos, { scale: opts.scale });
+  spawn2One(scene, playerPos, night, opts);
   if (opts.peaceful) return;
+  if (opts.dim === 'upside' || opts.dim === 'dream' || opts.dim === 'crystal') return;     // the Mythcraft dimensions are quiet
   const hostiles = mobs.filter(m => !m.ally && !m.def.animal && !m.def.passive && !m.def.friendly).length;
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'moon') { spawnMoonOne(scene, playerPos, { scale: opts.scale }, night); return; }
   if (opts.dim === 'nether') {
-    if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress });
+    if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress, bastion: opts.bastion });
     return;
   }
   if (!night) return;                      // like Minecraft: monsters only spawn at night
@@ -631,7 +638,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
     // zombies and skeletons burn in daylight, like in Minecraft
     if (opts.day && (m.key === 'zombie' || m.key === 'skeleton') && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; }
     m.fearT = Math.max(0, m.fearT - dt);
-    const speedMul = m.slowT > 0 ? m.slowMul : 1;
+    const speedMul = (m.slowT > 0 ? m.slowMul : 1) * (opts.mobSpeed || 1);      // Slow-Mo Monsters
 
     // allies: fight the nearest monster, otherwise follow the player
     if (m.ally) {
@@ -675,6 +682,11 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
     if (def.sx && sxAI && sxAI(m, dt, player, callbacks, opts, mobs)) continue;      // structure mobs (structmobs.js)
+    if (def.m2 && m.freezeT > 0) { frozenStep(m, dt); continue; }
+    if (def.m2 && mob2Step(m, dt, mob2Ctx(player, dx, dy, dz, hd, dist, callbacks, opts))) {      // mobs2.js
+      m.group.position.copy(m.pos);
+      continue;
+    }
     if (def.animal) { updateAnimal(m, dt); continue; }
 
     // invisible players are only noticed up close
@@ -871,9 +883,9 @@ function updateAnimal(m, dt) {
 // Keep a few farm animals on the grass near the player in the daytime (Overworld only). They come in small
 // herds, never more than ANIMAL_CAP in all, and go away on their own when you walk far from them.
 const ANIMAL_CAP = 14;
-const ANIMAL_KEYS = Object.keys(MOBS).filter(k => MOBS[k].animal && !MOBS[k].sx);
+const ANIMAL_KEYS = Object.keys(MOBS).filter(k => MOBS[k].animal && !MOBS[k].sx && !MOBS[k].m2);
 let animalTimer = 0;
-export const animalCount = () => mobs.filter(m => m.def.animal && !m.def.sx).length;
+export const animalCount = () => mobs.filter(m => m.def.animal && !m.def.sx && !m.def.m2).length;
 export function animalTick(scene, dt, playerPos, opts = {}) {
   animalTimer -= dt;
   if (animalTimer > 0) return;
@@ -1085,3 +1097,46 @@ export function blastMobs(cx, cy, cz, radius, dmg) {
 }
 
 export function mobCount() { return mobs.length; }
+
+// ---------- Minecraft mobs part 2 (mobs2.js) ----------
+const countOf = key => mobs.filter(m => m.key === key && m.hp > 0).length;
+// What mob2Step needs from this file.
+function mob2Ctx(player, dx, dy, dz, hd, dist, callbacks, opts) {
+  return {
+    player, dx, dy, dz, hd, dist, callbacks, opts, moveBody, getBlock, WATER: B.WATER, t: performance.now() / 1000,
+    fx: fxSpawn, surface: surfaceY, party: p => partyNear(p.x, p.y, p.z), count: countOf,
+    spawn: (key, pos) => { if (sceneRef) makeMob(sceneRef, key, new THREE.Vector3(pos.x, pos.y, pos.z), {}); },
+  };
+}
+let sceneRef = null;
+// One spawn try for the biome table (spawnTable in mobs2.js): the Overworld only; the Nether and the End use their own functions.
+// opts.sleepless: nights without sleeping (phantoms).
+function spawn2One(scene, playerPos, night, opts) {
+  sceneRef = scene;
+  if (opts.dim !== 'overworld') return;
+  const angle = rnd() * Math.PI * 2, dist = 16 + rnd() * 20;
+  const x = Math.floor(playerPos.x + Math.cos(angle) * dist), z = Math.floor(playerPos.z + Math.sin(angle) * dist);
+  const biome = biomeAt(x, z), sy = surfaceY(x, z);
+  if (sy < 1) return;
+  const inWater = getBlock(x, SEA, z) === B.WATER && sy < SEA;
+  let depth = 0;
+  while (inWater && depth < 12 && getBlock(x, SEA - depth, z) === B.WATER) depth++;
+  const underground = !inWater && playerPos.y < sy - 8;
+  const counts = {};
+  for (const m of mobs) if (m.def.m2 && m.hp > 0) counts[m.key] = (counts[m.key] || 0) + 1;
+  const sleepless = (opts.sleepless || 0);
+  const key = pickMob2({ dim: 'overworld', biome, night, inWater, depth, underground, zone: creakingZone(biome, x, z, BIOME.PALE_GARDEN), sleepless }, counts, rnd);
+  if (!key) return;
+  const def = MOBS[key];
+  const hostile = !def.animal && !def.neutral;
+  if (hostile && opts.peaceful) return;
+  if (hostile && mobs.filter(m => !m.ally && !m.def.animal && !m.def.passive && !m.def.friendly).length >= 40 * (opts.capMul || 1)) return;
+  if (key === 'phantom' && counts.phantom >= phantomCap({ nights: sleepless })) return;
+  const pos = new THREE.Vector3();
+  if (def.water) pos.set(x + 0.5, SEA - 1 - Math.floor(rnd() * Math.max(1, depth - 1)), z + 0.5);
+  else if (def.fly && key === 'phantom') pos.set(x + 0.5, playerPos.y + 10 + rnd() * 4, z + 0.5);
+  else if (def.fly) pos.set(x + 0.5, underground ? playerPos.y : sy + 3 + rnd() * 3, z + 0.5);
+  else if (underground) { const py = Math.floor(playerPos.y); if (!standableAt(x, py, z)) return; pos.set(x + 0.5, py, z + 0.5); }
+  else { if (getBlock(x, sy + 1, z) === B.WATER && key !== 'drowned') return; pos.set(x + 0.5, sy + 1, z + 0.5); }
+  makeMob(scene, key, pos, { scale: opts.scale });
+}

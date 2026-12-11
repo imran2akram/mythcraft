@@ -9,15 +9,24 @@ import { B } from './blocks.js';
 import { I } from './items.js';
 import { PET_RECIPES } from './petrecipes.js';
 import { LEGEND_RECIPES } from './legendrecipes.js';
+import { MYTH_RECIPES } from './mythrecipes.js';
 import { FIGHT_RECIPES } from './fightrecipes.js';
 import { STRUCT_RECIPES } from './structrecipes.js';
 import { CREATURE_RECIPES } from './creaturerecipes.js';
+import { BUILD_RECIPES } from './buildrecipes.js';
+import { TOOL_RECIPES2 } from './toolrecipes.js';
+import { GADGET_RECIPES } from './gadgetrecipes.js';
+import { EXTRA_RECIPES } from './extrasrecipes.js';
+import { STORE_RECIPES } from './storerecipes.js';
+import { BALANCE_RECIPES } from './balancerecipes.js';
+import { modOn } from './modgate.js';
+import { FURNITURE_IDS } from './storeblocks.js';
 
-export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3, brewing: 3 };
+export const STATION_SIZE = { hand: 2, crafting: 3, cartography: 3, fletching: 3, smithing: 3, brewing: 3, stonecutter: 3, loom: 3 };
 export const STATION_NAME = {
   hand: 'Inventory', crafting: 'Crafting Table', cartography: 'Cartography Table',
   fletching: 'Fletching Table', smithing: 'Smithing Table',
-  brewing: 'Brewing Stand', enchant: 'Enchanting Table',
+  brewing: 'Brewing Stand', enchant: 'Enchanting Table', stonecutter: 'Stonecutter', loom: 'Loom',
   chest: 'Chest',                    // chests, hoppers and droppers open this screen (it renames itself)
 };
 // Which recipe stations each open screen can use.
@@ -28,6 +37,8 @@ export const SCREEN_STATIONS = {
   fletching: ['fletching'],
   smithing: ['smithing'],
   brewing: ['brewing'],
+  stonecutter: ['stonecutter'],
+  loom: ['loom'],
   enchant: [],                       // the Enchanting Table has its own screen (no recipes)
   chest: [],
 };
@@ -38,8 +49,10 @@ export const TABLE_SCREEN = {
   [B.FLETCHING]: 'fletching',
   [B.SMITHING]: 'smithing',
   [B.BREWING_STAND]: 'brewing',
+  [B.STONECUTTER]: 'stonecutter',
+  [B.LOOM]: 'loom',
 };
-export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL];
+export const FURNITURE = [B.CHEST, B.BED, B.BOOKSHELF, B.BARREL, ...FURNITURE_IDS];
 
 const MATERIALS = [B.PLANKS, B.COBBLE, I.IRON_INGOT, I.DIAMOND];        // wood, stone, iron, diamond
 const TOOL_SHAPES = {
@@ -123,6 +136,23 @@ export const RECIPES = [
   { station: 'crafting', pattern: ['CCC', 'C.C', 'CRC'], key: { C: B.COBBLE, R: I.REDSTONE }, out: [B.DROPPER, 1] },
   { station: 'crafting', pattern: ['I.I', 'ISI', 'I.I'], key: { I: I.IRON_INGOT, S: I.STICK }, out: [B.RAIL_NS, 8] },
   { station: 'crafting', pattern: ['I.I', 'ISI', 'IRI'], key: { I: I.IRON_INGOT, S: I.STICK, R: I.REDSTONE }, out: [B.POWERED_RAIL_NS, 4] },
+  // Redstone 2 (see README). Q quartz, G glass, W honey bottle, N netherrack, D dropper, T crafting table
+  { station: 'crafting', pattern: ['CCC', 'RRQ', 'CCC'], key: { C: B.COBBLE, R: I.REDSTONE, Q: I.QUARTZ }, out: [B.OBSERVER, 1] },
+  { station: 'crafting', pattern: ['RSR', 'CCC'], key: { C: B.COBBLE, R: I.REDSTONE, S: I.STICK }, out: [B.REPEATER, 1] },
+  { station: 'crafting', pattern: ['.R.', 'RQR', 'CCC'], key: { C: B.COBBLE, R: I.REDSTONE, Q: I.QUARTZ }, out: [B.COMPARATOR, 1] },
+  { station: 'crafting', pattern: ['GGG', 'QQQ', 'PPP'], key: { G: B.GLASS, Q: I.QUARTZ, P: B.PLANKS }, out: [B.DAYLIGHT, 1] },
+  { station: 'crafting', pattern: ['.R.', 'RHR', '.R.'], key: { R: I.REDSTONE, H: B.HAY_BALE }, out: [B.TARGET, 1] },
+  { station: 'crafting', pattern: ['WW', 'WW'], key: { W: I.HONEY_BOTTLE }, out: [B.HONEY_BLOCK, 1] },
+  { station: 'hand', shapeless: [B.NETHERRACK, I.COAL], out: [B.MAGMA_BLOCK, 1] },
+  { station: 'crafting', pattern: ['III', 'ITI', 'RDR'], key: { I: I.IRON_INGOT, T: B.CRAFTING, R: I.REDSTONE, D: B.DROPPER }, out: [B.CRAFTER, 1] },
+  { station: 'crafting', pattern: ['CCC', 'CBC', 'CRC'], key: { C: B.COBBLE, B: I.BOW, R: I.REDSTONE }, out: [B.DISPENSER, 1] },
+  { station: 'hand', shapeless: [B.CHEST, B.TRIPWIRE_HOOK], out: [B.TRAPPED_CHEST, 1] },
+  { station: 'crafting', pattern: ['SSS', '.S.', 'CCC'], key: { S: I.STICK, C: B.COBBLE }, out: [B.ARMOR_STAND, 1] },
+  { station: 'crafting', pattern: ['.R.', 'RIR', '.R.'], key: { R: I.REDSTONE, I: I.IRON_INGOT }, out: [B.CLOCK, 1] },
+  { station: 'crafting', pattern: ['I', 'S', 'P'], key: { I: I.IRON_INGOT, S: I.STICK, P: B.PLANKS }, out: [B.TRIPWIRE_HOOK, 2] },
+  { station: 'hand', shapeless: [B.COBBLE, B.COBBLE], out: [B.STONE_PLATE, 1] },
+  { station: 'hand', shapeless: [I.MINECART, B.HOPPER], out: [I.HOPPER_MINECART, 1] },
+  { station: 'hand', shapeless: [I.MINECART, B.TNT], out: [I.TNT_MINECART, 1] },
   { station: 'crafting', pattern: ['I.I', 'III'], key: { I: I.IRON_INGOT }, out: [I.MINECART, 1] },
   { station: 'crafting', pattern: ['IRI', 'IBI', 'R.R'], key: { I: I.IRON_INGOT, R: I.REDSTONE, B: I.BLAZE_POWDER }, out: [I.JETPACK, 1] },
   { station: 'crafting', pattern: ['I.I', 'RER', 'III'], key: { I: I.IRON_INGOT, R: I.REDSTONE, E: I.ENDER_PEARL }, out: [B.TELEPAD, 2] },
@@ -151,11 +181,23 @@ export const RECIPES = [
 
   // Legends: Moon Portal Frame, Moon Base Panel, Slime Block
   ...LEGEND_RECIPES,
+  ...MYTH_RECIPES,
   // Netherite, armour, bows, shields, enchanting and brewing
   ...FIGHT_RECIPES,
   ...STRUCT_RECIPES,
   // Buckets, glass bottles and beehives
   ...CREATURE_RECIPES,
+  // Dyes, coloured blocks, stairs, slabs, fences, doors, lights
+  ...BUILD_RECIPES,
+  // Compass, clock, crossbow, mace, brush, discs, anvil, stonecutter, loom...
+  ...TOOL_RECIPES2,
+  ...GADGET_RECIPES,
+  // Arcade, trampolines, slides, coasters, zip lines, fireworks, vehicles, rockets and the treehouse kit
+  ...EXTRA_RECIPES,
+  // Furniture, vehicles and the store mods' recipes (a recipe with `mod` needs that mod on)
+  ...STORE_RECIPES,
+  // Gold Sword and Axe, the Battle Axes
+  ...BALANCE_RECIPES,
 ];
 
 // Turn a grid (array of item ids, row-major, size x size) into rows of ids, trimmed to the filled area.
@@ -213,6 +255,7 @@ export function findRecipe(cells, size, screen) {
   const stations = SCREEN_STATIONS[screen] || [];
   for (const recipe of RECIPES) {
     if (!stations.includes(recipe.station)) continue;
+    if (recipe.mod && !modOn(recipe.mod)) continue;      // store mods: the recipe only works while the mod is on
     if (recipe.shapeless) {
       if (matchesShapeless(ids, recipe)) return recipe;
     } else if (matchesShaped(rows, recipe)) {

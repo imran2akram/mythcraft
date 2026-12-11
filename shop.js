@@ -3,6 +3,7 @@
 // `blockRealms.modes.<world id>`. Trophies are for every world: `blockRealms.trophies`.
 import { B } from './blocks.js';
 import { I } from './items.js';
+import { addGold, goldForTrophy } from './storelogic.js';
 
 const WORLD_KEY = id => `blockRealms.modes.${id}`;
 export const TROPHY_KEY = 'blockRealms.trophies';
@@ -130,7 +131,10 @@ export const TROPHY_BOSSES = [
 // Mode wins: [key, name].
 export const TROPHY_WINS = [
   ['treasure', 'Treasure Hunt: found all 5'], ['race', 'Race: finished 3 laps'], ['contest', 'Building Contest'],
-  ['seek', 'Hide and Seek: survived a round'], ['snow', 'Snowball Fight: team win'],
+  ['seek', 'Hide and Seek: survived a round'], ['snow', 'Snowball Fight: team win'], ['team', 'Team Battle: won'],
+  ['parkour', 'Parkour: finished'], ['tntrun', 'TNT Run: 1 minute'], ['spleef', 'Spleef: last one standing'], ['koth', 'King of the Hill: won'],
+  ['waves', 'Zombie Waves: 5 waves'], ['bossrush', 'Boss Rush: all five'], ['scavenger', 'Scavenger Hunt: found all'], ['story', 'Story Mode: finished'],
+  ['easter', 'Easter Egg Hunt: found all 10 golden eggs'],
 ];
 
 export const loadTrophies = () => {
@@ -139,12 +143,17 @@ export const loadTrophies = () => {
 };
 export const saveTrophies = t => writeJson(TROPHY_KEY, t);
 
-// Remember a boss defeat or a mode win (both count how many times).
+// Remember a boss defeat or a mode win (both count how many times). Trophies also earn Mythcraft Gold (storelogic.js):
+// the Gold that came with the last one is in lastGold().
+let goldNow = 0;
+export const lastGold = () => goldNow;
 export function awardTrophy(kind, key) {
   const t = loadTrophies();
   const bag = kind === 'boss' ? t.boss : t.wins;
   bag[key] = (bag[key] || 0) + 1;
   saveTrophies(t);
+  goldNow = goldForTrophy(kind, bag[key]);
+  if (goldNow) addGold(goldNow);
   return bag[key];
 }
 export function recordRaceTime(ms) {

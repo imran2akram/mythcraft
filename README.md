@@ -1,4 +1,4 @@
-# Mythcraft 0.2.1 🐉
+# Mythcraft 🐉
 
 **▶️ Play now: https://claude.ai/artifact/VW2Sikk2UQNHcoPoaRTsMs** (works on computers, phones and tablets; the link is private until you share it)
 
@@ -14,6 +14,17 @@ don't load from `file://`):
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
+
+## Recipe Book 📖
+
+Press **F** (or tap Recipes) for the Recipe Book (`recipebook.js`). Type an item name in the search box (names and
+nicknames like "workbench" or "bomb" work; it also finds recipes that *use* the item). The list shows every recipe in
+the game: crafting, the 2x2 hand grid, smithing upgrades, brewing, stonecutter, loom, furnace, smoker, blast furnace,
+campfire, cooking pot and anvil repairs. Each card has the result, the station, and the exact grid with ingredient icons
+(shapeless recipes are a list). A **green** card means you have everything and the station is within 5 blocks (the
+hand grid needs none; the Cooking Pot must be in your pack): **click** crafts one, hover and press **Y** to craft as many
+as possible. **Smelting cards (furnace, smoker, blast furnace, campfire) are information only:** never green, they never craft; you still need a real furnace and fuel. Cooking Pot cards craft only while the pot is in your pack. Other cards show missing items in red with have/need counts. Esc or F closes it (F while typing in the
+search box just types). The 4th god power moved from F to **Z** (V was already third person view).
 
 ## Manhunt and levels 🏃⭐
 
@@ -72,6 +83,141 @@ In modes with rounds, press **R** (or the Start Round button on the pause screen
   beat (Ender Dragon, Wither, Warden, Kraken, Hydra and more) and for each mode win. Locked ones are grey. Stored in this
   browser (`blockRealms.trophies`).
 
+## Team Battle ⚔️ (multiplayer)
+
+Two teams, **Red** and **Blue**, of any size (like 7 against 14). Pick the mode "Team Battle" on the Multiplayer screen (it
+is multiplayer only). The first player in a world picks the **Battle type** (next to Mode); everyone who joins plays that
+type. Everyone picks **My team**: Red, Blue, or Auto (joins the smaller team). Press **R** (or Start Round on the pause
+screen) to start. **Team chat** (`/t <message>`, only your team, never from spectators), **team colours** (name tags, models,
+the player list), **no friendly fire** and the **scoreboard** (Tab) work the same in all three types. Multiplayer worlds are
+not saved, so play a whole battle in one sitting. Files: `teambattle.js` (teams and Survive), `teamgames.js` (Capture the
+Flag and Hide and Seek, pure rules plus one player's game), `flagmesh.js` (the flag model), `peace.js`, `hunterkit.js`,
+`upgrades.js`, `modes.js` (wiring), `mp.js` (room options and presence), `main.js` (menu, respawn).
+
+### Battle type 1: Survive
+Hunters against Players, in **two rounds with swapped roles**. **Battle lasts** 1, 3, 5, 7, 10, 15, 20 or 100 days *per
+round* (a day is 4 minutes), so "survive 10 days" and "survive 100 days" are just this type with that goal. Also **Peace
+time** (0 to 3 days) and **Hunters in round 1** (Red or Blue). **Recommended:** 7 days a round with 2 days of peace is about
+28 minutes a round and about 1 hour for both rounds. Peace time, Captain and Deputy, Babies and Upgrades, and the Hunter
+Loadout below only exist in Survive.
+
+- **Hunters and Players.** One team hunts and the other plays; name tags, models and the player list (Tab) are in team
+  colours with 🎯 for hunters. The Manhunt rules apply: Hunters pick hunter characters (with hunter powers), Players pick
+  myths. The role changes by itself each round; if your character does not fit, you become the plain Player (Players) or
+  the Wolf (Hunters). During peace time, **Change Character** on the pause screen lets you pick another. No AI Hunter.
+- **Peace time** at the start of each round: no fighting, so teams can build secret bases and traps. Traps (TNT,
+  pressure plates, tripwires, arrow dispensers, pistons, password doors, trapped chests, observers) are the normal ones
+  and work on everyone, your own team too. Direct hits never hurt your own team (no friendly fire).
+- **Peace time rules: no following** (`peace.js`, wired in `teambattle.js`, `modes.js`, `mp.js` and `main.js`). They apply only
+  in peace time (every round) and never to spectators; they switch off when peace time ends and return in round 2's peace time.
+  Enemies are invisible to each other (model and name tag hidden), the tracking powers (Scent Tracking, Sonar, Eagle Eye,
+  Far Sight, Blood Scent: the radar) and the Hunter's nearest-player arrow show nothing, and an enemy who comes within 16
+  blocks of you by moving closer is gently pushed away (small nudge each frame). (There used to be a Base Flag with a
+  24-block zone; it was removed, and block id 464 is free again.)
+- **Hardcore.** Once the battle has started, a defeated player is **out for the round**: they lose everything they
+  carried (nothing drops; chests in the base keep their things) and become a **spectator** ("You're out!"): they fly around
+  and watch, are invisible and can't touch blocks, hit or use team chat (normal chat still works). Before the battle
+  starts, dying is normal.
+- **Captain and Deputy.** Each team has a Captain 👑 and a Deputy ⭐ (shown on name tags and in the scoreboard). By default
+  they are the first two players to join the team. Anyone on the team can change them before peace time ends with
+  `/captain <name>` and `/deputy <name>`. If the **Captain is defeated, everyone else on the team is out too, except the
+  Deputy**, who loses everything they carry but becomes the new Captain (there is no new Deputy). If the Deputy is defeated
+  first, the team just has no Deputy.
+- **Winning a round.** When only one team has players left, it wins at once. At the day limit the team with more players
+  still alive wins (a tie: more enemy defeats, else a draw). Then the round result shows, everyone is alive again with an
+  empty bag, **the roles swap** (the Hunters become Players), peace time starts again and round 2 begins. Captains and
+  Deputies stay unless changed. **Final result:** the team that won more rounds wins the battle; 1 to 1 goes to the team with
+  more enemy defeats in total (still equal: a draw). The winners get coins and a trophy.
+- **Chat:** `/t <message>` is team chat (only your team sees it, never from spectators).
+- **Scoreboard (Tab):** each team with its role, players alive, defeats, Captain and Deputy, the round, rounds won and days left.
+
+### Battle type 2: Capture the Flag (`teamgames.js`)
+No hunters and players, no peace time, no Captains, no Babies: two teams and two flags. **Time limit** 5, 10 or 15 minutes.
+- Each team's **flag stands on a small pedestal (stone bricks, a Red or Blue block in the middle) at its team spawn**. The two
+  spawns are 120 to 160 blocks apart, on opposite sides of the world spawn, picked from the world seed (`pickSites`: the
+  first flat, dry pair out of 12 tries, else the least bumpy) and the ground is levelled, so every window builds the same.
+- **Walk into the enemy flag** (within 2.4 blocks) to carry it: it is shown on your back (other players see a small flag, `cf`
+  in presence) and you are **10% slower**. **Bring it to your own flag, which must be at home**, to score a capture; the
+  enemy flag goes home. A carrier who is **defeated drops the flag** where they fell; a teammate (or the carrier) who
+  **touches your own dropped flag sends it home**, and the enemy can pick a dropped flag up again. If a carrier leaves the
+  game the flag goes home.
+- **First to 3 captures wins**, or the most captures when the time is up (equal: a draw). The winners get coins and a trophy.
+- **Not hardcore:** after a defeat you respawn after **5 seconds at your team spawn** (`Modes.respawnSeconds`, `teamSpawn`).
+  Everyone gets a **basic kit** at the start and after each respawn (topped up): an iron sword, a bow, 32 arrows and 8 steaks
+  (`basicKit`). Normal hits and arrows work between teams (capped like every Team Battle hit), never inside a team.
+
+### Battle type 3: Hide and Seek (teams)
+One team hides and the other seeks. **Seek time** per round: 5, 10 or 15 minutes; **Seekers in round 1**: Red or Blue.
+- The hiders have **60 seconds** to hide (name tag hidden). The seekers are frozen with a dark screen and a countdown for
+  those 60 seconds (like the single Hide and Seek mode). Then a seeker **tags a hider by hitting them** (no damage). A tagged
+  hider becomes a **spectator** (like Survive's "out": they fly around and watch).
+- A round ends when every hider is tagged or the seek time runs out. Then everyone comes back, **the teams swap** and round 2
+  starts after 8 seconds. The team with **most tags in the two rounds** wins (equal: a draw).
+
+### Ultra Hunters and Baby Players (Survive)
+- **Pressure plates and tripwires** that players built (Redstone 2) are set off by every other player in the room, whatever their team: there is no team immunity (`R2.playerPresence`).
+- **Hunters are always Ultra (Super) Hunters** in Team Battle, whatever the numbers: no powers, half damage, faster, hits
+  hard. During peace time each hunter opens the **Hunter Loadout** (key **L**, or the pause button) and picks one option for
+  each slot; the gear arrives when peace time ends (and again in round 2 for the new hunters). Netherite tools are always
+  included, and so are 16 steaks.
+  - The Loadout screen (4 columns, mouse or keyboard; hover an option to read about it) has 6 armour sets, 8 weapons, 6 ranged
+    weapons and 10 gadgets (pick one of each column):
+  - Armour: **Netherite** (Protection IV), **Void** (new top tier, black and purple: 22 points, a bit more knockback
+    resistance, blocks at most 85% even with Protection), **Dragon Scale** (diamond with Protection III, you can't burn),
+    **Shadow** (20 points; name tag hidden and other players see you at half strength), **Storm** (20 points; +15% speed, half
+    the knockback) and **Frost** (20 points; players who hit you are slowed for 2 seconds).
+  - Weapon (Minecraft numbers; swing times too): Netherite Sword 8, **Netherite Battle Axe** 9 (slow swing), **Mace** 6 (+2
+    after a fall), Trident 9, **Spear** 8 with 1 block more reach, **Scythe** 6 to every enemy in a 90 degree arc up to 3.5 blocks
+    in front (even if you aim past them), **War Hammer** 8 with a huge push and a slow swing, **Twin Daggers** 4 with a very fast swing.
+    The numbers are `WEAPON_STATS` in `hunterkit.js` (sword, Battle Axe, Mace and Trident take theirs from `balance.js`; Strength and the falling crit count too).
+  - Ranged: Bow + 64 arrows, **Crossbow** + 64 arrows (tools feature), and four that hit at once along your aim and use no arrows
+    (`HUNTER_BOWS` in `hunteritems.js`): **Light-Speed Bow** (7 damage, 64 blocks, 1.5 s), **Triple-shot Bow** (3 rays of 4, a
+    little fan), **Explosive Crossbow** (6 damage plus a 3-block blast that hurts players near the hit and never changes blocks)
+    and **Ice Bow** (5 damage, slows the player it hits for 3 s).
+  - Gadget (one): 16 Ender Pearls, 8 Golden Apples, a Totem of Undying, a Grappling Hook, **Rocket Boots**, an **Invisibility Cloak**
+    (both from the gadgets feature), the **Radar Compass** (hold it: an arrow, a name and a distance for the nearest other
+    player), a **Trap Kit** (5 TNT and 5 pressure plates), 3 **Speed Potions** or the **Portal Gun**.
+  - No normal hit in Team Battle does more than 18 damage (`HIT_CAP`; weapon numbers are in "Damage and balance"), except a Legend's fist (below).
+- **Players start every round as a Baby:** 5 hearts at most, slow, small, can't sprint, no armour, hits only half as hard,
+  pushed further and taking more damage (a 🍼 on the name tag and a Baby line on the HUD). They grow with **Upgrades**:
+  press **U** (or Upgrades on the pause screen) and spend **Upgrade Points** on 8 tracks of 4 or 5 levels each (every level costs more):
+  **Evolution** (Baby, Kid, Teen, Adult, Legend: size, hearts 5/7/8.5/10, slowness goes at Teen, sprinting from Teen),
+  **Combat** (+10% damage a level), **Durability** (less damage and an armour slot per level), **Speed**, **Jump**,
+  **Regeneration**, **Scholar** (+20% points) and **Stealth** (level 1 hides your name tag; higher levels hide you from the
+  Hunters' tracker unless they are close). Points come from each day survived (3), defeating monsters (0.5, bosses 5), mining ores
+  (coal 0.5 up to diamond 3) finishing Trials (4) and **treasure found** (2: opening a structure's loot chest, buried treasure or a Vault). A skilled team can reach Adult (26 points of Evolution) by the end of a
+  7-day round with points to spare. **Legend** costs 30 more (56 points of Evolution in all, most of what a round gives): **50 hearts** (the HUD
+  shows ten hearts for the share left and a number like `43/50`) and a fist that does about 20 damage and cuts through
+  armour: it defeats an unarmoured player in one hit and an Ultra Hunter in Void armour in about 3. Everything resets at the start of each round. Hunters can't use upgrades.
+- Size (and the Baby badge) are shown to other players; the Baby model is only drawn smaller (your hit box stays normal).
+
+**Multiplayer messages:** no new room topic. Team Battle uses `gm` (kinds `sl` slowed and `kb` pushed (Loadout effects, `to` is the peer), `tb` start, `tk` defeat point, `tr` roles, `cd` and `dd`
+Captain and Deputy defeated, `rn` round over (Survive `{ w, t }`; Hide and Seek `{ rd, t, tg: [red tags, blue tags] }`), `tq`/`ts` catch-up for late joiners (`ts` carries `gs`, the Capture the Flag or Hide and Seek state)), `chat` (field `tc: 1` for team chat) and
+the presence fields `tm` (team), `jt` (when they joined the team), `ot` (out), `sg` (growth stage), `su` (Stealth level),
+`hd` (name tag hidden), `qt` (half visible, Shadow armour), `em` (emote). **Capture the Flag** adds the `gm` kinds `fp` (picked up: `{ t }` the flag's team), `fd` (dropped: `{ t, x, y, z }`), `fr` (returned home: `{ t }`) and `fc` (captured: `{ t, f }`), and the presence field `cf` (the team whose flag I carry). **Hide and Seek (teams)** adds the kind `hg` (a hider was tagged: `{ b }` the seeker; sent by the hider). The world options carry `bt` (`survive`, `ctf` or `hs`), `gd`, `pd`, `hf` and `cm` (minutes, shared with the Building Contest).
+
+## Game modes 2 🎲
+
+More modes on the Mode choice (Create New World for the single player ones, Multiplayer for all). Press **R** to start a round.
+Coins and trophies as before (the Trophies screen has a card for each).
+
+- **Parkour:** a course of 14 platforms going north of spawn with gold checkpoints. R starts the timer; fall and you go back to
+  the last checkpoint. Best time saved.
+- **TNT Run:** a sand floor high up (north-west of spawn); every block you step on falls away. Your best time is saved.
+- **Spleef (multiplayer):** the same floor made of snow; break the snow under the others. Last one standing wins.
+- **King of the Hill (multiplayer):** a stone hill; stay on top for points for 3 minutes.
+- **Zombie Waves:** a bigger wave of zombies each time (coins for each wave); best wave saved.
+- **Boss Rush:** five tough creatures in a row (basilisk, griffin, wendigo, dragon, hydra).
+- **Scavenger Hunt:** five things to collect, the same list for the same world; it shows in the quest list.
+- **Story Mode:** 7 quests in a chain (wood, stone, a shelter, monsters, a long walk, a Trial, a boss) with coins; the quest shows
+  on the HUD and in the quest list.
+- **Build battle themes:** the Building Contest now gives each round a theme ("a dragon", "a pizza shop"...).
+- **Achievement Book:** 18 achievements counted from your stats (Power Challenges screen, or Achievements on the pause screen).
+- **Friends list:** the names of players you met in multiplayer (kept in this browser, `blockRealms.friends`) show on the Multiplayer screen.
+- **Emotes:** **G** waves, **X** dances (you see yourself in third person; everyone else sees it too).
+- **Not built (ideas that stay on the list):** Capture the flag, Tag, Sky wars, Block-drawing game, Pet show, Fishing contest,
+  Cooking contest and Team dungeon runs.
+
 ## Title screen 🎮
 
 - **Singleplayer:** Select World lists your saved worlds (Play, Delete). Create New World has a
@@ -94,7 +240,7 @@ In modes with rounds, press **R** (or the Start Round button on the pause screen
 ## Powers 🔓
 
 Every power is locked until you beat its challenge. There are no levels: one hard challenge
-unlocks one power for good. E uses a character's first power, Q the second. Gods have up to four powers: R and F use the third and fourth.
+unlocks one power for good. E uses a character's first power, Q the second. Gods have up to four powers: R and Z use the third and fourth (F opens the Recipe Book).
 When you unlock a power, the message says whether your creature can use it, and if not, which
 creatures can. To check your unlocked powers during a game, press Esc and click **Power Challenges**.
 
@@ -181,6 +327,21 @@ colours and extras (wings, horns, tail, crown...) for the blocky model, and its 
 World and Multiplayer shows the civilisation, kind, story, each power with its description and 🔒 or ✅, and for gods
 a "story" line with abilities that aren't game powers. Saved worlds keep the character by its id.
 
+### More characters and the Character Maker 🎨
+
+`chars2.js` adds 50 characters: 20 heroes from public-domain legends and folk tales (civilisation "Legends and Folk
+Tales", no gods), 8 Mythcraft originals, and 22 more hunter-only animals and machines. It also adds 10 powers (6 for
+players, 4 hunter powers), each with one challenge and run by `powerfx.js`.
+
+The picker has three views: **Characters**, **Make your own** and **My Characters** (`charpicker.js`, `charmaker.js`).
+The maker (`customchars.js`) sets a name (16 letters), skin, shirt and pants colours, size, parts (wings, horns, antlers,
+tail, ears, snout, beak, fin, cape, crown, halo, helmet, hat), a role (Player or Hunter) and up to 2 powers: only powers
+you have unlocked, or all of them in Creative or with cheats; hunter powers only for the Hunter role. Characters are kept
+in `blockRealms.customChars` (up to 30, validated on load), with ids like `cc-a1b2c3` that never match a built-in id.
+A world stores its custom character (`custom` in the world list entry and in the world save), so it still loads after
+browser storage is cleared. In multiplayer, presence carries `cl` (look string) and `cp` (power ids); other players
+validate them before drawing the model.
+
 Gods come only from ancient religions that few people practise today (Greek, Roman, Egyptian, Norse, Celtic,
 Mesopotamian, Maya, Aztec, Inca and Slavic). For traditions that are still lived today (Indian, Chinese, Japanese,
 Persian, African, Polynesian, Aboriginal Australian, Native American, Korean, Arabian) there are only creatures and
@@ -244,24 +405,25 @@ Progress is saved in this browser only. "Wipe progress" in the menu starts over.
 
 ## Controls 🕹️
 
-Press **How to Play** on the title or pause screen (or **H** in the game) for the full list. A small controls box also shows on the left while you play on a computer; **C** hides or shows it.
+Press **How to Play** on the title or pause screen (or **H** in the game) for the full list. A compact controls box shows at the bottom right while you play on a computer, listing every key in groups; **C** hides or shows it. The code for the mouse rules is in `controls.js` (pure maths, tested by `test/controls.test.mjs`) and `aimfx.js` (the block outline).
 
-- WASD or arrow keys move (double-tap W or hold Ctrl to sprint; Run button on phones), mouse look, Space jump (or fly up), Shift sneak (or fly down)
+- WASD move (double-tap W or hold Ctrl to sprint; Run button on phones), Space jump (or fly up), Shift sneak (or fly down)
+- **Free Mouse mode** (Options, on by default): the mouse is never locked and the cursor is always shown. You mine, place and attack what is under the **cursor**. Turn the camera by holding the right button and dragging (held over 150 ms; a quick right click still places or uses), with the arrow keys, or by moving the cursor into the edge of the screen (slow). The crosshair is hidden; the block outline follows the cursor. Esc pauses and shows "Click to play". Turn Free Mouse off for the classic locked mouse (Esc frees it).
 - Hold left click to mine. Click a monster to hit it.
 - Right click to place a block, open a table, or flip a lever
+- Aiming: the targeted block gets an outline. Options: Aim Assist (snaps to a block face within 4 degrees when you just miss), Big Crosshair (locked mouse), Camera Smoothing (default on), Mouse Sensitivity (default 60%). **[** and **]** lower and raise sensitivity by 10% with a toast.
 - 1-9 pick a hotbar slot
 - **I** opens the inventory. Click a slot to pick up or put down a stack. Esc closes it.
-- **V** switches between first and third person
-- E and Q use your powers; gods also have R and F
+- E, Q and R use your powers (gods also have a 4th power on Z; F opens the Recipe Book; V switches camera view). G waves, X dances. U upgrades, L loadout, B shop.
 - T or / opens the chat. You can start a command with `/` or with the word `command`, e.g. `command powers`. Enter sends and keeps the chat open so you can read the answer; Enter on an empty box or Esc closes it
-- F1 hides the HUD, F3 shows the debug screen
+- F1 hides the HUD, F2 photo mode, F3 shows the debug screen
 
 ### Phones and tablets 📱
 
 The game spots a touch screen and shows touch controls:
 
 - Left stick: walk. Drag anywhere on the right side: look around. A quick tap there hits.
-- Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q (and R, F for gods)
+- Buttons: Jump, Down (sneak or fly down), Mine / Hit (hold), Place / Use, Power E, Power Q (and R, Z for gods), Recipes
 - Top row: Pause, Items (inventory), View (third person), Chat (commands)
 - Tap a hotbar slot to pick it. Tap the inventory's Close button to go back.
 
@@ -497,6 +659,8 @@ turn things on).
   Rainbow World, Slippery World, Item Rain
 - **Cheats:** Quick Hands, Super Tools, Double Ores, Treasure Luck
 
+These 34 are free. There are 66 more in the coin shop, 100 in all: see **Coin Store and Mods**.
+
 No Hunger keeps the hunger bar from going down (you can still eat). Double Ores also works on Gold Ore and Crystal Ore.
 
 ### Mod Maker
@@ -508,12 +672,110 @@ item rain, bouncy, slippery, fire immunity, walk on water). Save puts it under *
 Enable, Edit or Delete it. Your mods are saved in this browser (`blockRealms.customMods`, up to 20) and
 combine with the built-in mods.
 
+## Coin Store and Mods 🪙🔧
+
+**No real money anywhere.** Everything is bought with coins you earn by playing, or with Mythcraft Gold from boss kills.
+Press **B** (the Shop). Below the normal things it has: **Mythcraft Gold**, **Today's rare item**, **Surprise Chests** and the **Mod Store**.
+
+- **Mythcraft Gold 🥇:** a premium coin for all your worlds, saved in this browser (`blockRealms.gold`). You only get it from
+  boss kills and trophies: a boss gives 3 Gold the first time and 1 after that, and each mode win gives 2 Gold once.
+- **Today's rare item:** one rare thing per day (the same for everyone that day: Totem of Undying, Elytra, Trident, Netherite
+  Ingot, Emerald, Phoenix Feather, Golden Apple, Ender Pearl, Diamond or Shulker Shell). It costs 1 to 5 Gold and you can buy one a day
+  (`blockRealms.dailyRare`).
+- **Surprise Chests:** the **Surprise Chest** costs 25 coins and gives 3 random things (planks, coal, iron, apples, now and then a Diamond or a
+  Saddle). The **Golden Chest** costs 3 Gold and gives 4 better things (Diamonds, Emeralds, Golden Apples, now and then a Totem, an Elytra or a Trident).
+- **Mod Store:** there are **100 mods** in all. The first 34 (Player, Monsters, World and Cheats) are free and always yours. The other 66 have a
+  coin price. Buy one once and it is yours for good (`blockRealms.unlockedMods`, kept in this browser). Switch it on in **Mods** on the title
+  screen (locked mods show 🔒 and the price there). In **Creative** or a world with **cheats**, every mod is free to take. Mods you switched
+  on before keep working. A mod you switched on but have not bought does nothing until you buy it.
+- **Content packs** (11) only work while their mod is on: their blocks and items always exist (you can `/give` them), but the recipes and what
+  they do only work with the mod on. **Rule mods** (55) only change modifiers (speed, size, gravity, monsters, weather, day length, drops, colours).
+
+All 100 mods, with the price in coins:
+
+- **Player (28):** Speedy Feet (free), Turbo Sprint (free), Super Jump (free), Tiny Me (free), Giant Me (free), Long Arms (free), Iron Skin (free), Glass Cannon (free), Feather Feet (free), Bouncy Blocks (free), Fire Immunity (free), Water Walker (free), No Hunger (free), No Regeneration (free), Mega Jump (40), Sprint King (50), Snail Pace (10), Thick Skin (30), Paper Skin (15), Hammer Fists (30), Feather Fists (15), Eagle Eyes (25), Zoom Eyes (25), Mini Hero (20), Titan Me (70), Slow Stomach (25), Brainy (60), Reach Master (25)
+- **Monsters (17):** Big Monsters (free), Giant Monsters (free), Monster Shrink (free), Monster Party (free), One-Hit Monsters (free), Friendly Monsters (free), Slow-Mo Monsters (30), Zoomy Monsters (40), Sleepy Monsters (45), Gentle Monsters (25), Brutal Monsters (20), Tiny Horde (40), Quiet Nights (30), No Monsters (80), Mega Horde (20), Big Heads (35), Hyper Giants (60)
+- **World (21):** Low Gravity (free), Moon Gravity (free), Bright Nights (free), Always Day (free), Always Night (free), Fast Day (free), Crazy Day (free), Rainbow World (free), Slippery World (free), Item Rain (free), Slow Day (25), Time Warp (25), Heavy World (15), Floaty World (40), Glow Nights (30), Ice Skater (35), Bounce Castle (35), Always Rain (30), Snow Globe (30), Thunder World (45), Twilight (40)
+- **Cheats (11):** Quick Hands (free), Super Tools (free), Double Ores (free), Treasure Luck (free), Triple Ores (70), Ore Flood (120), Treasure Lord (80), Lightning Hands (90), Mighty Mouse (100), Fortune Cookie (90), Creative Mining (150)
+- **Packs (11):** Mega Tools (250), More Ores (300), Backpacks (180), Mini-map (120), Teleport Stones (200), Cooking Plus (150), Better Animals (160), Magic Pack (280), Pet Pack (170), Biome Pack (220), Tech Pack (350)
+- **Silly (12):** Chicken Rain (60), Upside-Down Camera (20), Mirror World (20), Dizzy World (25), Rainbow Trails (40), Floaty Items (35), Retro Grey (15), Sepia Dream (15), Neon Glow (20), Inverted Colours (20), Dreamy Blur (15), Fish Eye (20)
+
+What the content packs do:
+
+| Pack | What you get |
+| --- | --- |
+| Mega Tools | **Mega Hammer** (5 diamonds, 2 sticks) mines a 3 x 3 square of stone; **Excavator** (a Diamond between 2 Iron Ingots over 2 sticks) digs a 3 x 3 square of dirt, sand and gravel |
+| More Ores | Mining stone (and 3 times as often deepslate) sometimes drops a **Ruby, Sapphire or Topaz**. Each makes a pickaxe and a sword as good as diamond |
+| Backpacks | **Backpack** (leather, string, a chest): right-click to open 27 more slots; the contents stay in the item (`box`, like the Shulker Box) |
+| Mini-map | A map in the top right corner: 48 x 48 blocks, a red dot (you) and a line where you look |
+| Teleport Stones | **Teleport Stone** (cobblestone, 4 Ender Pearls, obsidian makes 2). Right-click one to jump to the next stone you placed, round and round |
+| Cooking Plus | **Pizza** (9 food), **Hearty Stew** (10), **Apple Pie** (7), **Honey Cookie** (4, makes 4) |
+| Better Animals | New cows, pigs, sheep and chickens can be golden, pink, spotted or rainbow |
+| Magic Pack | **Lightning Wand** (zaps monsters where you aim), **Leap Wand** (a big jump with a soft landing), **Sun Wand** (clears the weather); 20 spells each |
+| Pet Pack | **Pet Treat** (heals any pet fully, tames wild animals half way) (the Pet Whistle is a Magic Gadget) |
+| Biome Pack | **Candy, Crystal and Frost Seeds**: right-click the ground to grow a 9 x 9 patch of a new biome. Overworld only |
+| Tech Pack | **Solar Panel**, **Battery** and **Electric Furnace**: a furnace that needs no fuel while a Solar Panel (in daylight) or a charged Battery is within 3 blocks. Batteries charge next to a Solar Panel in daylight and start empty when you load a world |
+
+Silly rule mods: Chicken Rain (chickens fall and leave Feathers), Upside-Down Camera, Mirror World, Dizzy World, Big Heads, Rainbow Trails, Floaty
+Items, Slow-Mo Monsters, and the screen colour mods (Retro Grey, Sepia Dream, Neon Glow, Inverted Colours, Dreamy Blur).
+
+Code: `modlist.js` (the 66 store mods and their prices), `mods.js` (the 34 free ones, modifiers, `TOTAL_MODS`), `storelogic.js` (unlocking, buying, Gold, the rare item,
+chests), `storeui.js` (the shop sections), `modpacks.js` (pack rules, no Three.js), `storegame.js` (the packs and silly mods running in the game),
+`modgate.js` (the switch recipes and pets ask: is this mod on?). Recipes with a `mod` field in `storerecipes.js` are skipped while that mod is off.
+`/give`, `/summon` and Creative can still use everything.
+
+## Furniture 🪑📺
+
+Part of the normal game: **no mod and no coins needed**. Furniture is a decoration block (see Decorations): it must stand on the ground, faces you when you put it down
+(`blockData` `r`) and is drawn as little boxes near you. Right-click a seat to sit (move, jump or Shift to get up).
+
+| Thing | Recipe (Crafting Table) | Right-click |
+| --- | --- | --- |
+| Chair (makes 2) | `P.` / `PP` / `S.` (planks, sticks) | sit |
+| Table | `PPP` / `S.S` / `S.S` | |
+| Sofa | `W..` / `WWW` / `PPP` (wool, planks) | sit |
+| Blue Sofa | Sofa + Amethyst Shard (hand) | sit |
+| Lamp | Glass, Coal, Stick in a column | |
+| Shelf (makes 2) | `PPP` / empty row / `PPP` | |
+| Wardrobe | `PPP` / `PCP` / `PIP` (planks, Chest, Iron Ingot) | opens 27 slots like a chest (a full block) |
+| TV | `III` / `GRG` / `III` (iron, glass, redstone) | next channel: Color Bars, Dragon Flight, Bouncing Slime, Night Sky, Soup Bubbles, Snowy Screen (small animated pictures drawn on a canvas) |
+| Log Chair (makes 2) | `W.` / `WW` / `W.` (logs) | sit |
+| Stone Table | `CCC` / `.C.` / `.C.` (cobblestone) | |
+| Mushroom Stool (makes 2) | 3 Bouncy Mushrooms over a stick | sit |
+| Shell Lamp | Scute, Sea Pearl, Scute in a row | |
+| Bamboo Chair (makes 2), Bamboo Table | like the log chair and the table, from Bamboo | sit |
+| Flower Vase | pink flower and yellow flower over Glass | |
+| Leaf Bush | 4 Leaves (hand) | |
+
+Beds, chests, bookshelves and barrels were already there. Furniture counts for the Master Builder challenge. There is no stairs and slab shape system in the game yet, so
+furniture is drawn as simple boxes (`changeBlock` in `main.js` now sets a block's details after the redstone clean-up, which used to erase them): models are in `furniture.js` (`MODELS`), the TV channels in `CHANNEL_DRAW`. Furniture blocks: ids 224-239; Wardrobe 240.
+
+## Vehicles 🚗✈️
+
+Part of the normal game: **no mod and no coins needed**. They are rides (see Rides and pets), so you right-click one to get in, they are saved with the world, left-click
+picks them up again, and `/summon car_red|car_blue|car_green|car_yellow|bus|truck|tractor|motorbike|train|plane|helicopter` works. Put one down with right-click on the ground (a train on a rail).
+
+| Vehicle | Recipe (Crafting Table) | Speed (blocks per second) | Notes |
+| --- | --- | --- | --- |
+| Car (red, blue, green, yellow) | `.C.` / `GIG` / `IRI` (glass, iron, redstone) with paint on top: Redstone, Diamond, Emerald or Gold Ingot | 14 | a horse is 9 |
+| Bus | `PPP` / `GGG` / `IRI` | 10 | big |
+| Truck | `G..` / `PPP` / `IRI` | 11 | |
+| Tractor | `.G.` / `III` / `IRI` | 7 | slow |
+| Motorbike | `.I.` / `IRI` / `I.I` | 16 | |
+| Train | `III` / `IGI` / `IRI` | 12 | only moves along rails (any rail, also powered rails); stops where they end |
+| Plane | `.I.` / `III` / `GRG` | 20 | flies: Space up, Shift down; Shift on the ground gets out |
+| Helicopter | `III` / `.I.` / `GRG` | 11 (up 9) | flies, slower and can climb faster |
+
+Wheeled vehicles drive like a horse (WASD steers, they hop up one block). **Not done here:** go-karts, submarines and hot-air balloons are built by another feature
+(Section J), so they are not duplicated: the `boat` and `magic_carpet` rides were already there. Vehicles run on the riding system in `pets.js` (`ride: 'ground' | 'rail' | 'fly'`);
+their stats and models are in `vehicles.js`.
+
 ## Settings and cheats ⚙️
 
 Press **Settings** in the menu, or on the pause screen. The options are saved in this browser:
 Field of View, Mouse Sensitivity, Invert Mouse, Render Distance, Brightness, Difficulty
 (Peaceful, Easy, Normal, Hard), GUI Scale, View Bobbing, Auto-Jump, Show Coordinates,
-Debug Screen (F3) and Allow Cheats.
+Day Length, Music, Music Volume (see Fun extras) and Allow Cheats.
 
 With **Allow Cheats** on, press T or / in the game to type a command:
 
@@ -527,6 +789,7 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/tp <x> <y> <z>` | Teleport (`~` means where you are) |
 | `/summon <monster>` | e.g. `/summon ender_dragon`, `/summon wither`, `/summon end_crystal`. Also the animals: `/summon cow`, `pig`, `sheep`, `chicken` |
 | `/summon cod`, `axolotl gold`, `frog warm`, `allay`, `sniffer`, `bee`, `mermaid` ... | The new creatures (see Creatures). `/creature list`, `grow`, `honey` help to try them out |
+| `/summon fire_fox`, `sand_worm`, `mimic`, `treasure_goblin` ... | The Mythcraft creatures (see Mythcraft creatures). `/myth list`, `clear` |
 | `/kill`, `/kill @e` | Kill yourself, or remove every monster |
 | `/heal`, `/clear` | Full health, empty inventory |
 | `/difficulty <level>` | peaceful, easy, normal or hard |
@@ -539,7 +802,8 @@ With **Allow Cheats** on, press T or / in the game to type a command:
 | `/locate end_city` | The nearest End City on the outer End islands (then `/dimension end` and `/tp`) |
 | `/locate ice_dragon`, `pirate_ship`, `goblin_shop`, `haunted_house`, `slime_arena`, `moon_base` | The nearest Legends place (see Legends; `moon_base` works on the Moon) |
 | `/locate mermaid_kingdom` | The nearest sunken Mermaid Kingdom (deep ocean) |
-| `/dimension overworld`, `nether`, `end` or `moon` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
+| `/dimension overworld`, `nether`, `end`, `moon`, `mars`, `upside`, `dream` or `crystal` | Go there. You land in a portal (or on the End's obsidian platform), so you can get back |
+| `/extras party`, `winter`, `season <name>`, `eggs`, `photo` | Try the Fun extras (see Fun extras) |
 | `/setblock <x> <y> <z> <block>` | Put a block somewhere, e.g. `/setblock ~ ~1 ~ obsidian`. `air` removes one |
 | `/powers` or `command powers` | Show your powers and the ones still locked (works with cheats off) |
 | `/unlock <power>`, `/unlock all` | Unlock powers without the challenge |
@@ -945,6 +1209,32 @@ iron, diamonds and crystal ore. **Moon Bases** (about one in every 160 x 160 blo
 **Mobs:** friendly **Moon Bunnies** hop about and can't be hurt; tiny green **Aliens** (8 health, light hits) come out at night (the sun still sets).
 Dying on the Moon wakes you at home. Block changes on the Moon are saved (`dimBlocks.moon`) and shared in multiplayer like the Nether's (`dm: 'moon'`).
 
+## Damage and balance ⚖️
+
+All damage uses Minecraft (Java) numbers. The numbers live in `balance.js` (no Three.js); test: `test/balance.test.mjs`.
+
+| Weapon | Wood | Gold | Stone | Iron | Diamond | Netherite |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sword | 4 | 4 | 5 | 6 | 7 | 8 |
+| Axe | 3 | 3 | 4 | 5 | 6 | 7 |
+| **Battle Axe** (slow swing, 1 s) | 5 | 5 | 6 | 7 | 8 | 9 |
+
+- **Fist 1.** Trident 9 melee, 8 thrown. Mace 6, plus a bonus for the fall. Bow 1 to 9 by how far you draw (Power adds 25% a level),
+  Crossbow 6 to 9. A hit **while falling is critical (x1.5)**. Sharpness adds 1, 1.5, 2, 2.5, 3. Strength potions and powers multiply.
+  Swing times: swords and fist 0.4 s, axes 0.5 s, Mace 0.8 s, Battle Axes 1 s (`swingCooldown`). Between players the same weapon numbers apply
+  (arrows at most 9, any normal hit at most 18).
+- **Gold Sword and Gold Axe** (ids 1269, 1270) are new. **Battle Axes** (ids 1271-1276: wood, stone, iron, gold, diamond, netherite) are crafted like an
+  axe with more material: `MMM / MSM / .S.` (planks, cobblestone, iron, gold or diamond, and sticks). The Netherite one comes from the Smithing Table
+  (Diamond Battle Axe + Netherite Ingot). The Hunter Loadout's "Netherite Axe" is now the Netherite Battle Axe.
+- **Armour** works like Minecraft: damage x (1 - min(20, max(points / 5, points - damage / (2 + toughness / 4))) / 25). Toughness is added up per piece:
+  diamond 2, netherite 3, Void 3, Shadow, Storm and Frost 3. **Protection** takes 4% a level more, and armour plus Protection never block more than 80%
+  (Void Armour, a Team Battle hunter item, 85%). Falls and drowning ignore armour. Example, 10 damage: full diamond 3, full netherite 2.8.
+- **Mobs** hit like Minecraft on Normal (zombie 3, spider 2, skeleton arrow 3, and so on); the bosses keep their numbers.
+- **Powers** (characters, hunters, wands) are capped: no single hit over 10 damage (players over 8), damaging powers wait at least 3 seconds,
+  areas are 6 blocks across at most, freezes and fear last 4 seconds at most, speed and strength buffs are at most x1.5 and a shield takes at least half
+  the damage. The data follows the caps and `powerfx.js` applies `capFx` as well, so a new power can't go over. Dash now has a 3 second wait.
+- **Legend** (Team Battle upgrades) is the only exception: 50 hearts and about 20 damage melee (it cuts through armour).
+
 ## Netherite and fighting gear ⚔️
 
 - **Ancient Debris:** a very rare block deep in the Nether (y 4 to 20, buried in the rock). It needs a **diamond pickaxe**
@@ -1017,16 +1307,180 @@ can breathe (air bubbles). **Mermaids** are friendly: give one a fish (or a Krak
 The **Mermaid Queen** on her throne gives you her **Trident** once for each world when you bring her 10 pearls. The chest in the
 palace has pearls, diamonds, sea lanterns and sometimes a Sniffer Egg.
 
-**Trident.** Hits like a diamond sword, and right click throws it: it flies out, hits monsters on the way (9 damage), and comes back.
+**Trident.** Hits for 9, and right click throws it: it flies out, hits monsters on the way (8 damage), and comes back.
 It never leaves your inventory.
 
 **Saves.** The world save has a `creatures` field: kept animals (the ones you let out of a bucket, hatched sniffers, allays), eggs,
 honey in each hive and whether the Queen gave the Trident. Wild animals and the mermaids are not saved (they come back).
 Beehives and bee nests, coral, kelp and the ancient flowers are blocks 215 to 223 (the Sea Lantern is the Structures one).
 
+## Building blocks 🧱
+## Redstone 2 🔴
+
+Stairs, slabs, fences, doors and friends are not cubes. A block with a **`shape`** (`slab`, `stairs`, `fence`, `gate`, `pane`, `door`,
+`trapdoor` or `box`, a fixed list of small boxes: torches, lanterns, chains, candles, carpets, pots, campfires) gets its boxes from
+`shapeBoxes()` in `buildblocks.js`. The **same boxes** are drawn by the chunk mesher (`addShape` in `world.js`) and used for walking into
+the block (`collidesBox`), so a slab really is half a block high and a fence 1.5 high to jump. Shaped blocks are `clear` (not opaque), so the
+blocks next to them still draw their faces. Their details live in `blockData` with `s: 1`: `f` facing (0-3 north, east, south, west),
+`t` upper half, `o` open, `u` upper half of a door. Fences and panes join their neighbours by looking around when the chunk is built. The
+old `blockData` rules still apply (a changed block loses decoration details; shape details go too).
+
+- **Placing:** stairs and slabs face the way you look (the high step is at the back); aim at the upper half of a block's side, or the
+  underside of a block, to put them upside down / in the top half. A door is two blocks (it needs 2 free blocks); breaking either half removes both.
+- **Right click:** doors, trapdoors and fence gates open and close. A Candle lights with Flint and Steel (right click a lit one to blow it out).
+  Right click a Campfire with raw food (or a potato) to cook it: it pops out after 6 seconds. Campfires puff smoke.
+- **Colours:** 16 dyes (`I.DYE_*`, ids 1160-1175). From the world: coal = black, redstone = red, yellow and pink flowers, cactus = green,
+  crystal = blue, snow = white, Torchflower = orange, Pitcher Plant = cyan. Mixes (2 dyes make 2): red + blue = purple, red + green = brown,
+  purple + pink = magenta, blue + white = light blue, green + white = lime, black + white = gray, gray + white = light gray.
+  Wool + dye = coloured wool (hand craft); 2 wool in a row = 3 carpets; 8 glass round a dye = stained glass; 8 sandstone round a dye = glazed
+  terracotta (4 patterns); glowstone + dye = a coloured light; 4 sand + 4 gravel + dye = 8 concrete powder, which **turns into concrete when
+  it touches water** (checked every second for placed powder).
+- **Stairs and slabs** for Planks, Cobblestone, Stone Bricks, Sandstone, Quartz and Mud Bricks (one generator in `buildblocks.js`, `MATERIALS`).
+  There are no double slabs yet. Quartz Block (4 Nether quartz), Quartz Pillar, Mud Bricks (4 dirt), Tuff (stone + gravel), Tuff Bricks.
+- **Redstone:** a Redstone Lamp lights while powered; a Copper Bulb flips on and off at each new pulse (`evalMachine` in `redstone.js`).
+- Torches, lanterns and lit candles use the glowing mesh but do not light their surroundings (the game has no block light).
+- Test: `test/blocks.test.mjs`.
+## More Minecraft mobs 🐐🦊🧙
+Twenty-two more mobs from Minecraft, in the game's blocky style (`mobs2.js`, no Three.js; behaviour is called from `mobs.js`). All of them work with `/summon <name>`.
+- **Friendly:** goats (they **ram** you when you come close, in mountains), rabbits, parrots (jungles; they **dance** for a few seconds when a note block plays nearby), mooshrooms (mushroom islands), turtles (they lay baby turtles that grow up; drop Scutes), bats (caves and night), squid and glow squid (deep ocean; they squirt ink when hurt), and **dolphins** (swim in circles around you, and swimming near one makes you faster). Polar bears (snow) only fight back if you hit them.
+- **Pets (pets.js):** **foxes** (forests, snow) and **ocelots** (jungles; they like fish) trust you when you feed them, then follow you (ocelots scare creepers). **Striders** live on the Nether's lava: give one a Saddle and ride it **across lava**.
+- **Monsters:** husks (desert night), strays (snowy night, slow arrows), drowned (ocean night, 10% Trident), **witches** (rare; they keep away and throw potions, and sip a healing potion), silverfish (mountain caves), endermites (the End), hoglins (the Nether) and **phantoms**.
+- **Phantoms** come after **3 nights without sleeping** in a bed (one more each extra night, up to 4). They circle and dive; sunlight hurts them. Sleeping in a bed sets the count back to 0 (saved as `insomnia`).
+- **The Creaking** walks only when you are **not looking** at it: look at it and it freezes. It lives in patches of dark forest at night (and in a Pale Garden biome if the game has one: `BIOME.PALE_GARDEN`; the check works when that does not exist).
+- Spawn tables per biome and caps for each kind are in `spawnTable` and `CAPS` (mobs2.js); test: `test/mobs2.test.mjs`. No new item or block ids.
+## Mythcraft creatures 🦊🐋🍄
+
+Twenty original, kid-friendly blocky creatures (ideas 201-220). `/summon <name>` works for every one (cheats). Summoned ones are
+saved with the world; wild ones come and go, with a spawn cap for each kind and 24 wild ones in all (`/myth list|clear`).
+
+**Pets and rides** (in the pet system, `mythpets.js`: they tame, follow, sit, ride and save like the other pets):
+
+| Pet | Where | How to get it | Notes |
+| --- | --- | --- | --- |
+| Fire Fox | Deserts, badlands, volcanoes | 3 meat | Follows you |
+| Cloud Whale | Rare, flying, plains, mountains, cherry groves | 3 Apples (or a Golden Apple), no saddle | Ride it: Space up, Shift down |
+| Mini Dragons (5 colours) | Rare, flying, mountains, badlands, volcanoes | 2 meat | Small, fly beside you |
+| Robot Dog | Craft it: 3 iron on top, then iron, redstone, bone (Crafting Table), place it | Yours at once | Follows you and fights monsters. Left-click picks it up |
+| Star Deer | Forests and cherry groves, only at night | 3 Apples or a Golden Apple, no saddle | Ride it; it leaves a trail of sparkles |
+| Baby Yeti | Snow and ice spikes | 2 fish (raw or cooked) | Follows you |
+
+**Other creatures** (`mythcreatures.js`, rules and spawn tables in `mythlogic.js`, models in `mythmodels.js`):
+
+| Creature | Where | What it does |
+| --- | --- | --- |
+| Rainbow Fish | Deep ocean | Swims about; hit one for Raw Fish |
+| Giant Turtle | Deep ocean (rare) | Paddles slowly at the surface with a little island (sand, grass, palm) on its shell: a picture on its back, not world blocks. Right-click for a Scute |
+| Moon Dolphin | The Moon (no water there, so they leap and glide over the grey ground) | Friendly |
+| Sand Worm | Deserts and badlands | A ripple of sand follows you, then it bursts out and bites (3 damage), then sinks again. Hit it while it is up. Drops sand, gold, rarely a diamond |
+| Lava Snake | Nether lava | Swims in lava, follows you along the shore and bites if you stand close. Drops Blaze Powder and Coal |
+| Flower Fairy | Forests and flower fields, by day | Flits about. Right-click for a flower |
+| Ice Penguin | Snow and ice spikes | Waddles and belly-slides. Give it a fish for feathers |
+| Treasure Goblin | Rare, anywhere on the surface, by day | Runs away in zig-zags, rests now and then, vanishes after 80 seconds. Catch it (hit it) for gold, emeralds, diamonds and crystals |
+| Mimic Chest | Rare, on the surface and in caves | Looks like a chest. Open it (right-click) and it bites (4 damage), then hops after you. Beat it for loot |
+| Shadow Cat | Only at night | Almost invisible, with glowing yellow eyes. Keeps its distance and fades away in the day |
+| Sky Jellyfish | Around Sky Kingdoms | Glowing, see-through, drifts and bobs |
+| Mushroom Person | Mushroom Islands | Friendly. Trades mushrooms: an Apple gives 3 Bouncy Mushrooms and 2 Mushroom Stems, Wheat or a Carrot gives Brown Mushroom Caps, Bread gives both, a Golden Apple gives a lot |
+| Honey Bear | Forests, cherry groves, jungles and bamboo, by day | Friendly. Give it an Apple for 2 Honeycomb |
+| Crystal Golem | Caves (rare) | Gentle. An Amethyst Shard gives a Crystal. Hit it and it chases you for 10 seconds. Drops Crystals and Amethyst |
+
+In Peaceful, the Sand Worm, Lava Snake and Mimic never bite. `/summon rainbow_fish|giant_turtle|moon_dolphin|sand_worm|lava_snake|flower_fairy|ice_penguin|treasure_goblin|mimic|shadow_cat|sky_jellyfish|mushroom_person|honey_bear|crystal_golem|fire_fox|cloud_whale|mini_dragon|robot_dog|star_deer|baby_yeti`
+(fairies take `pink|yellow|blue|purple`, jellyfish `pink|blue|purple|mint`, mushroom people `red|brown`). **Saves:** the world save has a `myth` field
+(summoned creatures: kind, spot, colour, health, dimension). Pets use the existing `pets` field. Not done: you cannot stand on the turtle's island.
+## Mythcraft places and new dimensions 🚂🌱🙃
+
+Seventeen rare, walkable places (never a trap), each with a themed loot chest. Find them with `/locate <name>`
+(`underwater_train`, `candy_castle`, `toy_land`, `lava_falls`, `dino_island`, `tree_village`, `pirate_airship`, `ice_palace`,
+`desert_oasis`, `beanstalk`, `ninja_dojo`, `wizard_school`, `space_station`, `dwarf_city`, `volcano_lair`, `rainbow_island`,
+`hedge_maze`; short words like `train`, `candy`, `maze` work too). They need Generate Structures. Each 800 x 800 area has a 5 x 5 grid of slots,
+one per place, so these places never overlap each other. Highlights:
+
+- **Underwater train:** a glass tunnel with rails in a trench under the sea, a station at each end with a Minecart in the chest, and a
+  scaffolding shaft up to a kiosk above the waves. **Giant beanstalk:** climb the vine (jump or walk forward) up to a cloud castle at the top
+  of the world. **Space station:** floats over the Moon (`/dimension moon` first); climb the spiral stair. The pirate airship and the
+  rainbow island float too, with a spiral stair up from the ground. **Lava waterfall caves** and the **dwarf city** are under a hill
+  (a stair down from a small hut); the lava stays behind glass. The **dinosaur** and **volcano** can be walked into.
+- **Three new dimensions** (`mythdims.js`, `/dimension upside|dream|crystal`): the **Upside-down World** (the land hangs from the sky, a
+  sea of cloud below to walk on, normal gravity), the **Dream World** (pastel floating islands joined by cloud stepping stones, you fall
+  slowly with no damage and the clouds carry you back to an island if you fall out) and the **Crystal World** (caverns of glowing ground
+  and crystals). They are quiet: no monsters. Each has its own craftable portal frame block; build a rectangle (2 x 3 inside or bigger,
+  corners not needed) and right-click it with Flint and Steel, like the Moon portal. Recipes (4 frames each): Upside-down = 6 iron, 2 Ender
+  Pearls, 1 redstone; Dream = 6 gold ingots, 2 quartz, 1 Magic Crystal; Crystal = 6 iron, 2 Magic Crystals, 1 diamond. Edits are saved per
+  dimension in `dimBlocks` like the other dimensions, and multiplayer sends `dm: 'upside' | 'dream' | 'crystal'`.
+- Code: `mythplaces.js` (the sites and builders, no Three.js), `mythloot.js` (chests), `mythdims.js` (the three dimension generators, look and
+  gravity), `mythblocks.js` (13 blocks), `mythrecipes.js`.
+## Fun extras 🎢🎈🚀
+
+New in this update (ideas 281-300). Everything has a Crafting Table recipe (see the list below); nothing needs the cheats except the `/extras` command.
+
+- **Day length (Options):** a slider from 1 to 20 minutes for a whole day and night. 4 minutes is the normal game.
+- **Skin and Cape (pause screen):** paint the Minecraft Player: skin, hair, shirt, pants, a shirt pattern (stripes, dots, checks, stars, zigzag) and a cape with its own colour and pattern. Saved in this browser (`mythcraft.skin`) and sent to other players in multiplayer as a 33 character string (`sk` in the presence message). Only the plain Minecraft Player wears it; myths and gods keep their own look. Press V to see yourself.
+- **Photo mode (F2):** hides the HUD and pauses the game; WASD, Space and Shift fly a free camera, Ctrl is faster, **P** saves a PNG picture, F2 goes back.
+- **Music (Options):** little made-up tunes played with WebAudio (nothing copied): Meadow Walk by day, Starry Night at night and on the Moon and Mars, Sleepy Cave in the Nether and End. Music on/off and Music Volume are in Options (on, 30% to begin with).
+- **Arcade Machine:** glass, redstone and planks. Right click it to play Snake or Block Breaker on a small screen (arrow keys or WASD, or tap the board on a phone). A finished game pays up to 10 coins.
+- **Seasons:** every 6 in-game days the season changes (spring, summer, autumn, winter; a year is 24 days). It follows the day count, so a world is always in the same season on the same day. Grass and leaves change colour (pink-green spring, orange autumn, white winter), petals and leaves drift down in spring and autumn, and snow falls in winter (not in caves). The season shows in the top right. `/extras season <name>` tries one.
+- **Birthday party:** on the pause screen press **Party Mode**. Balloons float round you, confetti falls and you get a Birthday Cake. Saved with the world.
+- **Winter holiday event:** from December 1 to 31 (by your computer's date) it snows, trees near you hang coloured lights, and presents lie about (about 1 in 5 chunks, the same every time). Walk up to one to open it: a few apples, snowballs, bread, coal, honeycomb or coins. `/extras winter` switches it on or off to try it.
+- **Firework Launcher:** craft it from cobblestone, a Firework Rocket and redstone. Right click it to pick a colour, a wait (0 to 5 seconds), a height and a shape (ball, ring, fan). Power it with redstone (lever, button, wire) and it fires after the wait. Put a row of them with different waits for a show. Settings are saved with the world.
+- **Roller coaster:** Coaster Track (8 gold ingots and a stick make 8) is a flat track you can lay up and down hills: each track can sit at the same height or one block higher or lower than the one before it. A **Coaster Cart** (Minecart + gold ingot) right clicked on a track takes you for a ride: a chain lift pulls it up, gravity rushes it down. S slows down, Shift gets off. No loops. (The ordinary Rail and Minecart are unchanged and stay flat.)
+- **Water slide:** Water Slide blocks (glass over planks). Build a staircase going down and stand on top: it pushes you along, down the steps, with splashes. No end block is needed.
+- **Trampoline:** bounces you back up (the harder you fall, the higher, up to about 8 blocks; hold Space for a bit more) and you take no fall damage.
+- **Zip line:** two Zip Line Posts in a straight row up to 40 blocks apart get a rope between them. Right click a post with the **Zip Line Handle** to slide to the other one. It speeds up downhill.
+- **Go-kart, Hot-air Balloon, Submarine:** right click the item on the ground (kart, balloon) or on water (submarine). Kart: W, S, A, D. Balloon: Space up, S down, W A D drift, and Shift to get off once you are close to the ground. Submarine: W goes where you look, S backs up, Space rises, Ctrl dives, it stays in the water and you can breathe inside. Shift gets off and the item comes back. The vehicles are not saved: they come back to your bag when you leave.
+- **Rocket ship and Mars:** craft the Rocket Ship (iron, a diamond and a Firework Rocket), right click, 3 2 1 and blast off to the next planet: Earth, the Moon, **Mars**, Earth again. The rocket stays in your bag. Mars is a new dimension (`/dimension mars`) with red dust and rock, mesas, canyons, iron, an orange sky, stars at night and low gravity (0.38). It is a plain red world with no portals.
+- **Treehouse Kit:** right click the ground by a tree for a ghost treehouse (a ladder, four stilts, a floor 3 up, walls, a door and a roof), drawn with the same blue ghost as the House Blueprint. Build it yourself. Shift + right click puts it away.
+- **Golden Easter Eggs:** 10 hidden golden eggs, in the same places for a seed, between 20 and 290 blocks from the middle. They glow and sparkle when you are near. Touch one for 2 coins and a hint where the next is. Finding all 10 gives 25 coins, fireworks and a trophy (Easter Egg Hunt in the Trophies screen). A counter shows at the top right. `/extras eggs` says how many and where the nearest one is.
+
+Recipes: Arcade Machine (glass row, then planks-redstone-planks, then a planks row), Trampoline x2 (3 wool over iron, empty, iron), Water Slide x4 (3 glass over 3 planks), Coaster Track x8 (gold ingots round a stick, like a Rail), Coaster Cart (Minecart + gold ingot), Zip Line Post x2 (log, log, iron ingot in a column), Zip Line Handle (iron, empty, iron over a stick), Firework Launcher (cobblestone ring with a Firework Rocket and redstone), Go-kart (3 planks over iron, redstone, iron), Hot-air Balloon (6 wool over a plank), Submarine (glass on top, 6 iron ingots under), Rocket Ship (iron, then iron-diamond-iron, then iron-rocket-iron), Treehouse Kit (3 leaves, 3 planks, a stick). `/extras party|winter|season <name>|eggs|photo` (cheats) tries the party, the winter event, a season, the egg count and photo mode.
+
 ## Not in it yet 🚧
 
-Breeding, shearing, bone meal and watering farmland, sound and music, key rebinding and shared monsters in multiplayer.
+Breeding, shearing, bone meal and watering farmland, key rebinding and shared monsters in multiplayer.
+
+## Tools and workstations 🧭
+
+Rules and numbers are in `tools.js`, the clicking in `toolgame.js`; blocks and items in `toolblocks.js` and `toolitems.js`, recipes in `toolrecipes.js`.
+
+- **Compass** (hold it: a line on the screen shows an arrow to spawn and how far) and **Recovery Compass** (points to where you last died). **Clock** shows the time.
+- **Spyglass:** hold right click to zoom in. **Goat Horn:** right-click for a loud horn.
+- **Lead:** right-click an animal or pet and it follows you; again lets go. **Name Tag:** right-click an animal to name it (pets keep the name when saved); at an **Anvil** it renames the item in the next slot.
+- **Shears:** right-click a sheep for wool (90 seconds to regrow); breaking leaves, cobwebs and wool with them keeps the block.
+- **Crossbow:** hold right click about a second to load one arrow, then right-click to shoot (strong and fast). **Mace:** a hit while falling adds 2 damage a block fallen and cancels the fall.
+- **Brush and archaeology:** Suspicious Sand and Gravel sit in desert temple halls, beside shipwrecks and around ruined portals. Hold right click on one with a Brush for 2 seconds: pottery sherds, emeralds, gold, and rarely a Sniffer Egg.
+- **Jukebox and Music Discs:** a ring of coal around redstone, quartz, an amethyst shard or a gold ingot makes one of four original tunes (made with WebAudio). The disc is stored in the block's details, so it saves with the world.
+- **Anvil:** hold a damaged item and right-click: it uses a repair material from your inventory or joins a second copy (enchantments merge). 1 level. **Grindstone:** takes enchantments off the held item for experience.
+- **Smoker and Blast Furnace:** furnaces at twice the speed; the smoker only cooks food, the blast furnace only ores and metal. A furnace save entry has a `kind`.
+- **Stonecutter** (stone and cobble to stone bricks and more) and **Loom** (wool to banners) are crafting stations. **Lectern:** put a book on it and right-click to read (tips, jokes); Shift + right-click takes it back.
+- **Ender Chest:** placing one asks for a **code** (a number or a word, up to 12 characters; "0" if you type nothing). Ender Chests with the same code open the same 27 slots; a different code is a different storage. The title shows `Ender Chest #10`. The save has `tools.ender = { code: [stacks] }`; an older save's single storage becomes code `0`. **Bundle:** right-click holds the item in the next slot (up to 64 in all) or gives the last kind back.
+- Save fields: `tools: { death: [x, y, z, dimension], ender: [stacks] }`; stacks may have `name`, `bundle` and `loaded`.
+## Magic gadgets 🪄
+
+Craft these at a Crafting Table (the Photo Album in your inventory grid: Book + Glass). Code: `gadgetitems.js` (ids, icons),
+`gadgets.js` (rules, no Three.js), `gadgetrecipes.js`, `gadgetfx.js` (what they do in the game). Right click uses a gadget.
+Boots, the cloak, skates and the magnet work while they are anywhere in your hotbar; the umbrella works in your hand.
+
+- **Magic Paintbrush:** right-click a block to tint it; click the same colour again to wipe it off; sneak + click picks the next
+  of 9 colours. Banners cycle their own colours. Paint is saved with the world (up to 400 blocks) but not shared in multiplayer.
+- **Shrink Ray / Grow Ray:** aim at a monster or animal to make it half size with half the health, or double size with double
+  health (bosses are too big). Aim at nothing and the ray hits you: Tiny or Giant for 90 seconds (like the Tiny Me and Giant Me mods).
+- **Gravity Boots:** low gravity, higher jumps, no fall damage. **Rocket Boots:** hold Space in the air to fly up for 2.5 seconds of
+  fuel; it refills on the ground. **Ice Skates:** run faster, much faster on Ice and Snow. **Umbrella:** hold it to fall slowly.
+- **Invisibility Cloak:** monsters ignore you (the Invisibility power) while it is in the hotbar.
+- **Time-Stop Clock:** every creature within 40 blocks freezes for 5 seconds (the Ice Wand's freeze). 30 second recharge.
+- **Pet Whistle:** all your tamed pets run to you. **Magic Mirror:** takes you home to your bed, or the world spawn.
+- **Portal Gun:** right-click a block face for the blue portal, again for the orange one, again to move the blue one. Step into one and
+  you come out of the other. Sneak + click removes them. Portals are not saved or shared.
+- **Bubble Wand:** bubbles that slow down monsters they touch. **Candy-Rain Wand:** sweets rain for 6 seconds; catch them to heal.
+- **Builder Wand:** copies the block you aim at into a row of 5 beside it (takes the blocks from your bag in Survival).
+- **X-Ray Goggles:** for 5 seconds every ore within 12 blocks glows through the stone. 20 second recharge.
+- **Item Magnet:** pulls dropped items (from hoppers and droppers) to you.
+- **Cooking Pot:** right-click with food in your bag. Meat Stew (any meat + potato + carrot), Fish Chowder (fish + potato), Veggie Soup
+  (carrot + potato), Apple Pie (apple + 2 wheat). If you have no recipe it lists them.
+- **Megaphone:** opens the chat; what you send shows as big text on every screen in the world (it is chat that starts with 📢, so
+  it uses the normal multiplayer chat topic).
+- **Camera + Photo Album:** the camera takes a picture of the game screen and keeps the last 12 in this browser
+  (`blockRealms.photos`, size-capped); the album shows them, tap one to enlarge or delete it.
+
+Saved with the world: `gadgets` (`paint`, `brush`). Photos live in localStorage.
 
 ## Ids (for developers) 🔢
 
@@ -1052,8 +1506,19 @@ its ids (`BLOCKS[id]`):
 | Netherite and fighting (`fightblocks.js`, `fightitems.js`) | 187-189 (Ancient Debris, Enchanting Table, Brewing Stand) | 1101-1135 (netherite, armour, Bow, Battle Shield, Glass Bottle, Water Bottle, Book, potions, Totem of Undying) |
 | Structures (`structblocks.js`, `FIRST_ID`, `FIRST_ITEM`) | 190-214 (Emerald Ore, Emerald Block, Bell (Dark Planks is the Legends block), Dark Log, Prismarine Bricks, Sea Lantern, Mossy Cobblestone, Pumpkin, Carved Pumpkin, Iron Block, Dirt Path, Hay Bale, Pressure Plate, Tripwire, Arrow Dispenser, Vault, Cobweb, 8 loot chests) | 1136-1141 (Emerald, Treasure Map, Trial Key, Heart of the Sea, Prismarine Shard, Golden Carrot) |
 | Creatures (`creatureblocks.js`, `creatureitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 215-223 (Beehive, Bee Nest, 4 Coral Blocks, Kelp, Torchflower, Pitcher Plant; the Sea Lantern is the Structures block) | 1142-1159 (Bucket, Water and Lava Bucket, 4 Axolotl buckets, Cod, Salmon, Tropical Fish and Tadpole buckets, Honey Bottle, Honeycomb, Sea Pearl, Trident, Torchflower Seeds, Pitcher Pod, Sniffer Egg; the Glass Bottle is the fighting item) |
+| Building blocks (`buildblocks.js`, `buildlogic.js`, `buildrecipes.js`, `FIRST_ID`, `FIRST_ITEM`) | 224-367 (15 coloured Wools (White Wool is the Survival block), 16 Carpets, 16 Concretes, 16 Concrete Powders, 16 Stained Glasses, 16 Glazed Terracottas, 16 Coloured Lights, Quartz Block and Pillar, Mud Bricks, Tuff, Tuff Bricks, Stairs and Slabs of Planks, Cobblestone, Stone Bricks, Sandstone, Quartz and Mud Bricks, Fence, Fence Gate, Wooden Door, Trapdoor, Glass Pane, Torch, Lantern, Campfire, Chain, Candle, Lit Candle, Flower Pot, Redstone Lamp (and on), Copper Bulb (and on)) | 1160-1175 (the 16 Dyes) |
+| Tools and workstations (`toolblocks.js`, `toolitems.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 368-378 (Jukebox, Anvil, Grindstone, Smoker, Blast Furnace, Stonecutter, Loom, Lectern, Ender Chest, Suspicious Sand, Suspicious Gravel) | 1176-1195 (Compass, Clock, Spyglass, Lead, Name Tag, Shears, Crossbow, Mace, Brush, Goat Horn, Recovery Compass, Bundle, 4 Music Discs, 4 Pottery Sherds) |
+| Minecraft places (`mcplacesblocks.js`, `FIRST_ID`) | 379-399 (Birch, Spruce, Acacia, Mangrove and Pale Oak logs, Mangrove Roots, 4 new leaves, Pale Moss, Mud, Crimson and Warped Nylium and Stems, 2 Wart Blocks, Shroomlight, Blackstone, Gilded Blackstone) | |
+| Redstone 2 (`redstoneblocks.js`, `redstone2.js`) | 400-422 (Observer, Repeater, Comparator, Daylight Sensor, Target Block each with an (on) state; Honey Block, Magma Block, Crafter, Dispenser, Trapped Chest (+open), Armour Stand, Redstone Clock (+on), Tripwire Hook (+on), Stone Pressure Plate (+on)) | 1196-1197 (Hopper Minecart, TNT Minecart) |
+| Mythcraft creatures (`mythitems.js`) | | 1198 (Robot Dog) |
+| Mythcraft places (`mythblocks.js`, `FIRST_ID`) | 423-435: Upside-down, Dream and Crystal portal frames and portals (6), Dream Pink, Blue and Mint Rock, Glowing Ground, Beanstalk, Beanstalk Vine, Upside-down Grass | |
+| Gadgets (`gadgetitems.js`, `FIRST_ITEM_ID`) | none | 1199-1223 (Magic Paintbrush, Shrink Ray, Grow Ray, Gravity Boots, Invisibility Cloak, Time-Stop Clock, Pet Whistle, Magic Mirror, Portal Gun, Rocket Boots, Bubble Wand, Candy-Rain Wand, Builder Wand, X-Ray Goggles, Item Magnet, Cooking Pot, Ice Skates, Umbrella, Megaphone, Camera, Photo Album, Veggie Soup, Fish Chowder, Meat Stew, Apple Pie) |
+| Team Battle hunters (`hunteritems.js`, `FIRST_ITEM`) | none | 1224-1228 (Void Helmet, Void Chestplate, Void Leggings, Void Boots, Light-Speed Bow), 1277-1296 (Spear, Scythe, War Hammer, Twin Daggers, Triple-shot Bow, Explosive Crossbow, Ice Bow, Radar Compass, 4 Shadow, 4 Storm and 4 Frost armour pieces) |
+| Fun extras (`extrasblocks.js`, `extrasitems.js`, `FIRST_ID`, `FIRST_ITEM`) | 436-443 (Arcade Machine, Trampoline, Water Slide, Coaster Track, Zip Line Post, Firework Launcher, Mars Dust, Mars Rock) | 1229-1235 (Coaster Cart, Go-kart, Hot-air Balloon, Submarine, Zip Line Handle, Rocket Ship, Treehouse Kit) |
+| Balance (`balance.js`, `balancerecipes.js`, `FIRST_ITEM`) | none | 1269-1276 (Gold Sword, Gold Axe, 6 Battle Axes) |
+| Coin Store (`storeblocks.js`, `FIRST_ID`, `FIRST_ITEM_ID`) | 444-463: 16 furniture decorations (Chair, Table, Sofa, Blue Sofa, Lamp, Shelf, TV, Log Chair, Stone Table, Mushroom Stool, Shell Lamp, Bamboo Chair, Bamboo Table, Flower Vase, Leaf Bush, Teleport Stone), Wardrobe, Solar Panel, Battery, Electric Furnace | 1236-1268: 4 Cars, Bus, Truck, Tractor, Motorbike, Train, Plane, Helicopter, Mega Hammer, Excavator, Ruby, Sapphire, Topaz, 6 gem tools, Backpack, Pizza, Hearty Stew, Honey Cookie (the Apple Pie is the Gadgets one), Lightning, Leap and Sun Wands, Pet Treat (the Pet Whistle is the Gadgets one), 3 biome seeds |
 
-A new feature takes the next free ids (blocks 224 and up, items 1160 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
+A new feature takes the next free ids (blocks 464 and up, items 1297 and up). **One id per concept:** the Glass Bottle (fighting, used by Water and Honey Bottles), the Sea Lantern (Structures) and Dark Planks (Legends) each exist once and every feature points at that id; creatures' `CI.GLASS_BOTTLE` and `CREATURE_B.SEA_LANTERN` are aliases of them. The texture atlas is a square grid of 16 pixel tiles (`ATLAS_GRID`): 16 x 16
 (256 tiles) now, and it grows to 32 x 32 by itself when there are more tiles (all 256 are used, so the next new tile makes it 32 x 32).
 
 **Saves** have a version (`v`, now 2; see `saves.js`). Version 1 saves (no `v`) stored item ids 100-159, so on load every
@@ -1066,14 +1531,17 @@ in `saves.js` and to `test/migrate.test.mjs`.
 positions as "x,y,z", outposts and monuments whose defenders were beaten, raids won). A Treasure Map is an inventory slot with `mid: "t<x>,<z>"`
 (where the X is). Villagers, golems and raiders are not saved: they come back when you walk near (villagers and their trades are the same every time).
 
+**Fun extras saves:** a world save has `extras: { eggs: [found egg numbers], presents: ["year:cx,cz"], party, launchers: { "x,y,z": { c, delay, h, shape } } }`; the skin is in `localStorage` (`mythcraft.skin`). The presence message carries an optional `sk` (skin string) and `dm` can be `mars`.
+
 **Multiplayer topics** (the room `emit` names, see `mp.js`): `opts`, `block`, `hello`, `sync`, `hit`, `died`, `chat`,
-`gm` (game mode messages) and `emp` (a hunter's EMP). No feature since added a topic (Legends, Structures, Creatures and fighting all use these; the Moon is `dm: 'moon'` in `block`). A `sync` message carries at most 50 block changes, so each one
+`gm` (game mode messages) and `emp` (a hunter's EMP). No feature since added a topic (Team Battle and the Game modes 2 use `gm`, `chat` with a `tc` field, and presence fields; see Team Battle) (Legends, Structures, Creatures and fighting all use these; the Moon is `dm: 'moon'` in `block`). A `sync` message carries at most 50 block changes, so each one
 stays under 4 KiB.
 
 ## Files 📁
 
 - `index.html`: the menu, hotbar, inventory and page styles
 - `main.js`: player, powers (the older ones), mining, inventory, crafting screens, wireless redstone, achievements and the menu
+- `redstone2.js`, `redstoneblocks.js`: Redstone 2 (observers, repeaters, comparators, crafter, dispenser, slime pushing...)
 - `redstone.js`: machine rules (dust power, pistons, rails, hoppers, pads, doors) and the saved `blockData`; `machines.js`: what you see and hear (TNT, minecarts, items, jetpack, sounds); `machineblocks.js`: their blocks and textures
 - `playermodel.js`: the blocky player model, drawn from a look (colours, wings, horns, tail...)
 - `characters.js`: the myth, god, hero and hunter characters, civilisations and the newer powers with their challenges
@@ -1093,9 +1561,12 @@ stays under 4 KiB.
 - `items.js`: items that aren't blocks, and their icons
 - `recipes.js`: crafting recipes and the matcher
 - `places.js`: the 14 mythical places (where they are and what they are built of)
+- `mythcreatures.js`, `mythlogic.js`, `mythmodels.js`, `mythpets.js`, `mythitems.js`: the Mythcraft creatures (the game side: AI, spawning, clicks, saves; rules, spawn tables, loot, trades and saves with no Three.js; blocky models; the six myth pets, merged into `petlogic.js`; the Robot Dog item)
 - `endblocks.js`, `endgen.js`, `endextras.js`, `endmain.js`, `shulker.js`: the outer End. Its blocks, items and icons (no imports); the islands, cities, ships, chorus plants and gateways (the same every time, one 64 x 64 cell at a time, no Three.js); glide physics, Chorus Fruit, Shulker Box contents and loot (no Three.js); the game side (gateway, chests, spawning Shulkers, gliding); the Shulker and its bullets
 - `structures.js`, `structblocks.js`, `structlogic.js`, `structmobdefs.js`, `structmobs.js`, `structfx.js`, `structui.js`, `structrecipes.js`: the Minecraft-style structures (see Minecraft structures)
 - `pets.js`, `petlogic.js`, `petitems.js`, `petrecipes.js`: rides and pets (models, AI, riding), their rules and save format (no Three.js), their items and icons, their recipes
+- `balance.js`, `balancerecipes.js`: Minecraft damage numbers, the armour formula, power caps, Gold tools and Battle Axes; `peace.js`: Team Battle (Survive) peace time rules (hidden enemies, no following); `teamgames.js`, `flagmesh.js`: Team Battle Capture the Flag and Hide and Seek (teams); `recipebook.js`: the Recipe Book on F; `controls.js`, `aimfx.js`: Free Mouse maths and the aim outline
+- `teambattle.js`, `upgrades.js`, `hunterkit.js`, `hunteritems.js`: Team Battle (teams, rounds, Captain and Deputy, no Three.js), the Baby upgrades, the Hunter Loadout, and the hunter items (Void, Shadow, Storm and Frost Armour, the hunter bows, Spear, Scythe, War Hammer, Twin Daggers, Radar Compass); `minigames.js`: Parkour, TNT Run, Spleef, King of the Hill, Zombie Waves, Boss Rush, Scavenger Hunt and the Story; `social.js`: the Achievement Book, Friends list and Emotes
 - `fighting.js`: armour maths, durability, enchantments, bows, shields, potions, the totem and the bedrock rule (no Three.js beyond the item tables); `fightitems.js`, `fightblocks.js`, `fightrecipes.js`: their items, blocks and recipes; `arrows.js`: arrows in flight
 - `world.js`: terrain, biomes, caves, trees, the Nether, Strongholds, Wizard Towers, the End, portals, physics and block meshes
 - `magic.js`: wands, spell books and the joke book
@@ -1104,7 +1575,13 @@ stays under 4 KiB.
 - `worldblocks.js`: the blocks and textures of the new biomes, caves and Sky Kingdom (ids start at 134)
 - `worldfeatures.js`: volcanoes, cave pockets and the Sky Kingdom
 - `legends.js`: the five Legends places (where they are and what they are built of); `moon.js`: the Moon's ground, craters and Moon Bases; `legendmobs.js`: the new mobs, slime splitting, ghost jokes, gem prices and the Ice Dragon's moves (no Three.js); `legendgame.js`: waking things up, cannons, the frost breath, the goblin shop and the Moon's sky; `legendblocks.js`, `legenditems.js`, `legendrecipes.js`: their blocks, items and recipes
+- `mobs2.js`: Minecraft mobs part 2 (definitions, biome spawn tables and caps, phantom night counter, the Creaking's look rule, drops, behaviour for mobs.js; no Three.js)
 - `creatures.js`, `creaturelogic.js`, `creatureitems.js`, `creatureblocks.js`, `creaturerecipes.js`: fish, axolotls, frogs, allays, sniffers, bees, mermaids, buckets and the Trident (models, AI, clicks and saves; rules, spawn tables and the kingdom's layout with no Three.js; the items; the blocks; the recipes)
+- `buildblocks.js`, `buildlogic.js`, `buildrecipes.js`: building blocks (the block list and shapes with no Three.js, placing and using them, the recipes)
+- `mythplaces.js`, `mythloot.js`, `mythdims.js`, `mythblocks.js`, `mythrecipes.js`: the Mythcraft places and the Upside-down, Dream and Crystal dimensions (see above)
+- `extras.js`, `extrasblocks.js`, `extrasitems.js`, `extrasrecipes.js`, `extrasfx.js`, `extrasrides.js`, `extrasui.js`, `extrasaudio.js`: the fun extras. The rules (day length, skins, seasons, eggs, presents, coaster and slide maths, mini-games, Mars, tunes; no Three.js); the blocks, items and recipes; seasons, party, winter event, eggs, fireworks and photo mode; the rides, trampolines and slides; the skin, arcade and launcher screens; the music
+- `storeblocks.js`, `furniture.js`, `vehicles.js`, `storerecipes.js`: the Coin Store update's blocks, items and icons; furniture models and the TV; vehicle stats and models; the recipes
+- `modlist.js`, `storelogic.js`, `storeui.js`, `modpacks.js`, `storegame.js`, `modgate.js`: the 66 store mods, buying and Gold, the shop sections, the pack rules, the packs running in the game, and the "is this mod on" switch
 - `weather.js`: the weather plan, rain, snow and lightning, and the Weather Wand's cycle. `fx.js`: little particles. `maps.js`: Maps
 
 ## Tests
@@ -1122,6 +1599,7 @@ local copy of `three.module.js` (version 0.160.0); without it they skip themselv
 for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 ```
 
+- `blocks.test.mjs`: building blocks: ids, shape boxes and walking into them, recipes and all 16 dyes reachable, concrete powder, doors, candles, campfire, lamps and bulbs.
 - `nether.test.mjs`: dimensions, structures, portal frames and saves. `end.test.mjs`: the Stronghold (frames, a walkable
   route to the surface), filling 11 and 12 frames, the End island, pillars, platform, exit portal and the new recipes.
 - `endextras.test.mjs`: outer islands and End Cities (same every time, 200+ blocks out, a walkable route up the tower), ships, chorus plants, both gateways, Shulker Box contents through break and place, glide physics, Chorus Fruit, loot and the new recipes.
@@ -1131,17 +1609,30 @@ for t in test/*.test.mjs; do THREE_MODULE=/path/to/three.module.js node $t; done
 - `places.test.mjs`: the 14 mythical places. `magic.test.mjs`: magic recipes, the Wizard Tower (same every time, a walkable
   route to its chest), the jokes and the three blueprint shapes. `bosses.test.mjs`: the Hydra head rules (cut, regrow, cancel,
   cap of 7) and where the lairs go.
-- `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
+- `loadout.test.mjs`: the Hunter Loadout (options, kits, weapon numbers that match `balance.js`, sweeps, radar arrows, armour specials, ids). `peace.test.mjs`: the peace time rules (and that the Base Flag is gone). `ctf.test.mjs`: Capture the Flag and team Hide and Seek rules (pickup, drop, return, capture only with your own flag home, win at 3, sites, kit; no Three.js). `modes2.test.mjs` also plays Capture the Flag and Hide and Seek (teams) through a fake room. `recipebook.test.mjs`: every recipe source, search, can-craft, craft-max, and smelting cards being info only. `controls.test.mjs`: sensitivity keys, the right button, cursor rays, turning, aim assist and the Free Mouse wrapper (all need `THREE_MODULE` except controls).
+- `balance.test.mjs`: the weapon table (axe < sword < Battle Axe), crits, bow and crossbow, the armour formula, Protection and Void caps, power caps over every character, the Legend exception (needs `THREE_MODULE`).
+- `modes2.test.mjs`: Team Battle (a fake room with five windows: teams, no friendly fire, peace time, the Captain rule, the role swap after round 1), upgrades, the Hunter Loadout and the new game modes. `modes.test.mjs`: the game modes. `mods.test.mjs`: combining mods, custom mods and cleaning saved data (needs no Three.js).
+- `store.test.mjs`: exactly 100 mods and their prices, unlocks saved in `blockRealms.unlockedMods`, buying, Gold, the daily item, chests, pack rules, recipes (furniture and vehicles need no mod, packs do), furniture and vehicle stats. Needs `THREE_MODULE` like the other block tests.
 - `decor.test.mjs`: decoration recipes, block details (banner, sign, glow paint) and their save round-trip, and weather.
   `redstone.test.mjs`: dust power, pistons, rails, hoppers, pads, doors, and the `blockData` save round-trip.
 - `worldgen.test.mjs`: the new biomes (each found for some seed), determinism, generation speed, the volcano, Sky Kingdom,
   cave pockets and the weather plan. `pets.test.mjs`: rides and pets rules, saves and recipes.
 - `creatures.test.mjs`: spawn tables and caps, tadpole growth, buckets, hives, trading, the Trident, saves, and the Mermaid Kingdom (same place and blocks for a seed; the world checks need `THREE_MODULE`).
+- `mythcreatures.test.mjs`: spawn tables per biome and dimension and caps, loot, mushroom trades, the worm's burrow cycle, the goblin's flight, the shadow cat's fade, saves, models, the myth pets (taming, riding, night and biome spawns) and ids (the id checks need `THREE_MODULE`).
+- `extras.test.mjs`: the fun extras: ids and recipes, day length, skin strings, seasons, eggs and presents, coaster, slide, trampoline and zip line maths, fireworks, Mars (same every time, red blocks), the arcade games, tunes and the treehouse ghost.
 - `characters.test.mjs`: every power exists and has exactly one challenge, ids are unique, gods come only from the allowed
   civilisations, and hunters and players stay separate.
+- `mythplaces.test.mjs`: each of the 17 places is found for a seed, whole, with its chest, the same every time, inside H = 48 and walkable to the chest; the three dimensions are deterministic; portal frames of each kind are detected and do not match each other.
 - `legends.test.mjs`: the five Legends places (same every time, built with their chests), slime splitting (1 + 2 + 4), the Moon (same every time, craters, cheese ore, a Moon Base, saves) and the Moon portal frame detection and recipes.
 - `fighting.test.mjs`: netherite and armour recipes, armour maths, durability, enchant offers and saves, bows, shields, brewing, the totem, the bedrock rule and where Ancient Debris generates.
 - `migrate.test.mjs`: a version 1 save (item 104) loads as 1004, including furnaces, containers, item frames and
   challenge stats, and unknown ids do not crash.
 
 Multiplayer message types (`world.emit('<topic>', ...)` / `world.on('<topic>', ...)` in `mp.js`) must be string literals and must be added to `room-topics.json`, mapping each topic to its access level (`"interact"` or `"admin"`). The game is published with that file as its room topics, and a topic missing from it is silently dropped for non-editor players. The smoke test fails if the code and the file disagree.
+
+## Minecraft places 🌲 (biomes and structures)
+
+- **Overworld biomes** (appended to `BIOME` in `world.js`, indices 14 to 24): Meadow, Mangrove Swamp, Dark Forest, Birch Forest, Taiga, Savanna, Frozen Ocean (ice sheet, icebergs), Coral Reef, Jagged Peaks, Pale Garden (pale oak, pale moss, dim grey fog) and Deep Dark (sculk caves at y 4 to 9, never at an Ancient City). They grow out of the old biomes (`subBiome`, `mcpLandBiome`), so the old ones keep about the same share. Trees are in `mcplacestrees.js`.
+- **Nether biomes** (indices 25 to 29, `mcplacesnether.js`): Nether Wastes, Crimson Forest, Warped Forest (nylium floors, giant fungi), Soul Sand Valley, Basalt Deltas. **Bastion Remnants** are Nether structures (blackstone, gold blocks, chests, a treasure room under the floor; piglins gather there).
+- **Structures** (`mcplacesstructs.js`, run by `structures.js`): ocean ruins, igloos with a secret basement (plank hatch, scaffolding shaft), trail ruins (loot buried under gravel), desert wells.
+- `/locate biome <name>`, `/locate bastion`, `/locate igloo|ocean_ruins|trail_ruins|desert_well`. Test: `test/mcplaces.test.mjs`.

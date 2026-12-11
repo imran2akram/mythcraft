@@ -7,6 +7,7 @@ import { isSolid } from './world.js';
 import { hostilesWithin, nearestHostile, hostilesInCone, hitMob, raiseAllies } from './mobs.js';
 import { I } from './items.js';
 import { POWERS } from './powers.js';
+import { capFx } from './balance.js';
 
 const fresh = () => ({
   speedT: 0, speedMul: 1, strT: 0, strMul: 1, shieldT: 0, shieldMul: 1, regenT: 0, regen: 0,
@@ -193,7 +194,7 @@ export function createFx(game) {
   function use(k) {
     const p = POWERS[k];
     let did = false;
-    for (const part of p.fx) did = PARTS[part.kind](part) || did;
+    for (const part of p.fx) did = PARTS[part.kind](capFx(part)) || did;       // balance.js: no power goes over the caps
     return did;
   }
 

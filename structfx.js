@@ -120,6 +120,7 @@ function openLoot(x, y, z, id) {
   giveLoot(loot, x, z);
   ctx.changeBlock(x, y, z, B.CHEST);
   ctx.rebuildMesh();
+  if (ctx.treasureFound) ctx.treasureFound(kind);
   ctx.toast(CHEST_TITLE[kind], 'Found ' + describe(loot) + '.');
   fxBurst(x + 0.5, y + 1, z + 0.5, 10, 0xffe060, 3, 0.8);
 }
@@ -130,6 +131,7 @@ function openVault(x, y, z) {
   if (!r.ok) { ctx.toast('🔒 Vault', r.reason); return; }
   ctx.take(I.TRIAL_KEY, 1);
   st.vaults.push(r.key);
+  if (ctx.treasureFound) ctx.treasureFound('vault');
   const loot = L.lootFor('vault', n => chestRoll(x, y, z, n));
   giveLoot(loot, x, z);
   ctx.toast('🗝️ Vault opened!', 'Found ' + describe(loot) + '.');
@@ -452,13 +454,16 @@ export function spawnTrader(px, pz) {
 }
 
 // ---------- arrival messages ----------
-const NAMES = { village: 'Village', outpost: 'Pillager Outpost', monument: 'Ocean Monument', desert_temple: 'Desert Temple', jungle_temple: 'Jungle Temple', mansion: 'Woodland Mansion', mineshaft: 'Mineshaft', shipwreck: 'Shipwreck' };
-const ICON = { village: '🏘️', outpost: '🏴', monument: '🔱', desert_temple: '🏜️', jungle_temple: '🌴', mansion: '🏚️', mineshaft: '⛏️', shipwreck: '🚢' };
+const NAMES = { village: 'Village', outpost: 'Pillager Outpost', monument: 'Ocean Monument', desert_temple: 'Desert Temple', jungle_temple: 'Jungle Temple', mansion: 'Woodland Mansion', mineshaft: 'Mineshaft', shipwreck: 'Shipwreck',
+  ocean_ruins: 'Ocean Ruins', igloo: 'Igloo', trail_ruins: 'Trail Ruins', desert_well: 'Desert Well' };
+const ICON = { village: '🏘️', outpost: '🏴', monument: '🔱', desert_temple: '🏜️', jungle_temple: '🌴', mansion: '🏚️', mineshaft: '⛏️', shipwreck: '🚢', ocean_ruins: '🏛️', igloo: '🛖', trail_ruins: '🏺', desert_well: '⛲' };
 const HINT = {
   village: 'Right-click a villager to trade. Ring the bell if you like.', outpost: 'Pillagers live here. Beat the captain to get a Bad Omen.',
   monument: 'Guardians shoot beams. The Elder Guardian slows your mining.', desert_temple: 'Watch out for the pressure plate in the secret room!',
   jungle_temple: 'Mind the tripwire. The coloured blocks show the lever puzzle.', mansion: 'Evokers and vindicators live here.',
   mineshaft: 'Cave spiders lurk in the dark tunnels.', shipwreck: 'Two chests! One may hold a treasure map.',
+  ocean_ruins: 'Look for the chest in the middle of the old stones.', igloo: 'Something looks odd about the plank block in the floor...',
+  trail_ruins: 'Dig into the gravel: the loot is buried!', desert_well: 'Swim down to find a chest at the bottom.',
 };
 
 // Cave spiders come out in the dark tunnels of a mineshaft.
