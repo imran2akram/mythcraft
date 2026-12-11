@@ -4,6 +4,7 @@
 //   state() the saved Overmon state, save(), orbs() how many Catch Orbs you carry, takeOrb(), giveOrbs(n), health() (to stop when you are hurt),
 //   pause() (stops the game input, returns the function that carries on), toast(title, text)
 import * as L from './overmonlogic.js';
+import * as K from './overmonkeeper.js';
 
 const { SP, EL_COLOR } = L;
 const FONT = "'Press Start 2P', monospace";
@@ -46,6 +47,14 @@ function style() {
   #ovRoot .energy i { position: absolute; inset: 0 auto 0 0; background: #8d6bff; width: 0; }
   #ovRoot .energy span { position: absolute; inset: 0; text-align: center; font-size: 8px; line-height: 14px; }
   #ovRoot .pows { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
+  #ovRoot .trainers { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  #ovRoot .trainer { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 150px; padding: 8px; }
+  #ovRoot .trainer.on { border-color: #ffb938; background: #43377a; }
+  #ovRoot input { font: inherit; background: #150f2c; color: #f3eeff; border: 2px solid #43377a; padding: 10px; width: 200px; text-align: center; }
+  #ovRoot .big { min-height: 48px; padding: 10px 16px; }
+  #ovRoot .say { background: #251d44; border: 2px solid #43377a; padding: 12px; line-height: 1.7; text-align: center; color: #f3eeff; min-height: 60px; }
+  #ovRoot .where { display: flex; gap: 8px; align-items: center; background: #251d44; border: 2px solid #43377a; padding: 8px; }
+  #ovRoot .where .info { flex: 1; }
   #ovRoot .res { position: absolute; inset: 0; background: rgba(18,13,38,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 14px; }
   `;
   document.head.appendChild(st);
@@ -142,12 +151,14 @@ export function openOvermon(ui, onChange) {
   const draw = () => {
     const sq = L.squadMons(st);
     box.innerHTML = `<h2>Overmon</h2>
+      ${trainerBlock(st, ui)}
       <div class="chips">${chip('Trainer level', L.trainerLevel(st.txp))}${chip('Catch Orbs', ui.orbs())}${chip('Star shards', st.shards)}${chip('Arena wins', st.wins)}</div>
       <p id="ovNote">Your squad (${sq.length} of ${L.SQUAD_MAX}) follows you and fights monsters. Win arena battles for star shards.</p>
       ${ui.orders ? `<h3>Orders (key .)</h3>
       <div class="row">${['follow', 'stay', 'battle', 'mine'].map(o => `<button data-ord="${o}" class="${ui.orders.current() === o ? 'go' : ''}">${ui.orders.label(o)}</button>`).join('')}
         <button id="ovAni">${ui.orders.animals() ? 'Battle animals: on' : 'Battle animals: off'}</button></div>
       <p class="sub">${ui.orders.help}</p>` : ''}
+      <div class="row"><button id="ovFind" class="big">Find a Keeper</button><button id="ovWhere" class="big">Where to get Overmon</button>${ui.canTrade && ui.canTrade() ? '<button id="ovTrade" class="big">Trade with a player</button>' : ''}</div>
       <h3>Your Overmon (${st.team.length})</h3>
       <div class="grid">${st.team.map(m => { const sp = SP[m.sp], on = st.squad.includes(m.uid);
         return `<div class="card ${on ? 'on' : ''}"><canvas width="72" height="72" data-sp="${sp.id}"></canvas><div class="info"><strong>${sp.name}</strong>
@@ -169,6 +180,10 @@ export function openOvermon(ui, onChange) {
     box.querySelectorAll('[data-ord]').forEach(b => { b.onclick = () => { if (ui.orders.set(b.dataset.ord)) close(); else draw(); }; });
     const ani = box.querySelector('#ovAni'); if (ani) ani.onclick = () => { ui.orders.setAnimals(!ui.orders.animals()); draw(); };
     box.querySelector('#ovX').onclick = close;
+    const fk = box.querySelector('#ovFind'); if (fk) fk.onclick = () => { ui.show('keeper'); close(); };
+    const wh = box.querySelector('#ovWhere'); if (wh) wh.onclick = () => openWhere(ui, () => openOvermon(ui, onChange));
+    const tr = box.querySelector('#ovTrade'); if (tr) tr.onclick = () => openTradeOffer(ui, () => openOvermon(ui, onChange));
+    const ct = box.querySelector('#ovTrainer'); if (ct) ct.onclick = () => openTrainer(ui, () => openOvermon(ui, onChange));
   };
   draw();
   onKey(e => { if (e.code === 'Escape' || e.code === 'KeyO') { close(); return true; } return false; });
@@ -194,7 +209,7 @@ export function openCatch(ui, wild, result) {
   const throwOrb = () => {
     if (C.phase !== 'aim' || !ui.takeOrb()) return;
     const q = L.ringQuality(C.ring);
-    C.chance = L.catchChance(sp.rar, q, wild.lvl); C.phase = 'fly'; C.t = 0; C.msg = ''; setMsg();
+    C.chance = L.catchChance(sp.rar, q, wild.lvl, K.catchBonus(ui.state())); C.phase = 'fly'; C.t = 0; C.msg = ''; setMsg();
   };
   throwB.onclick = throwOrb;
   box.querySelector('#ovLeave').onclick = () => finish('left');
@@ -295,10 +310,10 @@ export function openBattle(ui, place, done) {
     }
     if (B.over) {
       finished = true;
-      const r = L.settleBattle(st, B); ui.save(); if (r.orbs) ui.giveOrbs(r.orbs);
+      const r = L.settleBattle(st, B); r.gift = r.win ? K.arenaReward(st, place.tier) : null; ui.save(); if (r.orbs) ui.giveOrbs(r.orbs);
       const res = document.createElement('div');
       res.className = 'res';
-      res.innerHTML = `<h2>${r.win ? 'Victory at ' + esc(name) : 'Your core fell'}</h2><p>${r.win ? 'The enemy core is down.' : 'Train your squad, unlock a power and try again.'} You earned <strong>${r.shards} star shards</strong>${r.orbs ? `, ${r.orbs} Catch Orbs` : ''} and ${r.xp} XP for each squad Overmon.${r.levelUps.length ? ' ' + esc(r.levelUps.join('. ')) + '.' : ''}</p><button class="go" id="ovOk">Back to the world</button>`;
+      res.innerHTML = `<h2>${r.win ? 'Victory at ' + esc(name) : 'Your core fell'}</h2><p>${r.win ? 'The enemy core is down.' : 'Train your squad, unlock a power and try again.'} You earned <strong>${r.shards} star shards</strong>${r.orbs ? `, ${r.orbs} Catch Orbs` : ''} and ${r.xp} XP for each squad Overmon.${r.levelUps.length ? ' ' + esc(r.levelUps.join('. ')) + '.' : ''}${r.gift ? ` A wild <strong>${esc(SP[r.gift.sp].name)}</strong> (level ${r.gift.lvl}) was so impressed it joined you!` : r.win ? ` (${Math.round(K.arenaChance(place.tier) * 100)}% chance of a new Overmon: not this time.)` : ''}</p><button class="go" id="ovOk">Back to the world</button>`;
       stage.appendChild(res);
       res.querySelector('#ovOk').onclick = () => { close(); done(r); };
       onKey(e => { if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'Space') { close(); done(r); return true; } return false; });
@@ -349,4 +364,120 @@ function drawBattle(g, B, name, t) {
   const s = Math.max(0, Math.ceil(B.t)); label(g, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 400, 72, 'center', 22);
   label(g, 'Your core', 30, 96, 'left', 10); R(g, '#0d0a1f', 30, 104, 250, 14); R(g, '#63d3ff', 32, 106, 246 * Math.max(0, B.cores[0].hp / B.cores[0].max), 10);
   label(g, 'Enemy core', 770, 96, 'right', 10); R(g, '#0d0a1f', 520, 104, 250, 14); const f = Math.max(0, B.cores[1].hp / B.cores[1].max); R(g, '#ff6b6b', 522 + 246 * (1 - f), 106, 246 * f, 10);
+}
+
+// ---------- trainers, Keepers and "Where to get Overmon" ----------
+// A small blocky trainer (2D canvas). (x, y) is the middle of the feet line, s the size.
+export function drawTrainer(g, t, x, y, s) {
+  const w = s * 0.34, h = s * 0.3;
+  R(g, 'rgba(0,0,0,.28)', x - w * 0.8, y, w * 1.6, s * 0.05);
+  R(g, t.pants, x - w / 2, y - s * 0.3, w * 0.45, s * 0.3); R(g, t.pants, x + w * 0.05, y - s * 0.3, w * 0.45, s * 0.3);
+  R(g, t.shirt, x - w * 0.6, y - s * 0.62, w * 1.2, s * 0.34);
+  R(g, t.skin, x - w * 0.85, y - s * 0.6, w * 0.25, s * 0.28); R(g, t.skin, x + w * 0.6, y - s * 0.6, w * 0.25, s * 0.28);
+  R(g, t.skin, x - w * 0.5, y - s * 0.62 - h, w, h);
+  R(g, t.hair, x - w * 0.55, y - s * 0.62 - h - s * 0.03, w * 1.1, s * 0.09);
+  R(g, '#1c1433', x - w * 0.28, y - s * 0.62 - h * 0.6, w * 0.14, h * 0.2); R(g, '#1c1433', x + w * 0.14, y - s * 0.62 - h * 0.6, w * 0.14, h * 0.2);
+  const top = y - s * 0.62 - h;
+  if (t.hat === 'cap') { R(g, '#d9503f', x - w * 0.55, top - s * 0.08, w * 1.1, s * 0.09); R(g, '#d9503f', x, top, w * 0.8, s * 0.04); }
+  else if (t.hat === 'band') R(g, '#fff', x - w * 0.55, top + h * 0.05, w * 1.1, s * 0.04);
+  else if (t.hat === 'cross') { R(g, '#e03030', x - w * 0.08, top + s * 0.02, w * 0.16, s * 0.1); R(g, '#e03030', x - w * 0.2, top + s * 0.05, w * 0.4, s * 0.04); }
+  else if (t.hat === 'beanie') R(g, '#ffb938', x - w * 0.55, top - s * 0.08, w * 1.1, s * 0.12);
+  else if (t.hat === 'hard') { R(g, '#ffe14a', x - w * 0.6, top - s * 0.08, w * 1.2, s * 0.1); R(g, '#ffe14a', x - w * 0.3, top - s * 0.14, w * 0.6, s * 0.07); }
+  else if (t.hat === 'goggles') { R(g, '#222', x - w * 0.55, top + h * 0.2, w * 1.1, s * 0.04); R(g, '#8fe3ff', x - w * 0.4, top + h * 0.12, w * 0.3, s * 0.07); R(g, '#8fe3ff', x + w * 0.1, top + h * 0.12, w * 0.3, s * 0.07); }
+}
+const trainerCanvases = el => el.querySelectorAll('canvas[data-tr]').forEach(c => { const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); drawTrainer(g, K.TR[c.dataset.tr], c.width / 2, c.height * 0.94, c.width * 0.95); });
+// The trainer line on the Overmon screen.
+function trainerBlock(st, ui) {
+  const t = K.trainerOf(st);
+  if (!t) return `<p>You have not chosen a trainer yet. <button id="ovTrainer" class="big">Choose your trainer</button></p>`;
+  return `<div class="row"><canvas width="48" height="64" data-tr="${t.id}"></canvas><p style="text-align:left">Trainer <strong>${esc(st.trainer.name)}</strong> the ${t.title}.<br>Perk: ${esc(t.perk)}</p></div>`;
+}
+
+// "Choose your trainer": six looks with a perk each, an optional name of your own (12 letters), big buttons for touch.
+export function openTrainer(ui, done) {
+  const st = ui.state(), box = open(ui);
+  let pick = null;
+  box.innerHTML = `<h2>Choose your trainer</h2><p>Pick a look. Each trainer has a perk. You can give your trainer your own name.</p>
+    <div class="trainers">${K.TRAINERS.map(t => `<button class="trainer" data-t="${t.id}"><canvas width="72" height="96" data-tr="${t.id}"></canvas><strong>${esc(t.title)}</strong><span class="sub">${esc(t.name)}</span><span class="sub">${esc(t.perk)}</span></button>`).join('')}</div>
+    <div class="row"><input id="ovName" maxlength="${K.NAME_MAX}" placeholder="Your name (up to ${K.NAME_MAX} letters)" autocomplete="off"></div>
+    <div class="row"><button id="ovGoT" class="go big" disabled>Pick a trainer</button><button id="ovX" class="big">Not now</button></div>`;
+  trainerCanvases(box);
+  const go = box.querySelector('#ovGoT'), nameIn = box.querySelector('#ovName');
+  box.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => {
+    pick = b.dataset.t;
+    box.querySelectorAll('[data-t]').forEach(o => o.classList.toggle('on', o === b));
+    nameIn.placeholder = K.TR[pick].name; go.disabled = false; go.textContent = `Be ${K.TR[pick].title}!`;
+  }; });
+  go.onclick = () => {
+    if (!pick || !K.chooseTrainer(st, pick, nameIn.value)) return;
+    ui.save(); close(); ui.toast('🎒 Trainer ready!', `${st.trainer.name} the ${K.TR[pick].title}: ${K.TR[pick].perk}`); if (done) done();
+  };
+  box.querySelector('#ovX').onclick = close;
+  onKey(e => { if (e.target && e.target.tagName === 'INPUT') return e.code === 'Escape' ? (close(), true) : false; if (e.code === 'Escape') { close(); return true; } return false; });
+}
+
+// The Overmon Keeper's dialog. keeper: { key, biomeEls }; ui.ask(keeper) returns { ok, text, mon? }.
+export function openKeeper(ui, keeper, onGift) {
+  const st = ui.state(), box = open(ui);
+  box.innerHTML = `<h2>${K.KEEPER_NAME}</h2><div class="say" id="ovSay"></div><canvas id="ovKm" width="96" height="96" style="align-self:center"></canvas>
+    <p class="sub" id="ovGave"></p><div class="row"><button id="ovAsk" class="go big">Can I have an Overmon?</button><button id="ovX" class="big">Bye!</button></div>`;
+  const say = box.querySelector('#ovSay'), cv = box.querySelector('#ovKm'), g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const gave = K.gaveText(st, keeper.key);
+  say.textContent = `Hello, trainer ${st.trainer ? st.trainer.name : ''}! I look after the Overmon of this place.`.replace('  ', ' ');
+  box.querySelector('#ovGave').textContent = gave ? `I gave you before: ${gave}` : '';
+  drawTrainer(g, { skin: '#f1c9a0', hair: '#cfcfd8', shirt: '#f4f1ff', pants: '#3a2f6a', hat: 'cross' }, 48, 92, 96);
+  box.querySelector('#ovAsk').onclick = () => {
+    const r = ui.ask(keeper);
+    say.textContent = r.text;
+    if (r.ok) { g.clearRect(0, 0, 96, 96); portrait(cv, SP[r.mon.sp]); ui.save(); ui.toast('🎁 A new Overmon!', `${SP[r.mon.sp].name} (level ${r.mon.lvl}) from the Keeper.`); if (onGift) onGift(r.mon); box.querySelector('#ovGave').textContent = K.gaveText(st, keeper.key) ? `I gave you: ${K.gaveText(st, keeper.key)}` : ''; }
+  };
+  box.querySelector('#ovX').onclick = close;
+  onKey(e => { if (e.code === 'Escape') { close(); return true; } return false; });
+}
+
+// "Where to get Overmon": every way, with where to go and a "Show me" button for each.
+// ui.biomeName(id), ui.show(kind, arg), ui.canTrade(), ui.keeperText().
+export function openWhere(ui, back) {
+  const st = ui.state(), box = open(ui), have = new Set(st.team.map(m => m.sp));
+  const row = (title, text, kind, arg) => `<div class="where"><div class="info"><strong>${esc(title)}</strong><span class="sub">${esc(text)}</span></div>${kind ? `<button class="go big" data-show="${kind}" data-arg="${esc(arg || '')}">Show me</button>` : ''}</div>`;
+  const missing = L.SPECIES.filter(s => !have.has(s.id));
+  const catchRows = missing.map(s => { const ids = K.habitatBiomes(s.id), names = ids.slice(0, 4).map(i => ui.biomeName(i)), where = K.habitatExtra(s.id);
+    return row(`${s.name} (${s.el})`, `Lives in: ${[...names, ...(ids.length > 4 ? ['and more'] : []), ...where].join(', ') || 'anywhere'}. Hold a Catch Orb and right-click it, or press Q to throw.`, 'biome', s.id); });
+  box.innerHTML = `<h2>Where to get Overmon</h2><p>Every way to get a new Overmon. Tap Show me to point at the nearest spot.</p>
+    <h3>1. Overmon Keepers</h3>${row('Ask a Keeper', `${ui.keeperText()} Ask once a day. You need ${K.need(st)} progress (you have ${K.progress(st)}): each Overmon counts 1, each arena win 2.`, 'keeper')}
+    <h3>2. Catching in the wild</h3>${row('Orb Stops', 'Free Catch Orbs every 45 seconds.', 'orb_stop')}${catchRows.join('') || '<p>You have every kind! Amazing!</p>'}
+    <h3>3. Trading</h3>${row('Trade with a player', ui.canTrade() ? 'Press "Trade with a player" on the Overmon screen: offer one of your Overmon to a nearby player. They accept or say no. You both have to agree.' : 'Trading needs a multiplayer world with another player near you.', ui.canTrade() ? 'player' : '')}
+    <h3>4. Battles</h3>${row('Overmon Arenas', `Win an arena battle for a chance at a new Overmon: ${[1, 2, 3].map(t => `tier ${t} ${Math.round(K.arenaChance(t) * 100)}%`).join(', ')}.`, 'overmon_arena')}
+    <div class="row"><button id="ovX" class="go big">Back</button></div>`;
+  box.querySelectorAll('[data-show]').forEach(b => { b.onclick = () => { ui.show(b.dataset.show, b.dataset.arg); close(); }; });
+  box.querySelector('#ovX').onclick = () => { if (back) back(); else close(); };
+  onKey(e => { if (e.code === 'Escape') { if (back) back(); else close(); return true; } return false; });
+}
+
+// Trade: pick a nearby player and one of your Overmon. players: ui.tradePlayers() -> [{ peer, name }]. ui.offer(peer, uid).
+export function openTradeOffer(ui, back) {
+  const st = ui.state(), box = open(ui), players = ui.tradePlayers();
+  let who = null, uid = null;
+  box.innerHTML = `<h2>Trade with a player</h2><p>Offer one of your Overmon to a player near you. They must say yes, and you can never trade your last Overmon.</p>
+    <h3>Who?</h3><div class="row">${players.length ? players.map(p => `<button class="big" data-p="${esc(p.peer)}">${esc(p.name)}</button>`).join('') : '<p>Nobody is near you right now (within 40 blocks).</p>'}</div>
+    <h3>Which Overmon?</h3><div class="row">${st.team.map(m => `<button class="big" data-u="${m.uid}">${esc(SP[m.sp].name)} Lv ${m.lvl}</button>`).join('')}</div>
+    <div class="row"><button id="ovSend" class="go big" disabled>Offer</button><button id="ovX" class="big">Back</button></div>`;
+  const send = box.querySelector('#ovSend'), upd = () => { send.disabled = !(who && uid); };
+  box.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { who = b.dataset.p; box.querySelectorAll('[data-p]').forEach(o => o.classList.toggle('go', o === b)); upd(); }; });
+  box.querySelectorAll('[data-u]').forEach(b => { b.onclick = () => { uid = +b.dataset.u; box.querySelectorAll('[data-u]').forEach(o => o.classList.toggle('go', o === b)); upd(); }; });
+  send.onclick = () => { const r = ui.offer(who, uid); ui.toast('🔁 Trade', r.text); if (r.ok) close(); };
+  box.querySelector('#ovX').onclick = () => { if (back) back(); else close(); };
+  onKey(e => { if (e.code === 'Escape') { if (back) back(); else close(); return true; } return false; });
+}
+// Someone offers you an Overmon: accept or decline.
+export function openTradeAsk(ui, offer, answer) {
+  const box = open(ui), sp = SP[offer.sp];
+  box.innerHTML = `<h2>A trade offer!</h2><p><strong id="ovFrom"></strong> offers you <strong>${esc(sp.name)}</strong> (level ${offer.lvl}).</p><canvas width="120" height="120" data-sp="${sp.id}" style="align-self:center"></canvas>
+    <div class="row"><button id="ovYes" class="go big">Accept</button><button id="ovNo" class="big">No thanks</button></div>`;
+  box.querySelector('#ovFrom').textContent = offer.name;
+  portraits(box);
+  box.querySelector('#ovYes').onclick = () => { close(); answer(true); };
+  box.querySelector('#ovNo').onclick = () => { close(); answer(false); };
+  onKey(e => { if (e.code === 'Escape') { close(); answer(false); return true; } return false; });
 }

@@ -379,6 +379,11 @@ function drawHouse(t, Y, W, D, kind, pal) {
       t.set(hw - 1, Y + 1, back, B.CARTOGRAPHY);
       t.set(-hw + 1, Y + 1, back, B.BED);
       break;
+    case 'lab':                                                         // the Overmon Lab: a quartz counter, a Sea Lantern and a red stripe over the door
+      t.fill(-hw + 1, Y + 1, back, hw - 1, Y + 1, back, B.QUARTZ_BLOCK);
+      t.set(0, Y + 2, back, B.SEA_LANTERN);
+      t.set(0, Y + 3, 0, B.RED_BLOCK);
+      break;
     default:
       t.set(-hw + 1, Y + 1, back, B.BED);
       t.set(hw - 1, Y + 1, back, B.CRAFTING);
@@ -442,6 +447,14 @@ function buildVillage(p, b) {
       break;
     }
   }
+  // the Overmon Lab (an Overmon Keeper stands inside): the first free house spot that is left (no random numbers used)
+  let lab = null;
+  for (let n = 0; n < slots.length && !lab; n++) {
+    const pa = placeAt(slots[n], 5, 5);
+    if (overlaps(...pa.box)) continue;
+    boxes.push(pa.box);
+    lab = pa;
+  }
   // farm plots: wider, one or two, in the same way
   const farmSlots = slots.filter(s => Math.abs(s.pos) >= 15);
   for (let n = 0, made = 0; n < farmSlots.length && made < 2; n++) {
@@ -489,6 +502,14 @@ function buildVillage(p, b) {
     p.info.villagers.push({ id: `${p.x},${p.z},${i}`, job, home: [hx, Y + 1, hz], work: [wx, Y + 1, wz] });
     if (h.kind === 'smithy') { const [cx, cz] = t.w(0, h.D - 2); p.info.chests.push([cx, Y + 1, cz]); }
   });
+  if (lab) {
+    const t = turned(b, p.x + lab.ox, p.z + lab.oz, lab.d);
+    drawHouse(t, Y, 5, 5, 'lab', pal);
+    t.set(0, Y, -1, pal.path);
+    t.fill(0, Y + 1, -1, 0, Y + 3, -1, AIR);
+    const [kx, kz] = t.w(0, 2);
+    p.info.keeper = [kx, Y + 1, kz];                                    // where the Overmon Keeper stands
+  }
   farms.forEach(f => drawFarm(turned(b, p.x + f.ox, p.z + f.oz, f.d), Y, rnd));
   p.info.golems = [[o.x + 3, Y + 1, o.z - 3]];
   if (houses.length >= 8) p.info.golems.push([o.x - 3, Y + 1, o.z + 3]);

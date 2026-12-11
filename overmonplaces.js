@@ -1,12 +1,13 @@
 // Overmon places (no Three.js, so Node tests can use it): Orb Stops and Overmon Arenas.
 //   orb_stop       a small quartz pedestal with a Sea Lantern on a stone-brick floor; right click it for catch orbs
 //   overmon_arena  a round stone-brick arena (3 tiers by colour); walk onto the middle to start a battle
+//   overmon_lab    a small quartz lab where an Overmon Keeper stands (one is always near spawn; villages get their own, see structures.js)
 // Each kind has its own area size and chance (like the Legends): at most one site per area, the same every time for a seed,
 // only on dry, fairly flat land. A chunk asks `writeChunk` for the places that reach into it. No new blocks.
 import { B } from './blocks.js';
 
-export const PLACE_KINDS = ['orb_stop', 'overmon_arena'];
-export const PLACE_NAMES = { orb_stop: 'Orb Stop', overmon_arena: 'Overmon Arena' };
+export const PLACE_KINDS = ['orb_stop', 'overmon_arena', 'overmon_lab'];
+export const PLACE_NAMES = { orb_stop: 'Orb Stop', overmon_arena: 'Overmon Arena', overmon_lab: 'Overmon Lab' };
 const AIR = 0, SEA = 20, TOP_LIMIT = 38;
 
 // Tier colours: [ring block, spoke block, pillar cap].
@@ -37,6 +38,12 @@ function arenaSite(env, x, z, dir, tier) {
   return { x, z, y: h, tier, loc: { x, y: h + 1, z } };
 }
 
+function labSite(env, x, z) {
+  const h = flatSite(env, x, z, 4, 2);
+  if (h === null) return null;
+  return { x, z, y: h, loc: { x, y: h + 1, z }, keeper: { x, y: h + 1, z: z - 1 } };
+}
+
 // Level the ground in a disc of radius `r` to height `h` and clear what is above.
 function level(env, s, r, put) {
   for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
@@ -54,6 +61,23 @@ function buildStop(s, put, env) {
   for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) put(s.x + dx, s.y, s.z + dz, (Math.abs(dx) === 2 && Math.abs(dz) === 2) ? B.IRON_BLOCK : B.STONE_BRICKS);
   put(s.x, s.y + 1, s.z, B.QUARTZ_BLOCK); put(s.x, s.y + 2, s.z, B.QUARTZ_BLOCK); put(s.x, s.y + 3, s.z, B.SEA_LANTERN);
   for (const [dx, dz] of [[2, 2], [-2, 2], [2, -2], [-2, -2]]) put(s.x + dx, s.y + 1, s.z + dz, B.GLOWSTONE);
+}
+
+// The lab: a 7x7 quartz room with a red roof stripe, a door gap on the south side, a counter and a Sea Lantern. The Keeper stands inside.
+function buildLab(s, put, env) {
+  level(env, s, 5, put);
+  for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+    const x = s.x + dx, z = s.z + dz, edge = Math.abs(dx) === 3 || Math.abs(dz) === 3;
+    put(x, s.y, z, B.STONE_BRICKS);
+    if (edge) {
+      const door = dz === 3 && Math.abs(dx) <= 0, win = !door && ((Math.abs(dx) === 3 && dz === 0) || (Math.abs(dz) === 3 && Math.abs(dx) === 2));
+      for (let y = 1; y <= 3; y++) put(x, s.y + y, z, door && y <= 2 ? AIR : win && y === 2 ? B.GLASS : B.QUARTZ_BLOCK);
+    }
+    put(x, s.y + 4, z, (Math.abs(dx) <= 0 || Math.abs(dz) <= 0) ? B.RED_BLOCK : B.QUARTZ_BLOCK);
+  }
+  put(s.x, s.y + 3, s.z, B.SEA_LANTERN);
+  for (let dx = -2; dx <= 2; dx++) put(s.x + dx, s.y + 1, s.z - 2, B.QUARTZ_BLOCK);                  // the counter along the back wall
+  put(s.x, s.y + 1, s.z + 4, B.GLOWSTONE);                                                           // a lamp by the door
 }
 
 const ARENA_R = 9;
@@ -85,6 +109,7 @@ const DEFS = {
   orb_stop: { salt: 7301, region: 72, edge: 8, chance: 0.5, reach: 6, site: (env, x, z) => stopSite(env, x, z), build: buildStop },
   overmon_arena: { salt: 7411, region: 176, edge: 16, chance: 0.5, reach: 14,
     site: (env, x, z, dir, rx, rz) => arenaSite(env, x, z, dir, 1 + Math.floor(env.hash(rx, rz, env.seed() + 7499) * 3)), build: buildArena },
+  overmon_lab: { salt: 7517, region: 96, edge: 10, chance: 0.4, reach: 9, site: (env, x, z) => labSite(env, x, z), build: buildLab },
 };
 
 export function createOvermonPlaces(env) {
@@ -93,7 +118,8 @@ export function createOvermonPlaces(env) {
     const def = DEFS[kind], seed = env.seed(), k = `${kind}:${seed}:${rx},${rz}`;
     if (cache.has(k)) return cache.get(k);
     let found = null;
-    if (env.hash(rx, rz, seed + def.salt) < def.chance) {
+    if (kind === 'overmon_lab' && env.spawn) found = spawnLab(def, rx, rz, seed);          // the region with spawn always has a lab near it
+    if (!found && !(kind === 'overmon_lab' && spawnRegion(def, rx, rz)) && env.hash(rx, rz, seed + def.salt) < def.chance) {
       for (let t = 0; t < 8 && !found; t++) {
         const x = rx * def.region + def.edge + Math.floor(env.hash(rx, rz, seed + def.salt + 1 + t * 7) * (def.region - 2 * def.edge));
         const z = rz * def.region + def.edge + Math.floor(env.hash(rx, rz, seed + def.salt + 2 + t * 7) * (def.region - 2 * def.edge));
@@ -104,6 +130,20 @@ export function createOvermonPlaces(env) {
     }
     cache.set(k, found);
     return found;
+  }
+  const spawnRegion = (def, rx, rz) => { if (!env.spawn) return false; const c = env.spawn(); return Math.floor(c.x / def.region) === rx && Math.floor(c.z / def.region) === rz; };
+  // Near spawn: try spots in rings round it (kept inside this region so chunks find it), the first flat dry one wins.
+  function spawnLab(def, rx, rz, seed) {
+    if (!spawnRegion(def, rx, rz)) return null;
+    const c = env.spawn(), lo = (v) => v * def.region + def.edge, hi = (v) => (v + 1) * def.region - def.edge;
+    const a0 = env.hash(rx, rz, seed + def.salt + 5) * 6.28;
+    for (let t = 0; t < 60; t++) {
+      const a = a0 + t * 2.4, d = 12 + (t % 6) * 5 + Math.floor(t / 12) * 4;
+      const x = Math.max(lo(rx), Math.min(hi(rx), Math.round(c.x + Math.cos(a) * d))), z = Math.max(lo(rz), Math.min(hi(rz), Math.round(c.z + Math.sin(a) * d)));
+      const s = def.site(env, x, z);
+      if (s) return { kind: 'overmon_lab', ...s };
+    }
+    return null;
   }
   function eachNear(kind, x0, z0, x1, z1, pad, fn) {
     const region = DEFS[kind].region;
