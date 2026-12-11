@@ -124,7 +124,7 @@ const SH = await import('../shop.js');
   const s2 = { i: MGL.QUESTS.length - 1, n: 0 };
   check('story: a boss kill finishes it', MGL.storyProgress(s2, 'kill:hydra', 1) !== null && s2.i === MGL.QUESTS.length);
   check('every new mode has a trophy', MGL.MINI.every(m => SH.TROPHY_WINS.some(w => w[0] === m.id)) && SH.TROPHY_WINS.some(w => w[0] === 'team'));
-  check('spleef and king of the hill are multiplayer only', MGL.MINI.filter(m => m.mp).map(m => m.id).join() === 'spleef,koth');
+  check('spleef and king of the hill are multiplayer only', MGL.MINI.filter(m => m.mp).map(m => m.id).join() === 'spleef,koth,wizardduel');
 }
 
 // ---- Achievement Book, Friends list, Emotes ----
@@ -199,6 +199,22 @@ async function openWindow(label, want, opts) {
 }
 const stepAll = async (wins, n = 3) => { for (let i = 0; i < n; i++) { for (const w of wins) w.step(); await tick(3); } };
 
+// Settle the Captain vote of every team: everybody votes for the first window of their team, then (deputy-only vote) for the second.
+async function settleVote(all) {
+  clock += 2000; await stepAll(all, 3);
+  const firstOf = {};
+  for (const w of all) { const t = w.Modes.teamBattle().team(); if (!firstOf[t]) firstOf[t] = w; }
+  for (let round = 0; round < 2; round++) {
+    for (const w of all) {
+      const T = w.Modes.teamBattle();
+      if (!w.Modes.voteBlocking()) continue;
+      const mates = all.filter(x => x.Modes.teamBattle().team() === T.team());
+      T.vote(w.MP.players().find(p => p.name === (round === 0 ? firstOf[T.team()] : mates[1]).label).peer);
+    }
+    await stepAll(all, 3);
+  }
+}
+
 {
   // A and B are Red (A joins first: Captain; B second: Deputy), E is Red too; C and D are Blue (C Captain, D Deputy)
   const opts = { gd: 3, pd: 1, hf: 'r' };
@@ -214,10 +230,27 @@ const stepAll = async (wins, n = 3) => { for (let i = 0; i < n; i++) { for (cons
   check('Auto joined a team', ['r', 'b'].includes(T(E).team()));
   check('team shows in everyone\'s player list', A.MP.players().find(p => p.name === 'C').tm === 'b' && C.MP.players().find(p => p.name === 'A').tm === 'r');
   check('Red hunts first: Red are hunters, Blue are players', T(A).role() === 'hunter' && T(C).role() === 'player' && A.log.roles.includes('hunter') && C.log.roles.includes('player'));
-  check('first two to join are Captain and Deputy', T(A).roles('r').c === 'A' && T(A).roles('r').d === 'B' && T(A).roles('b').c === 'C' && T(A).roles('b').d === 'D');
-  check('Captain and Deputy show on name tags', A.Modes.tagPrefix('A').includes('👑') && D.Modes.tagPrefix('B').includes('⭐'));
-
   const peerOf = (w, label) => w.MP.players().find(p => p.name === label).peer;
+  // the Captain vote (captainvote.js): everybody votes for the first player of their team; if that is the only one with votes there is a deputy-only vote
+  clock += 2000; await stepAll(all, 3);                                        // the short wait for the team is over: the vote is open
+  check('the vote screen blocks everybody until they have voted', all.every(w => w.Modes.voteBlocking() && w.Modes.frozen()));
+  check('nobody is Captain while the vote runs, and nobody can start the battle', T(A).roles('r').c === null && !A.Modes.needsStart());
+  const first = { r: 'A', b: 'C' }, second = { r: 'B', b: 'D' };
+  for (const w of all) T(w).vote(peerOf(w, first[T(w).team()]));
+  await stepAll(all, 3);
+  if (all.some(w => w.Modes.voteBlocking())) {                                 // only the Captain had votes: now the deputy-only vote
+    check('only one person with votes: a deputy-only vote starts (for teams of 3 or more)', all.filter(w => T(w).counts()[T(w).team()] > 2).every(w => w.Modes.voteBlocking()));
+    for (const w of all) T(w).vote(peerOf(w, second[T(w).team()]));
+    await stepAll(all, 3);
+  }
+  check('the vote picks Captain and Deputy', T(A).roles('r').c === 'A' && T(A).roles('r').d === 'B' && T(A).roles('b').c === 'C' && T(A).roles('b').d === 'D');
+  check('everybody agrees on both teams (the other team through presence)', T(D).roles('r').c === 'A' && T(D).roles('r').d === 'B' && T(B).roles('b').c === 'C' && T(B).roles('b').d === 'D');
+  check('nobody is blocked any more', all.every(w => !w.Modes.voteBlocking() && !w.Modes.frozen()));
+  check('Captain and Deputy show on name tags and in the player list', A.Modes.tagPrefix('A').includes('👑') && D.Modes.tagPrefix('B').includes('🎖️') && A.Modes.teamLabel(A.MP.players().find(p => p.name === 'B')).includes('Deputy'));
+  B.Modes.startRound(); await stepAll(all, 2);
+  check('only the Captain can start: a Deputy pressing Start does nothing', !T(A).started() && !B.Modes.needsStart() && A.Modes.needsStart());
+  A.Modes.chatCommand('/ping'); await stepAll(all, 2);
+  check('the Captain can ping the team', B.log.toasts.some(t => t.includes('pings')) && !D.log.toasts.some(t => t.includes('pings')));
   // before the battle starts nobody can be hit
   check('before the start there is no fighting', !A.Modes.attackPlayer({ peer: peerOf(A, 'C') }) || true);
   A.Modes.attackPlayer({ peer: peerOf(A, 'C') }); await stepAll(all, 2);
@@ -281,11 +314,12 @@ const stepAll = async (wins, n = 3) => { for (let i = 0; i < n; i++) { for (cons
   const T = w => w.Modes.teamBattle(), G = w => T(w).game();
   const peerOf = (w, label) => w.MP.players().find(p => p.name === label).peer;
   check('CTF: the battle type reaches everybody through the room options', all.every(w => T(w).type() === 'ctf'));
-  check('CTF: two teams, no hunters, no captains, no peace time', T(A).team() === 'r' && T(C).team() === 'b' && all.every(w => T(w).role() === 'player' && w.Modes.tagPrefix(peerOf(w, 'F')) === '') && T(A).state.pd === 0);
+  check('CTF: two teams, no hunters, no peace time', T(A).team() === 'r' && T(C).team() === 'b' && all.every(w => T(w).role() === 'player') && T(A).state.pd === 0);
   const sites = G(A).state.st.sites;
   check('CTF: both flags stand on the ground 100+ blocks apart, the same in every window', Math.hypot(sites.r.x - sites.b.x, sites.r.z - sites.b.z) >= 100 && all.every(w => G(w).state.st.sites.b.x === sites.b.x && G(w).state.st.sites.r.z === sites.r.z));
   check('CTF: no upgrades, no loadout', !A.Modes.upgradesOn() && !A.Modes.canLoadout());
   check('CTF: before the start nobody can be hit', (A.Modes.attackPlayer({ peer: peerOf(A, 'H') }), await stepAll(all, 2), C.log.hits === 0));
+  await settleVote(all);
   A.Modes.startRound(); await stepAll(all, 3);
   check('CTF: R starts it for everybody, each player appears at the team spawn', all.every(w => T(w).started() && w.log.tps.length === 1) && Math.abs(A.log.tps[0].x - sites.r.x) < 6 && Math.abs(C.log.tps[0].x - sites.b.x) < 6);
   check('CTF: everybody gets the basic kit (iron sword, bow, 32 arrows, food)', all.every(w => w.log.items[I.IRON_SWORD] === 1 && w.log.items[I.ARROW] === 32 && w.log.items[I.COOKED_BEEF] === 8 && w.log.items[F.FI ? F.FI.BOW : 1124] === 1));
@@ -335,6 +369,7 @@ const stepAll = async (wins, n = 3) => { for (let i = 0; i < n; i++) { for (cons
   const T = w => w.Modes.teamBattle(), G = w => T(w).game();
   const peerOf = (w, label) => w.MP.players().find(p => p.name === label).peer;
   check('Hide and Seek: type reaches everybody; Red seeks first', all.every(w => T(w).type() === 'hs' && G(w).state.seekT === 'r'));
+  await settleVote(all);
   A.Modes.startRound(); await stepAll(all, 3);
   check('Hide and Seek: seekers are frozen for the 60 s hiding time, hiders are not and have no name tag', A.Modes.frozen() && B.Modes.frozen() && !C.Modes.frozen() && C.Modes.presenceExtra().hd === 1 && A.Modes.presenceExtra().hd === undefined);
   A.Modes.attackPlayer({ peer: peerOf(A, 'L') }); await stepAll(all, 2);
@@ -360,6 +395,8 @@ const stepAll = async (wins, n = 3) => { for (let i = 0; i < n; i++) { for (cons
 
 {
   const MPJ = await import('../mp.js?plays'), MD = await import('../modes.js?plays');
+  check('combined mode list: 29 modes, no repeats, and mp.js PLAYS is exactly the same set', MD.PLAY_IDS.length === 29 && new Set(MD.PLAY_IDS).size === 29 && MPJ.PLAYS.length === 29 && new Set(MPJ.PLAYS).size === 29 && MPJ.PLAYS.every(id => MD.PLAY_IDS.includes(id)));
+  check('the K9, K8 and cooking modes are all in the list', ['cook', 'carpetrace', 'wizardduel'].every(id => MD.PLAY_IDS.includes(id)) && MD.PLAY_IDS.filter(id => !['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust', 'parkour', 'tntrun', 'spleef', 'koth', 'waves', 'bossrush', 'scavenger', 'story', 'cook', 'carpetrace', 'wizardduel'].includes(id)).length === 10);
   check('mp.js PLAYS covers every mode in modes.js (joiners get the right mode)', MD.PLAY_IDS.every(id => MPJ.PLAYS.includes(id)) && MPJ.PLAYS.includes('trust') && MPJ.PLAYS.includes('spleef') && MPJ.PLAYS.includes('koth'));
 }
 

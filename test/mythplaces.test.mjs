@@ -152,8 +152,8 @@ for (const dim of D.MYTH_DIMS) {
 {
   W.generateWorld(9);
   const kits = Object.entries(W.DIM_KITS);
-  check('four portal kits (Moon, Upside-down, Dream, Crystal)', kits.length === 4 && W.FRAME_DIMS.size === 4 && W.PORTAL_DIMS.size === 4);
-  check('each kit has its own blocks', new Set(kits.flatMap(([, k]) => [k.frame, k.portal])).size === 8);
+  check('five portal kits (Moon, Upside-down, Dream, Crystal, Long Ago)', kits.length === 5 && W.FRAME_DIMS.size === 5 && W.PORTAL_DIMS.size === 5);
+  check('each kit has its own blocks', new Set(kits.flatMap(([, k]) => [k.frame, k.portal])).size === 10);
   for (const dim of D.MYTH_DIMS) {
     const kit = W.DIM_KITS[dim];
     const changes = W.buildPortalAt(200, 30, 200, 'x', kit);

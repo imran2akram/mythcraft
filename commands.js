@@ -7,15 +7,19 @@ import { POWERS } from './powers.js';
 import { PLACE_IDS, placeTitle } from './places.js';
 import { LEGEND_IDS, LEGEND_NAMES } from './legends.js';
 import { MYTH_NAMES, MYTH_IDS, mythId } from './mythplaces.js';
+import { K5_NAMES, K5_IDS, k5Id } from './k5places.js';
 import { MYTH_DIMS, MYTH_DIM_TITLES } from './mythdims.js';
 import { LOCATE_NAMES, STRUCT_NAMES } from './structures.js';
 import { BIOME_NAMES, BIOME as BIOME_INDEX } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
 import { ENCHANTS } from './fighting.js';
+import { parseMaterialGive } from './matforge.js';
 import { KINDS as CREATURE_KINDS, CREATURE_KEYS } from './creaturelogic.js';
 import { KINDS as MYTH_KINDS, MYTH_KEYS } from './mythlogic.js';
+import { KINDS as ANIMAL_KINDS, ANIMAL_KEYS } from './animallogic.js';
 import { OV_KEYS, SP as OV_SPECIES } from './overmonlogic.js';
 import { PLACE_NAMES as OV_PLACE_NAMES } from './overmonplaces.js';
+import { parseGamemode, gameruleCommand, visibleRules } from './worldrules.js';
 
 // Every block and item by its Minecraft-style id, e.g. crafting_table, iron_ingot.
 const ID_OF = {};
@@ -31,10 +35,18 @@ ID_OF.fish_bucket = I.COD_BUCKET;
 ID_OF.pearl = I.PEARL;
 ID_OF.honey = I.HONEY_BOTTLE;
 
+// The names a Block Lab mod may use: the game's own blocks, items and summonable mobs (same names as /give and /summon).
+export function modNames() {
+  const mobs = [...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS, ...ANIMAL_KEYS, ...OV_KEYS];
+  return { blocks: Object.keys(ID_OF).filter(n => ID_OF[n] < ITEM_BASE), items: Object.keys(ID_OF), mobs, idOf: n => ID_OF[n] };
+}
+
 export const HELP = [
-  '/powers  or  command powers   (your powers and the ones still locked; works with cheats off)',
-  '/gamemode survival|creative',
-  '/give <item> [count]   e.g. /give diamond 64, /give furnace, /give wheat_seeds, /give cooked_beef 8',
+  '/mod <MC1:code>   (run a mod made in Block Lab; /mod stop stops it)',
+  '/powers  or  command powers   (your powers; /powers all lists every locked one; works with cheats off)',
+  '/gamemode survival|creative|spectator   (spectator: fly through blocks, touch nothing)',
+  '/gamerule <rule> [true|false|number]   (' + visibleRules().join(', ') + ')',
+  '/give <item> [count]   e.g. /give diamond 64, /give furnace, /give wheat_seeds, /give cooked_beef 8, /give bedrock_chestplate, /give dirt_sword',
   '/time set day|noon|night|midnight',
   '/time add <seconds>   (skip ahead: crops grow and furnaces smelt)',
   '/tp <x> <y> <z>   (~ means where you are)',
@@ -43,8 +55,10 @@ export const HELP = [
   '/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner',
   '/summon goat|polar_bear|dolphin|turtle|parrot|rabbit|bat|squid|glow_squid|mooshroom|hoglin|endermite|silverfish|phantom|drowned|husk|stray|witch|creaking|fox|ocelot|strider',
   '/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen   (axolotl: add pink|blue|gold|cyan; frog: add temperate|cold|warm)',
-  '/overmon open|list|orbs|heal|give <species> [level]|shards   (Overmon: press O; /summon flarret|puddlup|mossnib|zaplet|pebblor|glimmoth|frostusk|thornox|magmaw|boulderam|solarynx|aurorak|tidalune)',
+  '/overmon open|list|keeper|orbs|heal|give <species> [level]|shards   (Overmon: press O; /summon flarret|puddlup|mossnib|zaplet|pebblor|glimmoth|frostusk|thornox|magmaw|boulderam|solarynx|aurorak|tidalune)',
+  '/companion list|wild <character>|tame <character>|level <n>   (Mythic Companions: J is the Companion Book, M gives orders; /companion wild dragon makes a wild one to tame)',
   '/myth list|clear   (the Mythcraft creatures: /summon fire_fox, cloud_whale, mini_dragon, robot_dog, star_deer, baby_yeti, rainbow_fish, giant_turtle, moon_dolphin, sand_worm, lava_snake, flower_fairy, ice_penguin, treasure_goblin, mimic, shadow_cat, sky_jellyfish, mushroom_person, honey_bear, crystal_golem)',
+  '/animals list|clear|book|baby <animal>   (real animals; /summon elephant, zebra, ostrich, lion_cub, lion, giraffe, rhino, hippo, cheetah, meerkat, tiger, gorilla, monkey, sloth, toucan, snake, crocodile, brown_bear, deer, moose, owl, hedgehog, beaver, emperor_penguin, arctic_fox, walrus, seal, shark, whale, octopus, jellyfish, seahorse, crab, scorpion, kangaroo, koala, butterfly, firefly, ladybird, snail, peacock, flamingo, red_panda, hummingbird, platypus, narwhal, manta_ray, blue_whale, mammoth, sabre_tooth, pterodactyl, hamster, guinea_pig; Animal Book: press J)',
   '/creature grow|honey|list   (grow makes tadpoles and sniffer eggs grow up now; honey fills nearby beehives)',
   '/pet grow|tame|saddle|come|hatch|list   (the newest pet or ride within 15 blocks: grow the dragon, tame it, saddle it, call it over; hatch makes eggs hatch now)',
   '/kill   or   /kill @e (all monsters)',
@@ -57,12 +71,14 @@ export const HELP = [
   '/locate orb_stop|overmon_arena   (Overmon: Orb Stops give Catch Orbs, Arenas are for battles)',
   '/locate ice_dragon|pirate_ship|goblin_shop|haunted_house|slime_arena|moon_base   (the Legends places; moon_base needs /dimension moon)',
   '/locate ' + MYTH_IDS.join('|') + '   (Mythcraft places; space_station is on the Moon)',
+  '/locate ' + K5_IDS.join('|') + '   (towns and landmarks in the Overworld)',
   '/locate mermaid_kingdom   (the nearest sunken Mermaid Kingdom, in the deep ocean)',
   '/locate sky   or   /locate volcano   or   /locate biome cherry|mushroom|ice|badlands|bamboo|candy|volcano',
   '/locate biome meadow|mangrove|dark_forest|birch|taiga|savanna|frozen_ocean|coral|peaks|pale_garden|deep_dark   (more Overworld biomes)',
   '/locate biome crimson|warped|soul_sand_valley|basalt_deltas   or   /locate bastion   (Nether biomes and Bastion Remnants; they are found in Nether coordinates)',
   '/locate ocean_ruins|igloo|trail_ruins|desert_well   (more Minecraft-style structures)',
   '/weather clear|rain|thunder|snow',
+  '/zombie on|off   (test the Zombie Curse)',
   '/extras party|winter|season <name>|eggs|photo   (the fun extras: party mode, the winter event, a season, the golden egg count, photo mode)',
   '/dimension overworld|nether|end|moon|mars|upside|dream|crystal   (go there; you land at a portal or platform so you can get back)',
   '/difficulty peaceful|easy|normal|hard',
@@ -97,20 +113,24 @@ export function runCommand(text, ctx) {
   if (!cmd) return [];
   if (cmd === 'help') return HELP;
   if (cmd === 'seed') return [`Seed: ${ctx.seed()}`];
-  if (cmd === 'powers') return ctx.powers();
+  if (cmd === 'powers') return ctx.powers(parts[0] === 'all');
   if (!ctx.cheats()) return ['Cheats are off. Turn on "Allow Cheats" in Settings to use commands.'];
 
   switch (cmd) {
     case 'gamemode': {
       const m = (parts[0] || '').toLowerCase();
-      const mode = { survival: 'survival', s: 'survival', 0: 'survival', creative: 'creative', c: 'creative', 1: 'creative' }[m];
-      if (!mode) return ['Usage: /gamemode survival|creative'];
+      const mode = parseGamemode(m);
+      if (!mode) return ['Usage: /gamemode survival|creative|spectator'];
       ctx.setMode(mode);
       return [`Set your game mode to ${mode[0].toUpperCase() + mode.slice(1)} Mode`];
     }
+    case 'gamerule': return gameruleCommand(parts);
+    case 'mod': return ctx.mod((parts[0] || '').trim() === 'stop' ? 'stop' : parts.join(''));
     case 'give': {
       const name = slug((parts[0] || '').replace(/^minecraft:/, ''));
       const id = ID_OF[name];
+      const made = !id && parseMaterialGive(parts[0]);          // /give bedrock_chestplate, /give dirt_sword: a Material Forge piece
+      if (made) return [`Gave ${ctx.give(made.id, Math.max(1, Math.min(640, Number(parts[1]) || 1)), made.extra)} [${made.name}]`];
       if (!id) return [`Unknown item: ${parts[0] || '(nothing)'}. Try diamond, crafting_table, obsidian, flint_and_steel.`];
       const n = Math.max(1, Math.min(640, Number(parts[1]) || 1));
       const given = ctx.give(id, n);
@@ -149,9 +169,9 @@ export function runCommand(text, ctx) {
     }
     case 'summon': {
       const key = slug((parts[0] || '').replace(/^minecraft:/, ''));
-      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key) && !MYTH_KEYS.includes(key) && !OV_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS, ...OV_KEYS].join(', ')}`];
+      if (!MOB_IDS.includes(key) && !PET_KEYS.includes(key) && !CREATURE_KEYS.includes(key) && !MYTH_KEYS.includes(key) && !ANIMAL_KEYS.includes(key) && !OV_KEYS.includes(key)) return [`Unknown monster or animal. Try: ${[...MOB_IDS, ...PET_KEYS, ...CREATURE_KEYS, ...MYTH_KEYS, ...ANIMAL_KEYS, ...OV_KEYS].join(', ')}`];
       ctx.summon(key, (parts[1] || '').toLowerCase());
-      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key] || MYTH_KINDS[key] || OV_SPECIES[key]).name}`];
+      return [`Summoned new ${(MOBS[key] || KINDS[key] || CREATURE_KINDS[key] || MYTH_KINDS[key] || ANIMAL_KINDS[key] || OV_SPECIES[key]).name}`];
     }
     case 'kill':
       if (parts[0] === '@e') { ctx.killAll(); return ['Removed every monster']; }
@@ -167,8 +187,12 @@ export function runCommand(text, ctx) {
       return ctx.pet((parts[0] || '').toLowerCase());
     case 'creature':
       return ctx.creature((parts[0] || '').toLowerCase());
+    case 'animals':
+      return ctx.animals(parts.join(' ').toLowerCase());
     case 'myth':
       return ctx.myth((parts[0] || '').toLowerCase());
+    case 'companion':
+      return ctx.companion((parts[0] || '').toLowerCase(), parts.slice(1));
     case 'overmon':
       return ctx.overmon((parts[0] || '').toLowerCase(), parts.slice(1));
     case 'heal':
@@ -234,6 +258,13 @@ export function runCommand(text, ctx) {
         return r ? [`The nearest ${MYTH_NAMES[myth]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
           : [`No ${MYTH_NAMES[myth]} found nearby. They are rare, and need Generate Structures (not Superflat).`];
       }
+      const k5 = k5Id(what);
+      if (k5) {
+        if (ctx.dimension() !== 'overworld') return [`${K5_NAMES[k5]} is in the Overworld. Use /dimension overworld first.`];
+        const r = ctx.locateK5(k5);
+        return r ? [`The nearest ${K5_NAMES[k5]} is at ${r.x}, ${r.y}, ${r.z}. Use /tp to go there.`]
+          : [`No ${K5_NAMES[k5]} found nearby. They are rare, and need Generate Structures (not Superflat).`];
+      }
       if (what.match(/^(wizard_?)?tower$/)) {
         const w = ctx.locateWizardTower();
         return w ? [`The nearest Wizard Tower is at ${w.x}, ${w.y}, ${w.z} in the Overworld.${ctx.dimension() === 'overworld' ? ' Use /tp to go there.' : ' Use /dimension overworld first.'}`] : ['No Wizard Tower found nearby.'];
@@ -279,6 +310,11 @@ export function runCommand(text, ctx) {
     case 'trader':
       return [ctx.summonTrader() ? 'A Wandering Trader appeared nearby.' : 'No room for a trader here. Try another spot.'];
     case 'extras': return ctx.extras(parts[0], parts[1]);
+    case 'zombie': {
+      const w = (parts[0] || '').toLowerCase();
+      if (w !== 'on' && w !== 'off') return ['Usage: /zombie on|off'];
+      return ctx.zombie(w === 'on') ? [] : [w === 'on' ? 'You cannot be a zombie here (or already are).' : 'You are not a zombie.'];
+    }
     case 'weather': {
       const k = (parts[0] || '').toLowerCase();
       if (!ctx.setWeather(k)) return ['Usage: /weather clear|rain|thunder|snow'];

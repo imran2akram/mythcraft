@@ -2,16 +2,27 @@
 // Uses the page's `room` capability: players see each other, blocks placed or broken are shared,
 // and chat goes to everyone in the world. Nothing is stored on a server, so a multiplayer world
 // lasts while people are in it; someone joining later gets the changes from the players already there.
+import { SINGLE_BIOMES, rulesFrom, changedRules } from './worldrules.js';
 import * as THREE from 'three';
 import { buildPlayer } from './playermodel.js';
 import { decodeSkin, skinLook } from './extras.js';
 import { lookFor, parseLook } from './characters.js';
 import { sizeOfStage } from './upgrades.js';
 import { makeFlag } from './flagmesh.js';
+import { K9_MODE_IDS } from './k9modes.js';
 import { readPresence } from './customchars.js';
+import * as ZC from './zombiecurse.js';       // Zombie Curse: presence field zc:1 = a plain zombie, no name tag
+import { cleanId, cleanCode } from './friends.js';       // friends and groups: presence fields fid (device id) and gc (group code)
+import { cleanClassic } from './mclike.js';
+import { readMixPresence } from './mixes.js';
 import { unpackSquad } from './overmonlogic.js';
 import { makeFollowers, updateFollowers } from './overmonmodel.js';
-import { robotLook } from './trustsim.js';        // Who Can You Trust?: everybody is a lightbulb robot
+import { unpackPresence } from './companionlogic.js';
+import { makeRemoteCompanions, updateRemoteCompanions } from './companionremote.js';
+import { robotLook } from './trustsim.js';
+import * as RS from './realsword.js';                  // Real Sword Fighting: body parts, lost limbs (realsword.js)
+import { cleanJob } from './teamjobs.js';             // Team Battle jobs ride on presence field jb
+import { popLimb } from './limbfx.js';        // Who Can You Trust?: everybody is a lightbulb robot
 
 let room = null;            // the room capability, or null when this view cannot connect
 let world = null;           // the named room for the world being played
@@ -21,6 +32,7 @@ const remotes = new Map();  // peer -> { model, tag, last }
 let presenceT = 0;
 let worldOpts = null;       // the world's settings (game mode, seed, ...), shared with anyone who joins later
 let myDim = 'overworld';    // the dimension this player is in; other players' changes elsewhere don't show here
+let myZc = false;           // am I cursed? (then other players' name tags are hidden)
 let myTeam = '';            // this player's Team Battle team ('r' or 'b'), from the presence we send
 let ready = false;          // false while the world is still being made: block changes wait in `pending`
 const pending = [];
@@ -64,11 +76,11 @@ export function markReady() {
   pending.length = 0;
 }
 
-const MODES = ['survival', 'hardcore', 'creative'];
+const MODES = ['survival', 'hardcore', 'creative', 'spectator'];
 const DIFFICULTIES = ['Peaceful', 'Easy', 'Normal', 'Hard'];
-const TYPES = ['default', 'flat', 'amplified', 'large'];
+const TYPES = ['default', 'flat', 'amplified', 'large', 'single'];
 // Every game mode the multiplayer create screen can pick (must match modes.js PLAY_IDS: test/modes2.test.mjs checks).
-export const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust', 'parkour', 'tntrun', 'spleef', 'koth', 'waves', 'bossrush', 'scavenger', 'story'];
+export const PLAYS = ['normal', 'treasure', 'race', 'seek', 'contest', 'snow', 'team', 'trust', 'parkour', 'tntrun', 'spleef', 'koth', 'waves', 'bossrush', 'scavenger', 'story', 'cook', 'carpetrace', 'wizardduel', ...K9_MODE_IDS];
 const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];     // Team Battle length in days (same as the goal choices on the screens)
 // Settings from another player are checked before use.
 function cleanOpts(o) {
@@ -83,7 +95,10 @@ function cleanOpts(o) {
   const tn = Number.isInteger(o.tn) && o.tn >= 4 && o.tn <= 15 ? o.tn : 8;                                  // Who Can You Trust?: players (robot AIs fill empty seats)
   const tf = Number.isInteger(o.tf) && o.tf >= 1 && o.tf <= 7 ? o.tf : 1;                                    // ... Foes
   const tr = typeof o.tr === 'string' ? [...new Set(o.tr.split(''))].filter(c => c === 'd' || c === 'e').join('') : 'de';   // ... special roles: d Death Stalker, e Deafling
-  return { mode: o.mode, difficulty: o.difficulty, type: o.type, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr };
+  const tl = [0, 15, 30, 45, 60, 90].includes(o.tl) ? o.tl : 0;                  // party time limit in minutes (0 = off)
+  const biome = o.type === 'single' && SINGLE_BIOMES.includes(o.biome) ? o.biome : undefined;       // Single Biome worlds
+  const rules = changedRules(rulesFrom(o.rules));                                                        // Game Rules
+  return { mode: o.mode, difficulty: o.difficulty, type: o.type, biome, rules, seed: o.seed, cheats: o.cheats === true, structures: o.structures !== false, play, cm, gd, pd, hf, bt, tn, tf, tr, tl, cl: cleanClassic(o.cl), rs: o.rs === true };
 }
 
 // Send every change made so far, in small pieces (each message must stay under 4 KiB).
@@ -141,7 +156,9 @@ export async function join(worldName, gameHooks, myOpts) {
     const from = world.peers().find(p => p.peer === msg.peer);
     const pr = (from && from.presence) || {};
     if (cleanDim(pr.dm) !== myDim) return;                  // can't be hit from another dimension
-    hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from), msg.peer);
+    const w = typeof msg.data.w === 'string' ? msg.data.w.replace(/[^\p{L}\p{N} '\-]/gu, '').slice(0, 32) : '';     // what they hit you with
+    const part = RS.cleanPart(msg.data.p);                  // Real Sword Fighting: the body part ('ll', 'rl', 'la', 'ra', 'h', 'b'), or '' when off
+    hooks.onHit(dmg, { x: Number(pr.x) || 0, z: Number(pr.z) || 0 }, nameOf(from), msg.peer, w, part);
   });
   // game mode messages (topic "gm"): small { k: kind, ... } objects, handled in modes.js
   world.on('gm', msg => {
@@ -165,6 +182,8 @@ export async function join(worldName, gameHooks, myOpts) {
   world.on('chat', msg => {
     if (msg.sameTab || !msg.data || typeof msg.data.t !== 'string') return;
     const peer = world.peers().find(p => p.peer === msg.peer);
+    const cpr = (peer && peer.presence) || {};
+    if (hooks.allowChat && !hooks.allowChat(cleanId(cpr.fid), cleanCode(cpr.gc), msg.data.fo === 1)) return;     // Safety: blocked players, chat with friends only / nobody
     if (msg.data.tc === 1) {                                 // team chat: only the sender's team sees it (never from spectators)
       const pr = (peer && peer.presence) || {};
       if (!myTeam || pr.tm !== myTeam || pr.ot === 1) return;
@@ -229,10 +248,21 @@ export function players() {
       peer: p.peer, name: nameOf(p), isMe: p.isMe && p.sameTab,
       role: pr.r === 'hunter' ? 'hunter' : 'player',
       hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(100, pr.hp)) : 20,
-      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1, su: Number(pr.su) || 0, sg: Number.isInteger(pr.sg) ? pr.sg : -1, jt: Number(pr.jt) || 0, ot: pr.ot === 1, cf: pr.cf === 'r' || pr.cf === 'b' ? pr.cf : '',        // snowball team, name tag hidden (Hide and Seek)
+      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1, su: Number(pr.su) || 0, sg: Number.isInteger(pr.sg) ? pr.sg : -1, jt: Number(pr.jt) || 0, cr: pr.cr === 1 || pr.cr === 2 ? pr.cr : 0, ot: pr.ot === 1, cf: pr.cf === 'r' || pr.cf === 'b' ? pr.cf : '',        // snowball team, name tag hidden (Hide and Seek)
       x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm), sleeping: pr.sl === 1,
+      fid: cleanId(pr.fid), gc: cleanCode(pr.gc), yw: Number(pr.yw) || 0, jb: cleanJob(pr.jb), lp: RS.parseLost(pr.lp),
     };
   });
+}
+
+// The main colour of a player's look (their shirt) as '#rrggbb', for the Captain vote buttons. Not for the player themself (main.js knows that look).
+export function lookColor(peer) {
+  const p = world && world.peers().find(x => x.peer === peer);
+  const pr = (p && p.presence) || {};
+  const cp = readPresence(pr) || readMixPresence(pr);
+  const look = cp ? cp.look : lookFor(typeof pr.c === 'string' ? pr.c.slice(0, 24) : '');
+  const v = look && Number.isFinite(look.shirt) ? look.shirt : parseLook('').shirt;
+  return v === null ? '' : `#${v.toString(16).padStart(6, '0')}`;
 }
 
 // Is anyone else here playing as a hunter?
@@ -253,14 +283,18 @@ export function raycastPlayers(o, d, maxD) {
       t0 = Math.max(t0, a); t1 = Math.min(t1, b);
       if (t0 > t1) ok = false;
     }
-    if (ok && (!best || t0 < best.t)) best = { peer: p.peer, role: p.role, name: p.name, hp: p.hp, t: t0 };
+    if (ok && (!best || t0 < best.t)) {
+      const hx = o.x + d.x * t0, hy = o.y + d.y * t0, hz = o.z + d.z * t0;        // where it hit: Real Sword Fighting picks the body part from it
+      best = { peer: p.peer, role: p.role, name: p.name, hp: p.hp, t: t0, fy: (hy - p.y) / 1.85, lat: RS.sideOf(hx, hz, p.x, p.z, p.yw + Math.PI, 0.35) };
+    }
   }
   return best;
 }
 
-export function sendHit(peer, dmg) {
+export function sendHit(peer, dmg, weapon = '', part = '') {
   if (!world) return;
-  world.emit('hit', { target: peer, dmg }).catch(() => {});
+  const p = RS.cleanPart(part);
+  world.emit('hit', { target: peer, dmg, w: String(weapon).slice(0, 32), ...(p ? { p } : {}) }).catch(() => {});
   const r = remotes.get(peer);
   if (r) r.flashT = 0.3;                // show the hit straight away
 }
@@ -276,8 +310,8 @@ export function sendGame(obj) {
   world.emit('gm', obj).catch(() => {});
 }
 
-export function sendChat(text, team = false) {
-  if (world) world.emit('chat', team ? { t: text.slice(0, 120), tc: 1 } : { t: text.slice(0, 120) }).catch(() => {});
+export function sendChat(text, team = false, friendsOnly = false) {
+  if (world) world.emit('chat', team ? { t: text.slice(0, 120), tc: 1 } : { t: text.slice(0, 120), ...(friendsOnly ? { fo: 1 } : {}) }).catch(() => {});
 }
 
 export const playerCount = () => (world ? world.peers().length : 0);
@@ -304,6 +338,7 @@ function dropRemote(peer) {
   if (!r) return;
   hooks.scene.remove(r.model.group);
   if (r.ov) hooks.scene.remove(r.ov.group);          // their Overmon squad
+  if (r.mc) hooks.scene.remove(r.mc.group);          // their Mythic Companions
   remotes.delete(peer);
 }
 
@@ -312,6 +347,7 @@ function dropRemote(peer) {
 export function update(dt, me) {
   if (!world) return;
   myDim = cleanDim(me.dim);
+  myZc = ZC.readPresence(me.extra);
   myTeam = me.extra && (me.extra.tm === 'r' || me.extra.tm === 'b') ? me.extra.tm : '';
   presenceT -= dt;
   if (presenceT <= 0) {
@@ -333,19 +369,20 @@ export function update(dt, me) {
     const charId = typeof pr.c === 'string' ? pr.c.slice(0, 24) : '';
     if (pr.ot === 1) { dropRemote(p.peer); continue; }                              // a spectator (out of a Team Battle): not shown
     const tmNow = pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '';
-    const label = `${hooks.tagPrefix ? hooks.tagPrefix(p.peer) : ''}${nameOf(p)}`;       // 👑 Captain, ⭐ Deputy
-    const cp = readPresence(pr);                            // a custom character sends its look (validated)
+    const cp = readPresence(pr) || readMixPresence(pr);                            // a custom character sends its look (validated)
+    const label = `${hooks.tagPrefix ? hooks.tagPrefix(p.peer) : ''}${(cp && cp.cname) || nameOf(p)}`;       // 👑 Captain, ⭐ Deputy; a hybrid shows its creature name
     const lookKey = cp ? pr.cl : '';
     const sk = !cp && charId === 'player' && typeof pr.sk === 'string' ? pr.sk.slice(0, 33) : '';     // skin and cape (extras.js)
+    const zc = ZC.readPresence(pr);                                                  // a cursed player looks like a plain zombie
     const rb = typeof pr.rb === 'string' && /^[0-9a-f]{6}$/.test(pr.rb) ? pr.rb : '';                  // Who Can You Trust?: a lightbulb robot in this colour
-    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.sk !== sk || r.lookKey !== lookKey || r.rb !== rb) {
+    if (!r || r.name !== label || r.charId !== charId || r.tm !== tmNow || r.zc !== zc || r.sk !== sk || r.lookKey !== lookKey || r.rb !== rb) {
       dropRemote(p.peer);
       const skin = decodeSkin(sk);
-      const model = buildPlayer(rb ? parseLook(robotLook(rb)) : cp ? cp.look : skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
+      const model = buildPlayer(zc ? ZC.ZOMBIE_LOOK : rb ? parseLook(robotLook(rb)) : cp ? cp.look : skin ? { ...lookFor(charId), ...skinLook(skin) } : lookFor(charId));
       const tag = nameTag(label, tmNow === 'r' ? '#ff7070' : tmNow === 'b' ? '#70a8ff' : '#ffffff');   // team-coloured name tag
       model.group.add(tag);
       hooks.scene.add(model.group);
-      r = { model, name: label, charId, tag, tm: tmNow, sk, rb, lookKey, powers: cp ? cp.powers : [] };
+      r = { zc, model, name: label, charId, tag, tm: tmNow, sk, rb, lookKey, powers: cp ? cp.powers : [], lp: '?' };
       remotes.set(p.peer, r);
       model.group.position.set(pr.x, pr.y, pr.z);
     }
@@ -355,7 +392,8 @@ export function update(dt, me) {
     const red = r.flashT > 0;
     const hid = !!(hooks.peaceHides && hooks.peaceHides(p.peer));       // Team Battle peace time: enemies can't see each other
     g.visible = !hid;
-    r.tag.visible = pr.hd !== 1 && !hid;                    // hiders in Hide and Seek have no name tag
+    const spy = !!(hooks.spySees && hooks.spySees()) && pr.tm && pr.tm !== myTeam;    // a Spy sees enemy name tags for a few seconds
+    r.tag.visible = (pr.hd !== 1 || spy) && !hid && !zc && !myZc;                    // hiders in Hide and Seek have no name tag
     if ((pr.qt === 1) !== !!r.faded) {                      // Shadow armour: half as easy to see
       r.faded = pr.qt === 1;
       g.traverse(o => { if (o.material && o.material !== r.tag.material) { o.material.transparent = r.faded; o.material.opacity = r.faded ? 0.5 : 1; o.material.needsUpdate = true; } });
@@ -381,11 +419,24 @@ export function update(dt, me) {
       if (list.length) { r.ov = makeFollowers(list); hooks.scene.add(r.ov.group); }
       r.ovKey = ovKey;
     }
+    const mcKey = typeof pr.mc === 'string' ? pr.mc.slice(0, 90) : '';             // their active Mythic Companions (companions.js): up to 3, validated
+    if (mcKey !== (r.mcKey || '')) {
+      if (r.mc) { hooks.scene.remove(r.mc.group); r.mc = null; }
+      const mine = unpackPresence(mcKey);
+      if (mine.length) { r.mc = makeRemoteCompanions(mine); hooks.scene.add(r.mc.group); }
+      r.mcKey = mcKey;
+    }
+    const lp = RS.parseLost(pr.lp), lpKey = lp.join('');                   // lost limbs: hide them, with a poof when one just came off
+    if (lpKey !== r.lp) {
+      for (const part of lp) if (r.lp !== '?' && !r.lp.includes(part)) popLimb(hooks.scene, g.position.x, g.position.y + (part[1] === 'a' ? 1.1 : 0.4), g.position.z, r.model.limbColors[part], 0.22, g.position.y);
+      r.lp = lpKey; r.model.setLost(lp);
+    }
     r.model.setEmote(pr.em === 'w' || pr.em === 'd' ? pr.em : null);
     const before = g.position.clone();
     g.position.lerp(new THREE.Vector3(pr.x, pr.y, pr.z), Math.min(1, dt * 10));
     if (typeof pr.yw === 'number') g.rotation.y = pr.yw + Math.PI;
     r.model.update(Math.hypot(g.position.x - before.x, g.position.z - before.z));
+    if (r.mc) updateRemoteCompanions(r.mc, g.position.x, g.position.y, g.position.z, typeof pr.yw === 'number' ? pr.yw : 0, dt);
     if (r.ov) updateFollowers(r.ov, g.position.x, g.position.y, g.position.z, typeof pr.yw === 'number' ? pr.yw : 0, dt);
   }
   for (const peer of [...remotes.keys()]) if (!seen.has(peer)) dropRemote(peer);

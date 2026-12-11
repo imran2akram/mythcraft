@@ -17,7 +17,7 @@ const P = await import('../peace.js');
 const TBL = await import('../teambattle.js');
 const { B, BLOCKS } = await import('../blocks.js');
 
-check('the Base Flag is gone: block 464 and the flag tiles do not exist', B.BASE_FLAG === undefined && BLOCKS.length === 464 && !P.inZone && !P.blockedZone && !P.pushOutOfZone && !P.PEACE_BLOCKS);
+check('the Base Flag is gone: block 464 and the flag tiles do not exist', B.BASE_FLAG === undefined && !BLOCKS.some(b => b && /base flag/i.test(b.name)) && !P.inZone && !P.blockedZone && !P.pushOutOfZone && !P.PEACE_BLOCKS);
 check('peace.js still has the no-following rules', typeof P.canSee === 'function' && typeof P.followPush === 'function' && typeof P.trackable === 'function');
 
 // ---- visibility and tracking ----
@@ -51,6 +51,10 @@ const wins = { A, B: Bw, C };
 const pump = () => { while (bus.length) { const { from, m } = bus.shift(); for (const [p, w] of Object.entries(wins)) if (p !== from) w.tb.handle(m, from); } };
 for (const [p, w] of Object.entries(wins)) w.tb.start({ gd: 3, pd: 1, want: roster[p].tm, hf: 'r' });
 pump();
+// the Captain vote: let the wait pass, everybody votes for A (red); C then gets the deputy-only vote
+clock.t += 2000; for (const w of Object.values(wins)) w.tb.update(0.1);
+for (const w of Object.values(wins)) { w.tb.vote('A'); pump(); }
+for (const w of Object.values(wins)) { w.tb.vote('C'); pump(); }
 A.tb.startBattle(); pump();
 check('Survive is the default battle type and peace time is on after the start', A.tb.type() === 'survive' && A.tb.phase() === 'peace');
 check('there is no flag API any more', A.tb.placeFlag === undefined && A.tb.flags === undefined && A.tb.giveFlag === undefined);

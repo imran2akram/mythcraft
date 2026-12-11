@@ -55,6 +55,8 @@
   .char-meta { font-size: 9px; color: #ffff55; margin-top: 10px; text-shadow: 1px 1px #222; }
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .tab-btn { padding: 10px 6px; font-size: 9px; }
+  .mptab-btn { padding: 10px 6px; font-size: 9px; }
+  .mptab-btn.on { background: #a0a0a0; border-color: #fff #555 #555 #fff; }
   .tab-btn.on { background: #a0a0a0; border-color: #fff #555 #555 #fff; }
   .tab .note { margin-top: 6px; }
   .tab label { margin-top: 12px; }
@@ -129,6 +131,22 @@
     left: calc(50% - 206px); color: #ff3b3b; font-size: 14px; letter-spacing: 2px;
     text-shadow: 2px 2px #000, -1px -1px #000; }
 
+  /* Real Sword Fighting: the little body outline next to the hearts, the Knocked out screen, the Call Doctor arrow */
+  #rsHud { position: fixed; z-index: 10; pointer-events: none; bottom: 96px; left: calc(50% - 206px); display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  #rsHud[hidden] { display: none; }
+  #rsHud .rsrow { display: flex; gap: 1px; }
+  #rsHud i { display: block; width: 9px; height: 9px; background: #4cc94c; border: 1px solid #000; font-style: normal; font-size: 8px; line-height: 9px; text-align: center; color: #fff; }
+  #rsHud .rsrow:nth-child(2) i[data-p="b"] { width: 11px; height: 14px; }
+  #rsHud .rsrow:nth-child(1) i { width: 11px; height: 11px; }
+  #rsStatus { position: absolute; left: 28px; top: 8px; font-size: 14px; white-space: nowrap; text-shadow: 1px 1px #000; }
+  #rsDim { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.62); pointer-events: none; color: #fff; font-size: 34px; display: flex; align-items: center; justify-content: center; text-shadow: 2px 2px #000; }
+  #rsDim[hidden] { display: none; }
+  #docMark { position: fixed; z-index: 12; top: 74px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.55); color: #fff; padding: 4px 12px; border-radius: 8px; font-size: 16px; pointer-events: none; }
+  #docMark[hidden] { display: none; }
+  @media (max-width: 640px) { #rsHud { left: calc(50% - 165px); bottom: 90px; } }
+  #tDoctor { right: calc(116px + env(safe-area-inset-right, 0px)); top: calc(104px + env(safe-area-inset-top, 0px)); }
+  #tSpy    { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(104px + env(safe-area-inset-top, 0px)); }
+
   /* hotbar and slots, styled after Minecraft's */
   #hotbar { display: none; position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 10;
     gap: 2px; padding: 4px; background: rgba(0,0,0,.45); }
@@ -185,6 +203,13 @@
   .eopt { font: inherit; font-size: 8px; padding: 8px 10px; background: #3b2a5a; color: #e8d8ff; border: 2px solid #1a1030; cursor: pointer; text-align: left; min-width: 220px; }
   .eopt:disabled { background: #555; color: #999; cursor: default; }
   #eNote { font-size: 7px; color: #555; max-width: 260px; }
+  #forgeArea { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+  #forgeArea #fSlot { width: 52px; height: 52px; cursor: pointer; border-color: #555 #fff #fff #555; }
+  #fCol { display: flex; flex-direction: column; gap: 6px; }
+  #fOpts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .fopt { font: inherit; font-size: 8px; padding: 6px 8px; background: #5a3b1a; color: #ffe8c8; border: 2px solid #301c08; cursor: pointer; text-align: left; min-width: 150px; }
+  .fopt:disabled { background: #555; color: #999; cursor: default; }
+  #fNote { font-size: 7px; color: #555; max-width: 330px; }
   #invGrid { display: grid; grid-template-columns: repeat(9, 40px); gap: 2px; width: max-content; }
   #invGrid .slot { width: 40px; height: 40px; cursor: pointer; border-color: #555 #fff #fff #555; }
   #invGrid .slot:nth-child(28) { margin-top: 0; }
@@ -202,6 +227,8 @@
   /* achievement toast */
   #toast { display: none; position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 45;
     background: #1a1a1a; border: 3px solid #000; padding: 12px 16px; width: min(560px, 94vw); line-height: 1.8; font-size: 9px; }
+  #hitBy { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 44; pointer-events: none;
+    background: rgba(120,0,0,.75); border: 2px solid #000; padding: 8px 12px; font-size: 10px; text-shadow: 1px 1px #000; max-width: 90vw; text-align: center; }
   #toastTitle { color: #ffdd55; font-size: 11px; margin-bottom: 4px; }
 
   #hurt { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0;
@@ -271,8 +298,9 @@
     text-align: right; text-shadow: 2px 2px #000; font-size: 8px; line-height: 1.8; }
 
   /* chat and commands */
-  #chatLog { position: fixed; left: 12px; bottom: 120px; z-index: 12; pointer-events: none; font-size: 9px;
+  #chatLog { position: fixed; left: 280px; bottom: 120px; z-index: 12; pointer-events: none; font-size: 9px;
     line-height: 1.8; max-width: min(560px, 90vw); max-height: calc(100vh - 220px); overflow: hidden; }
+  @media (max-width: 760px) { #chatLog { left: 190px; } }
   #chatLog div { background: rgba(0,0,0,.5); padding: 2px 6px; margin-top: 2px; }
   #chatLog div.old { display: none; }
   body.chatting #chatLog { pointer-events: auto; max-height: calc(100vh - 220px); overflow-y: auto; }
@@ -325,6 +353,7 @@
   #tDown  { right: calc(16px + env(safe-area-inset-right, 0px));  bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
   #tMine  { right: calc(84px + env(safe-area-inset-right, 0px));  bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   #tPlace { right: calc(84px + env(safe-area-inset-right, 0px));  bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
+  #tThrow { right: calc(84px + env(safe-area-inset-right, 0px));  bottom: calc(232px + env(safe-area-inset-bottom, 0px)); background: rgba(224,48,48,.55); font-size: 9px; }
   #tE     { right: calc(152px + env(safe-area-inset-right, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   #tR     { right: calc(220px + env(safe-area-inset-right, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   #tF     { right: calc(220px + env(safe-area-inset-right, 0px)); bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
@@ -336,7 +365,18 @@
   #tChat  { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tRun   { right: calc(220px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tHelp  { right: calc(272px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tCp    { right: calc(428px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tAnimals { right: calc(480px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #startGame { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 31; pointer-events: auto;
+    font: bold 22px system-ui, sans-serif; color: #fff; background: #2e9d3a; border: 3px solid #fff; border-radius: 14px; padding: 12px 28px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+  #startGame:active { background: #237a2c; }
+  #tCraft  { right: calc(532px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tCall  { right: calc(428px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
   #tOv    { right: calc(376px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tSel   { right: calc(12px + env(safe-area-inset-right, 0px));  top: calc(58px + env(safe-area-inset-top, 0px)); }
+  #tChoose { right: calc(64px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
+  #tTurn  { right: calc(116px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
+  #tSel.on { background: rgba(255,160,32,.6); }
   #tList  { right: calc(324px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   /* player list, like Minecraft's Tab list */
   #playerList { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); z-index: 14; pointer-events: none;
@@ -345,9 +385,14 @@
   .player-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 3px 6px; background: rgba(255,255,255,.08); margin-top: 2px; }
   .player-row .hp { color: #ff4d4d; letter-spacing: 1px; }
   #hudGoal { color: #ffd27a; }
+  #hudParty { color: #9be7ff; font-size: 12px; }
   /* controls box: a compact mini box at the bottom right while playing (C hides it) */
-  #controlsBox { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: 8px; z-index: 10; pointer-events: none;
-    background: rgba(0,0,0,.5); padding: 5px 7px; font-size: 7px; line-height: 1.5; text-shadow: 1px 1px #000; max-width: 250px; }
+  #controlsBox { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: 8px; z-index: 10; pointer-events: auto;
+    background: rgba(0,0,0,.5); padding: 5px 7px; font-size: 7px; line-height: 1.5; text-shadow: 1px 1px #000; width: 250px;
+    max-height: 45vh; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  #controlsBox .cb-title { grid-column: 1 / -1; }
+  #controlsBox .cb-g { min-width: 0; }
+  @media (max-width: 760px) { #controlsBox { grid-template-columns: 1fr; width: 170px; } }
   #controlsBox b { color: #9fe68a; font-weight: normal; }
   #controlsBox u { display: block; text-decoration: none; color: #ffcf6a; font-size: 6px; margin-top: 2px; }
   body.free-mouse #crosshair { display: none !important; }
@@ -410,6 +455,7 @@
     <p class="splash">Now with dragons!</p>
     <button id="toSingleplayer" type="button">Singleplayer</button>
     <button id="toMultiplayer" type="button">Multiplayer</button>
+    <button id="toFriends" type="button">Friends 👫</button>
     <button id="toRealms" type="button">Mythcraft Realms</button>
     <div class="pair">
       <button id="openSettings" type="button">Options...</button>
@@ -436,6 +482,13 @@
     </div>
   </div>
 
+  <!-- Game Rules (Create New World and Multiplayer) -->
+  <div class="box" id="rulesScreen" hidden>
+    <h2>Game Rules</h2>
+    <div class="panel" id="rulesList"></div>
+    <div class="pair"><button id="rulesDone" type="button">Done</button></div>
+  </div>
+
   <!-- Create New World -->
   <div class="box" id="createScreen" hidden>
     <h2>Create New World</h2>
@@ -450,8 +503,8 @@
       <div class="row2"><span>Game Mode</span><button id="cwMode" type="button">Survival</button></div>
       <div class="note" id="cwModeDesc"></div>
       <div class="row2"><span>Difficulty</span><button id="cwDifficulty" type="button">Normal</button></div>
-      <div class="row2"><span>Allow Cheats</span><button id="cwCheats" type="button">OFF</button></div>
-      <div class="note">Cheats let you use commands like /gamemode, /give and /summon.</div>
+      <div class="row2"><span>Allow Commands</span><button id="cwCheats" type="button">OFF</button></div>
+      <div class="note">Commands (cheats) let you use /gamemode, /gamerule, /give and /summon.</div>
       <div class="row2"><span>Mode</span><button id="cwPlay" type="button">Normal</button></div>
       <div class="note" id="cwPlayDesc"></div>
       <div class="row2" id="cwMinsRow" hidden><span>Contest time</span><button id="cwMins" type="button">10 minutes</button></div>
@@ -462,12 +515,17 @@
     <div class="tab panel" data-tab="world" hidden>
       <div class="row2"><span>World Type</span><button id="cwType" type="button">Default</button></div>
       <div class="note" id="cwTypeDesc"></div>
+      <div class="row2" id="cwBiomeRow" hidden><span>Biome</span><button id="cwBiome" type="button">Plains</button></div>
       <label for="seed">Seed for the World Generator</label>
       <input id="seed" maxlength="40" placeholder="Leave blank for a random seed" autocomplete="off">
       <div class="row2"><span>Generate Structures</span><button id="cwStructures" type="button">ON</button></div>
       <div class="note">Trial Chambers, Ancient Cities, Ruined Portals, Nether Fortresses and Strongholds.</div>
       <div class="row2"><span>Bonus Chest</span><button id="cwBonus" type="button">OFF</button></div>
       <div class="note">Start with a chest of wood, planks, sticks and coal.</div>
+      <div class="row2"><span>⚔️ Real Sword Fighting</span><button id="cwRealSword" type="button">OFF</button></div>
+      <div class="note">50 hearts for everyone. Hits land on the head, body, arms or legs. A lost arm or leg pops off as a blocky cube (no gore!) and stays off until a Doctor Potion fixes it. Wounded 🩹 costs a little health over time.</div>
+      <div class="row2"><span>Game Rules</span><button id="cwRules" type="button">Edit...</button></div>
+      <div class="note">Keep inventory, daylight, mob spawning, damage and more.</div>
     </div>
     <div class="tab panel" data-tab="player" hidden>
       <label for="name">Your name</label>
@@ -475,6 +533,7 @@
       <label for="character" style="margin-top:12px">Character</label>
       <div id="characterPicker"></div>
       <input type="hidden" id="character" value="player">
+      <div id="charMix"></div>
       <div class="char-meta" id="charMeta"></div>
       <div class="note" id="charBlurb" style="margin-top:8px"></div>
       <ul id="charPowers"></ul>
@@ -489,7 +548,12 @@
   <!-- Multiplayer: everyone who types the same world name plays together -->
   <div class="box" id="mpScreen" hidden>
     <h2>Multiplayer</h2>
-    <div class="panel">
+    <div class="tabs">
+      <button type="button" class="mptab-btn tab-like on" data-mptab="me">Me</button>
+      <button type="button" class="mptab-btn tab-like" data-mptab="game">Game</button>
+      <button type="button" class="mptab-btn tab-like" data-mptab="world">World</button>
+    </div>
+    <div class="mptab panel" data-mptab="me">
       <label for="mpWorld">World name</label>
       <input id="mpWorld" maxlength="32" placeholder="e.g. dragon-island" autocomplete="off">
       <div class="note" id="mpFriends"></div>
@@ -499,20 +563,17 @@
       <label for="mpCharacter" style="margin-top:12px">Character</label>
       <div id="mpCharacterPicker"></div>
       <input type="hidden" id="mpCharacter" value="player">
+      <div id="mpCharMix"></div>
       <div class="char-meta" id="mpCharMeta"></div>
       <div class="note" id="mpCharBlurb" style="margin-top:8px"></div>
       <ul id="mpCharPowers"></ul>
       <div class="note" id="mpCharLore"></div>
+    </div>
+    <div class="mptab panel" data-mptab="game" hidden>
       <div class="row2"><span>Game Mode</span><button id="mpMode" type="button">Survival</button></div>
       <div class="note" id="mpModeDesc"></div>
       <div class="row2"><span>Difficulty</span><button id="mpDifficulty" type="button">Normal</button></div>
-      <div class="row2"><span>Allow Cheats</span><button id="mpCheats" type="button">OFF</button></div>
-      <div class="row2"><span>World Type</span><button id="mpType" type="button">Default</button></div>
-      <label for="mpSeed" style="margin-top:12px">Seed</label>
-      <input id="mpSeed" maxlength="40" placeholder="Leave blank: the world name is the seed" autocomplete="off">
-      <div class="row2"><span>Generate Structures</span><button id="mpStructures" type="button">ON</button></div>
-      <div class="row2"><span>Bonus Chest</span><button id="mpBonus" type="button">OFF</button></div>
-      <div class="note" style="margin-top:8px">The first player in a world picks these. If friends are already playing there, you join their world as it is.</div>
+      <div class="row2"><span>Allow Commands</span><button id="mpCheats" type="button">OFF</button></div>
       <div class="row2"><span>Mode</span><button id="mpPlay" type="button">Normal</button></div>
       <div class="note" id="mpPlayDesc"></div>
       <div class="row2" id="mpMinsRow" hidden><span id="mpMinsLabel">Contest time</span><button id="mpMins" type="button">10 minutes</button></div>
@@ -521,8 +582,10 @@
         <div class="row2"><span>Foes</span><button id="mpTf" type="button">1</button></div>
         <div class="row2"><span>Death Stalker role</span><button id="mpTrD" type="button">ON</button></div>
         <div class="row2"><span>Deafling role</span><button id="mpTrE" type="button">ON</button></div>
-        <div class="note">Anyone in the world presses R to start a round. Names are limited to 10 letters and numbers and there is no free-text chat: meetings use buttons. Foes start as fewer than half of the robots. A Deafling needs 2 or more Foes. Allies win by finishing the jobs or voting out every Foe; Foes win when they are as many as everyone else.</div>
+        <div class="note">Anyone in the world presses Q (or R) to start a round. Names are limited to 10 letters and numbers and there is no free-text chat: meetings use buttons. Foes start as fewer than half of the robots. A Deafling needs 2 or more Foes. Allies win by finishing the jobs or voting out every Foe; Foes win when they are as many as everyone else.</div>
       </div>
+      <div class="row2"><span>Party time limit</span><button id="mpLimit" type="button">Off</button></div>
+      <div class="note">Everyone sees a countdown. When time is up, the game ends for everyone.</div>
       <div class="row2"><span>I am a</span><button id="mpRole" type="button">Player</button></div>
       <div class="note" id="mpRoleDesc"></div>
       <div class="row2"><span>AI Hunter</span><button id="mpRobot" type="button">ON</button></div>
@@ -532,10 +595,28 @@
         <div class="row2"><span>Battle type</span><button id="mpBt" type="button">Survive</button></div>
         <div class="note" id="mpBtDesc"></div>
         <div class="row2"><span>My team</span><button id="mpTeam" type="button">Auto (smaller team)</button></div>
+        <div class="row2"><span>My job (Team Battle)</span><button id="mpJob" type="button">None</button></div>
+        <div class="note">Jobs: 🧱 Builder, 🪤 Trapper, ⚔️ Attacker, 🕵️ Spy, 🩺 Doctor. A team has at most one Doctor and one Spy; if two pick the same, the one who joined first keeps it.</div>
         <div class="row2" id="mpPeaceRow"><span>Peace time</span><button id="mpPeace" type="button">2 days</button></div>
         <div class="row2" id="mpHfRow"><span id="mpHfLabel">Hunters in round 1</span><button id="mpHf" type="button">Red</button></div>
         <div class="note" id="mpSurviveNote">Survive is always hardcore: once the battle starts, a defeated player is out and loses everything. One team hunts and the other plays; after round 1 the roles swap for round 2. The goal above is how many days each round lasts (a day is 4 minutes). The first two players on a team are Captain and Deputy; change them with /captain and /deputy before peace time ends. In every battle type /t talks to your team only.</div>
       </div>
+    </div>
+    <div class="mptab panel" data-mptab="world" hidden>
+      <div class="row2"><span>World Type</span><button id="mpType" type="button">Default</button></div>
+      <div class="row2" id="mpBiomeRow" hidden><span>Biome</span><button id="mpBiome" type="button">Plains</button></div>
+      <div class="row2"><span>Game Rules</span><button id="mpRules" type="button">Edit...</button></div>
+      <label for="mpSeed" style="margin-top:12px">Seed</label>
+      <input id="mpSeed" maxlength="40" placeholder="Leave blank: the world name is the seed" autocomplete="off">
+      <div class="row2"><span>Generate Structures</span><button id="mpStructures" type="button">ON</button></div>
+      <div class="row2"><span>Bonus Chest</span><button id="mpBonus" type="button">OFF</button></div>
+      <div class="row2"><span>⚔️ Real Sword Fighting</span><button id="mpRealSword" type="button">OFF</button></div>
+      <div class="note">50 hearts, body-part hits, lost limbs and Wounded 🩹. In Team Battle a Doctor can rescue Downed and Knocked out teammates.</div>
+      <div class="row2"><span>Classic Minecraft rules</span><button id="mpClassic" type="button">OFF</button></div>
+      <div class="note">Classic rules: no character powers, no mods, gadgets or upgrades, and Team Battle loadouts with only Minecraft gear.</div>
+      <div class="note" style="margin-top:8px">The first player in a world picks these. If friends are already playing there, you join their world as it is.</div>
+    </div>
+    <div class="panel">
       <div class="note" style="margin-top:10px">Friends need this game shared with them (Share menu, at least "can interact") to see you and build with you. A multiplayer world lasts while people are in it.</div>
       <div class="note" id="mpStatus" style="margin-top:8px; color:#ffff55"></div>
     </div>
@@ -620,12 +701,16 @@
   <div id="hudWorld"></div>
   <div id="hudPower"></div>
   <div id="hudGoal"></div>
+  <div id="hudParty"></div>
   <div id="hudMagic"></div>
   <div id="hudTools"></div>
   <div id="hudMode"></div>
   <div id="hudMine"></div>
 </div>
 <div id="hearts"></div>
+<div id="rsHud" hidden><div class="rsrow"><i data-p="h"></i></div><div class="rsrow"><i data-p="la"></i><i data-p="b"></i><i data-p="ra"></i></div><div class="rsrow"><i data-p="ll"></i><i data-p="rl"></i></div><span id="rsStatus"></span></div>
+<div id="rsDim" hidden></div>
+<div id="docMark" hidden></div>
 <div id="xpbar" hidden><div id="xpLevel"></div><div id="xpTrack"><div id="xpFill"></div></div></div>
 <div id="bubbles" hidden></div>
 <div id="hunger" hidden></div>
@@ -637,9 +722,10 @@
   <div class="cb-g"><u>Move</u><div><b>WASD</b> walk · <b>Space</b> jump</div><div><b>Shift</b> sneak · <b>Ctrl / 2xW</b> sprint</div></div>
   <div class="cb-g"><u>Mouse</u><div><b>Left</b> hold: mine / hit</div><div><b>Right</b> place / use</div><div><b>Right-drag, arrows</b> look</div><div><b>[ ]</b> sensitivity · <b>Esc</b> pause</div></div>
   <div class="cb-g"><u>Items</u><div><b>1-9</b> slot · <b>I</b> inventory</div><div><b>T</b> chat · <b>F</b> Recipe book · <b>V</b> camera view</div></div>
-  <div class="cb-g"><u>Powers</u><div><b>E Q R</b> powers 1-3 · <b>Z</b> 4th power</div></div>
-  <div class="cb-g"><u>Extras</u><div><b>U</b> upgrades · <b>L</b> loadout · <b>B</b> shop · <b>O</b> Overmon</div><div><b>G</b> wave · <b>X</b> dance</div></div>
-  <div class="cb-g"><u>Screen</u><div><b>C</b> hide this · <b>H</b> help · <b>Tab</b> players</div><div><b>F2</b> photo · <b>F3</b> debug</div></div>
+  <div class="cb-g"><u>Powers</u><div><b>E Q R</b> powers 1-3 · <b>Z</b> 4th power · <b>N</b> 5th (5-mix)</div></div>
+  <div class="cb-g"><u>Extras</u><div><b>U</b> upgrades · <b>F7</b> loadout · <b>L</b> squad come here · <b>B</b> shop · <b>O</b> Overmon</div><div><b>J</b> Companion Book · <b>Y</b> Animal Book · <b>M</b> orders</div><div><b>G</b> wave · <b>X</b> dance</div></div>
+  <div class="cb-g"><u>Carry a build</u><div><b>;</b> Select on/off · <b>'</b> Choose (name it)</div><div><b>,</b> turn the ghost · right click twice to place</div></div>
+  <div class="cb-g"><u>Screen</u><div><b>C</b> hide this · <b>H</b> help · <b>Tab</b> items · <b>F6</b> players</div><div><b>F2</b> photo · <b>F3</b> debug</div></div>
 </div>
 <div id="pickPanel" hidden>
   <div class="box">
@@ -647,6 +733,7 @@
     <div class="note">Peace time: pick a character for your role this round.</div>
     <input id="pickId" type="hidden">
     <div id="pickBox"></div>
+    <div id="pickMix"></div>
     <button id="pickDone" type="button">Done</button>
   </div>
 </div>
@@ -670,6 +757,7 @@
 <div id="questList" hidden><div class="ql-title">Quests</div><div id="questRows"></div></div>
 <div id="playerList" hidden>
   <div class="pl-title" id="playerCount"></div>
+  <div class="pl-title" style="font-size:8px">Press K for friends</div>
   <div class="pl-title" id="teamScore" style="white-space:pre-line"></div>
   <div id="playerRows"></div>
 </div>
@@ -695,6 +783,10 @@
       <div class="slot" id="eSlot"><img alt=""><em></em></div>
       <div id="eCol"><div id="eOpts"></div><div id="eNote"></div></div>
     </div>
+    <div id="forgeArea" hidden>
+      <div class="slot" id="fSlot"><img alt=""><em></em></div>
+      <div id="fCol"><div id="fOpts"></div><div id="fNote"></div></div>
+    </div>
     <div id="creativeArea" hidden>
       <div class="note">Creative: click an item to pick up a full stack.</div>
       <div id="creativeGrid"></div>
@@ -706,9 +798,10 @@
 </div>
 <div id="cursor" hidden><div class="slot"><img alt=""><em></em></div></div>
 
+<div id="hitBy" hidden></div>
 <div id="toast"><div id="toastTitle"></div><div id="toastText"></div></div>
 
-<div id="clickHint"><div><p>Click to start.</p><p id="hintTip"></p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseUp" type="button" hidden>Upgrades</button><button id="pauseLoad" type="button" hidden>Hunter Loadout</button><button id="pausePick" type="button" hidden>Change Character</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseBook" type="button">Achievements</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
+<div id="clickHint"><div><p>Click to start.</p><p id="hintTip"></p><div class="row"><button id="pauseSettings" type="button">Options...</button><button id="pauseHelp" type="button">How to Play</button><button id="pauseChallenges" type="button">Power Challenges</button><button id="pauseShop" type="button">Shop</button><button id="pauseUp" type="button" hidden>Upgrades</button><button id="pauseLoad" type="button" hidden>Hunter Loadout</button><button id="pausePick" type="button" hidden>Change Character</button><button id="pauseTrophies" type="button">Trophies</button><button id="pauseBook" type="button">Achievements</button><button id="pauseFriends" type="button">Friends 👫</button><button id="pauseRound" type="button" hidden>Start Round</button><button id="pauseSend" type="button" hidden>📨 Send to Claude</button><button id="pauseQuit" type="button">Save and Quit to Title</button></div></div></div>
 <div id="modeBig" hidden></div>
 <div id="modeDark" hidden></div>
 <div id="shopPanel" hidden>
@@ -730,6 +823,7 @@
   <button class="tbtn" id="tDown" type="button">Down</button>
   <button class="tbtn" id="tMine" type="button">Mine / Hit</button>
   <button class="tbtn" id="tPlace" type="button">Place / Use</button>
+  <button class="tbtn" id="tThrow" type="button" hidden>⚪ Throw</button>
   <button class="tbtn" id="tE" type="button">Power E</button>
   <button class="tbtn" id="tQ" type="button">Power Q</button>
   <button class="tbtn" id="tR" type="button" hidden>Power R</button>
@@ -739,15 +833,26 @@
   <button class="tbtn small" id="tView" type="button">View</button>
   <button class="tbtn small" id="tBook" type="button">Recipes</button>
   <button class="tbtn small" id="tChat" type="button">Chat</button>
+  <button class="tbtn small" id="tDoctor" type="button" hidden>Call 🩺</button>
+  <button class="tbtn small" id="tSpy" type="button" hidden>Spy 🕵️</button>
   <button class="tbtn small" id="tRun" type="button">Run</button>
   <button class="tbtn small" id="tHelp" type="button">Help</button>
   <button class="tbtn small" id="tList" type="button">List</button>
   <button class="tbtn small" id="tOv" type="button">Overmon</button>
+  <button class="tbtn small" id="tCall" type="button">Squad here!</button>
+  <button class="tbtn small" id="tSel" type="button">Select</button>
+  <button class="tbtn small" id="tChoose" type="button">Choose</button>
+  <button class="tbtn small" id="tTurn" type="button">Turn</button>
+  <button class="tbtn small" id="tCp" type="button">Pals</button>
+  <button class="tbtn small" id="tAnimals" type="button">Animals</button>
+  <button class="tbtn small" id="tCraft" type="button">🔨 Craft</button>
 </div>
-<div id="chat" hidden><input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message or a /command. Enter sends. Enter on an empty box or Esc closes."></div>
+<div id="chat" hidden><input id="chatInput" maxlength="30010" autocomplete="off" placeholder="Type a message or a /command. Enter sends. Enter on an empty box or Esc closes."></div>
 <div id="helpPanel" hidden>
   <div class="box">
     <h2>How to Play</h2>
+    <div class="note">Keys: the two tables are the Mythcraft and Minecraft controls (Options, Controls to switch, Change keys to rebind). The list under them describes the Mythcraft keys.</div>
+    <div class="help-grid" id="helpKeys"></div>
     <div class="help-grid">
       <div class="panel">
         <h3>💻 Computer</h3>
@@ -765,14 +870,17 @@
           <tr><td>E, Q and R</td><td>Use your powers 1, 2 and 3</td></tr>
           <tr><td>Z</td><td>Use your 4th power (gods)</td></tr>
           <tr><td>F</td><td>Recipe Book: search every recipe, click a green one to craft it (smelting cards are info only: you still need a furnace and fuel)</td></tr>
-          <tr><td>U / L / B</td><td>Upgrades and Hunter Loadout (Team Battle) / Shop</td></tr>
+          <tr><td>U / F7 / B</td><td>Upgrades and Hunter Loadout (Team Battle) / Shop</td></tr>
+          <tr><td>L</td><td>Overmon squad: come here! (they jump to you and follow)</td></tr>
+          <tr><td>Q (holding an orb)</td><td>Throw the orb: a Catch Orb at a wild Overmon, or your own Overmon's orb to send it out where it lands</td></tr>
+          <tr><td>Tab</td><td>Open the Inventory, press again for Crafting and the Recipe Book</td></tr>
           <tr><td>G / X</td><td>Wave / dance</td></tr>
           <tr><td>I</td><td>Inventory and crafting</td></tr>
           <tr><td>V</td><td>Switch first and third person</td></tr>
           <tr><td>T or /</td><td>Chat and commands</td></tr>
           <tr><td>H</td><td>This help</td></tr>
           <tr><td>C</td><td>Show or hide the controls box (bottom right)</td></tr>
-          <tr><td>Hold Tab</td><td>Player list</td></tr>
+          <tr><td>Hold F6</td><td>Player list</td></tr>
           <tr><td>F1 / F2 / F3</td><td>Hide HUD / photo mode / debug screen</td></tr>
           <tr><td>Esc</td><td>Pause</td></tr>
         </table>
@@ -809,7 +917,9 @@
   <div class="box">
     <h2>Options</h2>
     <div id="settingsList"></div>
+    <div class="note">Safety: chat and join choices are above. Blocking players is in the Friends screen (K in a multiplayer world). Another feature adds a grown-up PIN for these.</div>
     <div class="note">Allow Cheats is set for each world when you create it. With cheats on, press T or / in the game and type /help.</div>
+    <button id="grownUps" type="button">Grown-up settings 🔒</button>
     <button id="settingsDone">Done</button>
   </div>
 </div>
@@ -822,5 +932,6 @@
 </div>
 
 <script type="module" src="main.js"></script>
+<button id="startGame" type="button" style="display:none">▶ Start Game</button>
 </body>
 </html>

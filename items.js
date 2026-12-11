@@ -16,7 +16,22 @@ import { MYTH_I, MYTH_ITEMS } from './mythitems.js';
 import { GI, GADGET_ITEMS, drawGadgetItem } from './gadgetitems.js';
 import { STORE_I, STORE_ITEMS, STORE_TOOLS } from './storeblocks.js';
 import { BAL_I } from './balance.js';
+import { FORGE_I } from './forgeblocks.js';
+import { K8_I, K8_ITEMS } from './k8items.js';
 import { OVERMON_I, OVERMON_ITEMS } from './overmonitems.js';
+import { WIRELESS_I, WIRELESS_ITEMS } from './wirelessitems.js';
+import { DOCTOR_I, DOCTOR_ITEMS } from './doctoritems.js';
+import { CARRY_I, CARRY_ITEMS } from './carryitems.js';
+import { CP_I, CP_ITEMS } from './companionitems.js';
+import { K1_I, K1_ITEMS } from './k1blocks.js';
+import { K3_I, K3_ITEMS, K3_MELEE } from './k3items.js';
+import { MCUI_I, MCUI_ITEMS } from './mcuiitems.js';
+import { TRAP_I, TRAP_ITEMS } from './trapblocks.js';
+import { K7_I, K7_ITEMS } from './k7data.js';
+import { K6_I, K6_ITEMS } from './k6items.js';
+import { K9_I, K9_ITEMS } from './k9blocks.js';
+import { K10_I, K10_ITEMS } from './k10blocks.js';
+import { VOID_I, VOID_ITEMS } from './voidblocks.js';
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -60,6 +75,21 @@ Object.assign(I, HI);             // Team Battle hunter items: Void Armour, Ligh
 Object.assign(I, STORE_I);        // vehicles and store-mod items (storeblocks.js)
 Object.assign(I, BAL_I);          // Gold Sword and Axe, the six Battle Axes (balance.js)
 Object.assign(I, OVERMON_I);      // the Catch Orb (overmonitems.js)
+Object.assign(I, CARRY_I);        // the Carried Build (carryitems.js)
+Object.assign(I, WIRELESS_I);     // the Wireless Remote (wirelessitems.js)
+Object.assign(I, DOCTOR_I);       // the Doctor Potion (doctoritems.js)
+Object.assign(I, MCUI_I);         // the Enchanted Book (mcuiitems.js)
+Object.assign(I, K8_I);          // magic: scrolls, runes, potions, broomstick (k8items.js)
+Object.assign(I, FORGE_I);        // Material Forge pieces: one generic id each, the material is on the stack (forgeblocks.js, matforge.js)
+Object.assign(I, K9_I);           // Sports Kit, ball, golf club, sled, skis, kite, paper plane (k9blocks.js)
+Object.assign(I, K1_I);           // Sculptor Chisel, Wallpaper Roll (k1blocks.js)
+Object.assign(I, TRAP_I);         // Robot Guard, Maze Builder (trapblocks.js)
+Object.assign(I, K7_I);           // K7 vehicles: fire engine ... tank (k7data.js)
+Object.assign(I, K6_I);          // Food and cooking: ingredients, dishes, Recipe Cards (k6items.js)
+Object.assign(I, VOID_I);         // Void Compass, Echo Shard, Nightmare Armour (voidblocks.js)
+Object.assign(I, K10_I);          // Newspaper, Party Hat (k10blocks.js)
+Object.assign(I, CP_I);           // Myth Treat, Golden Offering, Hero's Banner (companionitems.js)
+Object.assign(I, K3_I);           // K3 weapons and armour: Boomerang, Whip, Space Suit, Wizard Robe... (k3items.js)
 
 // Tools: what kind they are and how good (tier 1 wood, 2 stone, 3 iron, 4 diamond).
 const TIER_NAMES = ['', 'Wooden', 'Stone', 'Iron', 'Diamond', 'Netherite'];
@@ -152,6 +182,20 @@ Object.assign(ITEMS, HUNTER_ITEMS);
 Object.assign(ITEMS, EXTRA_ITEMS);
 Object.assign(ITEMS, STORE_ITEMS);
 Object.assign(ITEMS, OVERMON_ITEMS);
+Object.assign(ITEMS, WIRELESS_ITEMS);
+Object.assign(ITEMS, DOCTOR_ITEMS);
+Object.assign(ITEMS, CARRY_ITEMS);
+Object.assign(ITEMS, K8_ITEMS);
+Object.assign(ITEMS, CP_ITEMS);
+Object.assign(ITEMS, K1_ITEMS);
+Object.assign(ITEMS, K3_ITEMS);
+Object.assign(ITEMS, MCUI_ITEMS);
+Object.assign(ITEMS, TRAP_ITEMS);
+Object.assign(ITEMS, K7_ITEMS);
+Object.assign(ITEMS, K6_ITEMS);
+Object.assign(ITEMS, K9_ITEMS);
+Object.assign(ITEMS, K10_ITEMS);
+Object.assign(ITEMS, VOID_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
@@ -159,6 +203,7 @@ for (const [id, t] of Object.entries(TOOLS)) {
 TOOLS[TI.MACE] = { kind: 'sword', tier: 4 };         // the Mace hits like a diamond sword (and smashes after a fall: tools.js)
 // Hunter Loadout weapons (hunterkit.js has their Team Battle numbers); the Netherite Battle Axe is balance.js's
 for (const id of [HI.SPEAR, HI.SCYTHE, HI.WAR_HAMMER, HI.TWIN_DAGGERS]) TOOLS[id] = { kind: 'sword', tier: 5 };
+for (const id of K3_MELEE) TOOLS[id] = { kind: 'sword', tier: 3 };      // Whip, Lance, Shockwave Hammer, Ice Sword, Lightning Spear count as swords (their numbers are in balance.js)
 TOOLS[CI.TRIDENT] = { kind: 'sword', tier: 4 };      // the Trident hits like a diamond sword
 for (const [id, [kind, tier]] of Object.entries(STORE_TOOLS)) TOOLS[id] = { kind, tier };      // gem tools, Mega Hammer, Excavator
 // Gold tools mine like wood and hit like wood swords; Battle Axes chop like axes but swing slowly and hit harder (balance.js).
@@ -173,6 +218,14 @@ for (const [key, tier, mat, color] of BATTLE) {
   ITEMS[id] = { name: `${key[0] + key.slice(1).toLowerCase()} Battle Axe`, shape: 'battleaxe', color };
 }
 
+// Material Forge pieces (the material is `mat` on the stack; a plain one is a grey, weak piece).
+const FORGE_PIECES = [['MAT_HELMET', 'Helmet', 'helmet'], ['MAT_CHESTPLATE', 'Chestplate', 'chestplate'], ['MAT_LEGGINGS', 'Leggings', 'leggings'], ['MAT_BOOTS', 'Boots', 'boots']];
+for (const [key, name, fight] of FORGE_PIECES) ITEMS[FORGE_I[key]] = { name: `Material ${name}`, fight, color: '#9a9a9a' };
+for (const [key, name, kind, shape] of [['MAT_SWORD', 'Sword', 'sword', 'sword'], ['MAT_PICKAXE', 'Pickaxe', 'pickaxe', 'pickaxe'], ['MAT_AXE', 'Axe', 'axe', 'axe'], ['MAT_SHOVEL', 'Shovel', 'shovel', 'shovel'], ['MAT_BATTLE_AXE', 'Battle Axe', 'axe', 'battleaxe']]) {
+  TOOLS[FORGE_I[key]] = { kind, tier: 1, mat: 'wood', ...(key === 'MAT_BATTLE_AXE' ? { battle: true } : {}) };
+  ITEMS[FORGE_I[key]] = { name: `Material ${name}`, shape, color: '#9a9a9a' };
+}
+
 // False for ids this version does not know (e.g. from a newer save): they are dropped instead of crashing.
 export const isValidId = id => Number.isInteger(id) && id > 0 && (id < ITEM_BASE ? !!BLOCKS[id] : !!ITEMS[id]);
 
@@ -182,22 +235,28 @@ export function itemName(id) {
 }
 
 const cache = {};
+// Icon of a stack: Material Forge pieces are tinted with the colour of their block.
+export function stackIcon(stack, tint) {
+  if (!stack || !tint || !ITEMS[stack.id] || !(FORGE_I && Object.values(FORGE_I).includes(stack.id))) return itemIcon(stack.id);
+  return itemIcon(stack.id, tint);
+}
 // Canvas icon for any id: blocks use the isometric cube, items get a small drawing.
-export function itemIcon(id) {
+export function itemIcon(id, tint) {
   if (id < ITEM_BASE) return blockIcon(id);
-  if (cache[id]) return cache[id];
-  const it = ITEMS[id] || { shape: 'blob', color: '#888888' };
+  const ckey = tint ? `${id}:${tint}` : id;
+  if (cache[ckey]) return cache[ckey];
+  const it = tint ? { ...ITEMS[id], color: tint } : ITEMS[id] || { shape: 'blob', color: '#888888' };
   const c = document.createElement('canvas');
   c.width = 32; c.height = 32;
   const g = c.getContext('2d');
   g.lineCap = 'round';
-  if (it.pet) { drawPetItem(g, it); cache[id] = c; return c; }
-  if (it.draw) { it.draw(g); cache[id] = c; return c; }
-  if (it.fight) { drawFightItem(g, it); cache[id] = c; return c; }
-  if (it.sx) { drawStructItem(g, it); cache[id] = c; return c; }
-  if (it.rs) { drawRsItem(g, it); cache[id] = c; return c; }
-  if (it.cr) { drawCreatureItem(g, it); cache[id] = c; return c; }
-  if (it.gd) { drawGadgetItem(g, it); cache[id] = c; return c; }
+  if (it.pet) { drawPetItem(g, it); cache[ckey] = c; return c; }
+  if (it.draw) { it.draw(g); cache[ckey] = c; return c; }
+  if (it.fight) { drawFightItem(g, it); cache[ckey] = c; return c; }
+  if (it.sx) { drawStructItem(g, it); cache[ckey] = c; return c; }
+  if (it.rs) { drawRsItem(g, it); cache[ckey] = c; return c; }
+  if (it.cr) { drawCreatureItem(g, it); cache[ckey] = c; return c; }
+  if (it.gd) { drawGadgetItem(g, it); cache[ckey] = c; return c; }
   switch (it.shape) {
     case 'stick':
       g.strokeStyle = '#8a5a2b'; g.lineWidth = 4;
@@ -436,6 +495,6 @@ export function itemIcon(id) {
       g.beginPath(); g.moveTo(6, 12); g.lineTo(26, 12); g.moveTo(6, 20); g.lineTo(26, 20); g.stroke();
       break;
   }
-  cache[id] = c;
+  cache[ckey] = c;
   return c;
 }

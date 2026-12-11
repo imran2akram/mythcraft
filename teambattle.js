@@ -1,6 +1,6 @@
 // Team Battle: red against blue, any team sizes (like 7 v 14). Peace time first so teams can build secret bases and
 // traps; no friendly fire for direct hits. It is always hardcore: once the battle has started, a defeated player is out
-// for good (a spectator who lost all their stuff). Each team has a Captain and a Deputy; if the Captain is defeated the
+// for good (a spectator who lost all their stuff). Each team votes for a Captain and a Deputy when you enter (captainvote.js); if the Captain is defeated the
 // whole team is out except the Deputy, who loses everything but becomes the new Captain. When only one team has players
 // left it wins; at the day limit the team with more players alive wins (a tie: more enemy defeats).
 // The two teams are also Hunters and Players (like Manhunt). There are two rounds and the roles swap: the team that
@@ -9,11 +9,12 @@
 // The pure rules are at the top (also used by the tests); createTeamBattle(env) holds one player's copy of the game,
 // driven by room messages (topic "gm") and the players' presence (field `tm`). No Three.js here.
 // There are three battle types (teamgames.js): Survive (everything above), Capture the Flag and Hide and Seek (teams).
-// Team chat, team colours, no friendly fire and the scoreboard are the same in all three; peace time, Captain and Deputy,
+// Team chat, team colours, no friendly fire, the scoreboard and the Captain vote (captainvote.js) are the same in all three; peace time,
 // Babies and Hunters only belong to Survive. The other two types are run by a game object (`s.game`) that this file calls.
 
 import { canSee, followPush, isPos } from './peace.js';
 import { validType, createCtf, createTeamSeek, TIME_CHOICES } from './teamgames.js';
+import { createCaptainVote, ICON_C, ICON_D } from './captainvote.js';
 
 export const DAY_MS = 240000;                    // a day is 4 minutes
 export const GOAL_CHOICES = [1, 3, 5, 7, 10, 15, 20, 100];
@@ -66,7 +67,7 @@ export function winnerOf(c) {
 
 // Captain and Deputy of a team. `members`: [{ peer, jt }] for the team; `ov`: the roles somebody set or an event
 // changed ({ c, d }, either may be null for "nobody"), or undefined. By default the first two players to join the team
-// (by join time, then id) are Captain and Deputy.
+// (by join time, then id) are Captain and Deputy. (In the game the vote in captainvote.js decides; this is the plain default.)
 export function rolesOf(members, ov) {
   if (ov) return { c: ov.c || null, d: ov.d || null };
   const sorted = [...members].sort((a, b) => (a.jt - b.jt) || String(a.peer).localeCompare(String(b.peer)));
@@ -76,11 +77,11 @@ export function rolesOf(members, ov) {
 // ---------- one player's game ----------
 // env: { now(), me() -> peer, name(), players() -> [{ peer, name, isMe, tm, jt, ot }], send(msg), chat(text),
 //        toast(title, text), onWin(team), setRole('hunter' | 'player'), resetMe() (alive again, bag emptied, back at spawn), roleSetup() (the Ultra Hunter kit for hunters), clearItems() (take away everything this player has),
-//        eliminate(why) (this player is out: spectator),
+//        eliminate(why) (this player is out: spectator), voteUi: { render(model) } (the vote screen, optional), pos() -> { x, z } (for the Captain's ping, optional),
 //        g: the world side of Capture the Flag (see teamgames.js) }
 export function createTeamBattle(env) {
   const s = {
-    team: null, gd: 10, pd: 2, t0: null, jt: 0, kills: { r: 0, b: 0 }, ov: { r: undefined, b: undefined },
+    team: null, gd: 10, pd: 2, t0: null, jt: 0, kills: { r: 0, b: 0 }, cv: null,
     round: 1, hunters: 'r', hf: 'r', wins: { r: 0, b: 0 }, total: { r: 0, b: 0 }, results: [],
     meOut: false, over: null, checkT: 0, everBoth: false,
     noteT: 0,                                    // a cooldown for the "No following" message
@@ -88,6 +89,7 @@ export function createTeamBattle(env) {
   };
   const nameOf = t => TEAMS[t].name;
   const find = peer => env.players().find(x => x.peer === peer);
+  const peerName = peer => (peer === env.me() ? env.name() : (find(peer) || {}).name || 'Someone');
   const peerTeam = peer => { const p = find(peer); return p && validTeam(p.tm) ? p.tm : null; };
   const members = t => env.players().filter(p => p.tm === t || (p.isMe && s.team === t)).map(p => ({ peer: p.peer, jt: p.isMe ? s.jt : (Number(p.jt) || 0) }));
 
@@ -102,11 +104,16 @@ export function createTeamBattle(env) {
       s.hf = validTeam(opts.hf) ? opts.hf : 'r';                 // the team that hunts (or seeks) in round 1
       s.hunters = s.type === 'survive' ? s.hf : null;
       s.team = validTeam(opts.want) ? opts.want : autoTeam(api.counts(false), String(env.me()));
-      s.jt = env.now();                                          // join time: decides the default Captain and Deputy
+      s.jt = env.now();                                          // join time: the vote's last tie-break
       env.setRole(api.role());
       if (s.type === 'ctf') s.game = createCtf(env, api.ctl());
       else if (s.type === 'hs') s.game = createTeamSeek(env, api.ctl());
       if (s.game) s.game.init();
+      s.cv = createCaptainVote({                                 // the Captain vote: alone you are the Captain, else the team votes
+        team: s.team, now: env.now, me: env.me, nameOf: peerName, members: () => members(s.team), started: () => s.t0 !== null,
+        send: env.send, chat: env.chat, toast: env.toast, ui: env.voteUi || null, pos: env.pos || null,
+      });
+      s.cv.start();
       env.send({ k: 'tq' });                                    // ask the others how the battle stands (late joiners)
     },
     // 'hunter' or 'player': this round's role of a team (default: ours).
@@ -189,14 +196,30 @@ export function createTeamBattle(env) {
     elapsed: () => (s.t0 === null ? null : env.now() - s.t0),
     phase: () => (s.over ? 'over' : s.type === 'survive' ? phaseAt(api.elapsed(), s.gd, s.pd) : s.t0 === null ? 'lobby' : 'battle'),
     started: () => s.t0 !== null,
-    roles: t => rolesOf(members(t), s.ov[t]),
-    // 👑 for the Captain, ⭐ for the Deputy.
+    // Am I the Captain of my team (any battle type)? Captains can mix 5 characters (mixes.js) and start the battle.
+    isCaptain: () => !!s.team && !!s.cv && s.cv.isCaptain(),
+    // May I start the battle? Only the Captain (alone you are the Captain). Others are told who can.
+    mayStart: () => !s.team || !s.cv || s.cv.isCaptain(),
+    // My vote screen is up (or we are asking the team how the vote stands): nothing else may happen.
+    voteBlocking: () => !!s.cv && s.cv.blocking(),
+    vote: peer => !!s.cv && s.cv.vote(peer),
+    ackCaptain: () => { if (s.cv) s.cv.ack(); },
+    ping: () => (s.cv ? s.cv.ping() : 'You are not on a team.'),
+    // Roles of a team: my own team comes from the vote, the other team from what its players say in their presence (`cr`).
+    roles(t) {
+      if (t === s.team && s.cv) return s.cv.roles();
+      let c = null, d = null;
+      for (const p of env.players()) if (p.tm === t && !p.isMe) { if (p.cr === 1) c = p.peer; else if (p.cr === 2) d = p.peer; }
+      return { c, d };
+    },
+    // Presence field `cr`: 1 Captain, 2 Deputy, 0 none.
+    roleCode: () => (s.cv ? s.cv.code() : 0),
+    // 👑 for the Captain, 🎖️ for the Deputy.
     tagPrefix(peer) {
-      if (s.type !== 'survive') return '';
       const t = peer === env.me() ? s.team : peerTeam(peer);
       if (!t) return '';
       const r = api.roles(t);
-      return r.c === peer ? '👑 ' : r.d === peer ? '⭐ ' : '';
+      return r.c === peer ? `${ICON_C} ` : r.d === peer ? `${ICON_D} ` : '';
     },
     // Everybody starts the battle clock at the same moment (a message with the start time).
     begin(t) {
@@ -208,7 +231,11 @@ export function createTeamBattle(env) {
       env.toast('⚔️ Team Battle!', `You are on the ${nameOf(s.team)} team, a ${api.role() === 'hunter' ? 'Hunter' : 'Player'} in round 1. Defeat means you are out!${peace}`);
       env.chat(`⚔️ The Team Battle has started: 2 rounds of ${s.gd} day${s.gd === 1 ? '' : 's'}, roles swap after round 1. ${nameOf(s.hunters)} are the Hunters first. Defeated players are out for the round.${peace}`);
     },
-    startBattle() { if (s.t0 === null) { const t = env.now(); env.send({ k: 'tb', t }); api.begin(t); } },
+    startBattle() {
+      if (s.t0 !== null) return;
+      if (!api.mayStart()) { const r = api.roles(s.team); env.toast(`${ICON_C} Captain starts the battle`, r.c ? `Ask ${peerName(r.c)} to press Start.` : 'The vote is not finished yet.'); return; }
+      const t = env.now(); env.send({ k: 'tb', t }); api.begin(t);
+    },
 
     // We hit `peer`. Returns true when the hit may go ahead; says why when not (a friend, or peace time).
     mayHit(peer) {
@@ -220,7 +247,7 @@ export function createTeamBattle(env) {
       const ph = api.phase();
       if (s.game && s.game.mayHit) return s.game.mayHit(peer);    // Hide and Seek: only seekers tag hiders
       if (!pvpAllowed(s.team, t, ph)) {
-        env.toast('🕊️ No fighting yet', ph === 'lobby' ? 'Press R to start the battle.' : ph === 'over' ? 'The battle is over.' : 'Peace time: build your base and traps!');
+        env.toast('🕊️ No fighting yet', ph === 'lobby' ? 'Press Q to start the battle.' : ph === 'over' ? 'The battle is over.' : 'Peace time: build your base and traps!');
         return false;
       }
       return true;
@@ -247,30 +274,28 @@ export function createTeamBattle(env) {
       s.meOut = true;
       env.chat(`☠️ ${env.name()} is out of the battle.`);
       if (r.c === me) {
-        s.ov[s.team] = { c: r.d, d: null };
+        s.cv.setRoles(r.d, null);
         env.send({ k: 'cd', t: s.team });
         env.chat(`👑 The ${nameOf(s.team)} Captain was defeated! The team is out, except the Deputy.`);
       } else if (r.d === me) {
-        s.ov[s.team] = { c: r.c, d: null };
+        s.cv.setRoles(r.c, null);
         env.send({ k: 'dd', t: s.team });
       }
       return true;
     },
 
-    // Change the Captain or Deputy by name (before peace time ends). Returns a line to show the player.
+    // The Captain hands the Captain or Deputy job to a teammate by name (/captain, /deputy). Returns a line to show the player.
     setRole(role, name) {
-      if (!s.team) return 'You are not on a team.';
-      if (s.type !== 'survive') return 'Captains and Deputies are only in the Survive battle.';
-      if (api.phase() === 'battle' || api.phase() === 'over') return 'Captains can only change before peace time ends.';
+      if (!s.team || !s.cv) return 'You are not on a team.';
+      if (!s.cv.isCaptain()) return `Only the ${ICON_C} Captain can hand out jobs. Vote for a new Captain next time!`;
       const want = String(name || '').trim().toLowerCase();
-      const cands = env.players().filter(p => (p.isMe ? s.team === s.team : p.tm === s.team) && String(p.name).toLowerCase() === want);
+      const cands = env.players().filter(p => (p.isMe ? !!s.team : p.tm === s.team) && String(p.name).toLowerCase() === want);
       if (!want || cands.length !== 1) return want ? `No teammate called "${name}".` : `Use /${role} <name>.`;
       const target = cands[0].peer, r = api.roles(s.team);
       let c = r.c, d = r.d;
       if (role === 'captain') { c = target; d = d === target ? r.c : d; }
       else { d = target; c = c === target ? r.d : c; }
-      s.ov[s.team] = { c, d };
-      env.send({ k: 'tr', t: s.team, c, d });
+      s.cv.handover(c, d);
       return `${cands[0].name} is now the ${role} of the ${nameOf(s.team)} team.`;
     },
 
@@ -278,23 +303,19 @@ export function createTeamBattle(env) {
     handle(d, peer) {
       if (!d || typeof d.k !== 'string') return;
       const t = peerTeam(peer);
+      if (['cv', 'cr', 'cq', 'ch', 'cp'].includes(d.k)) { if (s.cv && validTeam(d.t) && d.t === s.team && t === s.team) s.cv.handle(d, peer); return; }     // the Captain vote
       if (s.game && !['tb', 'tq', 'ts'].includes(d.k)) { s.game.handle(d, peer, t); return; }
       switch (d.k) {
         case 'tb': api.begin(Number(d.t)); break;
         case 'tk': if (validTeam(d.t) && t === d.t) s.kills[d.t]++; break;
         case 'rn': if (s.t0 !== null && s.round === 1 && (validTeam(d.w) || d.w === 'draw')) api.finishRound(d.w, Number(d.t)); break;
-        case 'tr':                                               // a teammate changed the Captain / Deputy
-          if (validTeam(d.t) && t === d.t && (api.phase() === 'lobby' || api.phase() === 'peace')) {
-            s.ov[d.t] = { c: typeof d.c === 'string' ? d.c : null, d: typeof d.d === 'string' ? d.d : null };
-          }
-          break;
         case 'dd':                                               // the Deputy was defeated: no Deputy now
-          if (validTeam(d.t) && t === d.t && api.roles(d.t).d === peer) s.ov[d.t] = { c: api.roles(d.t).c, d: null };
+          if (validTeam(d.t) && t === d.t && s.team === d.t && s.cv && api.roles(d.t).d === peer) s.cv.setRoles(api.roles(d.t).c, null);
           break;
         case 'cd':                                               // the Captain was defeated
-          if (validTeam(d.t) && t === d.t && api.roles(d.t).c === peer) {
+          if (validTeam(d.t) && t === d.t && s.team === d.t && s.cv && api.roles(d.t).c === peer) {
             const r = api.roles(d.t);
-            s.ov[d.t] = { c: r.d, d: null };                     // the Deputy is the Captain now
+            s.cv.setRoles(r.d, null);                            // the Deputy is the Captain now
             if (s.team === d.t && !s.meOut) {
               if (r.d === env.me()) {
                 env.clearItems();
@@ -329,6 +350,7 @@ export function createTeamBattle(env) {
     // Every frame: is the battle won?
     update(dt) {
       s.noteT = Math.max(0, s.noteT - dt);
+      if (s.cv) s.cv.update(dt);
       if (s.t0 === null || s.over) return;
       if (s.game) { s.game.update(dt); return; }
       s.checkT -= dt;
@@ -357,13 +379,13 @@ export function createTeamBattle(env) {
     // Text for the screen.
     hud() {
       if (!s.team) return [];
-      if (s.game) return [`⚔️ ${TEAMS[s.team].icon} ${TEAMS[s.team].name} team (${api.counts()[s.team]} v ${api.counts()[other(s.team)]})${s.meOut ? ' · 👻 out' : ''}`, ...s.game.hud(s.t0 === null)];
-      const c = api.counts(), ph = api.phase(), t = TEAMS[s.team];
       const me = env.me(), r = api.roles(s.team);
-      const job = r.c === me ? ' 👑 Captain' : r.d === me ? ' ⭐ Deputy' : '';
+      const job = r.c === me ? ` ${ICON_C} Captain` : r.d === me ? ` ${ICON_D} Deputy` : '';
+      if (s.game) return [`⚔️ ${TEAMS[s.team].icon} ${TEAMS[s.team].name} team${job} (${api.counts()[s.team]} v ${api.counts()[other(s.team)]})${s.meOut ? ' · 👻 out' : ''}`, ...s.game.hud(s.t0 === null)];
+      const c = api.counts(), ph = api.phase(), t = TEAMS[s.team];
       const head = `⚔️ ${t.icon} ${t.name} ${api.role() === 'hunter' ? 'Hunters 🎯' : 'Players'}${job} (${c[s.team]} v ${c[other(s.team)]}) · Round ${s.round}/${ROUNDS}`;
       const out = s.meOut ? ["👻 You're out! Fly around and watch the battle."] : [];
-      if (ph === 'lobby') return [`${head} · press R to start the battle`, ...out];
+      if (ph === 'lobby') return [`${head} · ${api.mayStart() ? 'press Q to start the battle' : r.c ? `waiting for ${ICON_C} ${peerName(r.c)} to start` : 'vote for your Captain'}`, ...out];
       const di = daysInfo(api.elapsed(), s.gd, s.pd);
       const state = ph === 'peace' ? `🕊️ peace ${Math.ceil(di.peaceMs / 60000)} min` : ph === 'over' ? 'over' : `${di.daysLeft} day${di.daysLeft === 1 ? '' : 's'} left`;
       return [`${head} · Day ${di.day}/${s.gd} · ${state}`, `Alive: 🔴 ${api.alive('r')}  🔵 ${api.alive('b')} · defeats 🔴 ${s.kills.r}  🔵 ${s.kills.b}`, ...out];
@@ -371,7 +393,8 @@ export function createTeamBattle(env) {
     // Lines for the scoreboard (Tab): each team with its Captain and Deputy.
     scoreLines() {
       if (!s.team) return [];
-      if (s.game) return [`${TEAMS.r.icon} Red ${api.counts().r} players · ${TEAMS.b.icon} Blue ${api.counts().b} players`, ...s.game.score()];
+      const rl = t => { const r = api.roles(t); const n = p => (p === env.me() ? env.name() : (find(p) || {}).name || '-'); return `${TEAMS[t].icon} ${ICON_C} ${r.c ? n(r.c) : '-'} ${ICON_D} ${r.d ? n(r.d) : '-'}`; };
+      if (s.game) return [`${TEAMS.r.icon} Red ${api.counts().r} players · ${TEAMS.b.icon} Blue ${api.counts().b} players`, `${rl('r')} · ${rl('b')}`, ...s.game.score()];
       const ph = api.phase();
       const di = daysInfo(api.elapsed(), s.gd, s.pd);
       const left = `${di.daysLeft} day${di.daysLeft === 1 ? '' : 's'} left`;
@@ -379,7 +402,7 @@ export function createTeamBattle(env) {
       const nm = peer => (peer === env.me() ? env.name() : (find(peer) || {}).name || '-');
       const line = t => {
         const r = api.roles(t);
-        return `${TEAMS[t].icon} ${nameOf(t)} ${api.role(t) === 'hunter' ? '🎯 Hunters' : 'Players'}: ${api.alive(t)} alive of ${api.counts()[t]} · defeats ${s.kills[t]} · 👑 ${r.c ? nm(r.c) : '-'} ⭐ ${r.d ? nm(r.d) : '-'}`;
+        return `${TEAMS[t].icon} ${nameOf(t)} ${api.role(t) === 'hunter' ? '🎯 Hunters' : 'Players'}: ${api.alive(t)} alive of ${api.counts()[t]} · defeats ${s.kills[t]} · ${ICON_C} ${r.c ? nm(r.c) : '-'} ${ICON_D} ${r.d ? nm(r.d) : '-'}`;
       };
       return [line('r'), line('b'), `Round ${s.round} of ${ROUNDS} · rounds won: Red ${s.wins.r}, Blue ${s.wins.b} · ⏱️ ${when}`];
     },

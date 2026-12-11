@@ -11,7 +11,16 @@ import { TOOL_B, TOOL_BLOCKS, TOOL_TILE_NAMES, TOOL_COLORS, paintToolTile } from
 import { MCP_B, MCP_BLOCKS, MCP_TILE_NAMES, MCP_COLORS, paintMcpTile } from './mcplacesblocks.js';
 import { RB, RS_BLOCKS, RS_TILE_NAMES, RS_COLORS, paintRsTile } from './redstoneblocks.js';
 import { MYTH_B, MYTH_BLOCKS, MYTH_TILE_NAMES, MYTH_COLORS, paintMythTile } from './mythblocks.js';
+import { K6_B, K6_BLOCKS, K6_TILE_NAMES, K6_COLORS, paintK6Tile } from './k6blocks.js';
 import { STORE_B, STORE_BLOCKS, STORE_TILE_NAMES, STORE_COLORS, FURNITURE_ICONS, FURNITURE, paintStoreTile } from './storeblocks.js';
+import { FORGE_B, FORGE_BLOCKS, FORGE_TILE_NAMES, FORGE_COLORS, paintForgeTile } from './forgeblocks.js';
+import { K1_B, K1_BLOCKS, K1_TILE_NAMES, K1_COLORS, paintK1Tile } from './k1blocks.js';
+import { TRAP_B, TRAP_BLOCKS, TRAP_TILE_NAMES, TRAP_COLORS, paintTrapTile } from './trapblocks.js';
+import { K4_B, K4_BLOCKS, K4_TILE_NAMES, K4_COLORS, paintK4Tile } from './k4blocks.js';
+import { K8_B, K8_BLOCKS, K8_TILE_NAMES, K8_COLORS, paintK8Tile } from './k8blocks.js';
+import { K9_B, K9_BLOCKS, K9_TILE_NAMES, K9_COLORS, paintK9Tile } from './k9blocks.js';
+import { K10_B, K10_BLOCKS, K10_TILE_NAMES, K10_COLORS, paintK10Tile } from './k10blocks.js';
+import { VOID_B, VOID_BLOCKS, FIRST_ID as VOID_FIRST_ID, drawVoidBlockIcon } from './voidblocks.js';      // the Void Block (one per world, in the Nether)
 import { MB, MACHINE_BLOCKS, MACHINE_TILES, MACHINE_COLORS, paintMachineTile } from './machineblocks.js';
 
 // Ids: blocks are 1..ITEM_BASE-1 (chunks store them as Uint16), items start at ITEM_BASE (see items.js).
@@ -62,12 +71,22 @@ Object.assign(B, RB);           // Redstone 2 blocks (redstoneblocks.js)
 Object.assign(B, MYTH_B);       // Mythcraft places blocks (mythblocks.js): dimension portals, beanstalk
 Object.assign(B, EXTRA_B);      // fun extras blocks (extrasblocks.js)
 Object.assign(B, STORE_B);      // furniture, Wardrobe, Tech Pack machines (storeblocks.js)
+Object.assign(B, FORGE_B);      // the Material Forge (forgeblocks.js)
+Object.assign(B, K9_B);         // K9 pitches, courts, tracks, dance floors, stages (k9blocks.js)
+Object.assign(B, K1_B);         // K1 doors, lifts, statues, switches, fireplaces... (k1blocks.js)
+Object.assign(B, TRAP_B);       // K2 traps and redstone computer blocks (trapblocks.js)
+Object.assign(B, K6_B);         // kitchen appliances, Fridge, Shop Counter, Picnic Blanket (k6blocks.js)
+Object.assign(B, K4_B);         // the Fish Bowl (k4blocks.js)
+Object.assign(B, K8_B);         // magic blocks: Spell Table, cauldron, circles, runes... (k8blocks.js)
+Object.assign(B, K10_B);        // K10 mailbox, shop counter, bank, town hall, claims, guild hall, plinth (k10blocks.js)
+Object.assign(B, VOID_B);       // Void Block (voidblocks.js): id 616
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.TREASURE_CHEST, B.END_GATEWAY]);
 // Blocks that explosions (creepers, ghast fireballs) leave alone: obsidian keeps portal frames safe.
+UNBREAKABLE.add(B.VOID_BLOCK);       // only a Bedrock Pickaxe breaks it (fighting.js canBreakUnbreakable)
 export const BLASTPROOF = new Set([...UNBREAKABLE, B.OBSIDIAN, B.NETHER_PORTAL, B.END_PORTAL, B.MOON_PORTAL_FRAME, B.MOON_PORTAL, B.ANCIENT_DEBRIS,
-  B.UPSIDE_FRAME, B.UPSIDE_PORTAL, B.DREAM_FRAME, B.DREAM_PORTAL, B.CRYSTAL_FRAME, B.CRYSTAL_PORTAL]);
+  B.UPSIDE_FRAME, B.UPSIDE_PORTAL, B.DREAM_FRAME, B.DREAM_PORTAL, B.CRYSTAL_FRAME, B.CRYSTAL_PORTAL, B.TIME_FRAME, B.TIME_PORTAL]);
 
 // The 12 crop blocks (wheat, carrot, potato; 4 stages each). They are not solid: you walk through them.
 // `plant` blocks can still be pointed at, so you can harvest them.
@@ -195,6 +214,16 @@ BLOCKS.push(...RS_BLOCKS);
 BLOCKS.push(...MYTH_BLOCKS);
 BLOCKS.push(...EXTRA_BLOCKS);
 BLOCKS.push(...STORE_BLOCKS);
+BLOCKS.push(...FORGE_BLOCKS);
+BLOCKS.push(...K1_BLOCKS);
+BLOCKS.push(...TRAP_BLOCKS);
+BLOCKS.push(...K6_BLOCKS);       // ids follow the Traps (K2): must stay after them
+BLOCKS.push(...K4_BLOCKS);
+BLOCKS.push(...K8_BLOCKS);
+BLOCKS.push(...K9_BLOCKS);
+BLOCKS.push(...K10_BLOCKS);
+BLOCKS.length = Math.max(BLOCKS.length, VOID_FIRST_ID);      // empty holes up to the Void Block's id
+BLOCKS.push(...VOID_BLOCKS);
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
 // Blocks that hide the faces of their neighbours. Glass is solid but see-through, so it does not.
@@ -237,6 +266,14 @@ TILE_NAMES.push(...RS_TILE_NAMES);
 TILE_NAMES.push(...MYTH_TILE_NAMES);
 TILE_NAMES.push(...EXTRA_TILE_NAMES);
 TILE_NAMES.push(...STORE_TILE_NAMES);
+TILE_NAMES.push(...FORGE_TILE_NAMES);
+TILE_NAMES.push(...K1_TILE_NAMES);
+TILE_NAMES.push(...TRAP_TILE_NAMES);
+TILE_NAMES.push(...K6_TILE_NAMES);
+TILE_NAMES.push(...K4_TILE_NAMES);
+TILE_NAMES.push(...K8_TILE_NAMES);
+TILE_NAMES.push(...K9_TILE_NAMES);
+TILE_NAMES.push(...K10_TILE_NAMES);
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
 const COLORS = {
@@ -287,6 +324,14 @@ Object.assign(COLORS, RS_COLORS);
 Object.assign(COLORS, MYTH_COLORS);
 Object.assign(COLORS, EXTRA_COLORS);
 Object.assign(COLORS, STORE_COLORS);
+Object.assign(COLORS, FORGE_COLORS);
+Object.assign(COLORS, K1_COLORS);
+Object.assign(COLORS, TRAP_COLORS);
+Object.assign(COLORS, K6_COLORS);
+Object.assign(COLORS, K4_COLORS);
+Object.assign(COLORS, K8_COLORS);
+Object.assign(COLORS, K9_COLORS);
+Object.assign(COLORS, K10_COLORS);
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
@@ -365,6 +410,14 @@ function paintTile(ctx, ox, oy, name, r) {
   if (paintMythTile(ctx, ox, oy, name, r)) return;
   if (paintExtraTile(ctx, ox, oy, name, r)) return;
   if (paintStoreTile(ctx, ox, oy, name, r)) return;
+  if (paintForgeTile(ctx, ox, oy, name, r)) return;
+  if (paintK1Tile(ctx, ox, oy, name, r)) return;
+  if (paintTrapTile(ctx, ox, oy, name, r)) return;
+  if (paintK6Tile(ctx, ox, oy, name, r)) return;
+  if (paintK4Tile(ctx, ox, oy, name, r)) return;
+  if (paintK8Tile(ctx, ox, oy, name, r)) return;
+  if (paintK9Tile(ctx, ox, oy, name, r)) return;
+  if (paintK10Tile(ctx, ox, oy, name, r)) return;
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);
@@ -582,6 +635,7 @@ const DECOR_ICONS = {
 };
 
 for (const [key, f] of FURNITURE) DECOR_ICONS[B[key]] = FURNITURE_ICONS[key];   // furniture is drawn like decorations
+DECOR_ICONS[B.VOID_BLOCK] = drawVoidBlockIcon;      // in the world it looks like Netherrack; the icon shows what it really is
 
 // Isometric cube icon for hotbar and inventory slots, drawn from the atlas.
 const iconCache = {};

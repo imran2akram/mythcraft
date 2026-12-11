@@ -118,7 +118,7 @@ const rnd = () => Math.random() - 0.5;
 // ---------- facing markers: a little nozzle on the front of pistons, cannons, hoppers and droppers ----------
 const markers = new Map();             // "x,y,z" -> mesh
 let markerSeen = '';
-const MARKER_COLOR = { [B.PISTON]: 0xe8c070, [B.STICKY_PISTON]: 0x6fd24a, [B.CANNON]: 0xff5a40, [B.HOPPER]: 0xb0b0ba, [B.DROPPER]: 0xf0f0f0 };
+export const MARKER_COLOR = { [B.PISTON]: 0xe8c070, [B.STICKY_PISTON]: 0x6fd24a, [B.CANNON]: 0xff5a40, [B.HOPPER]: 0xb0b0ba, [B.DROPPER]: 0xf0f0f0 };
 function syncMarkers(force) {
   const sig = `${dimension()}:${R.dataVersion}`;
   if (!force && sig === markerSeen) return;
@@ -149,14 +149,14 @@ function itemColor(id) {
 function makeBody(x, y, z, half, height) {
   return { pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), half, height, onGround: false, bumpX: false, bumpZ: false };
 }
-export function spawnItem(id, count, x, y, z, vx = 0, vy = 2, vz = 0) {
+export function spawnItem(id, count, x, y, z, vx = 0, vy = 2, vz = 0, extra = null, keep = false) {      // extra: enchantments, wear, name; keep: a death drop lasts longer
   if (items.length >= MAX_ITEMS) removeItem(0);
   const body = makeBody(x, y - 0.15, z, 0.15, 0.3);
   body.vel.set(vx + rnd(), vy, vz + rnd());
   const mesh = new THREE.Mesh(boxGeo, basic(itemColor(id)));
   mesh.scale.setScalar(0.28);
   ctx.scene.add(mesh);
-  items.push({ id, count, body, mesh, age: 0 });
+  items.push({ id, count, body, mesh, age: 0, extra, keep });
   return true;
 }
 // Other code (the allays) can listen for note blocks and look at the items lying around.
@@ -179,9 +179,9 @@ function updateItems(dt) {
     if (b.onGround) { const k = Math.exp(-6 * dt); b.vel.x *= k; b.vel.z *= k; }
     it.mesh.position.set(b.pos.x, b.pos.y + 0.15 + (b.onGround ? Math.sin(it.age * 3) * 0.04 : 0), b.pos.z);
     it.mesh.rotation.y = it.age * 2;
-    if (it.age > 120) { removeItem(i); continue; }
+    if (it.age > (it.keep ? 300 : 120)) { removeItem(i); continue; }
     if (it.age > 0.6 && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < 1.1 && b.pos.y - p.y > -0.6 && b.pos.y - p.y < 2) {
-      while (it.count > 0 && ctx.addItem(it.id)) it.count--;
+      while (it.count > 0 && ctx.addItem(it.id, it.extra ? { ...it.extra } : undefined)) it.count--;
       if (it.count <= 0) removeItem(i);
     }
   }
@@ -281,7 +281,8 @@ export function boom(cx, cy, cz) {
     const x = Math.floor(cx) + dx, y = Math.floor(cy) + dy, z = Math.floor(cz) + dz;
     if (y <= 0) continue;
     const id = getBlock(x, y, z);
-    if (id === 0 || id === B.WATER || id === B.LAVA || BLASTPROOF.has(id)) continue;
+    if (id === 0 || id === B.WATER || id === B.LAVA || BLASTPROOF.has(id) || (ctx.sturdy && ctx.sturdy(x, y, z))) continue;
+    if (ctx.grief && !ctx.grief()) continue;                    // the Mob griefing game rule is off: the blast leaves blocks alone
     if (id === B.TNT) lit.push([x, y, z]);                     // TNT next to a blast is lit by it
     if (!inWater || id === B.TNT) ctx.set(x, y, z, 0);
   }
@@ -513,7 +514,7 @@ function closeModal() {
   ctx.pause(false);
 }
 // Ask for a line of text. `done(text)` gets it (or nothing happens on Cancel).
-function promptBox(title, hint, initial, done) {
+function promptBox(title, hint, initial, done, last) {
   closeModal();
   ctx.pause(true);
   const el = document.createElement('div');
@@ -533,6 +534,7 @@ function promptBox(title, hint, initial, done) {
   const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'OK'; ok.id = 'machinePromptOk';
   const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Cancel';
   row.append(ok, cancel);
+  if (last) { const useLast = document.createElement('button'); useLast.type = 'button'; useLast.textContent = 'Use last'; useLast.id = 'machinePromptLast'; useLast.onclick = () => { input.value = last; finish(true); }; row.append(useLast); }     // fills in the last code and sends it
   panel.append(h, p, input, row);
   el.appendChild(panel);
   document.body.appendChild(el);
@@ -549,7 +551,7 @@ function promptBox(title, hint, initial, done) {
 }
 
 // Ask for a line of text in the same box as the keypad (also used by the Ender Chest code).
-export const prompt = (title, hint, initial, done) => promptBox(title, hint, initial, done);
+export const prompt = (title, hint, initial, done, last) => promptBox(title, hint, initial, done, last);
 
 function openDoorWithKeypad(x, y, z) {
   promptBox('🔑 Keypad', 'Type the password to open the door.', '', text => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { florenceReady, FLORENCE_SAY, FLORENCE_CHAT, FLORENCE_SHOWN } from './florence.js';
 import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt, biomeAt, BIOME } from './world.js';
 import { fxSpawn } from './fx.js';
 import { B } from './blocks.js';
@@ -7,6 +8,10 @@ import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.j
 import { LEGEND_MOBS, legendStep, splitKinds } from './legendmobs.js';
 import { STRUCT_MOB_DEFS } from './structmobdefs.js';
 import { MOBS2, mob2Step, pickMob2, creakingZone, partyNear, phantomCap } from './mobs2.js';
+import * as RS from './realsword.js';             // Real Sword Fighting: body parts of humanoid mobs (realsword.js)
+import { popLimb, woundHeart } from './limbfx.js';
+import * as ZC from './zombiecurse.js';       // Zombie Curse: monsters ignore a zombie player (zombiecurse.js)
+import * as PandaPlay from './pandaplay.js';       // pandas sneeze and play with bamboo (pandaplay.js)
 
 // Model parts: [width, height, depth, x, y, z, color]. Origin is the feet.
 function humanoid(skin, shirt, pants, arm = skin) {
@@ -42,7 +47,7 @@ export const MOBS = {
 
   // Farm animals: they wander, run away for a few seconds when hit, and drop food. They spawn on grass by day.
   // (`animal` mobs are never counted as monsters: powers, allies and Peaceful leave them alone.)
-  cow:     { name: 'Cow',     animal: true, w: 0.9, h: 1.4, hp: 10, speed: 1.5, jump: true, parts: [
+  cow:     { name: 'Florence',     animal: true, w: 0.9, h: 1.4, hp: 10, speed: 1.5, jump: true, parts: [
     [0.8, 0.7, 1.3, 0, 0.95, 0, 0x4a3226], [0.4, 0.3, 0.02, -0.2, 1.1, 0.66, 0xf0f0f0], [0.3, 0.4, 0.02, 0.41, 1.0, -0.1, 0xf0f0f0],
     [0.6, 0.55, 0.5, 0, 1.2, 0.85, 0x5a3e30], [0.32, 0.2, 0.1, 0, 1.1, 1.12, 0xd8b8a0],
     [0.08, 0.2, 0.08, -0.25, 1.55, 0.85, 0xe8e0c0], [0.08, 0.2, 0.08, 0.25, 1.55, 0.85, 0xe8e0c0],
@@ -204,6 +209,27 @@ function nameTag(text) {
   return sprite;
 }
 
+// A speech bubble above a mob's head that goes away by itself.
+function sayBubble(mob, text, secs) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,0.92)';
+  g.fillRect(0, 0, 512, 64);
+  g.fillStyle = '#222';
+  g.font = '34px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 34);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sprite.scale.set(2.4, 0.3, 1);
+  sprite.position.y = (mob.def.h || 1.4) + 0.6;
+  mob.group.add(sprite);
+  setTimeout(() => { mob.group.remove(sprite); sprite.material.map.dispose(); sprite.material.dispose(); }, secs * 1000);
+}
+let onCowTalk = () => {};
+export function setCowTalkListener(fn) { onCowTalk = typeof fn === 'function' ? fn : () => {}; }
+
 function buildModel(def, tint) {
   const group = new THREE.Group();
   const mats = [];
@@ -221,6 +247,10 @@ function buildModel(def, tint) {
 }
 
 const mobs = [];
+// Real Sword Fighting (world option): humanoid mobs (not bosses, animals or passive ones) get body parts.
+let rsOn = false;
+export function setRealSword(on) { rsOn = !!on; }
+const rsMob = (def) => rsOn && !def.boss && !def.animal && !def.passive && RS.isHumanoidParts(def.parts);
 let spawnTimer = 0;
 let onKill = null;
 const rnd = Math.random;
@@ -257,7 +287,7 @@ function shoot(scene, m, player, r) {
   if (r.arrow) mesh.lookAt(player.pos.x, player.pos.y + 0.9, player.pos.z);
   scene.add(mesh);
   from.addScaledVector(dir, m.def.w / 2 + r.size);        // start just outside the shooter
-  fireballs.push({ mesh, pos: from, vel: dir.multiplyScalar(r.speed), life: 6, dmg: r.dmg, big: !!r.big, size: r.size, arrow: !!r.arrow });
+  fireballs.push({ mesh, pos: from, vel: dir.multiplyScalar(r.speed), life: 6, dmg: r.dmg, big: !!r.big, size: r.size, arrow: !!r.arrow, owner: m.def.name });
 }
 
 // The Fire Wand's fireball: flies from `from` along `dir`, hurts the first monster it meets and never breaks blocks.
@@ -310,7 +340,7 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
     if (f.ball) {                                       // a cannonball: a small thump where it lands, never breaks blocks, never sets you on fire
       if (callbacks.onBallLand) callbacks.onBallLand(f.pos);
       const d = Math.hypot(f.pos.x - player.pos.x, f.pos.y - (player.pos.y + 0.9), f.pos.z - player.pos.z);
-      if (d < 2.2) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos);
+      if (d < 2.2) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos, f.owner ? (f.owner.startsWith('The ') || f.owner.startsWith('A ') ? f.owner : f.owner + (f.arrow ? "'s arrow" : "'s fireball")) : (f.arrow ? 'An arrow' : 'A fireball'));
       continue;
     }
     if (f.volcano) {
@@ -319,7 +349,7 @@ function updateFireballs(scene, dt, player, callbacks, opts) {
     }
     if (f.life <= 0 && !near) continue;
     if (f.big) { if (callbacks.onBoom) callbacks.onBoom(bx, by, bz); }
-    else if (near) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos);
+    else if (near) callbacks.onHurt(f.dmg * (opts.dmgMul || 1), f.pos, f.owner ? (f.owner.startsWith('The ') || f.owner.startsWith('A ') ? f.owner : f.owner + (f.arrow ? "'s arrow" : "'s fireball")) : (f.arrow ? 'An arrow' : 'A fireball'));
     if (near && callbacks.onIgnite && !f.arrow) callbacks.onIgnite();
   }
 }
@@ -331,7 +361,7 @@ export function launchFireball(scene, from, vel, opts = {}) {
   mesh.position.copy(from);
   scene.add(mesh);
   if (opts.ball) mesh.material.color.setHex(0x2a2a32);
-  fireballs.push({ mesh, pos: from.clone(), vel: vel.clone(), life: 8, dmg: opts.dmg || 6, big: false, size, g: opts.g || 22, volcano: !!opts.volcano, ball: !!opts.ball });
+  fireballs.push({ mesh, pos: from.clone(), vel: vel.clone(), life: 8, dmg: opts.dmg || 6, big: false, size, owner: opts.owner || (opts.volcano ? 'The volcano' : opts.ball ? 'A cannon' : ''), g: opts.g || 22, volcano: !!opts.volcano, ball: !!opts.ball });
 }
 
 function makeMob(scene, key, pos, opts = {}) {
@@ -353,6 +383,7 @@ function makeMob(scene, key, pos, opts = {}) {
     knockT: 0, kx: 0, kz: 0,              // knockback after being hit
     playerHit: 0,                         // seconds since the player (or their powers) last hit it
   };
+  if (rsMob(def)) m.rs = RS.newBody(m.maxHp);
   if (def.kraken) addTentacles(m);
   if (def.hydraBoss) { m.heads = newHydraHeads(); m.baseMats = group.userData.mats; rebuildHeads(m); }
   mobs.push(m);
@@ -467,11 +498,11 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'moon') { spawnMoonOne(scene, playerPos, { scale: opts.scale }, night); return; }
   if (opts.dim === 'nether') {
-    if (hostiles < 24 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress, bastion: opts.bastion });
+    if (hostiles < 12 * (opts.capMul || 1)) spawnNetherOne(scene, playerPos, { scale: opts.scale, fortress: opts.fortress, bastion: opts.bastion });
     return;
   }
   if (!night) return;                      // like Minecraft: monsters only spawn at night
-  const cap = 40 * (opts.capMul || 1);
+  const cap = 20 * (opts.capMul || 1);      // fewer monsters (was 40)
   if (hostiles < cap) spawnOne(scene, playerPos, { scale: opts.scale });
 }
 
@@ -634,11 +665,15 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       if (Math.random() < 0.4) fxSpawn(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z, 0, 0.8, 0, 0xff7a1a, 0.5, 4);
       if (getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.3), Math.floor(m.pos.z)) === B.WATER) m.burnT = 0;
     }
+    if (m.rs && m.rs.wl > 0) {                           // Wounded: a little heart and 1 hp every 2 seconds
+      const lose = RS.tickWound(m.rs, dt);
+      if (lose) { m.hp -= lose; m.playerHit = Math.max(m.playerHit, 1); if (m.group.parent) woundHeart(m.group.parent, m.pos.x, m.pos.y + m.height, m.pos.z); }
+    }
     if (m.ttl !== undefined) { m.ttl -= dt; if (m.ttl <= 0) m.hp = 0; }       // vexes fade away
-    // zombies and skeletons burn in daylight, like in Minecraft
-    if (opts.day && (m.key === 'zombie' || m.key === 'skeleton') && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; }
+    // hostile monsters burn in daylight (zombies, skeletons and the other overworld monsters; not bosses)
+    if (opts.day && MOB_KEYS.includes(m.key) && !m.trial && !m.ally) { m.hp -= 4 * dt; m.hurt = 0.1; if (Math.random() < 0.4) fxSpawn(m.pos.x, m.pos.y + m.height * 0.6, m.pos.z, 0, 0.8, 0, 0xff7a1a, 0.5, 4); }
     m.fearT = Math.max(0, m.fearT - dt);
-    const speedMul = (m.slowT > 0 ? m.slowMul : 1) * (opts.mobSpeed || 1);      // Slow-Mo Monsters
+    const speedMul = (m.slowT > 0 ? m.slowMul : 1) * (opts.mobSpeed || 1) * (m.rs ? RS.penalties(m.rs).speedMul : 1);      // Slow-Mo Monsters
 
     // allies: fight the nearest monster, otherwise follow the player
     if (m.ally) {
@@ -691,9 +726,10 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
 
     // invisible players are only noticed up close
     const sight = def.ranged ? def.ranged.range : 22;
-    let chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > 3)
+    let chase = (dist < sight || (stays && dist < (def.hunter ? 400 : 80))) && m.fearT <= 0 && !(opts.invisible && dist > (opts.invisRange || 3))
       && (!def.neutral || m.angry > 0) && !def.passive;          // piglins leave you alone until you hit one
     if (opts.friendly && !m.boss && m.playerHit <= 0) chase = false;      // Friendly Monsters mod: they only fight back
+    if (ZC.ignores(opts.camo, m)) chase = false;                         // Zombie Curse: monsters ignore a zombie until it hits them
 
     if (m.freezeT > 0) { frozenStep(m, dt); continue; }
 
@@ -778,7 +814,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       m.vel.y = Math.max(m.vel.y - 28 * dt, -30);
       if (def.hunter && getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.5), Math.floor(m.pos.z)) === B.WATER) m.vel.y = 3;   // swims
       moveBody(m, dt);
-      if (m.knockT <= 0 && m.onGround && (m.bumpX || m.bumpZ) && def.jump) m.vel.y = 8;
+      if (m.knockT <= 0 && m.onGround && (m.bumpX || m.bumpZ) && def.jump && !(m.rs && !RS.penalties(m.rs).canJump)) m.vel.y = 8;
       if (m.onGround && m.vel.y < 0) m.vel.y = 0;
       if (def.hunter && chase) huntLikeAPlayer(m, dt, hd, dy, callbacks);
     }
@@ -810,7 +846,7 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       }
     } else if (!def.kraken && !def.hydraBoss && chase && m.atkCd <= 0 && hd < def.w / 2 + 0.5 && Math.abs(dy) < def.h + 1) {
       m.atkCd = 1;
-      callbacks.onHurt(def.dmg * (opts.dmgMul || 1), m.pos);
+      callbacks.onHurt(def.dmg * (opts.dmgMul || 1) * (m.rs ? RS.penalties(m.rs).meleeMul : 1), m.pos, def.name, m.height);
     }
 
     // face movement direction and sync
@@ -834,6 +870,7 @@ function bambooNear(pos) {
 function pandaBehave(m, dt, callbacks) {
   const a = m.act || (m.act = { kind: '', t: 0, cd: 3 + rnd() * 5, face: rnd() * 6, food: null });
   if (m.wanderDir.lengthSq() > 0.01) a.face = Math.atan2(m.wanderDir.x, m.wanderDir.y);
+  if (PandaPlay.tick(m, a, dt)) { m.group.rotation.y = a.face; return; }          // sneezing or playing with a bamboo stick (pandaplay.js)
   if (a.kind === 'eat') {
     m.wanderDir.set(0, 0);
     a.t -= dt;
@@ -847,8 +884,10 @@ function pandaBehave(m, dt, callbacks) {
   } else if ((a.cd -= dt) <= 0) {
     a.cd = 6 + rnd() * 8;
     const food = bambooNear(m.pos);
-    if (food && rnd() < 0.7) { a.kind = 'eat'; a.t = 2.5; a.food = food; }
-    else if (rnd() < 0.5) { a.kind = 'roll'; a.t = 1.6; }
+    const act = PandaPlay.pick(rnd(), rnd(), !!food);
+    if (act === 'eat') { a.kind = 'eat'; a.t = 2.5; a.food = food; }
+    else if (act === 'roll') { a.kind = 'roll'; a.t = 1.6; }
+    else if (act) PandaPlay.start(m, a, act);               // 'sneeze' or 'play'
   }
   m.group.rotation.y = a.face;
 }
@@ -973,7 +1012,7 @@ function bossActs(m, dt, hd, dy, dist, chase, callbacks, opts) {
     if (chase && m.atkCd <= 0 && hd < m.half + 3.2 && Math.abs(dy) < m.def.h + 2) {       // tentacle slam
       m.atkCd = 2.2;
       m.slamT = 0.6;
-      callbacks.onHurt(m.def.dmg * mul, m.pos);
+      callbacks.onHurt(m.def.dmg * mul, m.pos, m.def.name);
     }
     if (chase && dist < 18 && hd > m.half && callbacks.onPull) callbacks.onPull(m.pos.x, m.pos.z, 2.5, dt);   // a gentle pull
     if (chase && m.inkCd <= 0 && dist < 24 && callbacks.onInk) { m.inkCd = 12; callbacks.onInk(); }
@@ -1074,13 +1113,19 @@ export function raycastMobs(o, d, maxD) {
 }
 
 // Damage a monster and knock it back, away from `from`. Big monsters are pushed less.
-export function hitMob(mob, dmg, from) {
+export function hitMob(mob, dmg, from, at) {
+  if (mob.rs && at && rsOn) dmg = rsMobHit(mob, dmg, at);
   if (mob.def.shulker && mob.sh && mob.sh.open < 0.5) dmg *= 0.3;           // a closed Shulker's shell takes most of the blow
   if (mob.def.invulnerable) return;              // goblins, friendly ghosts and moon bunnies can't be hurt
   mob.hp -= dmg;
+  if (florenceReady(mob, performance.now() / 1000)) {            // cows are called Florence
+    try { sayBubble(mob, FLORENCE_SAY, FLORENCE_SHOWN); } catch (e) { /* no canvas: skip the bubble */ }
+    onCowTalk(FLORENCE_CHAT);
+  }
   if (mob.heads && hydraHit(mob.heads, dmg)) mob.headsDirty = true;      // a head may fall off
   mob.hurt = 0.25;
   mob.playerHit = 5;
+  mob.zcHit = true;                              // Zombie Curse: this one fights back from now on
   if (mob.def.neutral) mob.angry = 30;           // a piglin you hit fights back
   const dx = mob.pos.x - from.x, dz = mob.pos.z - from.z;
   const l = Math.hypot(dx, dz) || 1;
@@ -1090,6 +1135,24 @@ export function hitMob(mob, dmg, from) {
   mob.knockT = 0.3;
   if (!mob.def.fly && !mob.def.water) mob.vel.y = 5;
   if (mob.def.animal) { mob.fleeT = 4; mob.fleeX = dx / l; mob.fleeZ = dz / l; }   // run away from whoever hit it
+}
+
+// Real Sword Fighting: pick the part from the hit point `at` ({ x, y, z }), change the damage and drop a limb if it comes off.
+// Returns the damage to use.
+function rsMobHit(mob, dmg, at) {
+  const fy = (at.y - mob.pos.y) / mob.height;
+  const lat = RS.sideOf(at.x, at.z, mob.pos.x, mob.pos.z, mob.group.rotation.y, mob.half);
+  const res = RS.applyHit(mob.rs, RS.pickPart(fy, lat), dmg);
+  mob.lastPart = res.part;
+  for (const part of res.lost) {
+    const idx = RS.PART_MESH[part], mesh = mob.group.children[idx];
+    if (mesh) {
+      mesh.visible = false;
+      const wp = new THREE.Vector3(); mesh.getWorldPosition(wp);
+      if (mob.group.parent) popLimb(mob.group.parent, wp.x, wp.y, wp.z, mob.def.parts[idx][6], 0.22, mob.pos.y);
+    }
+  }
+  return res.dmg + res.extra;
 }
 
 export function blastMobs(cx, cy, cz, radius, dmg) {

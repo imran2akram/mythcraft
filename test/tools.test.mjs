@@ -79,6 +79,8 @@ check('same code, same storage', TL.enderSlots('0') === TL.enderSlots() && TL.en
 check('different code, different storage', TL.enderSlots('10') !== TL.enderSlots('11') && TL.enderSlots('11')[0] === null);
 TL.enderSlots('10')[2] = { id: I.GOLD_INGOT, count: 7 };
 check('codes are cleaned (empty is 0, long is cut, odd characters go)', TL.cleanCode('') === '0' && TL.cleanCode(null) === '0' && TL.cleanCode('x'.repeat(40)).length === 12 && TL.cleanCode('<b>7</b>') === 'b7b');
+check('passwords are 1-12 letters or numbers', TL.validCode(' ab12 ') === 'ab12' && TL.validCode('') === '' && TL.validCode('a b') === '' && TL.validCode('x'.repeat(13)) === '' && TL.validCode('x'.repeat(12)) === 'x'.repeat(12) && TL.validCode('<b>') === '' && TL.validCode(null) === '');
+check('a thief typing 11 does not see the items under 10', TL.enderSlots('11').every(s => s === null) && TL.enderSlots('10')[2] && TL.enderSlots(TL.validCode('10'))[2].count === 7);
 check('the title shows the code', TL.enderTitle('10') === 'Ender Chest #10' && TL.enderTitle('') === 'Ender Chest #0');
 const saved = JSON.parse(JSON.stringify(TL.exportEnder()));
 check('saved as { code: [stacks] }, empty codes left out', saved && !Array.isArray(saved) && Object.keys(saved).sort().join() === '0,10' && saved['10'].length === TL.ENDER_SIZE);

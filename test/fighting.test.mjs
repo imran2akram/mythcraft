@@ -97,15 +97,15 @@ check('tools have no wear (only armour, bow and shield)', !F.hasDurability(I.DIA
 check('swords fit Sharpness and Fire Aspect, not Efficiency', ['sharpness', 'fire_aspect'].every(k => F.enchantsFor(I.IRON_SWORD).includes(k)) && !F.enchantsFor(I.IRON_SWORD).includes('efficiency'));
 check('pickaxes fit Efficiency and Fortune', ['efficiency', 'fortune'].every(k => F.enchantsFor(I.DIAMOND_PICKAXE).includes(k)));
 check('boots fit Feather Falling, helmets do not', F.enchantsFor(I.IRON_BOOTS).includes('feather_falling') && !F.enchantsFor(I.IRON_HELMET).includes('feather_falling'));
-check('bows fit Power and Unbreaking, shields Unbreaking', F.enchantsFor(I.BOW).includes('power') && F.enchantsFor(I.BATTLE_SHIELD).join() === 'unbreaking');
-check('sticks and food cannot be enchanted', !F.canEnchant(I.STICK) && !F.canEnchant(I.COOKED_BEEF));
+check('bows fit Power and Unbreaking, shields Unbreaking', F.enchantsFor(I.BOW).includes('power') && F.enchantsFor(I.BATTLE_SHIELD).includes('unbreaking') && !F.enchantsFor(I.BATTLE_SHIELD).includes('power'));
+check('sticks and food only take the fun enchantments (anything can be enchanted now)', F.canEnchant(I.STICK) && !F.isGear(I.STICK) && !F.isGear(I.COOKED_BEEF) && !F.enchantsFor(I.STICK).includes('sharpness'));
 const offers = F.enchantOffers(I.DIAMOND_SWORD, 7);
 check('three offers costing 1, 2 and 3 levels', offers.length === 3 && offers.map(o => o.cost).join() === '1,2,3');
 check('offers are stable for a seed and change with it', JSON.stringify(offers) === JSON.stringify(F.enchantOffers(I.DIAMOND_SWORD, 7)) && JSON.stringify(offers) !== JSON.stringify(F.enchantOffers(I.DIAMOND_SWORD, 8)));
 check('every offer fits the item and respects its max', [I.DIAMOND_SWORD, I.IRON_BOOTS, I.BOW, I.NETHERITE_PICKAXE, I.BATTLE_SHIELD].every(id =>
   [1, 2, 3, 4, 5, 6].every(seed => F.enchantOffers(id, seed).every(o => F.enchantsFor(id).includes(o.key) && o.level >= 1 && o.level <= F.ENCHANTS[o.key].max))));
 check('a higher cost gives a level that is as high or higher', offers[2].level >= offers[0].level || F.ENCHANTS[offers[0].key].max !== F.ENCHANTS[offers[2].key].max);
-check('no offers for a stick', F.enchantOffers(I.STICK, 1).length === 0);
+check('a stick gets fun offers only', F.enchantOffers(I.STICK, 1).length === 3 && F.enchantOffers(I.STICK, 1).every(o => ['bouncy', 'glowing', 'featherweight'].includes(o.key)));
 const sword = { id: I.DIAMOND_SWORD, count: 1 };
 F.applyEnchant(sword, 'sharpness', 3);
 check('applying stores {ench:{...}} on the stack', sword.ench.sharpness === 3 && F.sharpnessBonus(sword) === 2);

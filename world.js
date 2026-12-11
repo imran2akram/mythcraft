@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { BLOCKS, B, isSolidId, isOpaqueId, tileUV, ATLAS_GRID, BLASTPROOF } from './blocks.js';
+import { ENCH_TINT } from './enchantx.js';
 import { shapeBoxes, boxesHit } from './buildblocks.js';
 import { createPlaces, placeEnter, placeUnderground } from './places.js';
 import { createLegends } from './legends.js';
 import { createMythPlaces } from './mythplaces.js';
+import { createK5 } from './k5places.js';
 import { createOvermonPlaces } from './overmonplaces.js';
 import { MYTH_DIMS, upsideChunk, dreamChunk, crystalChunk } from './mythdims.js';
+import { longagoChunk, enchantedForestChunk } from './k8dims.js';      // Long Ago and the Enchanted Forest patches (k8dims.js)
 import { moonChunk, findMoonBase, moonHeight } from './moon.js';
 import { marsChunk, seasonTint } from './extras.js';
 import { createStructures } from './structures.js';
@@ -14,9 +17,11 @@ import {
   resetFeatures, volcanoShape, findVolcano, placeCavePockets, placeSkyKingdoms, findSkyKingdom,
 } from './worldfeatures.js';
 import { placeMcpTree } from './mcplacestrees.js';
+import * as WR from './worldrules.js';
 import {
   netherBiomeAt, netherFloorBlock, basaltPillarAt, fungus, placeBastions, findBastion, bastionWithin, clearBastions,
 } from './mcplacesnether.js';
+import { voidSpot, placeNether as placeVoidNether } from './voidgen.js';      // the Nether's one Void Block (voidgen.js)
 import { fillOuterEnd, findCities, gatewayBlocks, landingSpot, landingGateway, GATEWAY_BACK } from './endgen.js';
 
 // The world is endless: it is stored in 16 x 16 columns of blocks called chunks, made the first time
@@ -46,7 +51,7 @@ const LEAF_TINT = [0x6fb04a, 0x3f8f2f, 0x6fb04a, 0x2e5e4a, 0x2fb02f, 0x5f8f4a, 0
 
 // Three dimensions share one set of chunks: only the current one is loaded, and each keeps its own edits.
 export const DIMENSIONS = ['overworld', 'nether', 'end', 'moon', 'mars', ...MYTH_DIMS];
-let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld';
+let SEED = 1, TYPE = 'default', STRUCTURES = true, DIM = 'overworld', SINGLE = 0;     // SINGLE: the biome of a Single Biome world
 const chunks = new Map();         // "cx,cz" -> { cx, cz, data, biome, dirty, built, solid, water, glow, portal }
 const editsByDim = Object.fromEntries(DIMENSIONS.map(d => [d, new Map()]));
 let edits = editsByDim.overworld; // "cx,cz" -> Map("x,y,z" -> block id): every block changed in this dimension
@@ -162,12 +167,12 @@ export function findBiome(x, z, biome, maxR = 2400) {
 
 // Where the nearest volcano crater is (its top and middle), or null.
 export function locateVolcano(x, z) {
-  const v = TYPE === 'flat' ? null : findVolcano(SEED, x, z);
+  const v = TYPE === 'flat' || TYPE === 'single' ? null : findVolcano(SEED, x, z);
   return v && { x: v.x, y: columnInfo(v.x, v.z).h + 1, z: v.z };
 }
 // The volcano whose middle is within r blocks of x, z, or null.
 export function volcanoWithin(x, z, r) {
-  const v = TYPE === 'flat' ? null : findVolcano(SEED, x, z, 1);
+  const v = TYPE === 'flat' || TYPE === 'single' ? null : findVolcano(SEED, x, z, 1);
   return v && Math.hypot(v.x - x, v.z - z) <= r ? { x: v.x, y: columnInfo(v.x, v.z).h + 1, z: v.z } : null;
 }
 
@@ -351,24 +356,23 @@ function volcanoTop(x, z, vol, seed) {
 function columnInfo(x, z) {
   if (TYPE === 'flat') return { h: 3, biome: BIOME.PLAINS, top: B.GRASS, sub: B.DIRT };
   const seed = SEED;
-  const biomeScale = TYPE === 'large' ? 170 : 70;
+  const biomeScale = WR.biomeScale(TYPE);                 // Large Biomes: 4 times wider climate patches
   const n1 = noise2(x / 50, z / 50, seed), n2 = noise2(x / 14, z / 14, seed + 1);
   const n3 = noise2(x / 45, z / 45, seed + 2);
   const t = noise2(x / biomeScale, z / biomeScale, seed + 3), m = noise2(x / biomeScale, z / biomeScale, seed + 4);
-  let h = TYPE === 'amplified'
-    ? 8 + Math.floor(n1 * 20 + n2 * 9) + Math.floor(Math.max(0, n3 - 0.35) * 2 * 32)
-    : 15 + Math.floor(n1 * 12 + n2 * 4) + Math.floor(Math.max(0, n3 - 0.5) * 2 * 20);
-  h = Math.max(4, Math.min(H - 8, h));
+  let h = WR.terrainHeight(TYPE, n1, n2, n3, H);          // Default and Amplified heights (worldrules.js)
+  if (TYPE === 'single' && SINGLE === BIOME.OCEAN) h = Math.min(h, SEA - 4);
   let biome;
-  if (h < SEA - 1) biome = BIOME.OCEAN;
+  if (TYPE === 'single') biome = SINGLE;                    // Single Biome: the whole world is the one you picked
+  else if (h < SEA - 1) biome = BIOME.OCEAN;
   else if (h >= 34) biome = BIOME.MOUNTAINS;
   else if (t > 0.62 && m < 0.42) biome = BIOME.DESERT;
   else if (t < 0.32) biome = BIOME.SNOW;
   else if (t > 0.6 && m > 0.62) biome = BIOME.JUNGLE;
   else if (m > 0.6) biome = BIOME.FOREST;
   else biome = BIOME.PLAINS;
-  biome = subBiome(x, z, h, biome, seed, t);
-  if (biome === BIOME.OCEAN) {                    // rare mushroom islands rise out of the sea
+  if (TYPE !== 'single') biome = subBiome(x, z, h, biome, seed, t);
+  if (biome === BIOME.OCEAN && TYPE !== 'single') {                    // rare mushroom islands rise out of the sea
     const mq = noise2(x / 55, z / 55, seed + 81);
     if (mq > 0.78) { h = SEA + 1 + Math.floor((mq - 0.78) * 25); biome = BIOME.MUSHROOM; }
     else if (t < 0.4) biome = BIOME.ICEBERGS;                    // cold seas freeze over, warm ones grow coral
@@ -382,7 +386,7 @@ function columnInfo(x, z) {
     const mesa = noise2(x / 26, z / 26, seed + 86);
     if (mesa > 0.52) h = Math.max(h, Math.min(H - 8, 24 + 4 * Math.floor((mesa - 0.52) * 10)));
   }
-  const vol = volcanoShape(seed, x, z);
+  const vol = TYPE === 'single' ? null : volcanoShape(seed, x, z);       // (a Single Biome world has no volcanoes)
   const onVolcano = !!vol && (vol.cone > h || vol.d <= 5);
   if (onVolcano) { h = Math.min(H - 8, vol.cone); biome = BIOME.VOLCANO; }
   let top = B.GRASS, sub = B.DIRT;
@@ -611,6 +615,7 @@ const GENERATORS = {
   upside: (c, x0, z0, put) => upsideChunk(SEED, x0, z0, CHUNK, put),        // the Upside-down, Dream and Crystal worlds (mythdims.js)
   dream: (c, x0, z0, put) => dreamChunk(SEED, x0, z0, CHUNK, put),
   crystal: (c, x0, z0, put) => crystalChunk(SEED, x0, z0, CHUNK, put),
+  longago: (c, x0, z0, put) => longagoChunk(SEED, x0, z0, CHUNK, put),
 };
 
 // The Moon (see moon.js): grey craters, no water, Moon Bases.
@@ -714,6 +719,7 @@ function fillOverworld(c, x0, z0, put) {
     }
   }
 
+  k5.writeChunk(x0, z0, CHUNK, put);           // K5 places: zoo, museum, airport... (k5places.js); first of all, so every other structure wins where they meet
   ovPlaces.writeChunk(x0, z0, CHUNK, put);     // Overmon Orb Stops and Arenas (overmonplaces.js); first, so every other structure wins where they meet
   if (STRUCTURES) placeCities(x0, z0, put);
   if (STRUCTURES) placeRuinedPortals(x0, z0, put);
@@ -724,6 +730,7 @@ function fillOverworld(c, x0, z0, put) {
   places.writeChunk(x0, z0, CHUNK, put);       // mythical places (they check for themselves whether they are on)
   legends.writeChunk(x0, z0, CHUNK, put);      // ice dragon lairs, pirate ships, goblin shops, haunted houses, slime arenas
   myth.writeChunk('overworld', x0, z0, CHUNK, put);   // Mythcraft places: underwater train, candy castle, beanstalk... (mythplaces.js)
+  if (TYPE !== 'flat') enchantedForestChunk(seed, x0, z0, CHUNK, put, columnInfo);       // Enchanted Forest patches: glowing trees, a Fairy Ring (k8dims.js)
 }
 
 // ---------- Minecraft-style structures (overworld) ----------
@@ -759,9 +766,29 @@ export const legendSiteIn = (kind, rx, rz) => legends.siteIn(kind, rx, rz);
 
 // ---------- Overmon places (overmonplaces.js) ----------
 // Orb Stops and Overmon Arenas: made of ordinary blocks, the same every time for a seed.
-const ovPlaces = createOvermonPlaces({ seed: () => SEED, col: columnInfo, hash: hash2, enabled: () => STRUCTURES && TYPE !== 'flat', biome: BIOME });
+const ovPlaces = createOvermonPlaces({ spawn: () => ({ x: Math.floor(W / 2), z: Math.floor(D / 2) }), seed: () => SEED, col: columnInfo, hash: hash2, enabled: () => STRUCTURES && TYPE !== 'flat', biome: BIOME });
 export const findOvermonPlace = (kind, x, z) => ovPlaces.find(kind, x, z);
 export const overmonPlacesWithin = (kind, x, z, r) => ovPlaces.within(kind, x, z, r);
+// Overmon Keepers: the labs (overmonplaces.js) and the lab in each village (structures.js). { key, x, y, z, biome } with x, z the middle of the block they stand on.
+const keeperOf = (key, k) => ({ key, x: k[0] + 0.5, y: k[1], z: k[2] + 0.5, biome: columnInfo(k[0], k[2]).biome });
+export function overmonKeepersNear(x, z, r) {
+  const out = ovPlaces.within('overmon_lab', x, z, r).map(s => keeperOf(`lab:${s.x},${s.z}`, [s.keeper.x, s.keeper.y, s.keeper.z]));
+  for (const p of structs.near(x, z, r, ['village'])) { const q = structs.ensureBuilt(p); if (q.info.keeper) out.push(keeperOf(`v:${q.x},${q.z}`, q.info.keeper)); }
+  return out.filter(k => Math.hypot(k.x - x, k.z - z) <= r);
+}
+// The nearest Keeper (lab or village), or null.
+export function findOvermonKeeper(x, z) {
+  let best = null, bd = Infinity;
+  const lab = ovPlaces.find('overmon_lab', x, z);
+  if (lab) { best = keeperOf(`lab:${lab.x},${lab.z}`, [lab.keeper.x, lab.keeper.y, lab.keeper.z]); bd = Math.hypot(best.x - x, best.z - z); }
+  for (const p of structs.near(x, z, 400, ['village'])) {
+    const q = structs.ensureBuilt(p);
+    if (!q.info.keeper) continue;
+    const k = keeperOf(`v:${q.x},${q.z}`, q.info.keeper), d = Math.hypot(k.x - x, k.z - z);
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
 
 // ---------- Mythcraft places (mythplaces.js) ----------
 // Seventeen rare places. The space station is on the Moon; the others are in the Overworld.
@@ -772,6 +799,11 @@ const myth = createMythPlaces({
 export const findMyth = (kind, x, z) => myth.find(kind, x, z);
 export const mythChestAt = (x, y, z) => myth.chestAt(DIM, x, y, z);
 export const mythSiteIn = (kind, rx, rz) => myth.siteIn(kind, rx, rz);
+// K5 places (k5places.js): zoo, aquarium, museum, airport, harbour, castle town... in the Overworld.
+const k5 = createK5({ seed: () => SEED, col: columnInfo, hash: hash2, enabled: () => STRUCTURES && TYPE !== 'flat' && DIM === 'overworld' });
+export const findK5 = (kind, x, z) => k5.find(kind, x, z);
+export const k5ChestAt = (x, y, z) => k5.chestAt(x, y, z);
+export const k5PensNear = (x, z, r) => k5.pensNear(x, z, r);
 // The nearest Moon Base (only on the Moon).
 export const findMoonBaseNear = (x, z) => (DIM === 'moon' ? findMoonBase(SEED, x, z) : null);
 
@@ -1465,6 +1497,13 @@ function fillNether(c, x0, z0, put) {
   placeFungi(x0, z0, put);
   if (STRUCTURES) placeFortresses(x0, z0, put);
   if (STRUCTURES) placeBastions(NETHER_ENV, x0, z0, CHUNK, put, H);     // bastion remnants (mcplacesnether.js)
+  placeVoidNether(SEED, x0, z0, CHUNK, put, B.NETHERRACK);              // the world's one Void Block, buried in netherrack
+}
+
+// Has the Nether's Void Block been taken? (Void Compass, voidgame.js.) Only looks at the player's edits.
+export function voidBlockMined() {
+  const s = voidSpot(SEED), m = editsByDim.nether.get(ckey(s.cx, s.cz)), id = m && m.get(`${s.x},${s.y},${s.z}`);
+  return id !== undefined && id !== B.VOID_BLOCK;
 }
 
 // What the Nether biome code (mcplacesnether.js) may use from here.
@@ -1724,8 +1763,9 @@ export const MOON_KIT = { frame: B.MOON_PORTAL_FRAME, platform: B.MOON_PANEL, po
 export const UPSIDE_KIT = { frame: B.UPSIDE_FRAME, platform: B.DIRT, portal: B.UPSIDE_PORTAL };
 export const DREAM_KIT = { frame: B.DREAM_FRAME, platform: B.DREAM_PINK, portal: B.DREAM_PORTAL };
 export const CRYSTAL_KIT = { frame: B.CRYSTAL_FRAME, platform: B.CALCITE, portal: B.CRYSTAL_PORTAL };
+export const LONGAGO_KIT = { frame: B.TIME_FRAME, platform: B.GRASS, portal: B.TIME_PORTAL };       // the Time Travel portal (k8blocks.js)
 // The kit of each portal dimension (the Nether is the default).
-export const DIM_KITS = { moon: MOON_KIT, upside: UPSIDE_KIT, dream: DREAM_KIT, crystal: CRYSTAL_KIT };
+export const DIM_KITS = { moon: MOON_KIT, upside: UPSIDE_KIT, dream: DREAM_KIT, crystal: CRYSTAL_KIT, longago: LONGAGO_KIT };
 // Every frame block and the dimension its portal leads to, and every portal block (for main.js).
 export const FRAME_DIMS = new Map(Object.entries(DIM_KITS).map(([dim, k]) => [k.frame, dim]));
 export const PORTAL_DIMS = new Map(Object.entries(DIM_KITS).map(([dim, k]) => [k.portal, dim]));
@@ -1791,12 +1831,14 @@ export function generateWorld(seed = 1, opts = {}) {
   places.clear();
   legends.clear();
   myth.clear();
+  k5.clear();
   ovPlaces.clear();
   structs.clear();
   lairCache.clear();
   pillarCache = null;
   SEED = seed;
   TYPE = opts.type || 'default';
+  SINGLE = Math.max(0, BIOME_NAMES.indexOf(opts.biome));         // (a Single Biome world: the biome's name, e.g. 'Desert')
   STRUCTURES = opts.structures !== false;
 }
 
@@ -1826,7 +1868,7 @@ export function explode(cx, cy, cz, R) {
   for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy + dz * dz > R * R) continue;
     const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
-    if (y > 0 && y < H && getBlock(x, y, z) !== 0 && !BLASTPROOF.has(getBlock(x, y, z))) { setBlock(x, y, z, 0); changed = true; }
+    if (y > 0 && y < H && getBlock(x, y, z) !== 0 && !BLASTPROOF.has(getBlock(x, y, z)) && !sturdyAt(x, y, z)) { setBlock(x, y, z, 0); changed = true; }
   }
   return changed;
 }
@@ -1933,7 +1975,7 @@ const CORNER_UV = [[0, 0], [0, 1], [1, 1], [1, 0]];
 
 function newBucket() { return { pos: [], nor: [], col: [], uv: [], ind: [], vi: 0 }; }
 
-function addFace(bk, x, y, z, f, id, biome) {
+function addFace(bk, x, y, z, f, id, biome, mul) {
   const def = BLOCKS[id];
   let tileName = def.all;
   if (!tileName) {
@@ -1946,9 +1988,9 @@ function addFace(bk, x, y, z, f, id, biome) {
   if (def.tintTop && f.n[1] === 1) tint = GRASS_TINT[biome];
   if (def.tintAll) tint = LEAF_TINT[biome];
   if (seasonName !== 'summer' && (def.tintTop || def.tintAll) && (def.tintAll || f.n[1] === 1)) tint = seasonTint(seasonName, tint, !!def.tintAll);
-  const r = ((tint >> 16) & 255) / 255 * f.shade;
-  const g = ((tint >> 8) & 255) / 255 * f.shade;
-  const b = (tint & 255) / 255 * f.shade;
+  const r = ((tint >> 16) & 255) / 255 * f.shade * (mul ? mul[0] : 1);
+  const g = ((tint >> 8) & 255) / 255 * f.shade * (mul ? mul[1] : 1);
+  const b = (tint & 255) / 255 * f.shade * (mul ? mul[2] : 1);      // enchanted blocks (details `ench`) are a little purple
   for (let i = 0; i < 4; i++) {
     const o = f.c[i];
     bk.pos.push(x + o[0], y + o[1] * (def.flat || 1), z + o[2]);
@@ -2075,6 +2117,7 @@ function buildChunk(c) {
     const isPortal = def.mesh === 'portal';
     const paint = details.size > 0 && details.get(lidx(lx, y, lz));
     const liquid = def.liquid || isPortal || def.see;    // see-through blocks hide faces against their own kind
+    const mul = paint && paint.ench ? ENCH_TINT : null;
     const bk = isPortal ? portal : def.mesh === 'glow' || (paint && paint.g) ? glow : def.liquid || def.see ? water : solid;
     for (const f of FACES) {
       const nx = lx + f.n[0], ny = y + f.n[1], nz = lz + f.n[2];
@@ -2085,7 +2128,7 @@ function buildChunk(c) {
       if (liquid) {
         if (nb === id || isSolidId(nb)) continue;
       } else if (def.clear ? nb === id || isOpaqueId(nb) : isOpaqueId(nb)) continue;
-      addFace(bk, x, y, z, f, id, biome);
+      addFace(bk, x, y, z, f, id, biome, mul);
     }
   }
   disposeChunk(c);
@@ -2189,6 +2232,8 @@ export function importBlocks(list, dim = 'overworld') {
 }
 
 // ---------- block details (banners, signs, glow paint, ...) ----------
+// A Sturdy enchanted block survives explosions (enchantx.js).
+export const sturdyAt = (x, y, z) => { const d = dataByDim[DIM].get(`${x},${y},${z}`); return !!(d && d.ench && d.ench.sturdy); };
 export const getData = (x, y, z, dim = DIM) => dataByDim[dim].get(`${x},${y},${z}`) || null;
 
 // Set (or with null remove) a block's details. Chunks are only rebuilt when the details change how the block is drawn.
@@ -2198,7 +2243,7 @@ export function setData(x, y, z, obj, dim = DIM) {
   const k = `${x},${y},${z}`;
   const old = m.get(k);
   if (obj) m.set(k, obj); else m.delete(k);
-  const drawn = (old && old.g) || (obj && obj.g) || (dim === DIM && (getBlock(x, y, z) === B.LADDER || !!BLOCKS[getBlock(x, y, z)].shape));
+  const drawn = (old && (old.g || old.ench)) || (obj && (obj.g || obj.ench)) || (dim === DIM && (getBlock(x, y, z) === B.LADDER || !!BLOCKS[getBlock(x, y, z)].shape));
   if (dim === DIM && drawn) markDirty(chunkOf(x), chunkOf(z));
 }
 

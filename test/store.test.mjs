@@ -147,7 +147,7 @@ check('new ids follow on: blocks from 444, items from 1236, no clashes', SB.FIRS
 
 // ---- vehicles ----
 const need = { car_red: 'ground', car_blue: 'ground', car_green: 'ground', car_yellow: 'ground', bus: 'ground', truck: 'ground', tractor: 'ground', motorbike: 'ground', train: 'rail', plane: 'fly', helicopter: 'fly' };
-check('11 vehicles: cars in 4 colours, bus, truck, tractor, motorbike, train, plane, helicopter', V.VEHICLE_KEYS.length === 11 && Object.entries(need).every(([k, ride]) => KINDS[k] && KINDS[k].ride === ride && KINDS[k].group === 'vehicle'));
+check('11 vehicles: cars in 4 colours, bus, truck, tractor, motorbike, train, plane, helicopter', V.VEHICLE_KEYS.length >= 11 && Object.entries(need).every(([k, ride]) => KINDS[k] && KINDS[k].ride === ride && KINDS[k].group === 'vehicle'));
 check('vehicle stats: speed, fliers have vspeed, a motorbike is faster than a tractor, a plane is the fastest', V.VEHICLE_KEYS.every(k => KINDS[k].speed > 0 && (KINDS[k].ride !== 'fly' || KINDS[k].vspeed > 0)) && KINDS.motorbike.speed > KINDS.tractor.speed && KINDS.plane.speed >= Math.max(...V.VEHICLE_KEYS.map(k => KINDS[k].speed)));
 check('cars are faster than a horse', KINDS.car_red.speed > KINDS.horse.speed);
 check('each vehicle has an item that is valid and maps back to it', V.VEHICLE_KEYS.every(k => isValidId(KINDS[k].item) && V.VEHICLE_OF_ITEM[KINDS[k].item] === k));

@@ -6,6 +6,8 @@ import { I } from './items.js';
 import { TI, DISCS, SHERDS } from './toolitems.js';
 import * as F from './fighting.js';
 import * as B2 from './balance.js';
+import * as MF from './matforge.js';
+import { sameKind } from './enchantx.js';
 
 // ---------- compass and clock ----------
 const CARDS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -152,7 +154,7 @@ export function playHorn() {
 // What repairs an item, or 0 if it can't be repaired with a material.
 export function repairMaterial(id) {
   const a = F.armorOf(id);
-  if (a) return { leather: I.LEATHER, iron: I.IRON_INGOT, diamond: I.DIAMOND, netherite: I.NETHERITE_INGOT }[a.tier] || I.IRON_INGOT;
+  if (a) return { leather: I.LEATHER, iron: I.IRON_INGOT, diamond: I.DIAMOND, netherite: I.NETHERITE_INGOT, void: B.VOID_BLOCK, nightmare: B.MAGMA_BLOCK }[a.tier] || I.IRON_INGOT;
   if (id === I.BOW) return I.STRING;
   if (id === I.BATTLE_SHIELD) return B.PLANKS;
   if (id === TI.CROSSBOW || id === TI.SHEARS) return I.IRON_INGOT;
@@ -164,14 +166,14 @@ export const REPAIR_FRACTION = 0.25;       // of the full life, for each materia
 export const ANVIL_COST = 1;               // levels
 // Repair with one material. Returns the new durability (the stack is changed), or -1 if it is not damaged.
 export function repairWith(stack) {
-  const max = F.maxDurability(stack.id), cur = F.durOf(stack);
+  const max = F.maxDurability(stack.id, stack), cur = F.durOf(stack);
   if (!max || cur >= max) return -1;
   stack.dur = Math.min(max, cur + Math.ceil(max * REPAIR_FRACTION));
   return stack.dur;
 }
 // Combine two of the same item: the life adds up (plus a bonus) and the enchantments merge (the higher level wins).
 export function combine(a, b) {
-  const max = F.maxDurability(a.id);
+  const max = F.maxDurability(a.id, a);
   const out = { ...a };
   if (max) out.dur = Math.min(max, F.durOf(a) + F.durOf(b) + Math.ceil(max * 0.12));
   const ench = { ...(a.ench || {}) };
@@ -193,13 +195,16 @@ export function grind(stack) {
 }
 
 // ---------- ender chests: storage by code ----------
-// Every Ender Chest has a code (typed when it is placed; "0" when none). Chests with the same code share one
-// 27 slot storage, a different code is a different storage. Saved with the world as { code: [stacks] }.
+// Opening ANY Ender Chest asks for a password (a code). The storage shown is the one for that password: the same
+// password is the same 27 slots from every chest, a different password is a different storage (a thief who types
+// the wrong one finds it empty). Saved with the world as { code: [stacks] }.
 export const ENDER_SIZE = 27;
 export const DEFAULT_ENDER_CODE = '0';
 let enders = new Map();                                   // code -> 27 slots
-// A code is a number or a few letters: trimmed, up to 12 characters, "0" when empty.
-export const cleanCode = text => String(text == null ? '' : text).replace(/[^\w .-]/g, '').trim().slice(0, 12) || DEFAULT_ENDER_CODE;
+// A password is 1 to 12 letters or numbers (`validCode` gives it back trimmed, or '' when it is not one).
+export const validCode = text => { const t = String(text == null ? '' : text).trim(); return /^[A-Za-z0-9]{1,12}$/.test(t) ? t : ''; };
+// Lenient cleaning for saved data: odd characters go, up to 12 are kept, "0" when nothing is left.
+export const cleanCode = text => String(text == null ? '' : text).replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || DEFAULT_ENDER_CODE;
 export const enderSlots = (code = DEFAULT_ENDER_CODE) => {
   const k = cleanCode(code);
   if (!enders.has(k)) enders.set(k, Array(ENDER_SIZE).fill(null));
@@ -229,13 +234,14 @@ export const BUNDLE_MAX = 64;
 export const bundleCount = b => (b && Array.isArray(b.bundle) ? b.bundle.reduce((s, x) => s + x.count, 0) : 0);
 // Put a stack (id, count) in. Returns how many went in. Things with extras (tools, bundles) are refused.
 export function bundleAdd(b, st) {
-  if (!st || st.id === TI.BUNDLE || F.hasDurability(st.id) || F.canEnchant(st.id) || st.mid || st.box) return 0;
+  if (!st || st.id === TI.BUNDLE || F.hasDurability(st.id, st) || F.isGear(st.id) || MF.isMatItem(st.id) || st.mid || st.box || st.om) return 0;
   const room = BUNDLE_MAX - bundleCount(b);
   const n = Math.min(room, st.count);
   if (n <= 0) return 0;
   b.bundle = b.bundle || [];
-  const same = b.bundle.find(x => x.id === st.id);
-  if (same) same.count += n; else b.bundle.push({ id: st.id, count: n });
+  const extra = st.ench ? { ench: { ...st.ench } } : {};             // an enchanted block keeps its enchantments in the bundle
+  const same = b.bundle.find(x => sameKind(x, { ...st, ...extra }));
+  if (same) same.count += n; else b.bundle.push({ id: st.id, count: n, ...extra });
   return n;
 }
 // Take the last kind out. Returns { id, count } or null.
@@ -253,7 +259,7 @@ const TIPS = [
   'Right-click a Jukebox with a Music Disc to play it.',
   'A Compass points to where you started. A Recovery Compass points to where you last fell.',
   'Brush Suspicious Sand and Gravel for 2 seconds to find treasure.',
-  'Ender Chests with the same code share their storage: put things in one, take them out of another. Pick the code when you place one.',
+  'Every Ender Chest asks for a password: the same password shows the same storage from any Ender Chest, another password shows another one.',
   'A Smoker cooks food and a Blast Furnace melts ore twice as fast as a Furnace.',
   'Hold right click with a Spyglass to see far away.',
   'Fall on a monster with the Mace for a big smash.',
