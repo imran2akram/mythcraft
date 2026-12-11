@@ -2183,7 +2183,7 @@ function useBlock() {
     }
   }
   if (useHeld(hit)) return true;
-  if (inv[slot] && Overmon.useOrbItem(inv[slot], ovCtx)) return true;       // an Overmon Orb: send it out or recall it
+  if (inv[slot] && !Modes.trust() && throwOrb()) return true;       // a Catch Orb or an Overmon Orb: throw it (the Place / Use button on a tablet too)
   if (inv[slot] && Modes.useItem(inv[slot].id)) return true;      // snowball, apple, clue scroll
   if (inv[slot] && inv[slot].id === I.EYE_OF_ENDER) { useEye(); return; }
   if (useMagicItem()) return;
@@ -3656,6 +3656,7 @@ function mouseTurn(dx, dy) {
 }
 
 function update(dt) {
+  { const tt = $('tThrow'), s = inv[slot]; const on = !!s && (s.id === I.CATCH_ORB || !!s.om) && !Modes.trust(); if (tt && tt.hidden === on) tt.hidden = !on; }     // the Throw button shows only with an orb in your hand
   const p = player;
   const body = p.body;
   if (sleep) { updateSleep(dt); updateHud(); return; }
@@ -4580,6 +4581,7 @@ function setupTouch() {
   tap('tTurn', () => { if (!screen && !player.dead && !spectating()) Carry.turn(); });
   tap('tRun', () => { sprinting = !sprinting; });
   tap('tList', () => { listOpen = !listOpen; });
+  tap('tThrow', () => { if (!screen && !player.dead && !spectating()) throwOrb(); });     // the Throw button (only shown with an orb in your hand)
   tap('tCall', () => { if (!screen && !player.dead && !spectating()) Overmon.callSquad(ovCtx); });
   tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
   tap('tChat', () => openChat('/'));
