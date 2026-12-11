@@ -55,6 +55,8 @@
   .char-meta { font-size: 9px; color: #ffff55; margin-top: 10px; text-shadow: 1px 1px #222; }
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .tab-btn { padding: 10px 6px; font-size: 9px; }
+  .mptab-btn { padding: 10px 6px; font-size: 9px; }
+  .mptab-btn.on { background: #a0a0a0; border-color: #fff #555 #555 #fff; }
   .tab-btn.on { background: #a0a0a0; border-color: #fff #555 #555 #fff; }
   .tab .note { margin-top: 6px; }
   .tab label { margin-top: 12px; }
@@ -546,7 +548,12 @@
   <!-- Multiplayer: everyone who types the same world name plays together -->
   <div class="box" id="mpScreen" hidden>
     <h2>Multiplayer</h2>
-    <div class="panel">
+    <div class="tabs">
+      <button type="button" class="mptab-btn tab-like on" data-mptab="me">Me</button>
+      <button type="button" class="mptab-btn tab-like" data-mptab="game">Game</button>
+      <button type="button" class="mptab-btn tab-like" data-mptab="world">World</button>
+    </div>
+    <div class="mptab panel" data-mptab="me">
       <label for="mpWorld">World name</label>
       <input id="mpWorld" maxlength="32" placeholder="e.g. dragon-island" autocomplete="off">
       <div class="note" id="mpFriends"></div>
@@ -561,22 +568,12 @@
       <div class="note" id="mpCharBlurb" style="margin-top:8px"></div>
       <ul id="mpCharPowers"></ul>
       <div class="note" id="mpCharLore"></div>
+    </div>
+    <div class="mptab panel" data-mptab="game" hidden>
       <div class="row2"><span>Game Mode</span><button id="mpMode" type="button">Survival</button></div>
       <div class="note" id="mpModeDesc"></div>
       <div class="row2"><span>Difficulty</span><button id="mpDifficulty" type="button">Normal</button></div>
       <div class="row2"><span>Allow Commands</span><button id="mpCheats" type="button">OFF</button></div>
-      <div class="row2"><span>World Type</span><button id="mpType" type="button">Default</button></div>
-      <div class="row2" id="mpBiomeRow" hidden><span>Biome</span><button id="mpBiome" type="button">Plains</button></div>
-      <div class="row2"><span>Game Rules</span><button id="mpRules" type="button">Edit...</button></div>
-      <label for="mpSeed" style="margin-top:12px">Seed</label>
-      <input id="mpSeed" maxlength="40" placeholder="Leave blank: the world name is the seed" autocomplete="off">
-      <div class="row2"><span>Generate Structures</span><button id="mpStructures" type="button">ON</button></div>
-      <div class="row2"><span>Bonus Chest</span><button id="mpBonus" type="button">OFF</button></div>
-      <div class="row2"><span>⚔️ Real Sword Fighting</span><button id="mpRealSword" type="button">OFF</button></div>
-      <div class="note">50 hearts, body-part hits, lost limbs and Wounded 🩹. In Team Battle a Doctor can rescue Downed and Knocked out teammates.</div>
-      <div class="row2"><span>Classic Minecraft rules</span><button id="mpClassic" type="button">OFF</button></div>
-      <div class="note">Classic rules: no character powers, no mods, gadgets or upgrades, and Team Battle loadouts with only Minecraft gear.</div>
-      <div class="note" style="margin-top:8px">The first player in a world picks these. If friends are already playing there, you join their world as it is.</div>
       <div class="row2"><span>Mode</span><button id="mpPlay" type="button">Normal</button></div>
       <div class="note" id="mpPlayDesc"></div>
       <div class="row2" id="mpMinsRow" hidden><span id="mpMinsLabel">Contest time</span><button id="mpMins" type="button">10 minutes</button></div>
@@ -604,6 +601,22 @@
         <div class="row2" id="mpHfRow"><span id="mpHfLabel">Hunters in round 1</span><button id="mpHf" type="button">Red</button></div>
         <div class="note" id="mpSurviveNote">Survive is always hardcore: once the battle starts, a defeated player is out and loses everything. One team hunts and the other plays; after round 1 the roles swap for round 2. The goal above is how many days each round lasts (a day is 4 minutes). The first two players on a team are Captain and Deputy; change them with /captain and /deputy before peace time ends. In every battle type /t talks to your team only.</div>
       </div>
+    </div>
+    <div class="mptab panel" data-mptab="world" hidden>
+      <div class="row2"><span>World Type</span><button id="mpType" type="button">Default</button></div>
+      <div class="row2" id="mpBiomeRow" hidden><span>Biome</span><button id="mpBiome" type="button">Plains</button></div>
+      <div class="row2"><span>Game Rules</span><button id="mpRules" type="button">Edit...</button></div>
+      <label for="mpSeed" style="margin-top:12px">Seed</label>
+      <input id="mpSeed" maxlength="40" placeholder="Leave blank: the world name is the seed" autocomplete="off">
+      <div class="row2"><span>Generate Structures</span><button id="mpStructures" type="button">ON</button></div>
+      <div class="row2"><span>Bonus Chest</span><button id="mpBonus" type="button">OFF</button></div>
+      <div class="row2"><span>⚔️ Real Sword Fighting</span><button id="mpRealSword" type="button">OFF</button></div>
+      <div class="note">50 hearts, body-part hits, lost limbs and Wounded 🩹. In Team Battle a Doctor can rescue Downed and Knocked out teammates.</div>
+      <div class="row2"><span>Classic Minecraft rules</span><button id="mpClassic" type="button">OFF</button></div>
+      <div class="note">Classic rules: no character powers, no mods, gadgets or upgrades, and Team Battle loadouts with only Minecraft gear.</div>
+      <div class="note" style="margin-top:8px">The first player in a world picks these. If friends are already playing there, you join their world as it is.</div>
+    </div>
+    <div class="panel">
       <div class="note" style="margin-top:10px">Friends need this game shared with them (Share menu, at least "can interact") to see you and build with you. A multiplayer world lasts while people are in it.</div>
       <div class="note" id="mpStatus" style="margin-top:8px; color:#ffff55"></div>
     </div>

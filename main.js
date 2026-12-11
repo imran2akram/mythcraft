@@ -6005,6 +6005,12 @@ function setupMenu() {
     for (const t of document.querySelectorAll('.tab')) t.hidden = t.dataset.tab !== name;
   };
   for (const b of document.querySelectorAll('.tab-btn')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  // the Multiplayer screen's tabs (Me, Game, World), like Minecraft's world settings
+  const showMpTab = name => {
+    for (const b of document.querySelectorAll('.mptab-btn')) b.classList.toggle('on', b.dataset.mptab === name);
+    for (const t of document.querySelectorAll('.mptab')) t.hidden = t.dataset.mptab !== name;
+  };
+  for (const b of document.querySelectorAll('.mptab-btn')) b.addEventListener('click', () => showMpTab(b.dataset.mptab));
   $('cwMode').addEventListener('click', () => {
     cw.mode = cycle(['Survival', 'Hardcore', 'Creative', 'Spectator'], cw.mode);
     if (cw.mode === 'Creative') cw.cheats = true;      // Minecraft turns cheats on for Creative worlds
