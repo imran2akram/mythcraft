@@ -248,11 +248,21 @@ export function players() {
       peer: p.peer, name: nameOf(p), isMe: p.isMe && p.sameTab,
       role: pr.r === 'hunter' ? 'hunter' : 'player',
       hp: typeof pr.hp === 'number' ? Math.max(0, Math.min(100, pr.hp)) : 20,
-      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1, su: Number(pr.su) || 0, sg: Number.isInteger(pr.sg) ? pr.sg : -1, jt: Number(pr.jt) || 0, ot: pr.ot === 1, cf: pr.cf === 'r' || pr.cf === 'b' ? pr.cf : '',        // snowball team, name tag hidden (Hide and Seek)
+      tm: pr.tm === 'r' || pr.tm === 'b' ? pr.tm : '', hd: pr.hd === 1, su: Number(pr.su) || 0, sg: Number.isInteger(pr.sg) ? pr.sg : -1, jt: Number(pr.jt) || 0, cr: pr.cr === 1 || pr.cr === 2 ? pr.cr : 0, ot: pr.ot === 1, cf: pr.cf === 'r' || pr.cf === 'b' ? pr.cf : '',        // snowball team, name tag hidden (Hide and Seek)
       x: Number(pr.x), y: Number(pr.y), z: Number(pr.z), dim: cleanDim(pr.dm), sleeping: pr.sl === 1,
       fid: cleanId(pr.fid), gc: cleanCode(pr.gc), yw: Number(pr.yw) || 0, jb: cleanJob(pr.jb), lp: RS.parseLost(pr.lp),
     };
   });
+}
+
+// The main colour of a player's look (their shirt) as '#rrggbb', for the Captain vote buttons. Not for the player themself (main.js knows that look).
+export function lookColor(peer) {
+  const p = world && world.peers().find(x => x.peer === peer);
+  const pr = (p && p.presence) || {};
+  const cp = readPresence(pr) || readMixPresence(pr);
+  const look = cp ? cp.look : lookFor(typeof pr.c === 'string' ? pr.c.slice(0, 24) : '');
+  const v = look && Number.isFinite(look.shirt) ? look.shirt : parseLook('').shirt;
+  return v === null ? '' : `#${v.toString(16).padStart(6, '0')}`;
 }
 
 // Is anyone else here playing as a hunter?

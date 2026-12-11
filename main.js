@@ -4340,6 +4340,10 @@ function setupInput() {
   document.addEventListener('contextmenu', e => e.preventDefault());
   // Tab always opens the Inventory, then Crafting, then the Recipe Book, then the Inventory again. It runs first (capture phase on the
   // window) so nothing later can swallow it, and the browser's own Tab (moving the focus, out of an iframe too) never happens in the game.
+  window.addEventListener('keydown', e => {                       // the Team Battle Captain vote: nothing else works until you have voted
+    if (!Modes.voteBlocking()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
   window.addEventListener('keydown', e => {
     if (e.code !== 'Tab' || !char) return;
     e.preventDefault();
@@ -6123,6 +6127,10 @@ Modes.init({
   setView: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   setFlying: v => { player.flying = !!v && gamemode === 'creative'; },
   keyOf: canon => { const a = KM.ACTIONS.find(x => x.canon === canon); return a ? KM.keyName(kmap()[a.id]) : canon; },     // the key's name for an action (Who Can You Trust? role card)
+  lookColor: peer => {                                     // a player's look colour for the Captain vote buttons
+    if (peer === MP.myPeer()) { const l = XF.lookWithSkin(lookId, lookFor(lookId)); return l && Number.isFinite(l.shirt) ? `#${l.shirt.toString(16).padStart(6, '0')}` : '#3cb4c8'; }
+    return MP.lookColor(peer) || '#3cb4c8';
+  },
   rightHeld: () => mouseRight, setSelfLook: look => { forcedLook = look ? parseLook(look) : null; if (char) rebuildPlayerModel(); },
   gamemode: () => gamemode, setMode: m => commandCtx.setMode(m), cheats: () => !!(world && world.cheats),
   softHit: from => {                              // a snowball: one heart and a push, but never the last heart

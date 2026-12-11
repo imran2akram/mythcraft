@@ -9,6 +9,7 @@ import { I, itemName, itemIcon } from './items.js';
 import { getBlock, setBlock, surfaceY, biomeAt, BIOME_NAMES, SEA, H, isSolid } from './world.js';
 import * as S from './shop.js';
 import * as TBL from './teambattle.js';
+import { createVoteUI } from './captainvoteui.js';
 import * as TG from './teamgames.js';
 import { makeFlag } from './flagmesh.js';
 import { FI } from './fightitems.js';
@@ -309,6 +310,7 @@ export function stop() {
   projectiles.length = 0; particles.length = 0;
   if (BC && BC.prevMode) ctx.setMode(BC.prevMode);
   clearFlagFx();
+  if (voteScreen) voteScreen.render(null);
   if (TR) TR.destroy();
   T = R = HS = BC = SB = TM = MG = TR = null;
   play = 'normal';
@@ -389,6 +391,7 @@ function startTeam() {
     resetMe: () => { ctx.resetMe(); U = UP.newUpgrades(); upDay = 0; loGiven = false; slowT = 0; },       // a new round: upgrades start over
     roleSetup: () => ctx.roleSetup(),
     eliminate: why => ctx.eliminate(why),
+    voteUi: voteUi(), pos: () => ctx.pos(),
     g: ctfWorld,
     onWin: w => {
       if (TM.team() !== w || TM.isOut()) return;
@@ -397,6 +400,12 @@ function startTeam() {
     },
   });
   TM.start({ gd: meta.tgd, pd: meta.tpd, want: meta.team, hf: meta.thf, bt: meta.tbt, min: meta.cm });
+}
+// The Captain vote screen (captainvoteui.js): one for the whole page, made the first time a Team Battle starts.
+let voteScreen = null;
+function voteUi() {
+  if (!voteScreen) voteScreen = createVoteUI({ vote: peer => { if (TM) TM.vote(peer); }, ok: () => { if (TM) TM.ackCaptain(); }, color: peer => (ctx.lookColor ? ctx.lookColor(peer) : '#888') });
+  return voteScreen;
 }
 const gm = () => (TM && TM.game()) || null;            // Capture the Flag or Hide and Seek (teams), null in Survive
 const survive = () => !!TM && TM.type() === 'survive';
@@ -439,6 +448,8 @@ const ctfWorld = {
 export const teamBattle = () => TM;
 export const snowFightOn = () => !!SB && SB.state === 'play';       // K2 turrets do 1 damage in a Snowball Fight
 export const isCaptain = () => !!TM && TM.isCaptain();
+// The Captain vote screen is up: the game waits (main.js ignores keys, movement and mining).
+export const voteBlocking = () => !!st && !!TM && TM.voteBlocking();
 export const scoreLines = () => (TM ? TM.scoreLines() : []);
 // Peace time (or before the start): players may pick another character.
 export const canRepick = () => !!TM && ['lobby', 'peace'].includes(TM.phase());
@@ -579,16 +590,19 @@ export function tagPrefix(peer) {
 // "Red" / "Blue" with 👑 / ⭐ for a row of the player list.
 export function teamLabel(row) {
   if (!TM || (row.tm !== 'r' && row.tm !== 'b')) return '';
-  return `${TBL.TEAMS[row.tm].name}${survive() ? (row.role === 'hunter' ? ' Hunter' : ' Player') : ''}${row.ot ? ' (out)' : ''} ${TM.tagPrefix(row.peer).trim()}`.trim();
+  const tp = TM.tagPrefix(row.peer).trim();
+  const job = tp ? `${tp} ${tp === '👑' ? 'Captain' : 'Deputy'}` : '';
+  return `${TBL.TEAMS[row.tm].name}${survive() ? (row.role === 'hunter' ? ' Hunter' : ' Player') : ''}${row.ot ? ' (out)' : ''} ${job}`.trim();
 }
-// Chat commands: /captain <name>, /deputy <name>, /t <message> (team chat). Returns lines to show, or null if not ours.
+// Chat commands: /captain <name>, /deputy <name> (the Captain hands a job over), /ping (the Captain pings the team), /t <message> (team chat). Returns lines to show, or null if not ours.
 export function chatCommand(text) {
-  const m = /^\/(captain|deputy|t|team)\b\s*(.*)$/i.exec(text);
+  const m = /^\/(captain|deputy|ping|t|team)\b\s*(.*)$/i.exec(text);
   if (!m) return null;
   if (TR) return ['Team chat is off in Who Can You Trust? Use the buttons in meetings.'];
   if (!TM) return ['Team commands only work in a Team Battle.'];
   const cmd = m[1].toLowerCase();
   if (cmd === 'captain' || cmd === 'deputy') return [TM.setRole(cmd, m[2])];
+  if (cmd === 'ping') return [TM.ping()];
   if (TM.isOut()) return ["You're out, so you can't use team chat. Normal chat still works."];
   if (!m[2].trim()) return ['Use /t <message> to talk to your team only.'];
   ctx.teamChat(m[2].trim());
@@ -1081,7 +1095,7 @@ export function digit(n) {
   return true;
 }
 
-export const needsStart = () => !!st && ((!!TR && TR.needsStart()) || play === 'race' || play === 'seek' || play === 'contest' || play === 'snow' || (play === 'team' && !!TM && !TM.started()) || (!!MG && MG.needsStart()));
+export const needsStart = () => !!st && ((!!TR && TR.needsStart()) || play === 'race' || play === 'seek' || play === 'contest' || play === 'snow' || (play === 'team' && !!TM && !TM.started() && TM.mayStart()) || (!!MG && MG.needsStart()));
 export const modeName = () => PLAYS.find(p => p.id === play).name;
 
 // Start a round of the mode being played (for everyone in the room).
@@ -1215,14 +1229,15 @@ export function onMined(id) {
 export function onGame(d, peer) {
   if (!st || !d || typeof d.k !== 'string') return;
   switch (d.k) {
-    case 'tr': if (T && Number.isInteger(d.i) && d.i >= 0 && d.i < TREASURES) markFound(d.i, false); break;
+    case 'tr': if (T && Number.isInteger(d.i) && d.i >= 0 && d.i < TREASURES) markFound(d.i, false); break;     // (Team Battle roles used 'tr' too, which never arrived: they use 'ch' now)
     case 'rs': if (play === 'race' && Number.isFinite(d.t)) beginRace(d.t); break;
     case 'rf': if (play === 'race' && Number.isFinite(d.ms)) raceResult(peer, d.ms); break;
     case 'hs': if (play === 'seek' && typeof d.s === 'string') beginSeek(d.s, Number(d.t)); break;
     case 'tg': if (play === 'seek' && typeof d.w === 'string') tagged(d.w, peer); break;
     case 'bc': if (play === 'contest' && Number.isFinite(d.t)) beginContest(d.m, d.t); break;
     case 'bv': if (BC && typeof d.o === 'string') castVote(d.o, peer, d.n); break;
-    case 'tb': case 'tk': case 'tq': case 'ts': case 'tr': case 'cd': case 'dd': case 'rn': case 'fp': case 'fd': case 'fr': case 'fc': case 'hg': if (TM) TM.handle(d, peer); break;
+    case 'cv': case 'cr': case 'cq': case 'ch': case 'cp':             // the Captain vote (captainvote.js)
+    case 'tb': case 'tk': case 'tq': case 'ts': case 'cd': case 'dd': case 'rn': case 'fp': case 'fd': case 'fr': case 'fc': case 'hg': if (TM) TM.handle(d, peer); break;
     case 'sl': if (play === 'team' && d.to === me() && Number.isFinite(d.t)) slowT = Math.max(slowT, Math.min(MAX_SLOW, d.t)); break;
     case 'kb': if (play === 'team' && d.to === me() && Number.isFinite(d.f)) ctx.knock(peer, Math.min(24, Math.max(0, d.f))); break;
     case 'mg': if (MG) MG.handle(d, peer); break;
@@ -1243,7 +1258,7 @@ export function onGame(d, peer) {
 export function presenceExtra() {
   const out = {};
   if (SB && SB.state === 'play' && SB.teams[me()]) out.tm = SB.teams[me()];
-  if (TM && TM.team()) { out.tm = TM.team(); out.jt = TM.joinedAt(); if (TM.isOut()) out.ot = 1; upgradePresence(out); }
+  if (TM && TM.team()) { out.tm = TM.team(); out.jt = TM.joinedAt(); if (TM.isOut()) out.ot = 1; if (TM.roleCode()) out.cr = TM.roleCode(); upgradePresence(out); }
   if (TR) Object.assign(out, TR.presence());                              // a lightbulb robot in its colour
   if (HS && HS.state !== 'lobby' && HS.hiders.has(me())) out.hd = 1;
   if (gm() && gm().hiding && gm().hiding()) out.hd = 1;                   // Hide and Seek (teams): hiders have no name tag
@@ -1257,6 +1272,7 @@ export function presenceExtra() {
 // True while the player must stand still: the race countdown, the seeker's 30 seconds, viewing builds.
 export function frozen() {
   if (!st) return false;
+  if (TM && TM.voteBlocking()) return true;                // the Captain vote
   if (R && R.state === 'count') return true;
   if (HS && HS.state === 'hide' && HS.seekers.has(me())) return true;
   if (gm() && gm().frozen && gm().frozen()) return true;
