@@ -766,9 +766,29 @@ export const legendSiteIn = (kind, rx, rz) => legends.siteIn(kind, rx, rz);
 
 // ---------- Overmon places (overmonplaces.js) ----------
 // Orb Stops and Overmon Arenas: made of ordinary blocks, the same every time for a seed.
-const ovPlaces = createOvermonPlaces({ seed: () => SEED, col: columnInfo, hash: hash2, enabled: () => STRUCTURES && TYPE !== 'flat', biome: BIOME });
+const ovPlaces = createOvermonPlaces({ spawn: () => ({ x: Math.floor(W / 2), z: Math.floor(D / 2) }), seed: () => SEED, col: columnInfo, hash: hash2, enabled: () => STRUCTURES && TYPE !== 'flat', biome: BIOME });
 export const findOvermonPlace = (kind, x, z) => ovPlaces.find(kind, x, z);
 export const overmonPlacesWithin = (kind, x, z, r) => ovPlaces.within(kind, x, z, r);
+// Overmon Keepers: the labs (overmonplaces.js) and the lab in each village (structures.js). { key, x, y, z, biome } with x, z the middle of the block they stand on.
+const keeperOf = (key, k) => ({ key, x: k[0] + 0.5, y: k[1], z: k[2] + 0.5, biome: columnInfo(k[0], k[2]).biome });
+export function overmonKeepersNear(x, z, r) {
+  const out = ovPlaces.within('overmon_lab', x, z, r).map(s => keeperOf(`lab:${s.x},${s.z}`, [s.keeper.x, s.keeper.y, s.keeper.z]));
+  for (const p of structs.near(x, z, r, ['village'])) { const q = structs.ensureBuilt(p); if (q.info.keeper) out.push(keeperOf(`v:${q.x},${q.z}`, q.info.keeper)); }
+  return out.filter(k => Math.hypot(k.x - x, k.z - z) <= r);
+}
+// The nearest Keeper (lab or village), or null.
+export function findOvermonKeeper(x, z) {
+  let best = null, bd = Infinity;
+  const lab = ovPlaces.find('overmon_lab', x, z);
+  if (lab) { best = keeperOf(`lab:${lab.x},${lab.z}`, [lab.keeper.x, lab.keeper.y, lab.keeper.z]); bd = Math.hypot(best.x - x, best.z - z); }
+  for (const p of structs.near(x, z, 400, ['village'])) {
+    const q = structs.ensureBuilt(p);
+    if (!q.info.keeper) continue;
+    const k = keeperOf(`v:${q.x},${q.z}`, q.info.keeper), d = Math.hypot(k.x - x, k.z - z);
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
 
 // ---------- Mythcraft places (mythplaces.js) ----------
 // Seventeen rare places. The space station is on the Moon; the others are in the Overworld.

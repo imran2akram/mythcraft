@@ -2,11 +2,12 @@
 // fights monsters, Orb Stops, Overmon Arenas and the key O screen. Rules are in overmonlogic.js, screens in overmonui.js, models in
 // overmonmodel.js, the places in overmonplaces.js. main.js calls the functions at the bottom.
 import * as THREE from 'three';
-import { getBlock, isSolid, moveBody, surfaceY, SEA, biomeAt, overmonPlacesWithin, findOvermonPlace } from './world.js';
+import { getBlock, isSolid, moveBody, surfaceY, SEA, biomeAt, overmonPlacesWithin, findOvermonPlace, overmonKeepersNear, findOvermonKeeper, BIOME_NAMES } from './world.js';
 import { B } from './blocks.js';
 import { I } from './items.js';
 import * as Mobs from './mobs.js';
 import * as L from './overmonlogic.js';
+import * as K from './overmonkeeper.js';
 import * as CMD from './overmoncmd.js';
 import * as OR from './overmonorb.js';
 import * as TH from './overmonthrow.js';
@@ -141,11 +142,11 @@ function sampleSpot(ppos, ctx, dim) {
 function spawnTick(dt, ctx, dim, ppos) {
   spawnT -= dt;
   if (spawnT > 0) return;
-  spawnT = 2.5;
-  if (wilds.filter(w => flat(w.pos, ppos) < L.WILD_RANGE).length >= L.WILD_CAP || rnd() < 0.25) return;
+  spawnT = 2.5 * K.spawnMul(st);
+  if (wilds.filter(w => flat(w.pos, ppos) < L.WILD_RANGE).length >= L.WILD_CAP || rnd() < K.spawnSkip(st)) return;
   const s = sampleSpot(ppos, ctx, dim);
   if (!s || !s.els.length) return;
-  const sp = L.pickSpecies(s.els, rnd);
+  const sp = L.pickSpecies(K.withSwimmer(st, s.els), rnd);
   addWild(sp.id, L.wildLevel(L.squadTopLevel(st), rnd), s.x + 0.5, s.y, s.z + 0.5, s.float);
 }
 
@@ -274,7 +275,7 @@ function updateSquad(dt, ctx) {
     s.animT += dt;
     const sp = SP[s.m.sp], f = s.f, ranged = L.isRanged(sp);
     const was = f.faint > 0;
-    L.tickFighter(f, dt);
+    L.tickFighter(f, dt * K.healMul(st));
     if (was && f.faint <= 0) ctx.toast('💫 Back up!', `${sp.name} woke up.`);
     if (f.faint > 0) { s.group.rotation.z = Math.PI / 2; s.group.position.y = s.pos.y + 0.3; landStep(s, dt, 0, 0, 0); s.group.position.set(s.pos.x, s.pos.y + 0.3, s.pos.z); continue; }
     s.group.rotation.z = 0;
@@ -302,7 +303,7 @@ function updateSquad(dt, ctx) {
       if (d > reach) { wx = dx / d; wz = dz / d; }
       else if (s.atkCd <= 0 && Math.abs(foe.pos.y - s.pos.y) < 3) {
         s.atkCd = sp.rng > 60 ? 1.1 : 0.9;
-        const at = new THREE.Vector3(foe.pos.x, foe.pos.y + foe.height * 0.5, foe.pos.z), dmg = L.worldHit(L.statOf(s.m, 'atk') * (ranged ? 0.85 : 1));
+        const at = new THREE.Vector3(foe.pos.x, foe.pos.y + foe.height * 0.5, foe.pos.z), dmg = L.worldHit(L.statOf(s.m, 'atk') * K.atkMul(st) * (ranged ? 0.85 : 1));
         Mobs.hitMob(foe, dmg, s.pos);
         if (ranged) shot(new THREE.Vector3(s.pos.x, s.pos.y + 0.7, s.pos.z), at, L.EL_COLOR[sp.el]);
         else { s.vel.x += dx / d * 4; s.vel.z += dz / d * 4; }
@@ -359,7 +360,7 @@ function updateTarget(ctx) {
 // One element move from squad member s at the target.
 function hitTarget(s, tp, ranged, ctx) {
   const t = target, att = SP[s.m.sp];
-  const dmg = CMD.moveDamage(L.statOf(s.m, 'atk'), ranged, att.el, t.kind === 'wild' ? SP[t.b.rec.sp].el : null);
+  const dmg = CMD.moveDamage(L.statOf(s.m, 'atk') * K.atkMul(st), ranged, att.el, t.kind === 'wild' ? SP[t.b.rec.sp].el : null);
   if (t.kind === 'mob') Mobs.hitMob(t.mob, dmg, s.pos);
   else if (t.kind === 'wild') { L.hurtFighter(t.b.f, dmg); t.b.angry = 20; }
   else if (t.kind === 'player') ctx.hitPlayer(t.peer, dmg);
@@ -387,7 +388,7 @@ function mineTick(dt, ctx) {
   const near = alive.some(s => Math.hypot(s.pos.x - (q.x + 0.5), s.pos.y - q.y, s.pos.z - (q.z + 0.5)) < 3.6);
   if (!near && mineWait < 6) return;                          // walk there first (after 6 seconds they just reach it)
   mineT += dt;
-  if (mineT < CMD.mineSeconds(L.squadMons(st))) return;
+  if (mineT < CMD.mineSeconds(L.squadMons(st)) * K.mineMul(st)) return;
   ctx.mineBlock(q.x, q.y, q.z); mined++;
   const c = L.EL_COLOR[SP[alive[0].m.sp].el], from = new THREE.Vector3(alive[0].pos.x, alive[0].pos.y + 0.7, alive[0].pos.z);
   shot(from, new THREE.Vector3(q.x + 0.5, q.y + 0.5, q.z + 0.5), c);
@@ -463,6 +464,145 @@ function animateAll(dt) {
   }
 }
 
+// ---------- Overmon Keepers ----------
+const keepers = new Map();                // key -> { k: { key, x, y, z, biome }, group }
+let keeperT = 0;
+const keeperDay = ctx => (ctx.day ? ctx.day() : 0);
+function keeperMesh() {                   // a person in a white lab coat with a red stripe and a cap
+  const g = new THREE.Group(), box = (w, h, d, x, y, z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); m.position.set(x, y, z); g.add(m); return m; };
+  box(0.22, 0.7, 0.26, -0.13, 0.35, 0, 0x3a2f6a); box(0.22, 0.7, 0.26, 0.13, 0.35, 0, 0x3a2f6a);
+  box(0.6, 0.75, 0.34, 0, 1.05, 0, 0xf4f1ff); box(0.62, 0.08, 0.36, 0, 1.2, 0, 0xe03030);
+  box(0.16, 0.65, 0.2, -0.38, 1.05, 0, 0xf4f1ff); box(0.16, 0.65, 0.2, 0.38, 1.05, 0, 0xf4f1ff);
+  box(0.46, 0.46, 0.46, 0, 1.65, 0, 0xf1c9a0); box(0.5, 0.14, 0.5, 0, 1.92, 0, 0xe03030);
+  box(0.08, 0.08, 0.02, -0.1, 1.68, 0.24, 0x1c1433); box(0.08, 0.08, 0.02, 0.1, 1.68, 0.24, 0x1c1433);
+  return g;
+}
+function dropKeeper(e) { if (sceneRef) sceneRef.remove(e.group); e.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+function keepersTick(dt, ctx, dim, ppos) {
+  keeperT -= dt;
+  if (keeperT <= 0) {
+    keeperT = 1;
+    const near = dim === 'overworld' ? overmonKeepersNear(ppos.x, ppos.z, 70) : [];
+    const keep = new Set(near.map(k => k.key));
+    for (const [key, e] of [...keepers]) if (!keep.has(key)) { dropKeeper(e); keepers.delete(key); }
+    for (const k of near) {
+      if (keepers.has(k.key)) continue;
+      const group = keeperMesh(), tag = nameTagSprite(K.KEEPER_NAME);
+      if (tag) { tag.position.y = 2.4; tag.scale.multiplyScalar(0.5); group.add(tag); }
+      group.position.set(k.x, k.y, k.z); sceneRef.add(group);
+      keepers.set(k.key, { k, group });
+    }
+  }
+  for (const e of keepers.values()) e.group.rotation.y = Math.atan2(ppos.x - e.k.x, ppos.z - e.k.z);       // looks at you
+}
+function keeperAt(info, maxD) {
+  let best = null;
+  for (const e of keepers.values()) {
+    const t = rayBox(info.eye, info.dir, [e.k.x - 0.45, e.k.y, e.k.z - 0.45], [e.k.x + 0.45, e.k.y + 2.1, e.k.z + 0.45], maxD);
+    if (t !== null && (!best || t < best.t)) best = { e, t };
+  }
+  return best;
+}
+// Right click at an Overmon Keeper (main.js calls this before held items, so an orb in your hand does not get in the way).
+export function useKeeper(info, ctx) {
+  if (UI.isOpen() || ctx.dim() !== 'overworld' || ctx.sneaking()) return false;
+  sceneRef = ctx.scene;
+  const kp = keeperAt(info, Math.min(REACH + 1, info.blockT === undefined ? Infinity : info.blockT));
+  if (!kp) return false;
+  talkKeeper(kp.e.k, ctx);
+  return true;
+}
+function talkKeeper(k, ctx) {
+  const ui = uiFor(ctx);
+  if (!st.started) { ctx.toast('🎒 Overmon Keeper', 'Welcome! Choose your first Overmon first (press O), then come and ask me.'); return; }
+  UI.openKeeper(ui, k, () => changed(ctx));
+}
+const elsAtBiome = biome => L.elementsAt({ dim: 'overworld', biome });
+// ---------- where to get Overmon: "Show me" ----------
+function pointAt(ctx, title, spot) {
+  const p = ctx.player.body.pos;
+  if (!spot) { ctx.toast(title, 'None found nearby. Explore a bit and try again (they need Generate Structures).'); return; }
+  const d = Math.round(Math.hypot(spot.x - p.x, spot.z - p.z));
+  ctx.toast(title, `${ctx.arrow ? ctx.arrow(spot.x, spot.z) + ' ' : ''}About ${d} blocks ${K.compass(p, spot)}, at ${Math.floor(spot.x)}, ${Math.floor(spot.z)}.`);
+}
+function nearestBiome(ids, p) {            // look in growing rings for the nearest biome of these
+  const set = new Set(ids);
+  for (let r = 0; r <= 480; r += 16) {
+    const n = r ? 16 : 1;
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = Math.round(p.x + Math.cos(a) * r), z = Math.round(p.z + Math.sin(a) * r); if (set.has(biomeAt(x, z))) return { x, z }; }
+  }
+  return null;
+}
+function show(kind, arg, ctx) {
+  const p = ctx.player.body.pos;
+  if (ctx.dim() !== 'overworld') { ctx.toast('🧭 Overmon', 'Go to the Overworld first: these places are there.'); return; }
+  if (kind === 'keeper') { const k = findOvermonKeeper(p.x, p.z); pointAt(ctx, '🧭 Nearest Keeper', k); return; }
+  if (kind === 'orb_stop' || kind === 'overmon_arena') { const s = findOvermonPlace(kind, p.x, p.z); pointAt(ctx, kind === 'orb_stop' ? '🧭 Nearest Orb Stop' : '🧭 Nearest Arena', s && { x: s.loc.x, z: s.loc.z }); return; }
+  if (kind === 'biome' && L.isSpecies(arg)) {
+    const ids = K.habitatBiomes(arg), spot = ids.length ? nearestBiome(ids, p) : null, extra = K.habitatExtra(arg);
+    if (!spot && extra.length) { ctx.toast(`🧭 ${SP[arg].name}`, `Look in ${extra.join(' or ')}.`); return; }
+    pointAt(ctx, `🧭 ${SP[arg].name} lives here`, spot); return;
+  }
+  if (kind === 'player') {
+    const o = playersNear(ctx, 1e9).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    pointAt(ctx, '🧭 Nearest player', o); return;
+  }
+}
+// ---------- trading with players (multiplayer, gm kinds ovt_offer, ovt_ans, ovt_give) ----------
+let outTrade = null, inTrade = null;      // my offer: { id, to, uid }; an offer I accepted: { id, from, sp, lvl }
+const playersAll = ctx => (ctx.players ? ctx.players() : []);
+function playersNear(ctx, r) {
+  const p = ctx.player.body.pos;
+  return playersAll(ctx).filter(o => !o.isMe && o.dim === ctx.dim() && Number.isFinite(o.x) && Math.hypot(o.x - p.x, o.z - p.z) <= r);
+}
+const myPeer = ctx => { const m = playersAll(ctx).find(o => o.isMe); return m ? m.peer : null; };
+function sendOffer(ctx, to, uid) {
+  const m = L.monOf(st, uid), can = K.canTradeAway(st, uid);
+  if (!can.ok) return can;
+  const id = Math.random().toString(36).slice(2, 10);
+  outTrade = { id, to, uid };
+  ctx.sendGm({ k: 'ovt_offer', id, to, sp: m.sp, lvl: m.lvl });
+  return { ok: true, text: `You offered ${SP[m.sp].name}. Waiting for an answer...` };
+}
+// Returns true when the message was an Overmon trade message.
+export function onGame(d, peer, ctx) {
+  if (!d || typeof d.k !== 'string' || !d.k.startsWith('ovt_')) return false;
+  const m = K.cleanTrade(d);
+  if (!m || m.to !== myPeer(ctx)) return true;
+  const from = playersAll(ctx).find(o => o.peer === peer);
+  if (m.k === 'ovt_offer') {
+    if (!from || !st.started || UI.isOpen() || playersNear(ctx, K.TRADE_RANGE).every(o => o.peer !== peer)) return true;
+    UI.openTradeAsk(uiFor(ctx), { sp: m.sp, lvl: m.lvl, name: String(from.name || 'A player').slice(0, 20) }, ok => {
+      if (ok) inTrade = { id: m.id, from: peer, sp: m.sp, lvl: m.lvl };
+      ctx.sendGm({ k: 'ovt_ans', id: m.id, to: peer, ok });
+      if (!ok) ctx.toast('🔁 Trade', 'You said no thanks.');
+    });
+  } else if (m.k === 'ovt_ans') {
+    if (!outTrade || outTrade.id !== m.id || outTrade.to !== peer) return true;
+    const o = outTrade; outTrade = null;
+    if (!m.ok) { ctx.toast('🔁 Trade', 'They said no thanks. Your Overmon stays with you.'); return true; }
+    const mon = L.monOf(st, o.uid);
+    if (!mon || !K.tradeAway(st, o.uid)) { ctx.toast('🔁 Trade', 'The trade could not finish.'); return true; }
+    ctx.sendGm({ k: 'ovt_give', id: o.id, to: peer, sp: mon.sp, lvl: mon.lvl });
+    ctx.toast('🔁 Traded!', `${SP[mon.sp].name} went to its new trainer.`);
+    changed(ctx);
+  } else if (m.k === 'ovt_give') {
+    if (!inTrade || inTrade.id !== m.id || inTrade.from !== peer || inTrade.sp !== m.sp || inTrade.lvl !== m.lvl) return true;
+    inTrade = null;
+    const mon = K.tradeReceive(st, m.sp, m.lvl);
+    ctx.toast(mon ? '🎁 Traded!' : '📦 Box full', mon ? `${SP[m.sp].name} (level ${m.lvl}) joined you.` : 'Your box is full, so the trade was lost. Make room next time!');
+    changed(ctx);
+  }
+  return true;
+}
+
+// ---------- the first start: trainer, starter, Catch Orbs ----------
+function firstRun(ctx) {
+  const ui = uiFor(ctx), after = m => { if (!m) return; changed(ctx); const n = ui.giveOrbs(L.START_ORBS); ctx.toast('🎁 Catch Orbs!', n ? `You were given ${n} Catch Orbs. They are in your hotbar: hold one, aim and press Q (or right-click a wild Overmon).` : 'Make room in your bag for Catch Orbs.'); };
+  if (!st.trainer) UI.openTrainer(ui, () => UI.openStarter(ui, after));
+  else UI.openStarter(ui, after);
+}
+
 // ---------- the screens ----------
 function uiFor(ctx) {
   return {
@@ -470,6 +610,12 @@ function uiFor(ctx) {
     // Catch Orbs never run out: you always have one, and throwing it doesn't use it up.
     orbs: () => { if (!ctx.countItem(ORB())) ctx.addItem(ORB()); return ctx.countItem(ORB()) ? '∞' : 0; }, takeOrb: () => ctx.countItem(ORB()) > 0,
     giveOrbs: n => { let got = 0; for (let i = 0; i < n; i++) if (ctx.addItem(ORB())) got++; return got; },
+    biomeName: i => BIOME_NAMES[i] || 'somewhere', show: (kind, arg) => show(kind, arg, ctx),
+    keeperText: () => { const p = ctx.player.body.pos, k = ctx.dim() === 'overworld' ? findOvermonKeeper(p.x, p.z) : null; return k ? K.keeperHint(p, k) : 'No Keeper found nearby yet (they need Generate Structures).'; },
+    ask: k => { const r = K.askKeeper(st, k.key, keeperDay(ctx), elsAtBiome(k.biome), rnd); if (r.ok) changed(ctx); return r; },
+    canTrade: () => playersNear(ctx, 1e9).length > 0 && !!ctx.sendGm,
+    tradePlayers: () => playersNear(ctx, K.TRADE_RANGE).map(o => ({ peer: o.peer, name: String(o.name || 'Player').slice(0, 20) })),
+    offer: (to, uid) => sendOffer(ctx, to, uid),
     health: () => ctx.health(), pause: () => ctx.pause(), toast: (a, b) => ctx.toast(a, b),
     inBag: uid => OR.uidsIn(bagOf(ctx)).has(uid),
     callBack: uid => OR.callBack(st, uid),
@@ -484,12 +630,12 @@ function uiFor(ctx) {
 export function openScreen(ctx) {
   if (UI.isOpen()) { UI.close(); return; }
   const ui = uiFor(ctx);
-  if (!st.started) UI.openStarter(ui, () => changed(ctx));
+  if (!st.started) firstRun(ctx);
   else UI.openOvermon(ui, () => changed(ctx));
 }
 function startCatch(b, ctx) {
   const ui = uiFor(ctx);
-  if (!st.started) { UI.openStarter(ui, () => changed(ctx)); return; }
+  if (!st.started) { firstRun(ctx); return; }
   UI.openCatch(ui, b.rec, kind => {
     if (kind === 'caught') {
       const m = L.addMon(st, b.rec.sp, b.rec.lvl);
@@ -575,7 +721,7 @@ function arenaTick(dt, ctx, dim, ppos) {
     if (arenaLock || flat(s, ppos) > 3 || Math.abs(ppos.y - (s.y + 1)) > 2.5) continue;
     arenaLock = s;
     const ui = uiFor(ctx);
-    if (!st.started) { UI.openStarter(ui, () => changed(ctx)); return; }
+    if (!st.started) { firstRun(ctx); return; }
     UI.openArenaConfirm(ui, s, () => UI.openBattle(ui, s, r => { if (r) syncSquad(ctx); }));
     return;
   }
@@ -589,7 +735,7 @@ export function update(dt, ctx) {
   const dim = ctx.dim(), ppos = ctx.player.body.pos;
   const dimChanged = lastDim !== null && dim !== lastDim;
   if (dim !== lastDim) { for (const w of [...wilds]) removeWild(w); lastDim = dim; }
-  if (!st.started && offerT > 0 && !UI.isOpen() && !ctx.dead() && (offerT -= dt) <= 0) UI.openStarter(uiFor(ctx), () => changed(ctx));       // a new world: offer the first Overmon (Not now to choose later)
+  if (!st.started && offerT > 0 && !UI.isOpen() && !ctx.dead() && (offerT -= dt) <= 0) firstRun(ctx);       // a new world: offer the first Overmon (Not now to choose later)
   orbT -= dt;
   if (orbT <= 0) { orbT = 0.5; reconcileOrbs(ctx); }
   syncSquad(ctx);
@@ -607,6 +753,7 @@ export function update(dt, ctx) {
   updateSquad(dt, ctx);
   animateAll(dt);
   spawnTick(dt, ctx, dim, ppos);
+  keepersTick(dt, ctx, dim, ppos);
   arenaTick(dt, ctx, dim, ppos);
 }
 
@@ -621,6 +768,12 @@ export function command(sub, ctx, rest = []) {
   switch (sub) {
     case 'open': openScreen(ctx); return ['Opened the Overmon screen (key O).'];
     case 'orbs': { const n = Math.max(1, Math.min(64, Number(rest[0]) || 10)); let got = 0; for (let i = 0; i < n; i++) if (ctx.addItem(ORB())) got++; return [`Gave you ${got} Catch Orbs.`]; }
+    case 'keeper': {
+      const p = ctx.player.body.pos, k = findOvermonKeeper(p.x, p.z);
+      if (!k) return ['No Overmon Keeper found nearby. They need Generate Structures (not Superflat) and the Overworld.'];
+      ctx.tp(k.x, k.y + 0.1, k.z + 2);
+      return [`Teleported next to the Overmon Keeper at ${Math.floor(k.x)}, ${Math.floor(k.y)}, ${Math.floor(k.z)}. Right-click it.`];
+    }
     case 'follow': case 'stay': setOrder(sub, ctx, true); return [`Your squad will ${sub}.`];
     case 'orbs2': return ['Use /overmon orbs [n] for Catch Orbs. Overmon Orbs are the items named after each Overmon: right-click one to send it out.'];
     case 'heal': for (const f of fighters.values()) { f.hp = f.max; f.faint = 0; } return ['Your Overmon are healed.'];
@@ -631,17 +784,18 @@ export function command(sub, ctx, rest = []) {
     }
     case 'shards': st.shards += Math.max(1, Math.min(10000, Number(rest[0]) || 100)); return [`You have ${st.shards} star shards.`];
     case 'list': return st.team.length ? st.team.map(m => `${SP[m.sp].name} Lv${m.lvl}${st.squad.includes(m.uid) ? ' (squad)' : ''}`) : ['You have no Overmon yet. Press O to choose a starter.'];
-    default: return ['/overmon open|list|follow|stay|orbs [n]|heal|give <species> [level]|shards [n]   (or press O; summon one with /summon flarret)'];
+    default: return ['/overmon open|list|keeper|follow|stay|orbs [n]|heal|give <species> [level]|shards [n]   (or press O; summon one with /summon flarret)'];
   }
 }
 export function locate(kind, x, z) {
+  if (kind === 'overmon_lab') { const k = findOvermonKeeper(x, z); return k ? { x: Math.floor(k.x), y: k.y, z: Math.floor(k.z) } : null; }
   const s = findOvermonPlace(kind === 'orb_stop' ? 'orb_stop' : 'overmon_arena', x, z);
   return s ? { x: s.loc.x, y: s.loc.y, z: s.loc.z } : null;
 }
-export function exportState() { return L.exportState(st); }
+export function exportState() { return { ...L.exportState(st), ...K.exportExtra(st) }; }
 export function importState(scene, raw) {
   sceneRef = scene;
-  st = L.importState(raw);
+  st = K.importExtra(L.importState(raw), raw);
   squadKey = ''; snapNext = true; prevPP = null; order = 'follow'; target = null; mineQ = []; armed = null; offerT = 3;
   fighters.clear();
 }
@@ -655,6 +809,8 @@ export function clear(scene) {
   shots.length = 0;
   for (const t of thrown) dropThrown(t);
   thrown.length = 0;
+  for (const e of keepers.values()) dropKeeper(e);
+  keepers.clear(); keeperT = 0; outTrade = null; inTrade = null;
   fighters.clear();
   squadKey = ''; arenaLock = null; lastDim = null; snapNext = true; prevPP = null; order = 'follow'; target = null; mineQ = []; armed = null; offerT = 3;
   st = L.newState();

@@ -858,6 +858,12 @@ const ovCtx = {
   inventory: () => inv,
   cursor: () => cursorItem,
   addStack: stack => { const i = inv.findIndex(s => !s); if (i < 0) return false; inv[i] = stack; return true; },
+  // Overmon Keepers, "Show me" arrows and trading with players
+  day: () => dayCount,
+  tp: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  arrow: (x, z) => arrowTo(x, z),
+  players: () => MP.players(),
+  sendGm: m => MP.sendGame(m),
 };
 
 // What the magic (k8.js) can use from the game.
@@ -2121,6 +2127,7 @@ function useBlock() {
   if (!(world && world.cl) && Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = reachHit(eyePos(), lookDir(), REACH);
+  if (Overmon.useKeeper({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity }, ovCtx)) return true;       // talk to an Overmon Keeper
   if (WL.useBlock(hit, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // a transmitter or receiver: channel and range
   if (K10.useHeld(held)) return true;              // the Newspaper
   if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
@@ -5794,7 +5801,7 @@ function setupMenu() {
         if (who) M.hear(m[2], { x: who.x, y: who.y, z: who.z });
       },
       notice: text => chatLines([text]),
-      game: (d, peer) => { if (JR.onGame(d, peer) || PT.onGame(d) || WL.onGame(d) || K10.onGame(d, peer)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
+      game: (d, peer) => { if (Overmon.onGame(d, peer, ovCtx) || JR.onGame(d, peer) || PT.onGame(d) || WL.onGame(d) || K10.onGame(d, peer)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
       allowChat: Friends.allowChat,
       // a player we hit was defeated: that is a catch (counts for hunter challenges)
       onDied: (by, peer) => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); Modes.onDied(by, peer); },
