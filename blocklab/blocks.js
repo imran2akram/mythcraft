@@ -135,6 +135,7 @@ export function registerBlocks() {
     rep('bl_letter_of', 'letter %1 of %2', [V('N'), T('TEXT')], 'operators', null),
     rep('bl_length_of', 'length of %1', [T('TEXT')], 'operators'),
     // variables
+    stmt('bl_increase', 'increase %1 by %2', [{ type: 'field_variable', name: 'VAR', variable: 'score' }, V('DELTA')], 'variables'),
     stmt('bl_show_var', 'show variable %1', [{ type: 'field_variable', name: 'VAR', variable: 'my variable' }], 'variables'),
     stmt('bl_hide_var', 'hide variable %1', [{ type: 'field_variable', name: 'VAR', variable: 'my variable' }], 'variables'),
     // pen
@@ -237,6 +238,8 @@ function variableItems(ws) {
   const vars = ws.getVariablesOfType('');
   const lists = ws.getVariablesOfType('list');
   const items = [{ kind: 'button', text: 'Make a Variable', callbackkey: 'BL_MAKE_VAR' }];
+  // the increase block is always here: with no variables yet it brings its own "score" variable
+  items.push(vars.length ? blk('bl_increase', { DELTA: n(1) }, { VAR: { id: vars[0].getId() } }) : blk('bl_increase', { DELTA: n(1) }));
   for (const v of vars) items.push(varBlk('variables_get', v.getId()));
   if (vars.length) {
     const first = vars[0].getId();
@@ -370,6 +373,7 @@ export function registerGenerators() {
   F.bl_letter_of = (b) => [`letterOf(${val(b, 'N', '1')}, ${val(b, 'TEXT', "''")})`, 0];
   F.bl_length_of = (b) => [`lengthOf(${val(b, 'TEXT', "''")})`, 0];
   // variables
+  F.bl_increase = (b, g) => F.math_change(b, g || gen);
   F.bl_show_var = (b) => `showVariable(${varName(b)});\n`;
   F.bl_hide_var = (b) => `hideVariable(${varName(b)});\n`;
   // pen

@@ -690,6 +690,7 @@ export class Interp {
       case 'bl_pen_size': sp.pen.size = Math.max(1, Math.min(50, num(v('SIZE')))); break;
       case 'bl_pen_clear': if (this.hooks.onPen) this.hooks.onPen({ clear: true }); break;
       case 'variables_set': this.setVar(b, v('VALUE')); break;
+      case 'bl_increase':
       case 'math_change': this.vars.set(this.varKey(field(b, 'VAR')), num(this.getVar(field(b, 'VAR'))) + num(v('DELTA'))); break;
       case 'bl_show_var': this.setMonitor('var', this.varKey(field(b, 'VAR')), true); break;
       case 'bl_hide_var': this.setMonitor('var', this.varKey(field(b, 'VAR')), false); break;
