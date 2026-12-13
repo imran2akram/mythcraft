@@ -102,7 +102,7 @@ import * as M2 from './mobs2.js';
 import { PET_I } from './petitems.js';
 import { CI as CRI } from './creatureitems.js';
 import * as SX from './structfx.js';          // villages, raids, outposts, monuments... (structfx.js)
-import { findStructure } from './world.js';
+import { findStructure, onBlockChange } from './world.js';
 import * as Creatures from './creatures.js';
 import * as RB from './recipebook.js';             // the Recipe Book on F (recipebook.js)
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
@@ -2748,7 +2748,9 @@ const BG = createBedrock({
 });
 const tpHere = (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; updateChunks(x, z, 9999); meshDirty = false; rebuildMesh(); };
 const TM = createTimeMachine({
-  pos: () => player.body.pos, dim: () => dimension(), health: () => player.health, setHealth: n => { player.health = n; }, food: () => player.hunger.food, setFood: n => { player.hunger.food = n; },
+  pos: () => player.body.pos, look: () => ({ yaw: player.yaw, pitch: player.pitch }), setLook: (y, p) => { player.yaw = y; player.pitch = p; },
+  watchBlocks: fn => onBlockChange(fn), editBlock: (x, y, z, id) => changeBlock(x, y, z, id), rebuild: () => rebuildMesh(), gameRunning: () => Modes.gameRunning(),
+  dim: () => dimension(), health: () => player.health, setHealth: n => { player.health = n; }, food: () => player.hunger.food, setFood: n => { player.hunger.food = n; },
   tpTo: tpHere, toast: (a, b) => toast(a, b), freeze: (r, s) => freezeAllNear(player.body.pos, r, s), skipTime: () => { dayTime = dayTime < 0.5 ? 0.75 : 0.25; },
   travel: d => travel(d), resume: () => resume(),
 });
@@ -6385,5 +6387,5 @@ setCowTalkListener(t => { chatLines([t]); try { moo(); } catch (e) { /* no sound
 blocklabTestLaunch();                  // (needs everything above to be set up, so it runs last)
 // Test hook: with ?debug in the address, a script can drive the game (used by the browser checks).
 if (location.search.includes('debug')) {
-  window.mythcraftDebug = { rs: { hitMob: (m, d, f, at) => hitMob(m, d, f, at), mobs: () => mobList(), RSR, JR, damage: (n, src, from, part) => damage(n, src, from, part) }, openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
+  window.mythcraftDebug = { tm: TM, rs: { hitMob: (m, d, f, at) => hitMob(m, d, f, at), mobs: () => mobList(), RSR, JR, damage: (n, src, from, part) => damage(n, src, from, part) }, openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
 }

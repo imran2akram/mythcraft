@@ -94,12 +94,18 @@ function markDirty(cx, cz) {
   if (c) c.dirty = true;
 }
 
+// Something that wants to know about every block change (the Time Machine's log): fn(x, y, z, oldId, newId).
+let changeHook = null;
+export const onBlockChange = fn => { changeHook = fn; };
+
 // Change a block. It is remembered, so it survives the chunk being dropped and the world being saved.
 export function setBlock(x, y, z, id) {
   if (y < 0 || y >= H) return;
   const c = chunkAt(x, z);
   const lx = x - c.cx * CHUNK, lz = z - c.cz * CHUNK;
-  c.data[lidx(lx, y, lz)] = id;
+  const li = lidx(lx, y, lz), was = c.data[li];
+  c.data[li] = id;
+  if (changeHook && was !== id) changeHook(x, y, z, was, id);
   const k = ckey(c.cx, c.cz);
   if (!edits.has(k)) edits.set(k, new Map());
   edits.get(k).set(`${x},${y},${z}`, id);

@@ -118,15 +118,15 @@ check('Glowing Bedrock and Bedrock Bricks are unbreakable like Bedrock (a Nether
 check('Time Shard and Time Machine ids are 1484 and 1485', I.TIME_SHARD === 1484 && I.TIME_MACHINE === 1485);
 check('the Time Machine is 8 Time Shards around a Clock', RECIPES.some(r2 => r2.out[0] === I.TIME_MACHINE && r2.pattern.join() === 'SSS,SCS,SSS' && r2.key.S === I.TIME_SHARD && r2.key.C === TI.CLOCK));
 const h = T.newHistory();
-for (let i = 0; i < 100; i++) T.recordSnap(h, 0.5, { dim: 'overworld', x: i, y: 5, z: 0, health: 20 - (i % 5), food: 18 });
-check('one snapshot a second, at most 31 kept', h.snaps.length === 31, `(${h.snaps.length})`);
-const tgt = T.rewindTarget(h);
-check('rewind goes back 30 seconds, with health and food', tgt && h.snaps[h.snaps.length - 1].x - tgt.x === 30 * 2 && tgt.food === 18 && tgt.health > 0);
+for (let i = 0; i < 700; i++) T.recordSnap(h, 0.5, { dim: 'overworld', x: i, y: 5, z: 0, health: 20 - (i % 5), food: 18 });
+check('one snapshot a second, at most 301 kept', h.snaps.length === 301, `(${h.snaps.length})`);
+const tgt = T.rewindTarget(h, 30);
+check('rewind goes back 30 seconds, with health and food', tgt && !tgt.short && h.snaps[h.snaps.length - 1].x - tgt.snap.x === 30 * 2 && tgt.snap.food === 18 && tgt.snap.health > 0);
 T.recordSnap(h, 1, { dim: 'nether', x: 1, y: 1, z: 1, health: 5, food: 5 });
 check('a new dimension starts a new history', h.snaps.length <= 1 && h.dim === 'nether');
 const cd = T.newCooldowns();
-check('cooldowns are 60, 90, 30 and 30 seconds', T.POWERS.rewind.cooldown === 60 && T.POWERS.freeze.cooldown === 90 && T.POWERS.skip.cooldown === 30 && T.POWERS.longago.cooldown === 30);
-T.startCooldown(cd, 'rewind');
+check('cooldowns are 10 (rewind, then scaled), 90, 30 and 30 seconds', T.POWERS.rewind.cooldown === 10 && T.POWERS.freeze.cooldown === 90 && T.POWERS.skip.cooldown === 30 && T.POWERS.longago.cooldown === 30);
+T.startCooldown(cd, 'rewind'); cd.rewind = 60;
 check('a power is not ready until its cooldown ran out, and the others are not affected', !T.ready(cd, 'rewind') && T.ready(cd, 'freeze') && (T.tickCooldowns(cd, 59), !T.ready(cd, 'rewind')) && (T.tickCooldowns(cd, 1), T.ready(cd, 'rewind')));
 check('freeze is 32 blocks for 10 seconds', T.FREEZE_RADIUS === 32 && T.FREEZE_SECONDS === 10);
 

@@ -1096,6 +1096,8 @@ export function digit(n) {
 }
 
 export const needsStart = () => !!st && ((!!TR && TR.needsStart()) || play === 'race' || play === 'seek' || play === 'contest' || play === 'snow' || (play === 'team' && !!TM && !TM.started() && TM.mayStart()) || (!!MG && MG.needsStart()));
+// True while a game mode other than Normal is on (undoing blocks would break its rules).
+export const gameRunning = () => !!st && play !== 'normal';
 export const modeName = () => PLAYS.find(p => p.id === play).name;
 
 // Start a round of the mode being played (for everyone in the room).
