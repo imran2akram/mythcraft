@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { florenceReady, FLORENCE_SAY, FLORENCE_CHAT, FLORENCE_SHOWN } from './florence.js';
-import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt, biomeAt, BIOME } from './world.js';
+import { getBlock, isSolid, moveBody, surfaceY, SEA, collidesBox, standableAt, biomeAt, BIOME, worldSeed } from './world.js';
 import { fxSpawn } from './fx.js';
 import { B } from './blocks.js';
 import { shulkerStep, updateShulkerBullets, clearShulkerBullets } from './shulker.js';
 import { HYDRA, newHydraHeads, hydraHit, hydraTick, hydraBite } from './bosses.js';
 import { LEGEND_MOBS, legendStep, splitKinds } from './legendmobs.js';
 import { STRUCT_MOB_DEFS } from './structmobdefs.js';
+import { BEDROCK_MOBS, golemStep, golemSpawnSpot } from './bedrockmob.js';      // the Bedrock Golem of the Bedrock Dimension (bedrockmob.js)
 import { MOBS2, mob2Step, pickMob2, creakingZone, partyNear, phantomCap } from './mobs2.js';
 import * as RS from './realsword.js';             // Real Sword Fighting: body parts of humanoid mobs (realsword.js)
 import { popLimb, woundHeart } from './limbfx.js';
@@ -182,8 +183,9 @@ export const MOBS = {
     [0.7, 0.5, 2.4, 0, 1.0, -2.2, 0x2e6b2e], [2.6, 0.2, 1.8, 0, 2.15, -0.1, 0x3f8f3f]] },
 };
 Object.assign(MOBS, MOBS2);                // Minecraft mobs part 2: goats, dolphins, phantoms, witches, the Creaking... (mobs2.js)
+Object.assign(MOBS, BEDROCK_MOBS);        // the Bedrock Golem (only spawns in the Bedrock Dimension)
 Object.assign(MOBS, LEGEND_MOBS);          // Legends: ice dragon, pirates, goblin, ghosts, slimes, moon mobs (see legendmobs.js)
-const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].legend && !MOBS[k].m2 && !MOBS[k].animal && !MOBS[k].passive && !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
+const MOB_KEYS = Object.keys(MOBS).filter(k => !MOBS[k].legend && !MOBS[k].bedrock && !MOBS[k].m2 && !MOBS[k].animal && !MOBS[k].passive && !MOBS[k].boss && !MOBS[k].hunter && !MOBS[k].cityOnly && !MOBS[k].nether && !MOBS[k].endOnly);
 const GROUND = MOB_KEYS.filter(k => !MOBS[k].fly && !MOBS[k].water);
 const FLYING = MOB_KEYS.filter(k => MOBS[k].fly);
 const WATERY = MOB_KEYS.filter(k => MOBS[k].water);
@@ -493,6 +495,11 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
   if (opts.dim === 'moon' && !opts.peaceful) spawnBunnyOne(scene, playerPos, { scale: opts.scale });
   spawn2One(scene, playerPos, night, opts);
   if (opts.peaceful) return;
+  if (opts.dim === 'bedrock') {                  // a few Bedrock Golems (at most 3, far apart)
+    const spot = golemSpawnSpot(playerPos, mobs.filter(m => m.key === 'bedrock_golem' && m.hp > 0), { rnd, seed: worldSeed(), standable: standableAt, clear: (x, y, z) => !collidesBox(x, y, z, 3, 3) });
+    if (spot) makeMob(scene, 'bedrock_golem', new THREE.Vector3(spot.x, spot.y, spot.z), { scale: opts.scale });
+    return;
+  }
   if (opts.dim === 'upside' || opts.dim === 'dream' || opts.dim === 'crystal') return;     // the Mythcraft dimensions are quiet
   const hostiles = mobs.filter(m => !m.ally && !m.def.animal && !m.def.passive && !m.def.friendly).length;
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
@@ -608,6 +615,12 @@ export function freezeMobs(pos, r, seconds, mul) {
 }
 
 // Ice: monsters near a point stop dead for a few seconds and turn blue. Returns how many were frozen.
+// Time Machine, Freeze Time: every monster, golem and animal within r blocks (sideways) stops and turns blue.
+export function freezeAllNear(pos, r, seconds) {
+  const hit = mobs.filter(m => !m.ally && m.hp > 0 && Math.hypot(m.pos.x - pos.x, m.pos.z - pos.z) <= r + m.half);
+  for (const m of hit) m.freezeT = seconds;
+  return hit.length;
+}
 export function iceMobs(pos, r, seconds) {
   const hit = hostilesWithin(pos, r);
   for (const m of hit) m.freezeT = seconds;
@@ -717,12 +730,13 @@ export function updateMobs(scene, dt, player, callbacks, opts = {}) {
       scene.remove(m.group); mobs.splice(i, 1); continue;
     }
     if (def.sx && sxAI && sxAI(m, dt, player, callbacks, opts, mobs)) continue;      // structure mobs (structmobs.js)
+    if (def.bedrock && golemStep(m, dt, { player, dx, dz, dy, hd, callbacks, opts, moveBody })) continue;      // Bedrock Golem (bedrockmob.js)
     if (def.m2 && m.freezeT > 0) { frozenStep(m, dt); continue; }
     if (def.m2 && mob2Step(m, dt, mob2Ctx(player, dx, dy, dz, hd, dist, callbacks, opts))) {      // mobs2.js
       m.group.position.copy(m.pos);
       continue;
     }
-    if (def.animal) { updateAnimal(m, dt); continue; }
+    if (def.animal) { if (m.freezeT > 0) frozenStep(m, dt); else updateAnimal(m, dt); continue; }
 
     // invisible players are only noticed up close
     const sight = def.ranged ? def.ranged.range : 22;
@@ -1116,6 +1130,7 @@ export function raycastMobs(o, d, maxD) {
 export function hitMob(mob, dmg, from, at) {
   if (mob.rs && at && rsOn) dmg = rsMobHit(mob, dmg, at);
   if (mob.def.shulker && mob.sh && mob.sh.open < 0.5) dmg *= 0.3;           // a closed Shulker's shell takes most of the blow
+  if (mob.def.bedrock && !mob.bgOpen) return;     // a Bedrock Golem only feels a Bedrock weapon (bedrockgame.js opens it for the blow)
   if (mob.def.invulnerable) return;              // goblins, friendly ghosts and moon bunnies can't be hurt
   mob.hp -= dmg;
   if (florenceReady(mob, performance.now() / 1000)) {            // cows are called Florence

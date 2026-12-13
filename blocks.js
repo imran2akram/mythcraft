@@ -20,7 +20,8 @@ import { K4_B, K4_BLOCKS, K4_TILE_NAMES, K4_COLORS, paintK4Tile } from './k4bloc
 import { K8_B, K8_BLOCKS, K8_TILE_NAMES, K8_COLORS, paintK8Tile } from './k8blocks.js';
 import { K9_B, K9_BLOCKS, K9_TILE_NAMES, K9_COLORS, paintK9Tile } from './k9blocks.js';
 import { K10_B, K10_BLOCKS, K10_TILE_NAMES, K10_COLORS, paintK10Tile } from './k10blocks.js';
-import { VOID_B, VOID_BLOCKS, FIRST_ID as VOID_FIRST_ID, drawVoidBlockIcon } from './voidblocks.js';      // the Void Block (one per world, in the Nether)
+import { VOID_B, VOID_BLOCKS, FIRST_ID as VOID_FIRST_ID, drawVoidBlockIcon } from './voidblocks.js';
+import { BED_B, BED_BLOCKS, BED_TILE_NAMES, BED_COLORS, BED_UNBREAKABLE, paintBedrockTile } from './bedrockblocks.js';      // the Bedrock Dimension (bedrockblocks.js)      // the Void Block (one per world, in the Nether)
 import { MB, MACHINE_BLOCKS, MACHINE_TILES, MACHINE_COLORS, paintMachineTile } from './machineblocks.js';
 
 // Ids: blocks are 1..ITEM_BASE-1 (chunks store them as Uint16), items start at ITEM_BASE (see items.js).
@@ -80,13 +81,15 @@ Object.assign(B, K4_B);         // the Fish Bowl (k4blocks.js)
 Object.assign(B, K8_B);         // magic blocks: Spell Table, cauldron, circles, runes... (k8blocks.js)
 Object.assign(B, K10_B);        // K10 mailbox, shop counter, bank, town hall, claims, guild hall, plinth (k10blocks.js)
 Object.assign(B, VOID_B);       // Void Block (voidblocks.js): id 616
+Object.assign(B, BED_B);        // Bedrock Portal Frame, Bedrock Portal, Glowing Bedrock, Bedrock Bricks (bedrockblocks.js): ids 617-620
 
 // Blocks that can't be broken in Survival (Creative can break them) and that explosions leave alone.
 export const UNBREAKABLE = new Set([B.BEDROCK, B.REINFORCED_DEEPSLATE, B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.TREASURE_CHEST, B.END_GATEWAY]);
 // Blocks that explosions (creepers, ghast fireballs) leave alone: obsidian keeps portal frames safe.
+for (const id of BED_UNBREAKABLE) UNBREAKABLE.add(id);       // Glowing Bedrock and Bedrock Bricks: like Bedrock (a Netherite Pickaxe breaks them)
 UNBREAKABLE.add(B.VOID_BLOCK);       // only a Bedrock Pickaxe breaks it (fighting.js canBreakUnbreakable)
 export const BLASTPROOF = new Set([...UNBREAKABLE, B.OBSIDIAN, B.NETHER_PORTAL, B.END_PORTAL, B.MOON_PORTAL_FRAME, B.MOON_PORTAL, B.ANCIENT_DEBRIS,
-  B.UPSIDE_FRAME, B.UPSIDE_PORTAL, B.DREAM_FRAME, B.DREAM_PORTAL, B.CRYSTAL_FRAME, B.CRYSTAL_PORTAL, B.TIME_FRAME, B.TIME_PORTAL]);
+  B.UPSIDE_FRAME, B.UPSIDE_PORTAL, B.DREAM_FRAME, B.DREAM_PORTAL, B.CRYSTAL_FRAME, B.CRYSTAL_PORTAL, B.TIME_FRAME, B.TIME_PORTAL, B.BEDROCK_FRAME, B.BEDROCK_PORTAL]);
 
 // The 12 crop blocks (wheat, carrot, potato; 4 stages each). They are not solid: you walk through them.
 // `plant` blocks can still be pointed at, so you can harvest them.
@@ -224,6 +227,7 @@ BLOCKS.push(...K9_BLOCKS);
 BLOCKS.push(...K10_BLOCKS);
 BLOCKS.length = Math.max(BLOCKS.length, VOID_FIRST_ID);      // empty holes up to the Void Block's id
 BLOCKS.push(...VOID_BLOCKS);
+BLOCKS.push(...BED_BLOCKS);      // ids 617-620 follow the Void Block
 
 export const isSolidId = id => BLOCKS[id].solid !== false && !BLOCKS[id].liquid && id !== 0;
 // Blocks that hide the faces of their neighbours. Glass is solid but see-through, so it does not.
@@ -274,6 +278,7 @@ TILE_NAMES.push(...K4_TILE_NAMES);
 TILE_NAMES.push(...K8_TILE_NAMES);
 TILE_NAMES.push(...K9_TILE_NAMES);
 TILE_NAMES.push(...K10_TILE_NAMES);
+TILE_NAMES.push(...BED_TILE_NAMES);
 // The atlas is a square grid of 16px tiles: 16 x 16 (256 tiles), growing to 32 x 32 etc. when there are more tiles.
 export const ATLAS_GRID = Math.max(16, Math.ceil(Math.sqrt(TILE_NAMES.length)));
 const COLORS = {
@@ -332,6 +337,7 @@ Object.assign(COLORS, K4_COLORS);
 Object.assign(COLORS, K8_COLORS);
 Object.assign(COLORS, K9_COLORS);
 Object.assign(COLORS, K10_COLORS);
+Object.assign(COLORS, BED_COLORS);
 const NOISE = {
   grass_top: 0.1, grass_side: 0.12, dirt: 0.16, stone: 0.12, sand: 0.07, wood_side: 0.05, wood_top: 0.04,
   leaves: 0.3, planks: 0.05, water: 0.05, snow: 0.03, cactus_side: 0.06, cactus_top: 0.05,
@@ -418,6 +424,7 @@ function paintTile(ctx, ox, oy, name, r) {
   if (paintK8Tile(ctx, ox, oy, name, r)) return;
   if (paintK9Tile(ctx, ox, oy, name, r)) return;
   if (paintK10Tile(ctx, ox, oy, name, r)) return;
+  if (paintBedrockTile(ctx, ox, oy, name, r)) return;
   const rgb = hex(COLORS[name] || '#808080');
   const ore = ORE[name] ? hex(ORE[name]) : null;
   const stoneRgb = name === 'quartz_ore' ? hex(COLORS.netherrack) : hex(COLORS.stone);

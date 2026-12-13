@@ -80,7 +80,8 @@ export const HELP = [
   '/weather clear|rain|thunder|snow',
   '/zombie on|off   (test the Zombie Curse)',
   '/extras party|winter|season <name>|eggs|photo   (the fun extras: party mode, the winter event, a season, the golden egg count, photo mode)',
-  '/dimension overworld|nether|end|moon|mars|upside|dream|crystal   (go there; you land at a portal or platform so you can get back)',
+  '/dimension overworld|nether|end|moon|mars|upside|dream|crystal|longago|bedrock   (go there; you land at a portal or platform so you can get back)',
+  '/bedrock   (go to the Bedrock Dimension; /summon bedrock_golem calls a Bedrock Golem, /give bedrock_shard 64 for armour and a blade)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/character <id>   (try another character, e.g. /character zeus)',
@@ -328,6 +329,10 @@ export function runCommand(text, ctx) {
       ctx.setDimension(d);
       return [`Went to the ${names[d]}`];
     }
+    case 'bedrock':
+      if (ctx.dimension() === 'bedrock') return ['You are already in the Bedrock Dimension. /dimension overworld takes you home. /summon bedrock_golem calls a golem.'];
+      ctx.setDimension('bedrock');
+      return ['Went to the Bedrock Dimension. Bedrock Golems live here: only Bedrock Armour and a Bedrock Blade can stand up to them.'];
     case 'difficulty': {
       const d = (parts[0] || '').toLowerCase();
       const name = { peaceful: 'Peaceful', easy: 'Easy', normal: 'Normal', hard: 'Hard' }[d];

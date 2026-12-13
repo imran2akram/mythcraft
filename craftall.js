@@ -169,10 +169,10 @@ for (const [set, mat] of [['Shadow', 'Obsidian'], ['Storm', 'Blue Block'], ['Fro
 
 // ---------- left out on purpose ----------
 const STATE_RE = /\((on|open|lit|off|hit|tripped|sees you|stage \d|curve [NS][EW]|east-west|east-west on|\d+)\)$/;
-const TECHNICAL = new Set(['Water', 'Lava', 'Nether Portal', 'End Portal', 'End Gateway', 'Moon Portal', 'Upside-down Portal', 'Dream Portal', 'Crystal Portal',
+const TECHNICAL = new Set(['Water', 'Lava', 'Nether Portal', 'End Portal', 'End Gateway', 'Moon Portal', 'Upside-down Portal', 'Dream Portal', 'Crystal Portal', 'Bedrock Portal', 'Glowing Bedrock', 'Bedrock Bricks',
   'Piston Arm', 'Tripwire', 'b:Redstone Dust', 'Bedrock', 'Reinforced Deepslate', 'End Portal Frame', 'End Portal Frame (eye)', 'Lit Candle', 'Farmland', 'Vault']);
 const TROPHIES = new Set(['Dragon Egg', 'Dragon Head', 'Hydra Altar', 'Kraken Tooth', 'Hydra Scale', 'Scute', 'Phoenix Feather', 'Elytra', 'Shulker Shell',
-  'Ice Dragon Scale', 'Slime Crown', 'Totem of Undying', 'Heart of the Sea', 'Sniffer Egg', 'Treasure Map', 'Trial Key', 'Enchanted Book', 'Carried Build']);
+  'Ice Dragon Scale', 'Slime Crown', 'Totem of Undying', 'Heart of the Sea', 'Bedrock Shard', 'Time Shard', 'Sniffer Egg', 'Treasure Map', 'Trial Key', 'Enchanted Book', 'Carried Build']);
 // Why a block or item has no recipe ('' = it should have one). `name` is the block or item name; `isBlock` tells apart a block from an item with the same name.
 export function excludedReason(name, isBlock) {
   if (STATE_RE.test(name) || TECHNICAL.has(name) || (isBlock && TECHNICAL.has(`b:${name}`))) return 'technical block or a state of another block (portals, fluids, bedrock, powered/open/stage variants)';

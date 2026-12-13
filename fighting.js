@@ -14,6 +14,7 @@ import { TI } from './toolitems.js';
 import { CI } from './creatureitems.js';
 import { K3_ARMOUR, K3_DUR, K3_I } from './k3items.js';
 import { canMineVoid } from './voidlogic.js';
+import { BED_ARMOUR, BED_I } from './bedrockblocks.js';      // Bedrock Armour: the top tier (bedrockblocks.js)
 import { armourFactor, TOUGHNESS, PROTECTION_PER_LEVEL, TOTAL_CAP, bowDamage, BOW_MAX } from './balance.js';
 
 // ---------- armour ----------
@@ -34,6 +35,7 @@ for (const [tier, t] of Object.entries(TIERS)) {
   for (let slot = 0; slot < 4; slot++) ARMOR[t.first + slot] = { tier, slot, points: t.points[slot], maxDur: t.dur[slot], color: t.color, knock: t.knock, tough: TOUGHNESS[tier] };
 }
 for (const [id, a] of Object.entries(K3_ARMOUR)) ARMOR[id] = { tier: a.set, slot: a.slot, points: a.points, maxDur: a.dur, color: a.color, knock: a.knock, tough: 0 };      // K3 costume and suit sets (k3items.js)
+for (const [id, a] of Object.entries(BED_ARMOUR)) ARMOR[id] = { tier: a.set, slot: a.slot, points: a.points, maxDur: 0, color: a.color, knock: a.knock, tough: a.tough };      // Bedrock Armour never wears out (maxDur 0)
 for (let slot = 0; slot < 4; slot++) ARMOR[FORGE_I.MAT_HELMET + slot] = MF.armourOfStack({ id: FORGE_I.MAT_HELMET + slot });      // Material Forge pieces: the real numbers come from the stack's material
 export const armorOf = id => ARMOR[id] || null;
 // The armour entry of a stack: Material Forge pieces take their stats from the material, the rest from their id.
@@ -298,6 +300,7 @@ export const FIGHT_UNSTACKABLE = [I.BOW, I.BATTLE_SHIELD, I.TOTEM, ...Object.key
 for (const id of FIGHT_UNSTACKABLE) UNSTACKABLE.add(id);
 for (const id of Object.keys(K3_DUR).concat(K3_I.WATER_GUN)) UNSTACKABLE.add(Number(id));        // K3 weapons: one to a slot (Ninja Stars stack)
 for (const id of TOOL_UNSTACKABLE) UNSTACKABLE.add(id);
+UNSTACKABLE.add(BED_I.BEDROCK_SWORD); UNSTACKABLE.add(BED_I.TIME_MACHINE);
 for (const id of Object.keys(TOOLS)) UNSTACKABLE.add(Number(id));          // tools carry enchantments, so they never stack
 
 // Everything on a stack besides its id and count (Maps, durability, enchantments).
