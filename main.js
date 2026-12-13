@@ -87,6 +87,9 @@ import {
 } from './world.js';
 import { createVoid } from './voidgame.js';      // the Void Compass, void damage and rescue (voidgame.js)
 import { hasRoomFor } from './voidlogic.js';
+import { createPlatform } from './platformgame.js';      // the Platform World: side camera, coins, checkpoints (platformgame.js)
+import { ARRIVAL as PLATFORM_ARRIVAL } from './platformdim.js';
+import { PLAT_NEEDS, PLAT_B } from './platformblocks.js';
 import { MYTH_DIMS, MYTH_DIM_NAMES, MYTH_DIM_TITLES, MYTH_DIM_ICONS, MYTH_DIM_TEXT, MYTH_LOOK, gravityMulOf, DREAM_FALL_SPEED, nearestDreamSpot, UPSIDE_FLOOR } from './mythdims.js';
 import * as Pets from './pets.js';
 import { createTools } from './toolgame.js';      // compass, crossbow, brush, anvil, jukebox... (toolgame.js, tools.js)
@@ -503,6 +506,7 @@ const NEEDS_PICKAXE = {
   ...FORGE_NEEDS,
   ...K1_NEEDS,
   ...K8_NEEDS,
+  ...PLAT_NEEDS,
   ...K10_NEEDS,
   ...TOOL_NEEDS,                       // anvil, grindstone, smoker, blast furnace, stonecutter, ender chest                         // emerald ore, prismarine bricks, iron and emerald blocks...
   [B.COPPER_ORE]: 2,
@@ -606,6 +610,7 @@ function dropOf(id) {
     case B.END_CITY_CHEST: case B.END_SHIP_CHEST: return B.CHEST;
     case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.MOON_PORTAL: case B.END_PORTAL: case B.END_GATEWAY: return 0;
     case B.UPSIDE_PORTAL: case B.DREAM_PORTAL: case B.CRYSTAL_PORTAL: case K8_B.TIME_PORTAL: return 0;
+    case PLAT_B.PLATFORM_PORTAL: return 0;
     case B.BEDROCK: return gamemode === 'creative' ? id : 0;     // a Netherite Pickaxe breaks it, but it gives nothing
     default: return id;
   }
@@ -2075,7 +2080,7 @@ function placeBlock() {
   if (!inBounds(x, y, z)) return;
   const cur = getBlock(x, y, z);
   if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
-  if ((overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false)) || !Modes.canEdit(x, y, z)) return;
+  if ((overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false)) || !Modes.canEdit(x, y, z) || PlatG.noEdit(gamemode)) return;
   if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id) || !Build.canPlace(buildCtx, x, y, z, id)) return;
   changeBlock(x, y, z, id, EX.placedData(inv[slot], hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined));      // an enchanted block keeps its enchantments
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
@@ -2715,6 +2720,13 @@ const VoidG = createVoid({
   hurt: n => damage(n, 'void'), teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
   toast: (t, x) => toast(t, x), respawn: () => respawn(),
 });
+// Platform World: side camera, left/right running, coins, checkpoints, goals (platformgame.js).
+const PlatG = createPlatform({
+  dim: () => dimension(), seed: () => worldSeed(), body: () => player.body, dead: () => player.dead, flying: () => player.flying, gamemode: () => gamemode,
+  getBlock, change: (x, y, z, id) => { changeBlock(x, y, z, id); meshDirty = true; }, toast: (a, b) => toast(a, b),
+  teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  addItem: (id, n) => addItem(id, n), burst: (...a) => fxBurst(...a),
+});
 
 // Spyglass: hold right click to zoom in (the view narrows to a quarter).
 let zoomK = 1;
@@ -3033,6 +3045,7 @@ function updatePortal(dt) {
 // Where to stand in the new dimension: in a portal that is already there, or in a new small one we build
 // (an obsidian frame on an obsidian platform), so there is always a way back.
 function arrivalSpot(dim, tx, tz, from = 'overworld') {
+  if (dim === 'platform') return { ...PLATFORM_ARRIVAL };            // the start platform of the course, with the return portal
   tx = Math.round(tx); tz = Math.round(tz);
   const kit = DIM_KITS[dim] || DIM_KITS[from] || NETHER_KIT;       // the Moon, Upside-down, Dream and Crystal worlds have their own portal frames
   const found = findPortalNear(tx, tz, 16, kit.portal);
@@ -3064,7 +3077,9 @@ function travel(dim) {
   End.stop();
   const p = player.body.pos;
   const scale = dim === 'nether' ? 1 / 8 : from === 'nether' ? 8 : 1;
-  const tx = p.x * scale, tz = p.z * scale;
+  let tx = p.x * scale, tz = p.z * scale;
+  if (dim === 'platform') PlatG.noteEntry(p.x, p.z);                   // the Platform World remembers where its portal was, so the way home is short
+  if (from === 'platform' && PlatG.entry()) { tx = PlatG.entry().x; tz = PlatG.entry().z; }
   saveWorld();                                         // keep the edits of the dimension we are leaving
   if (!setDimension(dim)) { toast('🚧 Not built yet', `${NETHER_NAME[dim]} does not exist yet.`); return; }
   if (trial) { clearTrial(scene); trial = null; }
@@ -3758,6 +3773,7 @@ function update(dt) {
     wx += f.x * -touchMove.y + r.x * touchMove.x;
     wz += f.z * -touchMove.y + r.z * touchMove.x;
   }
+  if (PlatG.side()) { const sd = PlatG.steer(keys, touchMove); wx = sd.wx; wz = sd.wz; player.yaw = PlatG.facingYaw(); player.pitch = 0; }       // Platform World side view: left/right along the course
   { const mh = (Modes.maxHealth() + extraHp()); if (player.health > mh) player.health = mh; if (Modes.regen() > 0 && !player.dead && !RSR.healBlocked() && player.health < mh) player.health = Math.min(mh, player.health + dt * Modes.regen()); }   // Team Battle hearts and Regeneration
   { const g = playerModel.group; if (g.userData.base === undefined) g.userData.base = g.scale.x; g.scale.setScalar(g.userData.base * Modes.bodySize()); }     // Babies are small
   if (spectating()) { player.flying = true; player.invuln = 1; attackQueued = false; mouseLeft = false; mouseRight = false; }   // out of a Team Battle: watch only
@@ -3851,7 +3867,9 @@ function update(dt) {
   const vyBefore = body.vel.y;
   const leap = fx.lungeVel();
   if (leap) { body.vel.x = leap.x; body.vel.z = leap.z; }   // a leap keeps its speed
+  if (PlatG.side()) PlatG.lane(body);                // side view: stay in the lane
   if (Modes.noclip() || gamemode === 'spectator') { body.pos.x += body.vel.x * dt; body.pos.y += body.vel.y * dt; body.pos.z += body.vel.z * dt; } else moveBody(body, dt);       // ghosts go through walls
+  if (PlatG.side()) PlatG.lane(body);
   End.afterMove();                           // too fast into the ground or a wall hurts; a slow landing ends the glide
   // a Bouncy Mushroom launches you about 7 blocks up and you take no fall damage landing on it
   const under = body.onGround ? getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y - 0.1), Math.floor(body.pos.z)) : 0;
@@ -3882,6 +3900,7 @@ function update(dt) {
   if (board) keepOnLiquid(prevX, prevZ);
   { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
   checkDreamVoid();
+  PlatG.update(dt);                          // coins, checkpoints, goals, Oops Blocks, springs and falling back to the checkpoint (platformgame.js)
   VoidG.update(dt);                          // void damage below the world; Void and Nightmare armour float you back (voidgame.js)
   if (checkEndVoid()) return;
   if (body.pos.y < VoidG.respawnY()) respawn();
@@ -3915,7 +3934,7 @@ function update(dt) {
   if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0 || Gadgets.noFall() || K8.noFall()) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
-    const fall = (p.fallPeak - body.pos.y) * (dimension() === 'dream' ? 0 : planetGravity(dimension()));
+    const fall = (p.fallPeak - body.pos.y) * (dimension() === 'dream' || dimension() === 'platform' ? 0 : planetGravity(dimension()));
     if (mods.bouncy && fall > 1.5 && !keys.ShiftLeft && !keys.ShiftRight) body.vel.y = Math.min(16, Math.sqrt(2 * gravity * fall) * 0.8);   // bounce
     else if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2), 'fall'); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
     else if (fall > 3.5 && !mods.noFall && !fx.noFall() && !(underEnch && underEnch.featherweight) && !MF.wornSpecials(loadout.armor).noFall && !F.enchLevel(loadout.armor[3], 'featherweight')) damage(Math.floor(fall - 3), 'fall');       // (Featherweight blocks and boots, slime armour: no fall damage)   // same as Minecraft: a heart for every 2 blocks past 3
@@ -3926,7 +3945,11 @@ function update(dt) {
 
   // camera: first person from the eyes, third person from behind
   const eye = eyePos();
-  if (view3) {
+  if (PlatG.side()) {
+    const cp = PlatG.cameraPose(body.pos, dt);
+    camera.position.set(cp.x, cp.y, cp.z);
+    camera.lookAt(cp.lx, cp.ly, cp.lz);
+  } else if (view3) {
     const back = 3.5;
     camera.position.set(eye.x + Math.sin(p.yaw) * back, eye.y + 0.4, eye.z + Math.cos(p.yaw) * back);
     camera.lookAt(eye.x, eye.y - 0.2, eye.z);
@@ -3942,7 +3965,7 @@ function update(dt) {
   Store.cameraFx(camera, bobT + performance.now() / 1000);       // Upside-Down Camera, Dizzy World
   KT.cameraView(camera);                                          // looking through a security camera
   if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
-  playerModel.group.visible = view3;
+  playerModel.group.visible = view3 || PlatG.side();
   playerModel.group.position.set(body.pos.x, body.pos.y, body.pos.z);
   playerModel.group.rotation.y = p.yaw + Math.PI;
   if (emote) { emote.t -= dt; if (emote.t <= 0 || p.frameWalk > 0.05) emote = null; }
@@ -3999,7 +4022,11 @@ function update(dt) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     const mi = mineInfo(id);
     lookTarget = BLOCKS[id].name + (mi.drops || gamemode === 'creative' ? '' : ` (needs a ${PICKAXE_NAMES[mi.need]})`);
-    if (!Modes.canEdit(blockHit.x, blockHit.y, blockHit.z)) {
+    if (PlatG.noEdit(gamemode)) {
+      lookTarget = BLOCKS[id].name;
+      mineProgress = 0;
+      p.lastMineKey = null;
+    } else if (!Modes.canEdit(blockHit.x, blockHit.y, blockHit.z)) {
       lookTarget = 'You can only build on your own plot';
       mineProgress = 0;
       p.lastMineKey = null;
@@ -4155,7 +4182,7 @@ function update(dt) {
 
   // the block in hand (first person only)
   const it = inv[slot];
-  held.visible = !view3 && !!(it && isBlock(it.id));
+  held.visible = !view3 && !PlatG.side() && !!(it && isBlock(it.id));
   if (it && isBlock(it.id)) held.material.color.set(blockColor(it.id));
 
   tickMap();
@@ -4405,7 +4432,7 @@ function setupInput() {
     if (!e.repeat && code === 'K9Cycle' && !MUI.typing() && !player.dead && !spectating() && K9.cycle(inv[slot] ? inv[slot].id : 0)) return;               // next arena / ball (Sports Kit, Sports Ball)
     if (!e.repeat && code === 'K10Calendar' && !MUI.typing() && !player.dead && !spectating()) { K10.chatCommand('/calendar'); return; }     // the Calendar (K10)
     if (!e.repeat && code === 'K10Clock' && !MUI.typing() && !player.dead && !spectating()) { K10.chatCommand('/clock'); toast('🕒 Clock', 'Press again to change it.'); return; }
-    if (!e.repeat && code === 'KeyV') { view3 = !view3; return; }
+    if (!e.repeat && code === 'KeyV') { view3 = PlatG.cycleView(view3); return; }
     if (!e.repeat && Social.emoteByKey(code) && !player.dead && !spectating()) { const em = Social.emoteByKey(code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
     if (!e.repeat && code === 'Semicolon' && !player.dead && !spectating()) { Carry.toggleSelect(); return; }      // Select (carry a build)
     if (!e.repeat && code === 'Quote' && !player.dead && !spectating()) { document.exitPointerLock(); Carry.choose(); return; }          // Choose: name it and carry it
@@ -4581,7 +4608,7 @@ function setupTouch() {
   hold('tR', tPower('KeyR', 2), tPowerUp('KeyR'));
   hold('tF', tPower('KeyZ', 3), tPowerUp('KeyZ'));
   tap('tInv', () => openScreen('hand'));
-  tap('tView', () => { view3 = !view3; });
+  tap('tView', () => { view3 = PlatG.cycleView(view3); });
   tap('tBook', () => { if (!screen && !player.dead) openScreen('book'); });
   tap('tCraft', () => { if (screen === 'crafting') closeScreen(); else if (!player.dead && !spectating()) openScreen('crafting'); });   // a 3x3 crafting grid anywhere
   tap('tCp', () => { if (!screen && !player.dead && !spectating()) Comp.toggleBook(compCtx); });
@@ -4783,6 +4810,7 @@ const commandCtx = {
     return findNetherBastion(p.x * k, p.z * k);
   },
   setDimension: d => travel(d),
+  platform: n => { if (dimension() !== 'platform') travel('platform'); if (n) PlatG.toLevel(n); },       // /platform [level]
   setBlock: (x, y, z, id) => {
     if (!inBounds(x, y, z) || y < 1) return false;
     changeBlock(x, y, z, id);
@@ -5093,6 +5121,7 @@ function startWorld(meta, save) {
   K10.load(world, save && save.k10);                                             // town, bank, claims, news, museum (k10game.js)
   Animals.importState(scene, save && save.animals);                              // summoned real animals and the Animal Book's seen list
   Overmon.importState(scene, save && save.overmon);                              // your Overmon box, squad, powers and Orb Stops
+  PlatG.importState(save && save.plat);                                        // Platform World: coins collected, levels completed
   K8.importState(save && save.k8);                                             // magic schools, cauldrons, circles, daily gifts
   Gadgets.importState(save && save.gadgets);                                         // painted blocks
   XF.importState(save && save.extras);                                    // eggs found, presents, party, firework launchers
@@ -5142,7 +5171,7 @@ function saveWorld() {
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
     custom: defOf(characterById(world.charId)) || undefined, mix: MX.mixDefOf(characterById(world.charId)) || undefined,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), companions: Comp.exportState(), animals: Animals.exportState(), k9: K9.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), k8: K8.exportState(), extras: XF.exportState(),
+    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), companions: Comp.exportState(), animals: Animals.exportState(), k9: K9.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), k8: K8.exportState(), plat: PlatG.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
     tools: Tg.exportState(),                                                      // ender chest and last death
     k6: K6.exportState(),                                                         // fridges, shop counters, dishes cooked
@@ -5153,6 +5182,7 @@ function saveWorld() {
 
 // Save and Quit to Title, like Minecraft's pause menu.
 function quitToTitle() {
+  PlatG.hide();
   PT.stopWorld();
   Modes.stop();
   Store.reset();
