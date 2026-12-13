@@ -377,7 +377,7 @@ export class Interp {
       case 'bl_backdrop_num': return this.stage.costume + 1;
       case 'bl_backdrop_name': return this.backdropName();
       case 'bl_volume_val': return Math.round(this.volume);
-      case 'bl_arg': { const t = this.curThread; const n = field(b, 'NAME'); return t && t.scope && n in t.scope ? t.scope[n] : 0; }
+      case 'bl_arg': case 'bl_arg_bool': { const t = this.curThread; const n = field(b, 'NAME'); return t && t.scope && n in t.scope ? t.scope[n] : 0; }
       case 'bl_touching_color': return !!(this.hooks.touchingColor && this.hooks.touchingColor(sp, String(field(b, 'COLOR') || '')));
       case 'bl_distance': {
         const n = field(b, 'NAME');
@@ -586,7 +586,7 @@ export class Interp {
         const t = this.curThread;
         if (!d || !t || (t.depth || 0) >= CALL_DEPTH) break;
         const args = {};
-        d.params.forEach((p, i) => { const x = v('A' + i); args[p.name] = p.type === 'text' ? String(x).slice(0, 1000) : num(x); });
+        d.params.forEach((p, i) => { const x = v('A' + i); args[p.name] = p.type === 'text' ? String(x).slice(0, 1000) : p.type === 'bool' ? (x === true || x === 'true') : num(x); });
         const saved = t.scope; const warp = !!(b.extraState && b.extraState.warp) || !!(d.block.extraState && d.block.extraState.warp);
         t.scope = args; t.depth = (t.depth || 0) + 1; if (warp) t.warp = (t.warp || 0) + 1;
         try { yield* this.run(sp, nextOf(d.block)); } finally { t.scope = saved; t.depth -= 1; if (warp) t.warp -= 1; }

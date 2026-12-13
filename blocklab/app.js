@@ -517,13 +517,13 @@ function renderBlockParams() {
   blockParams.forEach((p, i) => {
     const nm = el('input', { class: 'text-input', type: 'text', maxlength: '20', value: p.name, 'aria-label': 'Input name' });
     nm.addEventListener('input', () => { p.name = nm.value; });
-    box.append(el('div', { class: 'param-row' }, el('span', { class: 'param-kind', text: p.type === 'text' ? 'text' : 'number' }), nm,
+    box.append(el('div', { class: 'param-row' }, el('span', { class: 'param-kind', text: p.type === 'text' ? 'text' : p.type === 'bool' ? 'yes/no ⬡' : 'number' }), nm,
       el('button', { class: 'btn icon-btn', type: 'button', 'aria-label': 'Remove input', onclick: () => { blockParams.splice(i, 1); renderBlockParams(); } }, icon('trash', 18))));
   });
 }
 function addBlockParam(type) {
   if (blockParams.length >= 6) return;
-  blockParams.push({ name: (type === 'text' ? 'word ' : 'number ') + (blockParams.length + 1), type });
+  blockParams.push({ name: (type === 'text' ? 'word ' : type === 'bool' ? 'condition ' : 'number ') + (blockParams.length + 1), type });
   renderBlockParams();
 }
 function makeMyBlock() {
@@ -549,6 +549,7 @@ function finishMyBlock() {
   refreshPalette(false);
 }
 $('#addNumParam').addEventListener('click', () => addBlockParam('number'));
+$('#addBoolParam').addEventListener('click', () => addBlockParam('bool'));
 $('#addTextParam').addEventListener('click', () => addBlockParam('text'));
 $('#blockCancel').addEventListener('click', () => closeDialog($('#blockDlg')));
 $('#blockForm').addEventListener('submit', (e) => { e.preventDefault(); finishMyBlock(); });

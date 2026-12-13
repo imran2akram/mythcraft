@@ -138,7 +138,7 @@ export function blockSpec(name, params, warp) {
     const n = cleanBlockName(p && p.name).replace(/\s+/g, '_').slice(0, 20);
     if (!n || seen.has(n) || ps.length >= 6) continue;
     seen.add(n);
-    ps.push({ name: n, type: p.type === 'text' ? 'text' : 'number' });
+    ps.push({ name: n, type: p.type === 'text' ? 'text' : p.type === 'bool' ? 'bool' : 'number' });
   }
   return { name: cleanBlockName(name), params: ps, ...(warp ? { warp: true } : {}) };
 }

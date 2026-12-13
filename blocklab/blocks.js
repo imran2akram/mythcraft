@@ -271,9 +271,9 @@ function myBlockItems(ws) {
   const items = [{ kind: 'button', text: 'Make a Block', callbackkey: 'BL_MAKE_BLOCK' }];
   for (const d of definesIn(ws)) {
     const inputs = {};
-    d.params.forEach((p, i) => { inputs['A' + i] = p.type === 'text' ? t('thing') : n(0); });
-    items.push({ kind: 'block', type: 'bl_call', extraState: { name: d.name, params: d.params, ...(d.warp ? { warp: true } : {}) }, ...(d.params.length ? { inputs } : {}) });
-    for (const p of d.params) items.push({ kind: 'block', type: 'bl_arg', fields: { NAME: p.name } });
+    d.params.forEach((p, i) => { if (p.type !== 'bool') inputs['A' + i] = p.type === 'text' ? t('thing') : n(0); });
+    items.push({ kind: 'block', type: 'bl_call', extraState: { name: d.name, params: d.params, ...(d.warp ? { warp: true } : {}) }, ...(Object.keys(inputs).length ? { inputs } : {}) });
+    for (const p of d.params) items.push({ kind: 'block', type: p.type === 'bool' ? 'bl_arg_bool' : 'bl_arg', fields: { NAME: p.name } });
   }
   return items;
 }
@@ -459,8 +459,9 @@ export function registerGenerators() {
   F.bl_hide_list = (b) => `hideList(${listName(b)});\n`;
   // my blocks
   const pnames = (b) => (b.bl_params || []).map((p) => idn(p.name));
-  F.bl_call = (b) => `callBlock(${[q(b.bl_name), ...(b.bl_params || []).map((p, i) => val(b, 'A' + i, p.type === 'text' ? "''" : '0'))].join(', ')});\n`;
+  F.bl_call = (b) => `callBlock(${[q(b.bl_name), ...(b.bl_params || []).map((p, i) => val(b, 'A' + i, p.type === 'text' ? "''" : p.type === 'bool' ? 'false' : '0'))].join(', ')});\n`;
   F.bl_arg = (b) => [idn(b.getFieldValue('NAME')), 0];
+  F.bl_arg_bool = F.bl_arg;
 
   // hat blocks wrap the blocks stacked under them
   F.bl_when_flag = (b) => hatCode(b, 'whenFlagClicked(() => {');
@@ -624,7 +625,7 @@ function registerNewBlocks(B) {
     rebuild() {
       for (const i of this.inputList.slice()) this.removeInput(i.name);
       const inp = this.appendDummyInput('HEAD').appendField('define').appendField(new B.FieldLabelSerializable(this.bl_name), 'TITLE');
-      for (const p of this.bl_params) inp.appendField(new B.FieldLabelSerializable('(' + p.name + (p.type === 'text' ? ': text' : ': number') + ')'), 'P_' + p.name);
+      for (const p of this.bl_params) inp.appendField(new B.FieldLabelSerializable('(' + p.name + (p.type === 'text' ? ': text' : p.type === 'bool' ? ': yes/no' : ': number') + ')'), 'P_' + p.name);
       if (this.bl_warp) inp.appendField(new B.FieldLabelSerializable('⚡ no refresh'), 'WARP');
     },
     saveExtraState() { return specOf(this); },
@@ -635,13 +636,17 @@ function registerNewBlocks(B) {
     rebuild() {
       for (const i of this.inputList.slice()) this.removeInput(i.name);
       this.appendDummyInput('HEAD').appendField(this.bl_name, 'TITLE');
-      this.bl_params.forEach((p, i) => { const inp = this.appendValueInput('A' + i); if (p.type !== 'text') inp.setCheck('Number'); inp.appendField(p.name); });
+      this.bl_params.forEach((p, i) => { const inp = this.appendValueInput('A' + i); if (p.type === 'bool') inp.setCheck('Boolean'); else if (p.type !== 'text') inp.setCheck('Number'); inp.appendField(p.name); });
     },
     saveExtraState() { return specOf(this); },
     loadExtraState(st) { this.bl_name = String((st && st.name) || 'my block'); this.bl_params = Array.isArray(st && st.params) ? st.params : []; this.bl_warp = !!(st && st.warp); this.rebuild(); },
   };
   B.Blocks.bl_arg = {
     init() { this.appendDummyInput().appendField(new B.FieldLabelSerializable('input'), 'NAME'); this.setOutput(true); this.setColour(COL.myblocks); this.setTooltip(''); },
+  };
+  // a yes/no input of a my block: a pointy (hexagon) reporter that fits the pointy holes
+  B.Blocks.bl_arg_bool = {
+    init() { this.appendDummyInput().appendField(new B.FieldLabelSerializable('input'), 'NAME'); this.setOutput(true, 'Boolean'); this.setColour(COL.myblocks); this.setTooltip(''); },
   };
 }
 

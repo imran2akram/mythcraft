@@ -59,6 +59,7 @@ export function exprText(b, vars) {
     case 'bl_list_length': return `length of ${listName(b, vars)}`;
     case 'bl_list_contains': return `${listName(b, vars)} contains ${e('ITEM')}`;
     case 'bl_list_get': return `list ${listName(b, vars)}`;
+    case 'bl_arg_bool':
     case 'bl_arg': return String(field(b, 'NAME'));
     default: return '?';
   }
