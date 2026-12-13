@@ -35,6 +35,7 @@ import { K3_RECIPES } from './k3recipes.js';
 import { K7_RECIPES } from './k7recipes.js';
 import { VOID_RECIPES } from './voidrecipes.js';
 import { BEDROCK_RECIPES } from './bedrockrecipes.js';
+import { PLATFORM_RECIPES } from './platformrecipes.js';
 import { CRAFTALL_RECIPES } from './craftall.js';
 import { modOn } from './modgate.js';
 import { FURNITURE_IDS } from './storeblocks.js';
@@ -246,6 +247,7 @@ export const RECIPES = [
   ...VOID_RECIPES,
   // Bedrock Portal Frame, Bedrock Armour, Bedrock Blade (bedrockrecipes.js)
   ...BEDROCK_RECIPES,
+  ...PLATFORM_RECIPES,               // Platform Portal Frame (platformrecipes.js)
   // a recipe for every block and item that had none (craftall.js)
   ...CRAFTALL_RECIPES,
 ];

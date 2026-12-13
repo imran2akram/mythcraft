@@ -4,19 +4,21 @@
 //   crystal the Crystal World: caverns of glowing ground and crystals, all the way up
 // world.js calls the *Chunk functions to fill a chunk. Each dimension has its own portal frame block (see mythblocks.js).
 import { B } from './blocks.js';
+import { PLATFORM, PLATFORM_NAME, PLATFORM_ICON, PLATFORM_TEXT, PLATFORM_LOOK } from './platformdim.js';      // the Platform World
 import { LONGAGO, LONGAGO_NAME, LONGAGO_ICON, LONGAGO_TEXT, LONGAGO_LOOK } from './k8dims.js';      // the Time Travel dimension "Long Ago"
 import { BEDROCK_DIM, BEDROCK_TITLE, BEDROCK_ICON, BEDROCK_TEXT, BEDROCK_LOOK } from './bedrockdim.js';      // the Bedrock Dimension
 
-export const MYTH_DIMS = ['upside', 'dream', 'crystal', LONGAGO, BEDROCK_DIM];
-export const MYTH_DIM_NAMES = { upside: 'the Upside-down World', dream: 'the Dream World', crystal: 'the Crystal World', [LONGAGO]: LONGAGO_NAME, [BEDROCK_DIM]: 'the Bedrock Dimension' };
-export const MYTH_DIM_TITLES = { upside: 'Upside-down World', dream: 'Dream World', crystal: 'Crystal World', [LONGAGO]: LONGAGO_NAME, [BEDROCK_DIM]: BEDROCK_TITLE };
-export const MYTH_DIM_ICONS = { upside: '🙃', dream: '☁️', crystal: '💎', [LONGAGO]: LONGAGO_ICON, [BEDROCK_DIM]: BEDROCK_ICON };
+export const MYTH_DIMS = ['upside', 'dream', 'crystal', LONGAGO, BEDROCK_DIM, PLATFORM];
+export const MYTH_DIM_NAMES = { upside: 'the Upside-down World', dream: 'the Dream World', crystal: 'the Crystal World', [LONGAGO]: LONGAGO_NAME, [BEDROCK_DIM]: 'the Bedrock Dimension', [PLATFORM]: PLATFORM_NAME };
+export const MYTH_DIM_TITLES = { upside: 'Upside-down World', dream: 'Dream World', crystal: 'Crystal World', [LONGAGO]: LONGAGO_NAME, [BEDROCK_DIM]: BEDROCK_TITLE, [PLATFORM]: PLATFORM_NAME };
+export const MYTH_DIM_ICONS = { upside: '🙃', dream: '☁️', crystal: '💎', [LONGAGO]: LONGAGO_ICON, [BEDROCK_DIM]: BEDROCK_ICON, [PLATFORM]: PLATFORM_ICON };
 export const MYTH_DIM_TEXT = {
   upside: 'The land hangs from the sky! Walk on the clouds below it. Step back into the portal to go home.',
   dream: 'Pastel islands float in the sky and you fall slowly. Hop across the clouds. Step back into the portal to go home.',
   crystal: 'Caverns of glowing crystals. Step back into the portal to go home.',
   [LONGAGO]: LONGAGO_TEXT,
   [BEDROCK_DIM]: BEDROCK_TEXT,
+  [PLATFORM]: PLATFORM_TEXT,
 };
 // Sky, fog and light for each dimension (main.js uses these): sky colour, ambient colour, ambient strength, stars.
 export const MYTH_LOOK = {
@@ -25,6 +27,7 @@ export const MYTH_LOOK = {
   crystal: { sky: 0x0e2a3a, ambient: 0xc8f8ff, light: 0.62, stars: false },
   [LONGAGO]: LONGAGO_LOOK,
   [BEDROCK_DIM]: BEDROCK_LOOK,
+  [PLATFORM]: PLATFORM_LOOK,
 };
 // Dream World: you fall slowly (no fall damage), and the main loop moves you back to an island if you fall out.
 export const DREAM_GRAVITY = 0.35, DREAM_FALL_SPEED = 5;

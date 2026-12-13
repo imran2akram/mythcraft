@@ -9,6 +9,7 @@ import { createK5 } from './k5places.js';
 import { createOvermonPlaces } from './overmonplaces.js';
 import { MYTH_DIMS, upsideChunk, dreamChunk, crystalChunk } from './mythdims.js';
 import { bedrockChunk } from './bedrockdim.js';      // the Bedrock Dimension (bedrockdim.js)
+import { platformChunk } from './platformdim.js';      // the Platform World: a sky obstacle course (platformdim.js)
 import { longagoChunk, enchantedForestChunk } from './k8dims.js';      // Long Ago and the Enchanted Forest patches (k8dims.js)
 import { moonChunk, findMoonBase, moonHeight } from './moon.js';
 import { marsChunk, seasonTint } from './extras.js';
@@ -624,6 +625,7 @@ const GENERATORS = {
   crystal: (c, x0, z0, put) => crystalChunk(SEED, x0, z0, CHUNK, put),
   longago: (c, x0, z0, put) => longagoChunk(SEED, x0, z0, CHUNK, put),
   bedrock: (c, x0, z0, put) => bedrockChunk(SEED, x0, z0, CHUNK, put),
+  platform: (c, x0, z0, put) => platformChunk(SEED, x0, z0, CHUNK, put),
 };
 
 // The Moon (see moon.js): grey craters, no water, Moon Bases.
@@ -1773,8 +1775,9 @@ export const DREAM_KIT = { frame: B.DREAM_FRAME, platform: B.DREAM_PINK, portal:
 export const CRYSTAL_KIT = { frame: B.CRYSTAL_FRAME, platform: B.CALCITE, portal: B.CRYSTAL_PORTAL };
 export const LONGAGO_KIT = { frame: B.TIME_FRAME, platform: B.GRASS, portal: B.TIME_PORTAL };       // the Time Travel portal (k8blocks.js)
 export const BEDROCK_KIT = { frame: B.BEDROCK_FRAME, platform: B.BEDROCK, portal: B.BEDROCK_PORTAL };       // the Bedrock Portal (bedrockblocks.js)
+export const PLATFORM_KIT = { frame: B.PLATFORM_FRAME, platform: B.CONCRETE_LIGHT_BLUE, portal: B.PLATFORM_PORTAL };       // the Platform World (platformdim.js)
 // The kit of each portal dimension (the Nether is the default).
-export const DIM_KITS = { moon: MOON_KIT, upside: UPSIDE_KIT, dream: DREAM_KIT, crystal: CRYSTAL_KIT, longago: LONGAGO_KIT, bedrock: BEDROCK_KIT };
+export const DIM_KITS = { moon: MOON_KIT, upside: UPSIDE_KIT, dream: DREAM_KIT, crystal: CRYSTAL_KIT, longago: LONGAGO_KIT, bedrock: BEDROCK_KIT, platform: PLATFORM_KIT };
 // Every frame block and the dimension its portal leads to, and every portal block (for main.js).
 export const FRAME_DIMS = new Map(Object.entries(DIM_KITS).map(([dim, k]) => [k.frame, dim]));
 export const PORTAL_DIMS = new Map(Object.entries(DIM_KITS).map(([dim, k]) => [k.portal, dim]));
