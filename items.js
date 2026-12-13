@@ -32,6 +32,7 @@ import { K6_I, K6_ITEMS } from './k6items.js';
 import { K9_I, K9_ITEMS } from './k9blocks.js';
 import { K10_I, K10_ITEMS } from './k10blocks.js';
 import { VOID_I, VOID_ITEMS } from './voidblocks.js';
+import { BED_I, BED_ITEMS, BED_SWORD_TOOL } from './bedrockblocks.js';      // Bedrock Shard, Bedrock Armour, Bedrock Blade (bedrockblocks.js)
 export { ITEM_BASE, isBlock };
 
 export const I = {
@@ -87,6 +88,7 @@ Object.assign(I, TRAP_I);         // Robot Guard, Maze Builder (trapblocks.js)
 Object.assign(I, K7_I);           // K7 vehicles: fire engine ... tank (k7data.js)
 Object.assign(I, K6_I);          // Food and cooking: ingredients, dishes, Recipe Cards (k6items.js)
 Object.assign(I, VOID_I);         // Void Compass, Echo Shard, Nightmare Armour (voidblocks.js)
+Object.assign(I, BED_I);          // Bedrock Shard, Bedrock Armour, Bedrock Blade (bedrockblocks.js): ids 1472-1477
 Object.assign(I, K10_I);          // Newspaper, Party Hat (k10blocks.js)
 Object.assign(I, CP_I);           // Myth Treat, Golden Offering, Hero's Banner (companionitems.js)
 Object.assign(I, K3_I);           // K3 weapons and armour: Boomerang, Whip, Space Suit, Wizard Robe... (k3items.js)
@@ -196,10 +198,12 @@ Object.assign(ITEMS, K6_ITEMS);
 Object.assign(ITEMS, K9_ITEMS);
 Object.assign(ITEMS, K10_ITEMS);
 Object.assign(ITEMS, VOID_ITEMS);
+Object.assign(ITEMS, BED_ITEMS);
 for (const [id, t] of Object.entries(TOOLS)) {
   ITEMS[id] = { name: `${TIER_NAMES[t.tier]} ${KIND_NAMES[t.kind]}`, shape: t.kind, color: TIER_COLORS[t.tier] };
 }
 
+TOOLS[BED_I.BEDROCK_SWORD] = BED_SWORD_TOOL;         // the Bedrock Blade: tier 6, the only sword that hurts a Bedrock Golem
 TOOLS[TI.MACE] = { kind: 'sword', tier: 4 };         // the Mace hits like a diamond sword (and smashes after a fall: tools.js)
 // Hunter Loadout weapons (hunterkit.js has their Team Battle numbers); the Netherite Battle Axe is balance.js's
 for (const id of [HI.SPEAR, HI.SCYTHE, HI.WAR_HAMMER, HI.TWIN_DAGGERS]) TOOLS[id] = { kind: 'sword', tier: 5 };

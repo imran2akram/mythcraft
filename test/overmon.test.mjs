@@ -243,7 +243,7 @@ if (three) {
   const mkEnv = (sd, h = 26) => ({ seed: () => sd, col: () => ({ h, biome: 0 }), hash: (x, z, s) => { let a = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 982451653); a = Math.imul(a ^ (a >>> 13), 1274126177); return ((a ^ (a >>> 16)) >>> 0) / 4294967296; }, enabled: () => true, biome: { OCEAN: 6 } });
   const places = createOvermonPlaces(mkEnv(42));
   const stops = places.within('orb_stop', 0, 0, 400), arenas = places.within('overmon_arena', 0, 0, 800);
-  check('Orb Stops and Arenas are found on land', stops.length > 3 && arenas.length > 1 && PLACE_KINDS.length === 2, `(${stops.length} stops, ${arenas.length} arenas)`);
+  check('Orb Stops and Arenas are found on land', stops.length > 3 && arenas.length > 1 && PLACE_KINDS.length === 3, `(${stops.length} stops, ${arenas.length} arenas)`);
   check('the same seed gives the same places', JSON.stringify(createOvermonPlaces(mkEnv(42)).within('orb_stop', 0, 0, 400)) === JSON.stringify(stops));
   check('arenas come in tiers 1 to 3', arenas.every(a => [1, 2, 3].includes(a.tier)) && (() => { const seen = new Set(createOvermonPlaces(mkEnv(7)).within('overmon_arena', 0, 0, 3000).map(a => a.tier)); return seen.size === 3; })());
   check('no places in the sea or on tall ground', createOvermonPlaces(mkEnv(42, 10)).within('orb_stop', 0, 0, 400).length === 0 && createOvermonPlaces(mkEnv(42, 44)).within('overmon_arena', 0, 0, 800).length === 0);

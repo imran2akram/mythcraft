@@ -51,6 +51,10 @@ const wins = { A, B: Bw, C };
 const pump = () => { while (bus.length) { const { from, m } = bus.shift(); for (const [p, w] of Object.entries(wins)) if (p !== from) w.tb.handle(m, from); } };
 for (const [p, w] of Object.entries(wins)) w.tb.start({ gd: 3, pd: 1, want: roster[p].tm, hf: 'r' });
 pump();
+// the Captain vote: let the wait pass, everybody votes for A (red); C then gets the deputy-only vote
+clock.t += 2000; for (const w of Object.values(wins)) w.tb.update(0.1);
+for (const w of Object.values(wins)) { w.tb.vote('A'); pump(); }
+for (const w of Object.values(wins)) { w.tb.vote('C'); pump(); }
 A.tb.startBattle(); pump();
 check('Survive is the default battle type and peace time is on after the start', A.tb.type() === 'survive' && A.tb.phase() === 'peace');
 check('there is no flag API any more', A.tb.placeFlag === undefined && A.tb.flags === undefined && A.tb.giveFlag === undefined);

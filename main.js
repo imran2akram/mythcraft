@@ -87,6 +87,10 @@ import {
   H, findBiome, findNetherBiome, netherBastionWithin, findNetherBastion, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
   getData, setData, exportBlockData, importBlockData, DIM_KITS, FRAME_DIMS, PORTAL_DIMS, findMyth, worldSeed, findK5, k5ChestAt, k5PensNear, voidBlockMined,
 } from './world.js';
+import { createTimeMachine } from './timegame.js';      // the Time Machine: rewind, freeze, skip time, Long Ago (timegame.js)
+import { createBedrock } from './bedrockgame.js';      // Bedrock Golems and what they do to armour and swords (bedrockgame.js)
+import { BED_NEEDS } from './bedrockblocks.js';
+import { bedrockFloor } from './bedrockdim.js';
 import { createVoid } from './voidgame.js';      // the Void Compass, void damage and rescue (voidgame.js)
 import { hasRoomFor } from './voidlogic.js';
 import { MYTH_DIMS, MYTH_DIM_NAMES, MYTH_DIM_TITLES, MYTH_DIM_ICONS, MYTH_DIM_TEXT, MYTH_LOOK, gravityMulOf, DREAM_FALL_SPEED, nearestDreamSpot, UPSIDE_FLOOR } from './mythdims.js';
@@ -100,7 +104,7 @@ import * as M2 from './mobs2.js';
 import { PET_I } from './petitems.js';
 import { CI as CRI } from './creatureitems.js';
 import * as SX from './structfx.js';          // villages, raids, outposts, monuments... (structfx.js)
-import { findStructure } from './world.js';
+import { findStructure, onBlockChange } from './world.js';
 import * as Creatures from './creatures.js';
 import * as RB from './recipebook.js';             // the Recipe Book on F (recipebook.js)
 import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
@@ -134,7 +138,7 @@ import { newMapId, showMap, hideMap, exportMaps, importMaps, setGroupMarks } fro
 import {
   mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, setCowTalkListener, clearMobs, blastMobs, setKillListener, raiseAllies, setRealSword, mobList,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots, igniteMob,
-  spawnMob, mobsOfKey, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
+  spawnMob, freezeAllNear, mobsOfKey, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
 } from './mobs.js';
 
 // ---------- config ----------
@@ -505,6 +509,7 @@ const NEEDS_PICKAXE = {
   ...FORGE_NEEDS,
   ...K1_NEEDS,
   ...K8_NEEDS,
+  ...BED_NEEDS,                        // the Bedrock Portal Frame
   ...K10_NEEDS,
   ...TOOL_NEEDS,                       // anvil, grindstone, smoker, blast furnace, stonecutter, ender chest                         // emerald ore, prismarine bricks, iron and emerald blocks...
   [B.COPPER_ORE]: 2,
@@ -541,6 +546,7 @@ function mineInfo(id) {
   const tier = tool ? tool.tier : 0;
   const right = tool && ((tool.kind === 'pickaxe' && (need || id === B.SMITHING)) ||
     (tool.kind === 'axe' && AXE_BLOCKS.has(id)) || (tool.kind === 'shovel' && SHOVEL_BLOCKS.has(id)));
+  if (id === B.BEDROCK && dimension() === 'bedrock') time = Math.min(time, 3);        // the whole Bedrock Dimension is bedrock: quick enough with a Netherite Pickaxe
   if (need && !(tool && tool.kind === 'pickaxe' && tier >= need)) { time *= 5; drops = false; }
   else if (right) time /= (1 + tier * 0.5) * F.efficiencyMul(inv[slot]);          // better tools are faster (and Efficiency)
   return { time, drops, need };
@@ -607,8 +613,9 @@ function dropOf(id) {
     case B.CHORUS_PLANT: case B.CHORUS_FLOWER: return I.CHORUS_FRUIT;                 // chorus plants drop Chorus Fruit
     case B.END_CITY_CHEST: case B.END_SHIP_CHEST: return B.CHEST;
     case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.MOON_PORTAL: case B.END_PORTAL: case B.END_GATEWAY: return 0;
-    case B.UPSIDE_PORTAL: case B.DREAM_PORTAL: case B.CRYSTAL_PORTAL: case K8_B.TIME_PORTAL: return 0;
-    case B.BEDROCK: return gamemode === 'creative' ? id : 0;     // a Netherite Pickaxe breaks it, but it gives nothing
+    case B.UPSIDE_PORTAL: case B.DREAM_PORTAL: case B.CRYSTAL_PORTAL: case K8_B.TIME_PORTAL: case B.BEDROCK_PORTAL: return 0;
+    case B.BEDROCK: return gamemode === 'creative' ? id : dimension() === 'bedrock' ? I.BEDROCK_SHARD : 0;     // a Netherite Pickaxe breaks it, but it gives nothing (a Bedrock Shard in the Bedrock Dimension)
+    case B.GLOWING_BEDROCK: case B.BEDROCK_BRICKS: return gamemode === 'creative' ? id : dimension() === 'bedrock' ? I.BEDROCK_SHARD : 0;
     default: return id;
   }
 }
@@ -860,6 +867,12 @@ const ovCtx = {
   inventory: () => inv,
   cursor: () => cursorItem,
   addStack: stack => { const i = inv.findIndex(s => !s); if (i < 0) return false; inv[i] = stack; return true; },
+  // Overmon Keepers, "Show me" arrows and trading with players
+  day: () => dayCount,
+  tp: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  arrow: (x, z) => arrowTo(x, z),
+  players: () => MP.players(),
+  sendGm: m => MP.sendGame(m),
 };
 
 // What the magic (k8.js) can use from the game.
@@ -1831,6 +1844,7 @@ function tickSurvival(dt) {
 function useHeld(hit) {
   const it = inv[slot];
   if (!it) return false;
+  if (it.id === I.TIME_MACHINE) { TM.open(); return true; }       // the Time Machine menu (timegame.js)
   if (useFightItem(it)) return true;
   const tool = toolOf(it.id);
   if (tool && tool.kind === 'hoe') {                  // till grass or dirt into farmland
@@ -2123,6 +2137,7 @@ function useBlock() {
   if (!(world && world.cl) && Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
   const hit = reachHit(eyePos(), lookDir(), REACH);
+  if (Overmon.useKeeper({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity }, ovCtx)) return true;       // talk to an Overmon Keeper
   if (WL.useBlock(hit, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // a transmitter or receiver: channel and range
   if (K10.useHeld(held)) return true;              // the Newspaper
   if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
@@ -2185,7 +2200,7 @@ function useBlock() {
     }
   }
   if (useHeld(hit)) return true;
-  if (inv[slot] && Overmon.useOrbItem(inv[slot], ovCtx)) return true;       // an Overmon Orb: send it out or recall it
+  if (inv[slot] && !Modes.trust() && throwOrb()) return true;       // a Catch Orb or an Overmon Orb: throw it (the Place / Use button on a tablet too)
   if (inv[slot] && Modes.useItem(inv[slot].id)) return true;      // snowball, apple, clue scroll
   if (inv[slot] && inv[slot].id === I.EYE_OF_ENDER) { useEye(); return; }
   if (useMagicItem()) return;
@@ -2711,6 +2726,43 @@ const VoidG = createVoid({
   toast: (t, x) => toast(t, x), respawn: () => respawn(),
 });
 
+// Bedrock Dimension: Bedrock Golems break armour and non-Bedrock swords (bedrockgame.js).
+const BG = createBedrock({
+  canHurt: () => !(player.dead || player.invuln > 0 || gamemode === 'creative' || gamemode === 'spectator' || RSR.koActive()),
+  worn: () => loadout.armor,
+  describeArmour: s => { const a = F.armorOfStack(s); return a ? { tier: a.tier, unbreakable: a.unbreakable === true } : { tier: '', unbreakable: false }; },
+  removeWorn: i => { loadout.armor[i] = null; armorKey = ''; },
+  held: () => inv[slot],
+  describeTool: s => {
+    const t = MF.isMatItem(s.id) ? MF.toolOfStack(s) : toolOf(s.id);
+    return t ? { kind: t.kind, tier: t.tier, bedrock: t.bedrock === true, unbreakable: MF.isMatItem(s.id) && s.mat !== undefined && !!MF.matStats(s.mat) && MF.matStats(s.mat).unbreakable === true } : null;
+  },
+  clearHeld: () => { inv[slot] = null; },
+  nameOf: s => MF.stackName(s) || itemName(s.id),
+  gamemode: () => gamemode,
+  toast: (t, x) => toast(t, x),
+  hitBy: text => showHitBy('The Bedrock Golem', '', `⚠️ ${text}`),
+  big: (n, from) => { const before = player.health; damage(n, 'legend', from); if (player.health < before) knockPlayer(from, 14); },
+  kill: msg => { lastAttacker = 'The Bedrock Golem'; player.health = 0; die(msg); },       // (a Totem of Undying still saves you)
+  give: (id, n) => { for (let i = 0; i < n; i++) addItem(id); },
+  addXp: n => addXp(n),
+  shardId: I.BEDROCK_SHARD, timeShardId: I.TIME_SHARD,
+});
+const tpHere = (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; updateChunks(x, z, 9999); meshDirty = false; rebuildMesh(); };
+const TM = createTimeMachine({
+  pos: () => player.body.pos, look: () => ({ yaw: player.yaw, pitch: player.pitch }), setLook: (y, p) => { player.yaw = y; player.pitch = p; },
+  watchBlocks: fn => onBlockChange(fn), editBlock: (x, y, z, id) => changeBlock(x, y, z, id), rebuild: () => rebuildMesh(), gameRunning: () => Modes.gameRunning(),
+  dim: () => dimension(), health: () => player.health, setHealth: n => { player.health = n; }, food: () => player.hunger.food, setFood: n => { player.hunger.food = n; },
+  tpTo: tpHere, toast: (a, b) => toast(a, b), freeze: (r, s) => freezeAllNear(player.body.pos, r, s), skipTime: () => { dayTime = dayTime < 0.5 ? 0.75 : 0.25; },
+  travel: d => travel(d), resume: () => resume(),
+});
+// A swing at a Bedrock Golem: true when it was stopped (a fist bounces off, a non-Bedrock tool shatters), so nothing else happens.
+function golemBlocked(m) {
+  if (BG.strike(m)) return false;
+  attackCd = Modes.swingCd(swingTime()) * K3.swingMul();
+  return true;
+}
+
 // Spyglass: hold right click to zoom in (the view narrows to a quarter).
 let zoomK = 1;
 function updateZoom(dt) {
@@ -3036,6 +3088,8 @@ function arrivalSpot(dim, tx, tz, from = 'overworld') {
   if (dim === 'nether' || dim === 'crystal') {
     const s = findNetherSpot(tx, tz);
     if (s) { x = s.x; z = s.z; floor = s.y - 1; } else floor = 27;           // no cave here: carve out room
+  } else if (dim === 'bedrock') {
+    floor = bedrockFloor(worldSeed(), tx, tz);                                 // the bedrock hills (bedrockdim.js)
   } else if (dim === 'upside') {
     floor = UPSIDE_FLOOR;                                                      // the cloud sea below the hanging land
   } else if (dim === 'dream') {
@@ -3658,6 +3712,7 @@ function mouseTurn(dx, dy) {
 }
 
 function update(dt) {
+  { const tt = $('tThrow'), s = inv[slot]; const on = !!s && (s.id === I.CATCH_ORB || !!s.om) && !Modes.trust(); if (tt && tt.hidden === on) tt.hidden = !on; }     // the Throw button shows only with an orb in your hand
   const p = player;
   const body = p.body;
   if (sleep) { updateSleep(dt); updateHud(); return; }
@@ -3876,6 +3931,7 @@ function update(dt) {
   if (board) keepOnLiquid(prevX, prevZ);
   { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
   checkDreamVoid();
+  TM.update(dt);                             // Time Machine cooldowns and rewind snapshots (timegame.js)
   VoidG.update(dt);                          // void damage below the world; Void and Nightmare armour float you back (voidgame.js)
   if (checkEndVoid()) return;
   if (body.pos.y < VoidG.respawnY()) respawn();
@@ -3970,7 +4026,7 @@ function update(dt) {
     p.lastMineKey = null;
   } else if (mobHit && (!blockHit || mobHit.t <= blockHit.t)) {
     lookTarget = mobHit.mob.def.name;
-    if (attackQueued && attackCd <= 0) {
+    if (attackQueued && attackCd <= 0 && !(mobHit.mob.def.bedrock && golemBlocked(mobHit.mob))) {
       Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
       Overmon.assist({ mob: mobHit.mob }, ovCtx);   // your Overmon squad joins in
       const sword = heldTool();
@@ -4104,6 +4160,7 @@ function update(dt) {
   SX.tick(dt, { day: dayCount, dayTime, light });
   updateMobs(scene, dt, body, {
     onHurt: mobHurt,
+    onBedrockHit: BG.golemHit,               // a Bedrock Golem's hand came down (bedrockgame.js)
     onShoot: (from, aim, bow) => shootArrow(scene, from, aim, { speed: bow.speed, dmg: bow.dmg, mob: true }),
     onBoom: (x, y, z) => {
       if (WR.rule('mobGriefing')) { explode(x, y, z, 2); rebuildMesh(); }       // Game Rules: Mob griefing off = no holes
@@ -4341,6 +4398,10 @@ function setupInput() {
   document.addEventListener('contextmenu', e => e.preventDefault());
   // Tab always opens the Inventory, then Crafting, then the Recipe Book, then the Inventory again. It runs first (capture phase on the
   // window) so nothing later can swallow it, and the browser's own Tab (moving the focus, out of an iframe too) never happens in the game.
+  window.addEventListener('keydown', e => {                       // the Team Battle Captain vote: nothing else works until you have voted
+    if (!Modes.voteBlocking()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
   window.addEventListener('keydown', e => {
     if (e.code !== 'Tab' || !char) return;
     e.preventDefault();
@@ -4582,6 +4643,7 @@ function setupTouch() {
   tap('tTurn', () => { if (!screen && !player.dead && !spectating()) Carry.turn(); });
   tap('tRun', () => { sprinting = !sprinting; });
   tap('tList', () => { listOpen = !listOpen; });
+  tap('tThrow', () => { if (!screen && !player.dead && !spectating()) throwOrb(); });     // the Throw button (only shown with an orb in your hand)
   tap('tCall', () => { if (!screen && !player.dead && !spectating()) Overmon.callSquad(ovCtx); });
   tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
   tap('tChat', () => openChat('/'));
@@ -5796,7 +5858,7 @@ function setupMenu() {
         if (who) M.hear(m[2], { x: who.x, y: who.y, z: who.z });
       },
       notice: text => chatLines([text]),
-      game: (d, peer) => { if (JR.onGame(d, peer) || PT.onGame(d) || WL.onGame(d) || K10.onGame(d, peer)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
+      game: (d, peer) => { if (Overmon.onGame(d, peer, ovCtx) || JR.onGame(d, peer) || PT.onGame(d) || WL.onGame(d) || K10.onGame(d, peer)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
       allowChat: Friends.allowChat,
       // a player we hit was defeated: that is a catch (counts for hunter challenges)
       onDied: (by, peer) => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); Modes.onDied(by, peer); },
@@ -6005,6 +6067,12 @@ function setupMenu() {
     for (const t of document.querySelectorAll('.tab')) t.hidden = t.dataset.tab !== name;
   };
   for (const b of document.querySelectorAll('.tab-btn')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  // the Multiplayer screen's tabs (Me, Game, World), like Minecraft's world settings
+  const showMpTab = name => {
+    for (const b of document.querySelectorAll('.mptab-btn')) b.classList.toggle('on', b.dataset.mptab === name);
+    for (const t of document.querySelectorAll('.mptab')) t.hidden = t.dataset.mptab !== name;
+  };
+  for (const b of document.querySelectorAll('.mptab-btn')) b.addEventListener('click', () => showMpTab(b.dataset.mptab));
   $('cwMode').addEventListener('click', () => {
     cw.mode = cycle(['Survival', 'Hardcore', 'Creative', 'Spectator'], cw.mode);
     if (cw.mode === 'Creative') cw.cheats = true;      // Minecraft turns cheats on for Creative worlds
@@ -6097,6 +6165,7 @@ setKillListener((key, mob) => {
   if (BOSS_LOOT[key]) bossDefeated(key);
   if (key === 'shulker') { addItem(I.SHULKER_SHELL); if (Math.random() < 0.5) addItem(I.SHULKER_SHELL); toast('🟣 Shulker Shell', '2 Shulker Shells and a chest make a Shulker Box.'); }
   Legends.onKill(key);
+  BG.onKill(key);                            // Bedrock Golem: Bedrock Shards
   if (key === 'spider') for (let i = Math.floor(Math.random() * 3); i > 0; i--) addItem(I.STRING);   // spiders drop 0 to 2 string
   if (key === 'ender_dragon' && dimension() === 'end') endVictory = true;
 });
@@ -6117,6 +6186,10 @@ Modes.init({
   setView: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   setFlying: v => { player.flying = !!v && gamemode === 'creative'; },
   keyOf: canon => { const a = KM.ACTIONS.find(x => x.canon === canon); return a ? KM.keyName(kmap()[a.id]) : canon; },     // the key's name for an action (Who Can You Trust? role card)
+  lookColor: peer => {                                     // a player's look colour for the Captain vote buttons
+    if (peer === MP.myPeer()) { const l = XF.lookWithSkin(lookId, lookFor(lookId)); return l && Number.isFinite(l.shirt) ? `#${l.shirt.toString(16).padStart(6, '0')}` : '#3cb4c8'; }
+    return MP.lookColor(peer) || '#3cb4c8';
+  },
   rightHeld: () => mouseRight, setSelfLook: look => { forcedLook = look ? parseLook(look) : null; if (char) rebuildPlayerModel(); },
   gamemode: () => gamemode, setMode: m => commandCtx.setMode(m), cheats: () => !!(world && world.cheats),
   softHit: from => {                              // a snowball: one heart and a push, but never the last heart
@@ -6334,5 +6407,5 @@ setCowTalkListener(t => { chatLines([t]); try { moo(); } catch (e) { /* no sound
 blocklabTestLaunch();                  // (needs everything above to be set up, so it runs last)
 // Test hook: with ?debug in the address, a script can drive the game (used by the browser checks).
 if (location.search.includes('debug')) {
-  window.mythcraftDebug = { blSprites: () => blSpriteStage, modMgr, rs: { hitMob: (m, d, f, at) => hitMob(m, d, f, at), mobs: () => mobList(), RSR, JR, damage: (n, src, from, part) => damage(n, src, from, part) }, openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
+  window.mythcraftDebug = { tm: TM, blSprites: () => blSpriteStage, modMgr, rs: { hitMob: (m, d, f, at) => hitMob(m, d, f, at), mobs: () => mobList(), RSR, JR, damage: (n, src, from, part) => damage(n, src, from, part) }, openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
 }

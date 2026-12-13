@@ -55,7 +55,7 @@ export const HELP = [
   '/summon horse|unicorn|camel|wolf|cat|pet_slime|armadillo|royal_griffin|trex|triceratops|pet_dragon|boat|magic_carpet|robot_miner',
   '/summon goat|polar_bear|dolphin|turtle|parrot|rabbit|bat|squid|glow_squid|mooshroom|hoglin|endermite|silverfish|phantom|drowned|husk|stray|witch|creaking|fox|ocelot|strider',
   '/summon cod|salmon|tropical|axolotl|tadpole|frog|allay|sniffer|bee|mermaid|mermaid_queen   (axolotl: add pink|blue|gold|cyan; frog: add temperate|cold|warm)',
-  '/overmon open|list|orbs|heal|give <species> [level]|shards   (Overmon: press O; /summon flarret|puddlup|mossnib|zaplet|pebblor|glimmoth|frostusk|thornox|magmaw|boulderam|solarynx|aurorak|tidalune)',
+  '/overmon open|list|keeper|orbs|heal|give <species> [level]|shards   (Overmon: press O; /summon flarret|puddlup|mossnib|zaplet|pebblor|glimmoth|frostusk|thornox|magmaw|boulderam|solarynx|aurorak|tidalune)',
   '/companion list|wild <character>|tame <character>|level <n>   (Mythic Companions: J is the Companion Book, M gives orders; /companion wild dragon makes a wild one to tame)',
   '/myth list|clear   (the Mythcraft creatures: /summon fire_fox, cloud_whale, mini_dragon, robot_dog, star_deer, baby_yeti, rainbow_fish, giant_turtle, moon_dolphin, sand_worm, lava_snake, flower_fairy, ice_penguin, treasure_goblin, mimic, shadow_cat, sky_jellyfish, mushroom_person, honey_bear, crystal_golem)',
   '/animals list|clear|book|baby <animal>   (real animals; /summon elephant, zebra, ostrich, lion_cub, lion, giraffe, rhino, hippo, cheetah, meerkat, tiger, gorilla, monkey, sloth, toucan, snake, crocodile, brown_bear, deer, moose, owl, hedgehog, beaver, emperor_penguin, arctic_fox, walrus, seal, shark, whale, octopus, jellyfish, seahorse, crab, scorpion, kangaroo, koala, butterfly, firefly, ladybird, snail, peacock, flamingo, red_panda, hummingbird, platypus, narwhal, manta_ray, blue_whale, mammoth, sabre_tooth, pterodactyl, hamster, guinea_pig; Animal Book: press J)',
@@ -80,7 +80,8 @@ export const HELP = [
   '/weather clear|rain|thunder|snow',
   '/zombie on|off   (test the Zombie Curse)',
   '/extras party|winter|season <name>|eggs|photo   (the fun extras: party mode, the winter event, a season, the golden egg count, photo mode)',
-  '/dimension overworld|nether|end|moon|mars|upside|dream|crystal   (go there; you land at a portal or platform so you can get back)',
+  '/dimension overworld|nether|end|moon|mars|upside|dream|crystal|longago|bedrock   (go there; you land at a portal or platform so you can get back)',
+  '/bedrock   (go to the Bedrock Dimension; /summon bedrock_golem calls a Bedrock Golem, /give bedrock_shard 64 for armour and a blade)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/character <id>   (try another character, e.g. /character zeus)',
@@ -328,6 +329,10 @@ export function runCommand(text, ctx) {
       ctx.setDimension(d);
       return [`Went to the ${names[d]}`];
     }
+    case 'bedrock':
+      if (ctx.dimension() === 'bedrock') return ['You are already in the Bedrock Dimension. /dimension overworld takes you home. /summon bedrock_golem calls a golem.'];
+      ctx.setDimension('bedrock');
+      return ['Went to the Bedrock Dimension. Bedrock Golems live here: only Bedrock Armour and a Bedrock Blade can stand up to them.'];
     case 'difficulty': {
       const d = (parts[0] || '').toLowerCase();
       const name = { peaceful: 'Peaceful', easy: 'Easy', normal: 'Normal', hard: 'Hard' }[d];
