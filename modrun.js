@@ -86,6 +86,7 @@ export function createModManager(host) {
     sprite: (i, a) => { if (!sprs.take()) { stats.dropped++; return; } if (typeof host.sprite === 'function') host.sprite(i, a); },
   };
 
+  let keys = [];
   const mgr = {
     // Runs a mod code. Stops the one running first. Returns { ok:true, actions } or { ok:false, error }.
     start(code) {
@@ -101,12 +102,13 @@ export function createModManager(host) {
       }
       stats.blocks = stats.items = stats.mobs = stats.dropped = 0;
       handle = runMod(r.mod, api);
+      keys = [...new Set(r.mod.t.filter(t => t.on === 'key').map(t => t.key))].slice(0, 8);
       return { ok: true, actions: r.mod.t.reduce((n, t) => n + t.a.length, 0) };
     },
     stop() {
       if (!handle) return false;
       handle.stop();
-      handle = null;
+      handle = null; keys = [];
       if (typeof host.spriteStop === 'function') host.spriteStop();
       host.setGravity(true);       // a mod that switched gravity off must not leave it off
       return true;
@@ -118,6 +120,10 @@ export function createModManager(host) {
       acts.refill(dt); says.refill(dt); sprs.refill(dt);
       handle.tick(dt);
     },
+    // the keys the running mod listens for ('up', 'a', 'space'...), for on-screen buttons
+    keys: () => keys.slice(),
+    // an on-screen key button was pressed
+    press(k) { if (handle && keys.includes(k)) handle.onKey(k); },
     onKey(code) {
       const k = keyName(code);
       if (handle && k) handle.onKey(k);

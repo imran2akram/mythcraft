@@ -6363,10 +6363,11 @@ function modTick(dt) {
 // Run a mod code. Returns chat lines.
 function runModCode(code) {
   const r = modMgr.start(code);
+  paintModKeys();
   return [r.ok ? `🧩 Mod running (${r.actions} actions). /mod stop stops it.` : `🧩 Mod not started: ${r.error}`];
 }
 function modCommand(code) {
-  if (code === 'stop') return [modMgr.stop() ? '🧩 Mod stopped.' : '🧩 No mod is running.'];
+  if (code === 'stop') { const was = modMgr.stop(); paintModKeys(); return [was ? '🧩 Mod stopped.' : '🧩 No mod is running.']; }
   if (!code) return ['Usage: /mod <MC1:code>   or   /mod stop'];
   return runModCode(code);
 }
@@ -6375,6 +6376,23 @@ document.addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
   modMgr.onKey(e.code);
 });
+// On-screen buttons for the keys a mod listens for ("when up key pressed"...), so it works on a tablet with no keyboard too.
+const MOD_KEY_LABEL = { up: '⬆️', down: '⬇️', left: '⬅️', right: '➡️', space: 'Space' };
+function paintModKeys() {
+  const box = $('modKeys');
+  const ks = modMgr.running() ? modMgr.keys() : [];
+  box.textContent = '';
+  box.hidden = !ks.length;
+  for (const k of ks) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = MOD_KEY_LABEL[k] || k.toUpperCase();
+    b.title = `Your code's "when ${k} key pressed"`;
+    b.style.cssText = 'pointer-events:auto;touch-action:none;min-width:56px;height:56px;padding:0 10px;border-radius:12px;border:3px solid #fff;background:rgba(224,80,122,.8);color:#fff;font:700 20px system-ui,sans-serif';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!player.dead) modMgr.press(k); });
+    box.appendChild(b);
+  }
+}
 // "when this sprite clicked": a click (or tap) aimed at a Block Lab sprite
 document.addEventListener('mousedown', () => {
   if (!blSpriteStage || !blSpriteStage.count || !char || chatOpen || screen || player.dead) return;

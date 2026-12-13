@@ -367,6 +367,8 @@
   #tHelp  { right: calc(272px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tCp    { right: calc(428px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tAnimals { right: calc(480px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #modKeys { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 31; display: flex; gap: 8px; pointer-events: none; }
+  #modKeys[hidden] { display: none; }
   #startGame { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 31; pointer-events: auto;
     font: bold 22px system-ui, sans-serif; color: #fff; background: #2e9d3a; border: 3px solid #fff; border-radius: 14px; padding: 12px 28px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
   #startGame:active { background: #237a2c; }
@@ -932,6 +934,7 @@
 </div>
 
 <script type="module" src="main.js"></script>
+<div id="modKeys" hidden></div>
 <button id="startGame" type="button" style="display:none">▶ Start Game</button>
 </body>
 </html>
