@@ -508,8 +508,13 @@ export class Interp {
       case 'bl_set_gravity': sp.gStr = Math.max(0, Math.min(10, num(v('STR')))); break;
       case 'bl_jump': if (this.standing(sp)) sp.vy = Math.max(0, Math.min(40, num(v('POWER')))); break;
       case 'bl_set_solid': sp.solid = field(b, 'SOLID') !== 'NOT'; break;
-      case 'bl_glide': {
-        const dur = num(v('SECS')); const tx = lim(num(v('X')), 2000); const ty = lim(num(v('Y')), 2000);
+      case 'bl_glide': case 'bl_glide_dir': {
+        let tx, ty;
+        if (b.type === 'bl_glide_dir') {
+          const d = field(b, 'DIR'); const s = lim(num(v('STEPS')), 2000);
+          tx = lim(sp.x + (d === 'RIGHT' ? s : d === 'LEFT' ? -s : 0), 2000); ty = lim(sp.y + (d === 'UP' ? s : d === 'DOWN' ? -s : 0), 2000);
+        } else { tx = lim(num(v('X')), 2000); ty = lim(num(v('Y')), 2000); }
+        const dur = num(v('SECS'));
         const x0 = sp.x; const y0 = sp.y; const t0 = this.now();
         if (dur <= 0) { this.moveTo(sp, tx, ty); break; }
         for (;;) {

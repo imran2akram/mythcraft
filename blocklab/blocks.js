@@ -84,6 +84,7 @@ export function registerBlocks() {
     stmt('bl_goto', 'go to x %1 y %2', [V('X'), V('Y')], 'motion'),
     stmt('bl_goto_random', 'go to random position', [], 'motion'),
     stmt('bl_glide', 'glide %1 seconds to x %2 y %3', [V('SECS'), V('X'), V('Y')], 'motion'),
+    stmt('bl_glide_dir', 'glide %1 %2 steps in %3 seconds', [dd('DIR', [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT']]), V('STEPS'), V('SECS')], 'motion'),
     stmt('bl_point', 'point in direction %1', [V('DIR')], 'motion'),
     stmt('bl_change_x', 'change x by %1', [V('DX')], 'motion'),
     stmt('bl_set_x', 'set x to %1', [V('X')], 'motion'),
@@ -177,6 +178,7 @@ const CONTENTS = {
   motion: () => [
     blk('bl_move', { STEPS: n(10) }), blk('bl_turn_right', { DEG: n(15) }), blk('bl_turn_left', { DEG: n(15) }),
     blk('bl_goto_target'), blk('bl_goto', { X: n(0), Y: n(0) }), blk('bl_glide_target', { SECS: n(1) }), blk('bl_glide', { SECS: n(1), X: n(100), Y: n(50) }),
+    ...['UP', 'DOWN', 'LEFT', 'RIGHT'].map((d) => blk('bl_glide_dir', { STEPS: n(50), SECS: n(1) }, { DIR: d })),
     blk('bl_point', { DIR: n(90) }), blk('bl_point_towards'),
     blk('bl_change_x', { DX: n(10) }), blk('bl_set_x', { X: n(0) }), blk('bl_change_y', { DY: n(10) }), blk('bl_set_y', { Y: n(0) }),
     blk('bl_bounce'), blk('bl_rotation_style'), blk('bl_xpos'), blk('bl_ypos'), blk('bl_direction'),
@@ -318,6 +320,7 @@ export function registerGenerators() {
   F.bl_goto = call('sprite.goTo', v('X'), v('Y'));
   F.bl_goto_random = call('sprite.goToRandomPosition');
   F.bl_glide = call('sprite.glide', v('SECS'), v('X'), v('Y'));
+  F.bl_glide_dir = (b) => `sprite.glideSteps(${q(String(b.getFieldValue('DIR')).toLowerCase())}, ${val(b, 'STEPS', '0')}, ${val(b, 'SECS', '0')});\n`;
   F.bl_point = call('sprite.pointInDirection', v('DIR', '90'));
   F.bl_change_x = call('sprite.changeX', v('DX'));
   F.bl_set_x = call('sprite.setX', v('X'));

@@ -42,6 +42,7 @@ export function extractMod(project, opts = {}) {
       case 'bl_change_y': return makeSpriteAction('spShift', { dx: 0, dy: v('DY') });
       case 'bl_set_y': return makeSpriteAction('spGo', { y: v('Y') });
       case 'bl_glide': return makeSpriteAction('spGlide', { secs: v('SECS'), x: v('X'), y: v('Y') });
+      case 'bl_glide_dir': { const s = v('STEPS'); const d = field(b, 'DIR'); return makeSpriteAction('spGlide', { secs: v('SECS'), x: sp.x + (d === 'RIGHT' ? s : d === 'LEFT' ? -s : 0), y: sp.y + (d === 'UP' ? s : d === 'DOWN' ? -s : 0) }); }
       case 'bl_bounce': return makeSpriteAction('spBounce', {});
       case 'bl_say': return makeSpriteAction('spSay', { text: t('TEXT'), secs: v('SECS') });
       case 'bl_say_now': return makeSpriteAction('spSay', { text: t('TEXT') });
@@ -73,9 +74,10 @@ export function extractMod(project, opts = {}) {
       if (sa) {
         c.a.push(withDelay(sa, c.t)); if (sa.do !== 'broadcast') c.sprite = true;
         if (b.type === 'bl_say' || b.type === 'bl_think_for') c.t += Math.max(0, Number(I.val(sp, input(b, 'SECS'))) || 0);
-        else if (b.type === 'bl_glide') c.t += Math.max(0, Number(I.val(sp, input(b, 'SECS'))) || 0);
+        else if (b.type === 'bl_glide' || b.type === 'bl_glide_dir') c.t += Math.max(0, Number(I.val(sp, input(b, 'SECS'))) || 0);
         if (STATIC.has(b.type)) runStatic(sp, b);
         else if (b.type === 'bl_glide') { sp.x = Number(I.val(sp, input(b, 'X'))) || 0; sp.y = Number(I.val(sp, input(b, 'Y'))) || 0; }
+        else if (b.type === 'bl_glide_dir') { sp.x = sa.x !== undefined ? sa.x : sp.x; sp.y = sa.y !== undefined ? sa.y : sp.y; }
         continue;
       }
       switch (b.type) {

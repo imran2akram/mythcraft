@@ -152,6 +152,7 @@ function stmtText(b, vars) {
     case 'bl_move': return `move ${e('STEPS')} steps`;
     case 'bl_turn': return `turn ${String(field(b, 'DIR')).toLowerCase()} ${e('DEG')} degrees`;
     case 'bl_goto': return `go to x ${e('X')} y ${e('Y')}`;
+    case 'bl_glide_dir': return `glide ${String(field(b, 'DIR')).toLowerCase()} ${e('STEPS')} steps in ${e('SECS')} seconds`;
     case 'bl_glide': return `glide ${e('SECS')} seconds to x ${e('X')} y ${e('Y')}`;
     case 'bl_say': return `say ${e('TEXT')} for ${e('SECS')} seconds`;
     case 'bl_costume': return `switch costume to ${e('NUM')}`;
