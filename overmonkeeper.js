@@ -41,10 +41,12 @@ export const withSwimmer = (st, els) => (is(st, 'swimmer') && els.length && !els
 
 // ---------- Keepers ----------
 export const KEEPER_NAME = 'Overmon Keeper';
-// Your trainer progress: every Overmon you own, and each arena win counts as two.
-export const progress = st => st.team.length + 2 * st.wins;
-// What the next gift needs: 3 progress for the first, then 3 more each time (a Collector needs 30% less).
-export const need = st => Math.max(2, Math.round((3 + 3 * (st.gifts | 0)) * askMul(st)));
+// Your Overmon Skill: the levels of your squad plus the levels of your trainer powers. Power it up by levelling your Overmon
+// (battles, catching) and upgrading powers with star shards. Owning more Overmon or arena wins alone do not count.
+export const progress = st => L.squadMons(st).reduce((s, m) => s + m.lvl, 0) + Object.values(st.powers || {}).reduce((s, v) => s + (v | 0), 0);
+export const skill = progress;
+// What the next gift needs: skill 8 for the first, then 6 more each time (a Collector needs 30% less).
+export const need = st => Math.max(4, Math.round((8 + 6 * (st.gifts | 0)) * askMul(st)));
 export const record = (st, key) => st.keepers[key] || null;
 // Is this Keeper's one-a-day gift available on this in-game day?
 export const dayReady = (st, key, day) => { const r = record(st, key); return !r || !(r.d >= day); };
@@ -57,7 +59,7 @@ export function askKeeper(st, key, day, els, rnd = Math.random) {
   if (!st.started || !st.team.length) return { ok: false, why: 'start', text: 'Choose your first Overmon first! Press O to pick a starter, then come back.' };
   if (!dayReady(st, key, day)) return { ok: false, why: 'cooldown', text: 'I already gave you an Overmon today. Come back tomorrow!' };
   const miss = need(st) - progress(st);
-  if (miss > 0) return { ok: false, why: 'progress', text: `Not yet! Catch ${miss} more Overmon and come back! (Winning an arena battle counts as 2.)`, missing: miss };
+  if (miss > 0) return { ok: false, why: 'progress', text: `Not yet! Your Overmon Skill is ${progress(st)} and I need ${need(st)}. Power up ${miss} more: level up your squad in battles or upgrade your powers with star shards (O screen).`, missing: miss };
   if (st.team.length >= L.BOX_MAX) return { ok: false, why: 'full', text: 'Your Overmon box is full. Make some room first.' };
   const sp = giftSpecies(st, els, rnd), lvl = giftLevel(st, rnd);
   const mon = L.addMon(st, sp.id, lvl);

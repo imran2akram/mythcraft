@@ -24,9 +24,9 @@ check('catch chance gets the Collector bonus and stays in range', L.catchChance(
 // ---- Keeper decisions ----
 let st = fresh();
 check('before a starter the Keeper sends you to choose one', K.askKeeper(L.newState(), 'lab:1,1', 1, [], Math.random).why === 'start');
-check('progress: 1 Overmon = 1; arena win = 2; first gift needs 3', K.progress(st) === 1 && K.need(st) === 3 && (() => { st.wins = 1; const p = K.progress(st); st.wins = 0; return p === 3; })());
+check('skill: squad levels + power levels; arena wins and extra box Overmon do not count; first gift needs 8', K.progress(st) === 4 && K.need(st) === 8 && (() => { st.wins = 9; const p = K.progress(st); st.wins = 0; return p === 4; })());
 let r = K.askKeeper(st, 'lab:1,1', 1, ['ember'], Math.random);
-check('not ready: tells exactly what to do', !r.ok && r.why === 'progress' && r.missing === 2 && /Catch 2 more Overmon and come back/.test(r.text) && st.team.length === 1);
+check('not ready: tells exactly what to do', !r.ok && r.why === 'progress' && r.missing === 4 && /Overmon Skill is 4 and I need 8/.test(r.text) && st.team.length === 1);
 L.addMon(st, 'zaplet', 3); L.addMon(st, 'pebblor', 3);
 r = K.askKeeper(st, 'lab:1,1', 1, ['ember'], seq(0.5, 0.1, 0.5, 0.5));
 check('ready: gives one Overmon of the town\'s element, near your squad level', r.ok && r.mon && st.team.length === 4 && L.SP[r.mon.sp].el === 'ember' && Math.abs(r.mon.lvl - L.squadTopLevel(st)) <= 2 && st.gifts === 1, JSON.stringify(r.mon));
@@ -34,13 +34,15 @@ check('the Keeper remembers what it gave', K.record(st, 'lab:1,1').gave.length =
 r = K.askKeeper(st, 'lab:1,1', 1, ['ember'], Math.random);
 check('cooldown: once per day per Keeper', !r.ok && r.why === 'cooldown' && st.gifts === 1);
 r = K.askKeeper(st, 'lab:1,1', 2, ['ember'], Math.random);
-check('next day it wants more progress (6 for the second gift)', !r.ok && r.why === 'progress' && K.need(st) === 6 && r.missing === 6 - K.progress(st));
+check('next day it wants more skill (14 for the second gift)', !r.ok && r.why === 'progress' && K.need(st) === 14 && r.missing === 14 - K.progress(st));
 for (let i = 0; i < 3; i++) L.addMon(st, 'flarret', 2);
+check('box Overmon outside the squad do not add skill', K.progress(st) === 10);
+st.powers.spark = 3; st.powers.mend = 3;
 const other = K.askKeeper(st, 'v:50,50', 2, ['bloom'], seq(0.5, 0.1, 0.5, 0.5));
 check('another Keeper has its own cooldown', other.ok && L.SP[other.mon.sp].el === 'bloom');
 check('rare Overmon are not given to a low trainer level', (() => { const s = fresh(); L.addMon(s, 'zaplet', 3); L.addMon(s, 'pebblor', 3); for (let i = 0; i < 50; i++) { const sp = K.giftSpecies(s, ['tide'], Math.random); if (sp.rar === 3) return false; } return true; })());
 check('a Collector needs less', (() => { const a = fresh(), b = fresh(); K.chooseTrainer(b, 'collector'); return K.need(b) < K.need(a) && K.need(b) >= 2; })());
-check('a full box is refused', (() => { const s = fresh(); s.wins = 5; while (s.team.length < L.BOX_MAX) L.addMon(s, 'flarret', 2); return K.askKeeper(s, 'k', 1, [], Math.random).why === 'full'; })());
+check('a full box is refused', (() => { const s = fresh(); s.powers = { spark: 3, mend: 3 }; while (s.team.length < L.BOX_MAX) L.addMon(s, 'flarret', 2); return K.askKeeper(s, 'k', 1, [], Math.random).why === 'full'; })());
 check('compass and hint', K.compass({ x: 0, z: 0 }, { x: 0, z: -10 }) === 'north' && K.compass({ x: 0, z: 0 }, { x: 10, z: 0 }) === 'east' && /about 100 blocks south/.test(K.keeperHint({ x: 0, z: 0 }, { x: 0, z: 100 })));
 
 // ---- saves ----

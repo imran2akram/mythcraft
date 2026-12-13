@@ -360,7 +360,7 @@
   #tQ     { right: calc(152px + env(safe-area-inset-right, 0px)); bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
   #tPause { right: calc(12px + env(safe-area-inset-right, 0px));  top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tInv   { right: calc(64px + env(safe-area-inset-right, 0px));  top: calc(12px + env(safe-area-inset-top, 0px)); }
-  #tBook  { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tBook  { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
   #tView  { right: calc(116px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tChat  { right: calc(168px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tRun   { right: calc(220px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
@@ -370,7 +370,7 @@
   #startGame { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 31; pointer-events: auto;
     font: bold 22px system-ui, sans-serif; color: #fff; background: #2e9d3a; border: 3px solid #fff; border-radius: 14px; padding: 12px 28px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
   #startGame:active { background: #237a2c; }
-  #tCraft  { right: calc(532px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #tCraft  { right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(232px + env(safe-area-inset-bottom, 0px)); background: rgba(230,140,30,.6); font-size: 11px; }
   #tCall  { right: calc(428px + env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px)); }
   #tOv    { right: calc(376px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); }
   #tSel   { right: calc(12px + env(safe-area-inset-right, 0px));  top: calc(58px + env(safe-area-inset-top, 0px)); }
@@ -845,7 +845,7 @@
   <button class="tbtn small" id="tTurn" type="button">Turn</button>
   <button class="tbtn small" id="tCp" type="button">Pals</button>
   <button class="tbtn small" id="tAnimals" type="button">Animals</button>
-  <button class="tbtn small" id="tCraft" type="button">🔨 Craft</button>
+  <button class="tbtn" id="tCraft" type="button">🔨<br>Craft</button>
 </div>
 <div id="chat" hidden><input id="chatInput" maxlength="30010" autocomplete="off" placeholder="Type a message or a /command. Enter sends. Enter on an empty box or Esc closes."></div>
 <div id="helpPanel" hidden>

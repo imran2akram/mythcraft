@@ -152,7 +152,7 @@ export function openOvermon(ui, onChange) {
     const sq = L.squadMons(st);
     box.innerHTML = `<h2>Overmon</h2>
       ${trainerBlock(st, ui)}
-      <div class="chips">${chip('Trainer level', L.trainerLevel(st.txp))}${chip('Catch Orbs', ui.orbs())}${chip('Star shards', st.shards)}${chip('Arena wins', st.wins)}</div>
+      <div class="chips">${chip('Trainer level', L.trainerLevel(st.txp))}${chip('Overmon Skill', K.progress(st))}${chip('Catch Orbs', ui.orbs())}${chip('Star shards', st.shards)}${chip('Arena wins', st.wins)}</div>
       <p id="ovNote">Your squad (${sq.length} of ${L.SQUAD_MAX}) follows you and fights monsters. Win arena battles for star shards.</p>
       ${ui.orders ? `<h3>Orders (key .)</h3>
       <div class="row">${['follow', 'stay', 'battle', 'mine'].map(o => `<button data-ord="${o}" class="${ui.orders.current() === o ? 'go' : ''}">${ui.orders.label(o)}</button>`).join('')}
@@ -445,7 +445,7 @@ export function openWhere(ui, back) {
   const catchRows = missing.map(s => { const ids = K.habitatBiomes(s.id), names = ids.slice(0, 4).map(i => ui.biomeName(i)), where = K.habitatExtra(s.id);
     return row(`${s.name} (${s.el})`, `Lives in: ${[...names, ...(ids.length > 4 ? ['and more'] : []), ...where].join(', ') || 'anywhere'}. Hold a Catch Orb and right-click it, or press Q to throw.`, 'biome', s.id); });
   box.innerHTML = `<h2>Where to get Overmon</h2><p>Every way to get a new Overmon. Tap Show me to point at the nearest spot.</p>
-    <h3>1. Overmon Keepers</h3>${row('Ask a Keeper', `${ui.keeperText()} Ask once a day. You need ${K.need(st)} progress (you have ${K.progress(st)}): each Overmon counts 1, each arena win 2.`, 'keeper')}
+    <h3>1. Overmon Keepers</h3>${row('Ask a Keeper', `${ui.keeperText()} Ask once a day. You need Overmon Skill ${K.need(st)} (you have ${K.progress(st)}). Skill = your squad's levels + your power levels. Level up your squad and upgrade powers to raise it.`, 'keeper')}
     <h3>2. Catching in the wild</h3>${row('Orb Stops', 'Free Catch Orbs every 45 seconds.', 'orb_stop')}${catchRows.join('') || '<p>You have every kind! Amazing!</p>'}
     <h3>3. Trading</h3>${row('Trade with a player', ui.canTrade() ? 'Press "Trade with a player" on the Overmon screen: offer one of your Overmon to a nearby player. They accept or say no. You both have to agree.' : 'Trading needs a multiplayer world with another player near you.', ui.canTrade() ? 'player' : '')}
     <h3>4. Battles</h3>${row('Overmon Arenas', `Win an arena battle for a chance at a new Overmon: ${[1, 2, 3].map(t => `tier ${t} ${Math.round(K.arenaChance(t) * 100)}%`).join(', ')}.`, 'overmon_arena')}
