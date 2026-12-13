@@ -136,6 +136,7 @@ export function registerBlocks() {
     rep('bl_length_of', 'length of %1', [T('TEXT')], 'operators'),
     // variables
     stmt('bl_increase', 'increase %1 by %2', [{ type: 'field_variable', name: 'VAR', variable: 'score' }, V('DELTA')], 'variables'),
+    stmt('bl_decrease', 'decrease %1 by %2', [{ type: 'field_variable', name: 'VAR', variable: 'score' }, V('DELTA')], 'variables'),
     stmt('bl_show_var', 'show variable %1', [{ type: 'field_variable', name: 'VAR', variable: 'my variable' }], 'variables'),
     stmt('bl_hide_var', 'hide variable %1', [{ type: 'field_variable', name: 'VAR', variable: 'my variable' }], 'variables'),
     // pen
@@ -239,7 +240,7 @@ function variableItems(ws) {
   const lists = ws.getVariablesOfType('list');
   const items = [{ kind: 'button', text: 'Make a Variable', callbackkey: 'BL_MAKE_VAR' }];
   // the increase block is always here: with no variables yet it brings its own "score" variable
-  items.push(vars.length ? blk('bl_increase', { DELTA: n(1) }, { VAR: { id: vars[0].getId() } }) : blk('bl_increase', { DELTA: n(1) }));
+  for (const type of ['bl_increase', 'bl_decrease']) items.push(vars.length ? blk(type, { DELTA: n(1) }, { VAR: { id: vars[0].getId() } }) : blk(type, { DELTA: n(1) }));
   for (const v of vars) items.push(varBlk('variables_get', v.getId()));
   if (vars.length) {
     const first = vars[0].getId();
@@ -374,6 +375,7 @@ export function registerGenerators() {
   F.bl_length_of = (b) => [`lengthOf(${val(b, 'TEXT', "''")})`, 0];
   // variables
   F.bl_increase = (b, g) => F.math_change(b, g || gen);
+  F.bl_decrease = (b) => { const nm = gen.getVariableName(b.getFieldValue('VAR')); return `${nm} = (typeof ${nm} === 'number' ? ${nm} : 0) - (${val(b, 'DELTA', '0')});\n`; };
   F.bl_show_var = (b) => `showVariable(${varName(b)});\n`;
   F.bl_hide_var = (b) => `hideVariable(${varName(b)});\n`;
   // pen

@@ -173,6 +173,7 @@ function stmtText(b, vars) {
     }
     case 'variables_set': { const f = field(b, 'VAR'); return `set ${(vars && f && vars[f.id]) || 'variable'} to ${e('VALUE')}`; }
     case 'bl_increase': { const f = field(b, 'VAR'); return `increase ${(vars && f && vars[f.id]) || 'score'} by ${e('DELTA')}`; }
+    case 'bl_decrease': { const f = field(b, 'VAR'); return `decrease ${(vars && f && vars[f.id]) || 'score'} by ${e('DELTA')}`; }
     case 'math_change': { const f = field(b, 'VAR'); return `change ${(vars && f && vars[f.id]) || 'variable'} by ${e('DELTA')}`; }
     case 'mc_place': return `place block ${field(b, 'NAME')} at ${e('X')} ${e('Y')} ${e('Z')}`;
     case 'mc_give': return `give item ${field(b, 'NAME')} x${e('COUNT')}`;
