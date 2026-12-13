@@ -500,7 +500,7 @@ export function spawnTick(scene, dt, playerPos, night, opts = {}) {
     if (spot) makeMob(scene, 'bedrock_golem', new THREE.Vector3(spot.x, spot.y, spot.z), { scale: opts.scale });
     return;
   }
-  if (opts.dim === 'upside' || opts.dim === 'dream' || opts.dim === 'crystal') return;     // the Mythcraft dimensions are quiet
+  if (opts.dim === 'upside' || opts.dim === 'dream' || opts.dim === 'crystal' || opts.dim === 'platform') return;     // the Mythcraft dimensions are quiet
   const hostiles = mobs.filter(m => !m.ally && !m.def.animal && !m.def.passive && !m.def.friendly).length;
   if (opts.dim === 'end') { spawnEndOne(scene, playerPos, { scale: opts.scale }); return; }
   if (opts.dim === 'moon') { spawnMoonOne(scene, playerPos, { scale: opts.scale }, night); return; }

@@ -9,6 +9,7 @@ import { LEGEND_IDS, LEGEND_NAMES } from './legends.js';
 import { MYTH_NAMES, MYTH_IDS, mythId } from './mythplaces.js';
 import { K5_NAMES, K5_IDS, k5Id } from './k5places.js';
 import { MYTH_DIMS, MYTH_DIM_TITLES } from './mythdims.js';
+import { LEVELS } from './platformdim.js';      // /platform [level]
 import { LOCATE_NAMES, STRUCT_NAMES } from './structures.js';
 import { BIOME_NAMES, BIOME as BIOME_INDEX } from './world.js';
 import { KINDS, PET_KEYS } from './petlogic.js';
@@ -80,8 +81,9 @@ export const HELP = [
   '/weather clear|rain|thunder|snow',
   '/zombie on|off   (test the Zombie Curse)',
   '/extras party|winter|season <name>|eggs|photo   (the fun extras: party mode, the winter event, a season, the golden egg count, photo mode)',
-  '/dimension overworld|nether|end|moon|mars|upside|dream|crystal|longago|bedrock   (go there; you land at a portal or platform so you can get back)',
+  '/dimension overworld|nether|end|moon|mars|upside|dream|crystal|longago|bedrock|platform   (go there; you land at a portal or platform so you can get back)',
   '/bedrock   (go to the Bedrock Dimension; /summon bedrock_golem calls a Bedrock Golem, /give bedrock_shard 64 for armour and a blade)',
+  '/platform [1-6]   (the Platform World, a side-view obstacle course in the sky; add a level number to start there)',
   '/difficulty peaceful|easy|normal|hard',
   '/unlock <power>|all',
   '/character <id>   (try another character, e.g. /character zeus)',
@@ -320,6 +322,12 @@ export function runCommand(text, ctx) {
       const k = (parts[0] || '').toLowerCase();
       if (!ctx.setWeather(k)) return ['Usage: /weather clear|rain|thunder|snow'];
       return [`Set the weather to ${k}`];
+    }
+    case 'platform': {
+      const n = parts[0] ? Math.floor(Number(parts[0])) : 0;
+      if (parts[0] && !(n >= 1 && n <= LEVELS)) return [`Usage: /platform [level 1-${LEVELS}]   (/dimension overworld goes home)`];
+      ctx.platform(n);
+      return [n ? `Platform World, level ${n}` : 'Went to the Platform World'];
     }
     case 'dimension': {
       const d = (parts[0] || '').toLowerCase().replace(/^minecraft:/, '').replace(/^the_/, '').replace(/^upside.*/, 'upside');
