@@ -1809,6 +1809,21 @@ function activatePower(slotIdx) {
       heal(8);
       cd[k] = 10;
       break;
+    case 'banish': {
+      // the monster you look at (up to 24 blocks away), else the nearest one within 12. Any monster: bosses and Bedrock Golems too.
+      let t = null, bd = Infinity;
+      for (const m of hostilesInCone(eye, dir, 24, Math.cos(Math.PI / 12))) {
+        const d = Math.hypot(m.pos.x - at.x, m.pos.y - at.y, m.pos.z - at.z);
+        if (m.hp > 0 && !m.def.invulnerable && d < bd) { bd = d; t = m; }
+      }
+      t = t || nearestHostile(at, 12);
+      if (!t || t.hp <= 0 || t.def.invulnerable) { toast('💀 Banish', 'No monster close enough to banish.'); return; }
+      t.hp = 0;
+      t.playerHit = 5;                 // counts as your kill, so it drops its loot
+      toast('💀 Banished!', `${t.def.name || 'The monster'} is gone.`);
+      cd[k] = 20;
+      break;
+    }
     case 'invisibility':
       player.invisT = 6;
       cd[k] = 20;

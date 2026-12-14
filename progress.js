@@ -30,6 +30,7 @@ export const CHALLENGES = [
   { power: 'superJump',    type: 'count',  stat: `mine:${B.STONE}`,   goal: 200,  title: 'Stone Cold',           text: 'Mine 200 stone',                            joke: 'Your pickaxe would like a holiday. 🪨' },
   { power: 'glide',        type: 'count',  stat: 'height',            goal: 45,   title: 'Top of the World',     text: 'Climb to height 45',                        joke: 'You can see your house from here. 🏔️' },
   { power: 'tunnel',       type: 'race',   stat: 'depth', lower: true, goal: 3, secs: 180, title: 'Speed Digger', text: 'Trial: dig down to height 3 within 3 minutes of pressing Play', joke: 'Dig, dig, dig. Do not dig straight down. Oops. ⛏️' },
+  { power: 'banish',       type: 'count',  stat: 'kill:*',            goal: 200,  title: 'Monster Master',       text: 'Defeat 200 monsters',                       joke: 'The monsters held a meeting. Nobody wanted to be in charge. 💀' },
   { power: 'speed',        type: 'count',  stat: 'walk',              goal: 5000, title: 'Marathon',             text: 'Walk 5000 blocks',                          joke: 'Your legs have filed a complaint. 🦵' },
   // one challenge for each power from characters.js (myth powers, then hunter powers)
   ...Object.entries(NEW_POWERS).map(([power, p]) => ({ power, ...p.challenge })),
@@ -50,7 +51,7 @@ const BASE_CHARACTERS = [
   { id: 'dragon',      name: 'Dragon',           powers: ['fireBreath', 'flight'],        blurb: 'Breathes fire and sits on gold. Very bad for your wallpaper. 🐉' },
   { id: 'phoenix',     name: 'Phoenix',          powers: ['fireBreath', 'healingLight'],  blurb: 'Burns, then comes back for more. 🔥' },
   { id: 'hydra',       name: 'Hydra',            powers: ['fireBreath', 'earthquake'],    blurb: 'Many heads, many opinions, all of them about you. 🐍' },
-  { id: 'necromancer', name: 'Necromancer',      powers: ['raiseDead', 'lifeDrain'],      blurb: 'Raises the dead for help with chores. 💀' },
+  { id: 'necromancer', name: 'Necromancer',      powers: ['raiseDead', 'banish'],         blurb: 'Raises the dead for help with chores (E) and banishes any monster (Q). 💀' },
   { id: 'lich',        name: 'Lich',             powers: ['frostNova', 'raiseDead'],      blurb: 'A wizard who refused to stay dead. Very committed. 🧙' },
   { id: 'vampire',     name: 'Vampire',          powers: ['lifeDrain', 'invisibility'],   blurb: 'Hates sunshine. Loves the night shift. 🧛' },
   { id: 'werewolf',    name: 'Werewolf',         powers: ['howl', 'dash'],                blurb: 'Only a problem on full moons. Or every day. 🐺' },
@@ -68,6 +69,7 @@ const BASE_CHARACTERS = [
   { id: 'minotaur',    name: 'Minotaur',         powers: ['earthquake', 'blast'],         blurb: 'Lives in a maze. Knows every wall. 🐂' },
   { id: 'golem',       name: 'Golem',            powers: ['earthquake', 'fastMine'],      blurb: 'Made of stone. Not a fan of cardio. 🗿' },
   { id: 'sphinx',      name: 'Sphinx',           powers: ['blast', 'invisibility'],       blurb: 'Asks riddles. Gets cross when you guess wrong. 🦁' },
+  { id: 'manipulator', name: 'Manipulator',     powers: ['banish', 'lullaby'],           blurb: 'Bends monsters to their will: banish one with E, send the rest to sleep with Q. 🌀' },
   { id: 'kitsune',     name: 'Kitsune',          powers: ['invisibility', 'blink'],       blurb: 'A fox spirit with many tails and zero patience. 🦊' },
 ];
 
