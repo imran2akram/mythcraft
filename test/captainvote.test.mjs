@@ -57,9 +57,51 @@ const same = (net, ...peers) => peers.every(p => roles(net.clients.get(p)).c ===
 {
   const net = room();
   const a = net.add('a');
-  check('alone: no vote, you are the Captain at once', roles(a).c === 'a' && a.cv.isCaptain() && a.cv.phase() === 'auto');
-  check('alone: a screen says you are the Captain until you press OK', a.cv.blocking() && a.ui.some(m => m && m.solo));
-  a.cv.ack(); check('after OK nothing blocks', !a.cv.blocking());
+  check('alone: the vote screen is up at once, with no Captain yet', a.cv.phase() === 'v1' && a.cv.blocking() && roles(a).c === null && a.ui.some(m => m && m.blocking && m.round === 1 && m.cands.length === 1));
+  a.cv.vote('a');
+  check('alone: vote for yourself and you are the Captain, nothing blocks', roles(a).c === 'a' && a.cv.isCaptain() && !a.cv.blocking() && a.cv.phase() === 'auto');
+}
+{
+  const net = room();
+  const a = net.add('a');
+  a.cv.vote(CV.SKIP);
+  check("alone: Don't vote ends the vote, the first to join (you) is Captain", roles(a).c === 'a' && !a.cv.blocking() && !a.cv.noCaptain());
+}
+{
+  const net = room();
+  const a = net.add('a');
+  a.cv.vote(CV.NONE);
+  check('alone: No Captain means no Captain, and you may still start', roles(a).c === null && !a.cv.isCaptain() && a.cv.noCaptain() && !a.cv.blocking());
+  const b = net.add('b'); net.tick(); net.tick();
+  check('...a friend joins before the battle: both vote again', a.cv.phase() === 'v1' && b.cv.phase() === 'v1' && !a.cv.noCaptain());
+}
+{
+  const net = room();
+  const a = net.add('a'); net.run(31000);
+  check('alone and the time runs out: you are the Captain', roles(a).c === 'a' && !a.cv.blocking());
+}
+{
+  // three players: No Captain needs more votes than any player
+  const net = room();
+  const a = net.add('a'); net.tick(); const b = net.add('b'); net.tick(); const c = net.add('c'); net.run(2000);
+  a.cv.vote(CV.NONE); b.cv.vote(CV.NONE); c.cv.vote('c'); net.tick();
+  check('No Captain wins with the most votes: nobody has a role, on every screen', [a, b, c].every(x => roles(x).c === null && roles(x).d === null && x.cv.noCaptain() && !x.cv.blocking() && x.cv.phase() === 'done'));
+}
+{
+  const net = room();
+  const a = net.add('a'); net.tick(); const b = net.add('b'); net.tick(); const c = net.add('c'); net.run(2000);
+  a.cv.vote(CV.NONE); b.cv.vote('c'); c.cv.vote(CV.SKIP); net.tick();
+  check("a tie between No Captain and a player: the player is Captain; Don't vote counts for nobody", [a, b, c].every(x => roles(x).c === 'c' && !x.cv.noCaptain()));
+  check('No Captain is not a choice in the Deputy vote', a.cv.phase() === 'v2' && a.cv.vote(CV.NONE) === false && a.cv.vote(CV.SKIP) === true);
+}
+{
+  // a late joiner learns that the team has no Captain
+  const net = room();
+  const a = net.add('a'); net.tick(); const b = net.add('b'); net.run(2000);
+  a.cv.vote(CV.NONE); b.cv.vote(CV.NONE); net.tick();
+  net.started = true;
+  const c = net.add('c'); net.run(2000);
+  check('joining a battle whose team has no Captain: no vote, no Captain', c.cv.phase() === 'done' && c.cv.noCaptain() && !c.cv.blocking());
 }
 {
   // three players, a normal vote
@@ -143,7 +185,7 @@ const same = (net, ...peers) => peers.every(p => roles(net.clients.get(p)).c ===
   // the host is alone (auto Captain) and a friend joins: the team votes
   const net = room();
   const a = net.add('a'); net.run(500);
-  a.cv.ack(); check('host is Captain, not blocked after OK', a.cv.isCaptain() && !a.cv.blocking());
+  a.cv.vote('a'); check('host voted alone: Captain, not blocked', a.cv.isCaptain() && !a.cv.blocking());
   const b = net.add('b'); net.tick(); net.tick();
   check('a friend joined before the battle: both are asked to vote', a.cv.phase() === 'v1' && b.cv.phase() === 'v1' && a.cv.blocking() && b.cv.blocking());
   b.cv.vote('b'); a.cv.vote('b'); net.tick();

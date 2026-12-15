@@ -198,12 +198,11 @@ export function createTeamBattle(env) {
     started: () => s.t0 !== null,
     // Am I the Captain of my team (any battle type)? Captains can mix 5 characters (mixes.js) and start the battle.
     isCaptain: () => !!s.team && !!s.cv && s.cv.isCaptain(),
-    // May I start the battle? Only the Captain (alone you are the Captain). Others are told who can.
-    mayStart: () => !s.team || !s.cv || s.cv.isCaptain(),
+    // May I start the battle? Only the Captain. If the team voted for no Captain, anyone on it may. Others are told who can.
+    mayStart: () => !s.team || !s.cv || s.cv.isCaptain() || s.cv.noCaptain(),
     // My vote screen is up (or we are asking the team how the vote stands): nothing else may happen.
     voteBlocking: () => !!s.cv && s.cv.blocking(),
     vote: peer => !!s.cv && s.cv.vote(peer),
-    ackCaptain: () => { if (s.cv) s.cv.ack(); },
     ping: () => (s.cv ? s.cv.ping() : 'You are not on a team.'),
     // Roles of a team: my own team comes from the vote, the other team from what its players say in their presence (`cr`).
     roles(t) {
