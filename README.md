@@ -5,6 +5,14 @@
 A Minecraft-style block game for the browser. Pick a creature, unlock its powers, build things,
 flip some redstone, and try not to get eaten by a hydra.
 
+## TV studio 🎬
+
+**▶️ Make a show: https://claude.ai/artifact/HXicSMdr674UD3kmoY6qYY** (private until you share it)
+
+A separate page (`tv.html` and `tv.js`). Pick a place, add actors, press Record, then drag the actors,
+make them talk and jump. Shows are saved in the browser and play back with a title card. It does not
+use the camera or microphone.
+
 ## Run 🚀
 
 Three.js loads from unpkg, so you need internet access. Serve this folder over HTTP (ES modules
