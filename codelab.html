@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dragon Code</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; background: #23304a; color: #fff;
+    font-family: 'Trebuchet MS', 'Comic Sans MS', sans-serif; font-size: 17px; }
+  h1 { margin: 0; font-size: 28px; }
+  h2 { margin: 0 0 8px; font-size: 18px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px; }
+  header a { color: #bcd3ff; font-size: 14px; }
+  #levels { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; color: #fff; }
+  .level { background: #3c4d70; padding: 8px 14px; min-width: 42px; }
+  .level.done { background: #2e8b57; }
+  .level.current { outline: 3px solid #ffd54a; }
+
+  main { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .card { background: #2f3f5f; border-radius: 14px; padding: 12px; }
+  #stageCard { flex: 0 1 536px; position: relative; }
+  #stage { display: block; width: 100%; border-radius: 10px; }
+  #message { min-height: 46px; margin: 10px 0; font-size: 18px; }
+  .buttons { display: flex; gap: 8px; }
+  .buttons button { padding: 12px 18px; font-size: 20px; font-weight: bold; }
+  #go { background: #2eb85c; flex: 1; }
+  #reset { background: #e0842c; }
+  #clear { background: #6b7a99; }
+  #win { position: absolute; left: 12px; right: 12px; top: 80px; text-align: center;
+    background: rgba(20, 28, 48, .92); border: 4px solid #ffd54a; border-radius: 14px; padding: 18px; }
+  #win p { font-size: 26px; margin: 0 0 12px; }
+  #next { background: #2eb85c; padding: 12px 22px; font-size: 20px; }
+
+  #paletteCard { flex: 0 0 170px; }
+  #palette { display: flex; flex-direction: column; gap: 8px; }
+  #programCard { flex: 1 1 260px; min-width: 240px; }
+  #count { float: right; font-size: 15px; color: #cfe0ff; }
+  #count.over { color: #ff8a80; font-weight: bold; }
+
+  .list { display: flex; flex-direction: column; gap: 6px; min-height: 48px; padding: 8px;
+    border-radius: 10px; border: 3px dashed transparent; }
+  #program { min-height: 220px; background: #26334f; }
+  .list.active { border-color: #ffd54a; }
+  .list.inner { margin-top: 8px; background: rgba(0, 0, 0, .22); flex-basis: 100%; }
+  .block { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left;
+    padding: 10px 12px; border-radius: 10px; font-weight: bold; font-size: 17px; }
+  .block.move { background: #2f7de1; }
+  .block.left, .block.right { background: #8e5bd6; }
+  .block.fire { background: #e8622c; }
+  .block.color { background: #d6479b; }
+  .block.repeat { background: #1f9d6b; }
+  .block.now { outline: 4px solid #fff; }
+  .small { background: rgba(0, 0, 0, .3); width: 30px; height: 30px; padding: 0; font-weight: bold; }
+  .small.remove { margin-left: auto; }
+  .here { font-size: 13px; color: #ffd54a; padding: 4px; font-weight: normal; }
+  .here.quiet { color: #d5e3ff; cursor: pointer; }
+
+  #codeCard { flex: 1 1 100%; }
+  #code { margin: 0; font-family: Consolas, Menlo, monospace; font-size: 15px; color: #c9f7c1;
+    background: #18213a; border-radius: 10px; padding: 10px; min-height: 40px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dragon Code</h1>
+  <div id="levels"></div>
+  <a href="index.html">Back to Mythcraft</a>
+</header>
+<main>
+  <section class="card" id="stageCard">
+    <h2 id="title"></h2>
+    <canvas id="stage" width="512" height="384"></canvas>
+    <div id="message"></div>
+    <div class="buttons">
+      <button id="go">Go!</button>
+      <button id="reset">Reset</button>
+      <button id="clear">Clear</button>
+    </div>
+    <div id="win" hidden>
+      <p>You did it!</p>
+      <button id="next">Next level</button>
+    </div>
+  </section>
+  <section class="card" id="paletteCard">
+    <h2>Blocks</h2>
+    <div id="palette"></div>
+  </section>
+  <section class="card" id="programCard">
+    <h2>Your code <span id="count"></span></h2>
+    <div class="list" id="program"></div>
+  </section>
+  <section class="card" id="codeCard">
+    <h2>What the computer reads</h2>
+    <pre id="code"></pre>
+  </section>
+</main>
+<script src="codelab.js"></script>
+</body>
+</html>
