@@ -299,10 +299,33 @@ export function createTeamBattle(env) {
       return `${cands[0].name} is now the ${role} of the ${nameOf(s.team)} team.`;
     },
 
+    // The Captain banishes a teammate by name (/banish): that player is out of the battle for this round (a spectator).
+    banish(name) {
+      if (!s.team || !s.cv) return 'You are not on a team.';
+      if (!s.cv.isCaptain()) return `Only the ${ICON_C} Captain can banish a teammate.`;
+      const want = String(name || '').trim().toLowerCase();
+      if (!want) return 'Use /banish <name>.';
+      const cands = env.players().filter(p => !p.isMe && p.tm === s.team && String(p.name).toLowerCase() === want);
+      if (cands.length !== 1) return String(env.name()).toLowerCase() === want ? "You can't banish yourself!" : `No teammate called "${name}".`;
+      if (cands[0].ot) return `${cands[0].name} is already out.`;
+      env.send({ k: 'bx', t: s.team, f: cands[0].peer });
+      return `💀 You banished ${cands[0].name} from the ${nameOf(s.team)} team for this round.`;
+    },
+
     // Messages from other players.
     handle(d, peer) {
       if (!d || typeof d.k !== 'string') return;
       const t = peerTeam(peer);
+      if (d.k === 'bx') {                                        // my Captain banished me
+        if (validTeam(d.t) && t === d.t && s.team === d.t && s.cv && d.f === env.me() && !s.meOut && api.roles(d.t).c === peer) {
+          const r = api.roles(d.t);
+          s.meOut = true;
+          if (r.d === env.me()) { s.cv.setRoles(r.c, null); env.send({ k: 'dd', t: s.team }); }
+          env.chat(`💀 ${peerName(peer)} banished ${env.name()} from the ${nameOf(s.team)} team.`);
+          env.eliminate('Your Captain banished you from the team for this round.');
+        }
+        return;
+      }
       if (['cv', 'cr', 'cq', 'ch', 'cp'].includes(d.k)) { if (s.cv && validTeam(d.t) && d.t === s.team && t === s.team) s.cv.handle(d, peer); return; }     // the Captain vote
       if (s.game && !['tb', 'tq', 'ts'].includes(d.k)) { s.game.handle(d, peer, t); return; }
       switch (d.k) {

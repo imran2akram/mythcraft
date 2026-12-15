@@ -594,14 +594,15 @@ export function teamLabel(row) {
   const job = tp ? `${tp} ${tp === '👑' ? 'Captain' : 'Deputy'}` : '';
   return `${TBL.TEAMS[row.tm].name}${survive() ? (row.role === 'hunter' ? ' Hunter' : ' Player') : ''}${row.ot ? ' (out)' : ''} ${job}`.trim();
 }
-// Chat commands: /captain <name>, /deputy <name> (the Captain hands a job over), /ping (the Captain pings the team), /t <message> (team chat). Returns lines to show, or null if not ours.
+// Chat commands: /captain <name>, /deputy <name> (the Captain hands a job over), /banish <name> (the Captain puts a teammate out for the round), /ping (the Captain pings the team), /t <message> (team chat). Returns lines to show, or null if not ours.
 export function chatCommand(text) {
-  const m = /^\/(captain|deputy|ping|t|team)\b\s*(.*)$/i.exec(text);
+  const m = /^\/(captain|deputy|banish|ping|t|team)\b\s*(.*)$/i.exec(text);
   if (!m) return null;
   if (TR) return ['Team chat is off in Who Can You Trust? Use the buttons in meetings.'];
   if (!TM) return ['Team commands only work in a Team Battle.'];
   const cmd = m[1].toLowerCase();
   if (cmd === 'captain' || cmd === 'deputy') return [TM.setRole(cmd, m[2])];
+  if (cmd === 'banish') return [TM.banish(m[2])];
   if (cmd === 'ping') return [TM.ping()];
   if (TM.isOut()) return ["You're out, so you can't use team chat. Normal chat still works."];
   if (!m[2].trim()) return ['Use /t <message> to talk to your team only.'];
