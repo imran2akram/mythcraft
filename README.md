@@ -131,6 +131,10 @@ Loadout below only exist in Survive.
   carried (nothing drops; chests in the base keep their things) and become a **spectator** ("You're out!"): they fly around
   and watch, are invisible and can't touch blocks, hit or use team chat (normal chat still works). Before the battle
   starts, dying is normal.
+- **Captain vote.** The vote screen opens the moment you enter the world, also when you are alone on your team. Pick a
+  teammate (or yourself), **Don't vote**, or **No Captain**. If No Captain gets more votes than any player, the team has
+  no Captain and no Deputy and anyone on it can start the battle. If a teammate joins before the battle starts, the
+  team votes again.
 - **Captain and Deputy.** Each team has a Captain 👑 and a Deputy ⭐ (shown on name tags and in the scoreboard). By default
   they are the first two players to join the team. Anyone on the team can change them before peace time ends with
   `/captain <name>` and `/deputy <name>`. If the **Captain is defeated, everyone else on the team is out too, except the

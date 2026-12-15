@@ -404,7 +404,7 @@ function startTeam() {
 // The Captain vote screen (captainvoteui.js): one for the whole page, made the first time a Team Battle starts.
 let voteScreen = null;
 function voteUi() {
-  if (!voteScreen) voteScreen = createVoteUI({ vote: peer => { if (TM) TM.vote(peer); }, ok: () => { if (TM) TM.ackCaptain(); }, color: peer => (ctx.lookColor ? ctx.lookColor(peer) : '#888') });
+  if (!voteScreen) voteScreen = createVoteUI({ vote: peer => { if (TM) TM.vote(peer); }, color: peer => (ctx.lookColor ? ctx.lookColor(peer) : '#888') });
   return voteScreen;
 }
 const gm = () => (TM && TM.game()) || null;            // Capture the Flag or Hide and Seek (teams), null in Survive
