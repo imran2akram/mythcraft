@@ -25,6 +25,7 @@ var MYTHS = {
     people: ['Farmer Nikos', 'Old Sailor Theo', 'Shield Maker Daphne', 'Temple Keeper Iris'],
     item: 'golden apples',
     camp: 'Olive Grove Camp',
+    friends: ['Kora', 'Leon', 'Pip'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
       "A harpy dropped a note. It says: \"Bring the hero to the maze. The boss is lonely.\" Lonely?!",
@@ -61,6 +62,7 @@ var MYTHS = {
     people: ['Fisher Olaf', 'Storyteller Ingrid', 'Smith Bjorn', 'Bridge Keeper Astrid'],
     item: 'rune stones',
     camp: 'Pine Hall Camp',
+    friends: ['Sigrid', 'Erik', 'Tove'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
       "One wolf wore a collar. The tag says: \"Belongs to the Frost Giant King. Find the warm ones.\"",
@@ -97,6 +99,7 @@ var MYTHS = {
     people: ['Baker Nefer', 'Boatman Paneb', 'Scribe Amon', 'Painter Merit'],
     item: 'lost scrolls',
     camp: 'Palm Oasis Camp',
+    friends: ['Tia', 'Omar', 'Zed'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
       "One beetle carried a tiny scroll. It says: \"Find the sun. The boss wants it.\"",
@@ -159,6 +162,21 @@ var KINDS = {
 };
 var DUMMY_LOOK = { name: 'Training Dummy', color: '#c9a36a' };
 var TRAINER_LOOK = { skin: '#c68642', hair: '#d9482b', shirt: '#3fae5f', style: 'Spiky' };
+// Three friends live at camp. One of them is secretly a spy for the boss!
+// A different friend is the spy each time you play.
+var FRIEND_LOOKS = [
+  { skin: '#8d5524', hair: '#2b1b10', shirt: '#8f5fe0', style: 'Long' },
+  { skin: '#ffe0c4', hair: '#e8c15a', shirt: '#e2572b', style: 'Short' },
+  { skin: '#f1c27d', hair: '#3f6fe0', shirt: '#f2c230', style: 'Spiky' }
+];
+var FRIEND_SPOTS = [[290, 225], [680, 110], [90, 400]];
+// What they say on each visit to camp. The spy says the sneaky line.
+var FRIEND_LINES = [
+  { good: ['I have lived at camp since I was six.', 'Nice fighting out there!'], spy: 'So... what powers do you have? Just asking.' },
+  { good: ['I made soup. Want some?', 'The boss scares me a LOT.'], spy: 'Which way are you going next? No reason.' },
+  { good: ['I fixed your shoes for you.', 'I will guard the camp tonight.'], spy: 'I was NOT out of camp last night. Who said that?' },
+  { good: ['Somebody is telling the boss our plans!', 'It was not me. I promise!'], spy: 'A spy? Here? Ha ha... how silly.' }
+];
 var TIPS = [
   'Bash the dummy to practise!',
   'Press 1 to use your power.',
@@ -436,6 +454,36 @@ function weaponScreen() {
   ]);
 }
 
+// Before the last fight you have to work out who the spy is.
+function spyScreen() {
+  var cards = myth.friends.map(function (name, i) {
+    return button(name, 'card', function () { spyAnswer(i); });
+  });
+  show([
+    el('h2', 'There is a spy at camp!'),
+    el('p', 'Somebody has been telling ' + myth.boss.name + ' all my secrets. Think about what they said to you. Who is the spy?'),
+    row(cards)
+  ]);
+}
+
+function spyAnswer(guess) {
+  var name = myth.friends[p.spy];
+  var parts = [];
+  p.spyDone = true;
+  if (guess === p.spy) {
+    p.maxHp += 1;
+    parts.push(el('h2', 'You got it! It was ' + name + '!'));
+    parts.push(el('p', 'Great detective work. Prize: one more heart.'));
+  } else {
+    parts.push(el('h2', 'Oh no! It was ' + name + '!'));
+    parts.push(el('p', 'Poor ' + myth.friends[guess] + ' did nothing wrong. Oops. Sorry, ' + myth.friends[guess] + '.'));
+  }
+  parts.push(el('p', name + ' looks at the floor. "The boss promised I could be the leader of the camp. I wanted everyone to listen to me for once."'));
+  parts.push(el('p', 'My own friend! Now the boss knows all my moves.'));
+  parts.push(button('Go to the last fight', 'big', storyScreen));
+  show(parts);
+}
+
 function deadScreen() {
   show([
     el('h2', 'Ouch! The monsters got you.'),
@@ -449,6 +497,7 @@ function winScreen() {
     el('h1', 'You win!'),
     el('p', hero.name + ', child of ' + god.name + ', beat ' + myth.boss.name + '. You are a true hero!'),
     el('p', myth.ending),
+    el('p', myth.friends[p.spy] + ' said sorry for being a spy. Now ' + myth.friends[p.spy] + ' has to do the camp washing up for a whole year.'),
     button('Play again', 'big', titleScreen)
   ]);
 }
@@ -464,6 +513,7 @@ function newGame() {
     weapon: 'sword', pickedWeapon: false, walk: 0,
     powers: [god.power],
     questsDone: {},
+    spy: Math.floor(Math.random() * 3), spyDone: false,
     stars: {},        // how many times each power has been upgraded
     cool: {},
     swing: 0, swingCool: 0, hurt: 0, shield: 0, dash: 0
@@ -542,7 +592,7 @@ function spawn(kind, x, y) {
   monsters.push({
     kind: kind, look: look, x: x, y: y, r: k.r, hp: k.hp, maxHp: k.hp,
     speed: k.speed, dmg: k.dmg, frozen: 0, flash: 0, kx: 0, ky: 0,
-    timer: 3, charge: 0, cx: 0, cy: 0, helpers: 5, dashed: false,
+    timer: 3, charge: 0, cx: 0, cy: 0, helpers: 7, dashed: false,
     style: look.style, rush: 280, child: false
   });
 }
@@ -840,7 +890,10 @@ function update(dt) {
 
   if (inCamp) {
     monsters.forEach(function (m) { m.hp = m.maxHp; });
-    if (p.x > W - 60 && Math.abs(p.y - H / 2) < 60) storyScreen();
+    if (p.x > W - 60 && Math.abs(p.y - H / 2) < 60) {
+      if (level === WAVES.length - 1 && !p.spyDone) spyScreen();
+      else storyScreen();
+    }
     return;
   }
 
@@ -1004,6 +1057,35 @@ function drawMonster(m) {
   }
 }
 
+function drawBubble(c, text, x, y) {
+  c.font = 'bold 13px Trebuchet MS, sans-serif';
+  c.textAlign = 'center';
+  var wide = c.measureText(text).width + 16;
+  var left = Math.max(6, Math.min(W - wide - 6, x - wide / 2));
+  c.fillStyle = '#fff';
+  roundBox(c, left, y - 17, wide, 24, 8); c.fill();
+  c.fillStyle = '#222';
+  c.fillText(text, left + wide / 2, y);
+}
+
+function drawFriends() {
+  var c = ctx;
+  var lines = FRIEND_LINES[Math.min(level - 1, FRIEND_LINES.length - 1)];
+  var goodOnes = 0;
+  myth.friends.forEach(function (name, i) {
+    var x = FRIEND_SPOTS[i][0], y = FRIEND_SPOTS[i][1];
+    var line = i === p.spy ? lines.spy : lines.good[goodOnes++];
+    drawHero(c, x, y, FRIEND_LOOKS[i], 1.2, 0, 1, 0, 'none');
+    c.font = 'bold 13px Trebuchet MS, sans-serif';
+    c.textAlign = 'center';
+    c.fillStyle = 'rgba(0,0,0,0.6)';
+    c.fillText(name, x, y + 44);
+    // walk up to a friend to hear what they say
+    if (Math.hypot(p.x - x, p.y - y) < 80) drawBubble(c, line, x, y - 45);
+    else drawBubble(c, '...', x, y - 45);
+  });
+}
+
 function drawCamp() {
   var c = ctx;
   // tents
@@ -1032,6 +1114,7 @@ function drawCamp() {
   c.fillStyle = 'rgba(0,0,0,0.6)';
   c.fillText('Trainer', 560, 294);
   c.fillText('Training Dummy', 400, 384);
+  drawFriends();
   // the gate to the next level
   c.fillStyle = '#6b4a2b';
   c.fillRect(W - 62, H / 2 - 70, 12, 140);
@@ -1044,7 +1127,7 @@ function drawCamp() {
   c.font = 'bold 20px Trebuchet MS, sans-serif';
   c.fillText('Welcome to ' + myth.camp + '!', W / 2, 440);
   c.font = 'bold 15px Trebuchet MS, sans-serif';
-  c.fillText('Practise on the dummy. Walk through the gate when you are ready.', W / 2, 466);
+  c.fillText('Walk up to your friends to talk. Go through the gate when you are ready.', W / 2, 466);
   c.textAlign = 'left';
 }
 
