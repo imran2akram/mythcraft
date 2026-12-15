@@ -24,6 +24,15 @@ var MYTHS = {
     name: 'Greek',
     people: ['Farmer Nikos', 'Old Sailor Theo', 'Shield Maker Daphne', 'Temple Keeper Iris'],
     item: 'golden apples',
+    // Why the boss is bad: clues you find, what he says, and how it ends.
+    clues: [
+      "A harpy dropped a note. It says: \"Bring the hero to the maze. The boss is lonely.\" Lonely?!",
+      "Someone scratched words on a tree: \"Nobody ever visits me. From M.\"",
+      "The cyclops grumbled: \"The boss has been stuck in that maze his whole life.\"",
+      "I found a tiny toy bull made of clay. Someone played with this, all alone."
+    ],
+    why: "The Minotaur roars: \"They locked me in this maze when I was little. Nobody ever came to play! So now EVERYONE can be scared and alone, like me!\"",
+    ending: "The Minotaur sat down and sniffed. So I showed him the way out of the maze. Now he runs a bouncy castle. True story.",
     gods: [
       { name: 'Zeus', title: 'god of the sky', power: 'bolt' },
       { name: 'Poseidon', title: 'god of the sea', power: 'wave' },
@@ -49,6 +58,15 @@ var MYTHS = {
     name: 'Norse',
     people: ['Fisher Olaf', 'Storyteller Ingrid', 'Smith Bjorn', 'Bridge Keeper Astrid'],
     item: 'rune stones',
+    // Why the boss is bad: clues you find, what he says, and how it ends.
+    clues: [
+      "One wolf wore a collar. The tag says: \"Belongs to the Frost Giant King. Find the warm ones.\"",
+      "A draugr dropped an invitation to the feast of the gods. The name on it is crossed out.",
+      "The frost giant muttered: \"Every year the gods have a feast. Every year they forget our king.\"",
+      "There is a sign on the bridge: \"No giants allowed.\" That is a bit mean."
+    ],
+    why: "The Frost Giant King booms: \"Every year the gods feast in their warm hall. They NEVER invite me! If I must be cold and left out, I will freeze the whole world!\"",
+    ending: "I told the gods to save him a seat. Now he comes to every feast, and he brings the ice cream.",
     gods: [
       { name: 'Thor', title: 'god of thunder', power: 'bolt' },
       { name: 'Freya', title: 'goddess of magic', power: 'heal' },
@@ -74,6 +92,15 @@ var MYTHS = {
     name: 'Egyptian',
     people: ['Baker Nefer', 'Boatman Paneb', 'Scribe Amon', 'Painter Merit'],
     item: 'lost scrolls',
+    // Why the boss is bad: clues you find, what he says, and how it ends.
+    clues: [
+      "One beetle carried a tiny scroll. It says: \"Find the sun. The boss wants it.\"",
+      "A mummy mumbled: \"Our boss has never seen daylight. Not even once.\"",
+      "The crocodile guard snapped: \"It is always dark where Apep lives. Always.\"",
+      "On the pyramid wall is a drawing of a snake looking up at the sun. The snake looks sad."
+    ],
+    why: "Apep hisses: \"I have lived in the dark forever. I have never felt the warm sun. So I will swallow it and keep it all for myself!\"",
+    ending: "We made a deal. Apep gets to watch every sunset from the best seat in the sky. He says orange is his favourite colour.",
     gods: [
       { name: 'Ra', title: 'god of the sun', power: 'bolt' },
       { name: 'Isis', title: 'goddess of magic', power: 'heal' },
@@ -311,6 +338,7 @@ function storyScreen() {
   if (q && !p.questsDone[level]) {
     parts.push(el('p', 'Quest! ' + myth.people[level] + ' says: "' + questText(q) + '" Prize: ' + PRIZES[q.prize] + '.'));
   }
+  if (level === WAVES.length - 1) parts.push(el('p', myth.why));
   parts.push(button('Fight!', 'big', startLevel));
   show(parts);
 }
@@ -363,7 +391,12 @@ function rewardScreen() {
   var sword = button('Stronger weapon', 'card', function () { p.sword += 1; nextLevel(); });
   sword.appendChild(el('small', 'Your weapon hits harder.'));
   cards.push(sword);
-  show([el('h2', 'Level ' + (level + 1) + ' clear!'), el('p', 'Pick a prize, ' + hero.name + '.'), row(cards)]);
+  show([
+    el('h2', 'Level ' + (level + 1) + ' clear!'),
+    el('p', 'Clue! ' + myth.clues[level]),
+    el('p', 'Pick a prize, ' + hero.name + '.'),
+    row(cards)
+  ]);
 }
 
 function weaponScreen() {
@@ -396,6 +429,7 @@ function winScreen() {
   show([
     el('h1', 'You win!'),
     el('p', hero.name + ', child of ' + god.name + ', beat ' + myth.boss.name + '. You are a true hero!'),
+    el('p', myth.ending),
     button('Play again', 'big', titleScreen)
   ]);
 }
