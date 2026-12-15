@@ -10,6 +10,7 @@ import { getBlock, setBlock, surfaceY, biomeAt, BIOME_NAMES, SEA, H, isSolid } f
 import * as S from './shop.js';
 import * as TBL from './teambattle.js';
 import { createVoteUI } from './captainvoteui.js';
+import { createTeamPick } from './teampickui.js';
 import * as TG from './teamgames.js';
 import { makeFlag } from './flagmesh.js';
 import { FI } from './fightitems.js';
@@ -294,6 +295,8 @@ export function start(m, multiplayer) {
   if (!mp) st.spawn = { x: spawn.x, y: spawn.y, z: spawn.z };
   clearFlagFx();
   if (TR) TR.destroy();
+  if (teamPick) teamPick.hide();
+  picking = false;
   T = R = HS = BC = SB = TM = MG = TR = null;
   projectiles.length = 0; particles.length = 0;
   throwCd = 0;
@@ -311,6 +314,8 @@ export function stop() {
   if (BC && BC.prevMode) ctx.setMode(BC.prevMode);
   clearFlagFx();
   if (voteScreen) voteScreen.render(null);
+  if (teamPick) teamPick.hide();
+  picking = false;
   if (TR) TR.destroy();
   T = R = HS = BC = SB = TM = MG = TR = null;
   play = 'normal';
@@ -382,7 +387,20 @@ export const controlLines = () => (TR && TR.active() ? TRG.KEY_LINES : null);
 
 // ---------- Team Battle ----------
 // The rules are in teambattle.js; this wires them to the room and the game.
+// With "My team" on Auto you first pick a team on a big screen (teampickui.js); the battle (and the Captain vote) starts after that.
+let teamPick = null, picking = false;
 function startTeam() {
+  if (meta.team === 'r' || meta.team === 'b') { joinTeam(meta.team); return; }
+  if (!teamPick) teamPick = createTeamPick();
+  picking = true;
+  teamPick.show(want => { picking = false; if (play === 'team' && !TM) joinTeam(want); });
+}
+function teamCounts() {
+  const c = { r: 0, b: 0 };
+  for (const p of ctx.players()) if (!p.isMe && (p.tm === 'r' || p.tm === 'b')) c[p.tm]++;
+  return c;
+}
+function joinTeam(want) {
   TM = TBL.createTeamBattle({
     now, me, name: () => ctx.name(), players: () => ctx.players(), send,
     chat: t => ctx.chat(t), toast: (a, b) => ctx.toast(a, b),
@@ -399,7 +417,7 @@ function startTeam() {
       S.awardTrophy('wins', 'team');
     },
   });
-  TM.start({ gd: meta.tgd, pd: meta.tpd, want: meta.team, hf: meta.thf, bt: meta.tbt, min: meta.cm });
+  TM.start({ gd: meta.tgd, pd: meta.tpd, want, hf: meta.thf, bt: meta.tbt, min: meta.cm });
 }
 // The Captain vote screen (captainvoteui.js): one for the whole page, made the first time a Team Battle starts.
 let voteScreen = null;
@@ -449,7 +467,7 @@ export const teamBattle = () => TM;
 export const snowFightOn = () => !!SB && SB.state === 'play';       // K2 turrets do 1 damage in a Snowball Fight
 export const isCaptain = () => !!TM && TM.isCaptain();
 // The Captain vote screen is up: the game waits (main.js ignores keys, movement and mining).
-export const voteBlocking = () => !!st && !!TM && TM.voteBlocking();
+export const voteBlocking = () => !!st && (picking || (!!TM && TM.voteBlocking()));        // the team pick screen blocks the same way
 export const scoreLines = () => (TM ? TM.scoreLines() : []);
 // Peace time (or before the start): players may pick another character.
 export const canRepick = () => !!TM && ['lobby', 'peace'].includes(TM.phase());
@@ -1275,7 +1293,7 @@ export function presenceExtra() {
 // True while the player must stand still: the race countdown, the seeker's 30 seconds, viewing builds.
 export function frozen() {
   if (!st) return false;
-  if (TM && TM.voteBlocking()) return true;                // the Captain vote
+  if (picking || (TM && TM.voteBlocking())) return true;   // picking a team, the Captain vote
   if (R && R.state === 'count') return true;
   if (HS && HS.state === 'hide' && HS.seekers.has(me())) return true;
   if (gm() && gm().frozen && gm().frozen()) return true;
@@ -1294,6 +1312,7 @@ export function update(dt) {
   if (R) updateRace(dt);
   if (HS) updateSeek(dt);
   if (BC) updateContest(dt);
+  if (picking && teamPick) teamPick.counts(teamCounts());
   if (TM) { TM.update(dt); updateUpgradeDays(); updateLoadout(); slowT = Math.max(0, slowT - dt); }
   if (MG) MG.update(dt);
   if (TR) TR.update(dt);
