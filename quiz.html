@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The All About You Quiz</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    background: linear-gradient(160deg, #2b1a5e, #0f6b8f);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    padding: 16px 0;
+    box-sizing: border-box;
+    justify-content: center;
+  }
+  #card {
+    width: min(560px, 92vw);
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 24px;
+    padding: 28px;
+    box-sizing: border-box;
+    text-align: center;
+  }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  p { font-size: 19px; line-height: 1.4; }
+  .small { font-size: 15px; opacity: 0.8; }
+  button {
+    display: block;
+    width: 100%;
+    margin: 12px 0;
+    padding: 16px;
+    font: inherit;
+    font-size: 20px;
+    font-weight: bold;
+    color: #2b1a5e;
+    background: #ffd84d;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+  }
+  button:hover, button:focus { background: #fff; }
+  .rec {
+    background: rgba(255, 255, 255, 0.92);
+    color: #2b1a5e;
+    border-radius: 16px;
+    padding: 14px;
+    margin: 12px 0;
+    font-size: 19px;
+    font-weight: bold;
+  }
+  .rec span { display: block; font-size: 15px; font-weight: normal; }
+  #bar { height: 12px; background: rgba(255, 255, 255, 0.25); border-radius: 6px; margin-bottom: 18px; }
+  #fill { height: 100%; width: 0; background: #ffd84d; border-radius: 6px; transition: width 0.3s; }
+</style>
+</head>
+<body>
+<div id="card"></div>
+
+<script>
+// ---------------------------------------------------------------
+// THE QUESTIONS
+// Each question is about you and your life.
+// Every answer comes with three ideas:
+//   a book, a film, and a thing to do.
+// ---------------------------------------------------------------
+var questions = [
+  {
+    ask: "What is your favourite animal?",
+    answers: [
+      { say: "🐶 Dogs",
+        book: ["Dog Man", "by Dav Pilkey"],
+        film: ["Bolt", "a dog who thinks he is a superhero"],
+        fun:  ["Draw a comic", "about a super dog"] },
+      { say: "🐱 Cats",
+        book: ["Bad Kitty", "by Nick Bruel"],
+        film: ["The Aristocats", "cats on a big adventure"],
+        fun:  ["Build a box castle", "for a cat or a toy cat"] },
+      { say: "🐉 Dragons",
+        book: ["How to Train Your Dragon", "by Cressida Cowell"],
+        film: ["How to Train Your Dragon", "a boy and his dragon"],
+        fun:  ["Draw your own dragon", "and give it a name"] },
+      { say: "🦈 Sea creatures",
+        book: ["Dolphins at Daybreak", "a Magic Tree House book by Mary Pope Osborne"],
+        film: ["Finding Nemo", "a trip across the whole ocean"],
+        fun:  ["Make a paper plate shark", "with big pointy teeth"] }
+    ]
+  },
+  {
+    ask: "What do you like doing the most?",
+    answers: [
+      { say: "⚽ Playing sport",
+        book: ["Football School", "by Alex Bellos and Ben Lyttleton"],
+        film: ["Cars", "a racing car learns to slow down"],
+        fun:  ["Make an obstacle course", "and time yourself"] },
+      { say: "🎨 Drawing",
+        book: ["The Day the Crayons Quit", "by Drew Daywalt"],
+        film: ["The Lego Movie", "make anything you can think of"],
+        fun:  ["Draw a made-up animal", "half cat, half shark?"] },
+      { say: "🧱 Building things",
+        book: ["Rosie Revere, Engineer", "by Andrea Beaty"],
+        film: ["Big Hero 6", "a boy builds a robot friend"],
+        fun:  ["Build a marble run", "from cardboard tubes"] },
+      { say: "🎮 Video games",
+        book: ["Minecraft: The Island", "by Max Brooks"],
+        film: ["Wreck-It Ralph", "a trip inside video games"],
+        fun:  ["Design a game level", "on a big piece of paper"] }
+    ]
+  },
+  {
+    ask: "What is your favourite food?",
+    answers: [
+      { say: "🍕 Pizza",
+        book: ["Pizza and Taco: Who's the Best?", "by Stephen Shaskan"],
+        film: ["Luca", "a summer by the sea in Italy"],
+        fun:  ["Make a mini pizza", "with a grown-up to help"] },
+      { say: "🍫 Chocolate",
+        book: ["Charlie and the Chocolate Factory", "by Roald Dahl"],
+        film: ["Willy Wonka and the Chocolate Factory", "the best sweet factory ever"],
+        fun:  ["Invent a new sweet", "and draw its wrapper"] },
+      { say: "🍝 Pasta",
+        book: ["Cloudy with a Chance of Meatballs", "by Judi Barrett"],
+        film: ["Cloudy with a Chance of Meatballs", "it rains food!"],
+        fun:  ["Write a crazy menu", "for your own restaurant"] },
+      { say: "🍓 Fruit",
+        book: ["James and the Giant Peach", "by Roald Dahl"],
+        film: ["James and the Giant Peach", "a boy sails away in a peach"],
+        fun:  ["Make a fruit face", "on a plate, then eat it"] }
+    ]
+  },
+  {
+    ask: "What do you want to be when you grow up?",
+    answers: [
+      { say: "🚀 An astronaut",
+        book: ["The Darkest Dark", "by Chris Hadfield"],
+        film: ["WALL-E", "a little robot goes to space"],
+        fun:  ["Build a cardboard rocket", "big enough to sit in"] },
+      { say: "🔬 A scientist",
+        book: ["Ada Twist, Scientist", "by Andrea Beaty"],
+        film: ["Meet the Robinsons", "a boy inventor visits the future"],
+        fun:  ["Float or sink?", "test ten things in a bowl of water"] },
+      { say: "🦸 A superhero",
+        book: ["Captain Underpants", "by Dav Pilkey"],
+        film: ["The Incredibles", "a whole family of heroes"],
+        fun:  ["Make a cape", "and pick your hero name"] },
+      { say: "🕵️ A detective",
+        book: ["Nate the Great", "by Marjorie Weinman Sharmat"],
+        film: ["The Great Mouse Detective", "a mouse solves a crime"],
+        fun:  ["Write a secret code", "and send a message"] }
+    ]
+  },
+  {
+    ask: "What makes you laugh the most?",
+    answers: [
+      { say: "💨 Silly noises",
+        book: ["The Bad Guys", "by Aaron Blabey"],
+        film: ["Shaun the Sheep Movie", "sheep on the loose"],
+        fun:  ["Invent a silly dance", "and teach it to someone"] },
+      { say: "🃏 Jokes",
+        book: ["The 13-Storey Treehouse", "by Andy Griffiths"],
+        film: ["Paddington", "a bear who makes a big mess"],
+        fun:  ["Write a joke book", "with ten jokes of your own"] },
+      { say: "🐒 Funny animals",
+        book: ["Fantastic Mr Fox", "by Roald Dahl"],
+        film: ["Madagascar", "zoo animals get lost"],
+        fun:  ["Put on a puppet show", "socks make great puppets"] },
+      { say: "🤪 Tricks and pranks",
+        book: ["The Twits", "by Roald Dahl"],
+        film: ["Despicable Me", "a baddie with a lot of minions"],
+        fun:  ["Learn a magic trick", "and show your family"] }
+    ]
+  }
+];
+
+// The three things you can ask for.
+var things = {
+  book: "📚 Books",
+  film: "🎬 Films",
+  fun:  "🎈 Things to do"
+};
+
+// ---------------------------------------------------------------
+// HOW THE QUIZ RUNS
+// ---------------------------------------------------------------
+var card = document.getElementById("card");
+var chosenThing = "";   // book, film or fun
+var questionNumber = 0; // which question we are on
+var myAnswers = [];     // a list of every answer you picked
+
+// A little helper that makes one button.
+function addButton(text, whenClicked) {
+  var button = document.createElement("button");
+  button.textContent = text;
+  button.onclick = whenClicked;
+  card.appendChild(button);
+}
+
+// A little helper that adds some words to the card.
+function addWords(tag, text, className) {
+  var el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  card.appendChild(el);
+  return el;
+}
+
+// Step 1: choose what you want ideas for.
+function showStart() {
+  card.innerHTML = "";
+  myAnswers = [];
+  questionNumber = 0;
+  addWords("h1", "✨ The All About You Quiz ✨");
+  addWords("p", "Tell me 5 things about you and I will find things you will love!");
+  addWords("p", "What do you want ideas for?");
+  Object.keys(things).forEach(function (key) {
+    addButton(things[key], function () {
+      chosenThing = key;
+      showQuestion();
+    });
+  });
+}
+
+// Step 2: ask the questions, one at a time.
+function showQuestion() {
+  var question = questions[questionNumber];
+  card.innerHTML = '<div id="bar"><div id="fill"></div></div>';
+  document.getElementById("fill").style.width = (questionNumber / questions.length * 100) + "%";
+  addWords("p", "Question " + (questionNumber + 1) + " of " + questions.length, "small");
+  addWords("h1", question.ask);
+  question.answers.forEach(function (answer) {
+    addButton(answer.say, function () {
+      myAnswers.push(answer);
+      questionNumber = questionNumber + 1;
+      if (questionNumber < questions.length) {
+        showQuestion();
+      } else {
+        showResult();
+      }
+    });
+  });
+}
+
+// Step 3: show one idea for every answer you gave.
+function showResult() {
+  card.innerHTML = "";
+  addWords("h1", "🎁 Just for you! 🎁");
+  addWords("p", "Here are your " + things[chosenThing] + ":");
+  myAnswers.forEach(function (answer) {
+    var idea = answer[chosenThing];
+    addWords("p", "You said " + answer.say + " so try...", "small");
+    var box = addWords("div", idea[0], "rec");
+    var extra = document.createElement("span");
+    extra.textContent = idea[1];
+    box.appendChild(extra);
+  });
+  addButton("🔁 Play again", showStart);
+}
+
+showStart();
+</script>
+</body>
+</html>
