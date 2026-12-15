@@ -215,6 +215,12 @@ function partsFor(rec) {
   }
 }
 
+// The box parts of a pet kind (for Block Lab sprites): null for a kind pets.js does not draw.
+export function petParts(kind) {
+  if (!L.KINDS[kind]) return null;
+  return Array.from(partsFor({ kind, coat: 0, name: '', age: 0 }));
+}
+
 function buildModel(rec) {
   const group = new THREE.Group();
   const u = group.userData;

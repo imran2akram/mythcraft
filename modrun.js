@@ -11,6 +11,7 @@ export const MOD_LIMITS = Object.freeze({
   maxBlocksPerRun: 2000,  // placeBlock calls per run
   maxGive: 64,            // items per giveItem action
   maxTeleport: 500,       // a teleport moves at most this far from the origin on x and z
+  spriteActionsPerSec: 200, // Block Lab sprite actions (move, turn, say...) per second
   maxWorldXZ: 30000,      // never further than this from the world centre
   yMin: 1,
   yMax: 47,               // H is 48
@@ -46,10 +47,11 @@ function bucket(perSec) {
 
 // host = { whitelist(), origin() -> {x,y,z} whole numbers, playerPos() -> {x,y,z},
 //          inBounds(x,y,z), setBlock(name,x,y,z) -> bool, give(name,n), summon(name), setTime('day'|'night'),
-//          chat(text), tp(x,y,z), setGravity(on), jump(power), move(n,dir) }
+//          chat(text), tp(x,y,z), setGravity(on), jump(power), move(n,dir),
+//          optional, for sprites: spriteStart(defs, {x,y,z,fx,fz}), spriteStop(), sprite(index, action), facing() -> {fx,fz} }
 export function createModManager(host) {
   let handle = null, origin = null, clock = 0, placed = 0, warned = false;
-  let acts = bucket(MOD_LIMITS.actionsPerSec), says = bucket(MOD_LIMITS.chatPerSec);
+  let acts = bucket(MOD_LIMITS.actionsPerSec), says = bucket(MOD_LIMITS.chatPerSec), sprs = bucket(MOD_LIMITS.spriteActionsPerSec);
   const stats = { blocks: 0, items: 0, mobs: 0, dropped: 0 };
 
   const overBudget = () => {
@@ -80,8 +82,11 @@ export function createModManager(host) {
     setGravity: world(on => host.setGravity(!!on)),
     jump: world(power => host.jump(clamp(Number(power) || 0, 0, 20))),
     movePlayer: world((n, dir) => host.move(clamp(Number(n) || 0, -100, 100), dir)),
+    // a sprite's own script moved, turned, resized or spoke: it only ever touches that sprite's entity
+    sprite: (i, a) => { if (!sprs.take()) { stats.dropped++; return; } if (typeof host.sprite === 'function') host.sprite(i, a); },
   };
 
+  let keys = [];
   const mgr = {
     // Runs a mod code. Stops the one running first. Returns { ok:true, actions } or { ok:false, error }.
     start(code) {
@@ -90,15 +95,21 @@ export function createModManager(host) {
       if (!r.ok) return r;
       origin = host.origin();
       clock = 0; placed = 0; warned = false;
-      acts = bucket(MOD_LIMITS.actionsPerSec); says = bucket(MOD_LIMITS.chatPerSec);
+      acts = bucket(MOD_LIMITS.actionsPerSec); says = bucket(MOD_LIMITS.chatPerSec); sprs = bucket(MOD_LIMITS.spriteActionsPerSec);
+      if (r.mod.s && typeof host.spriteStart === 'function') {
+        const f = typeof host.facing === 'function' ? host.facing() : { fx: 0, fz: -1 };
+        host.spriteStart(r.mod.s, { ...origin, fx: f.fx, fz: f.fz });
+      }
       stats.blocks = stats.items = stats.mobs = stats.dropped = 0;
       handle = runMod(r.mod, api);
+      keys = [...new Set(r.mod.t.filter(t => t.on === 'key').map(t => t.key))].slice(0, 8);
       return { ok: true, actions: r.mod.t.reduce((n, t) => n + t.a.length, 0) };
     },
     stop() {
       if (!handle) return false;
       handle.stop();
-      handle = null;
+      handle = null; keys = [];
+      if (typeof host.spriteStop === 'function') host.spriteStop();
       host.setGravity(true);       // a mod that switched gravity off must not leave it off
       return true;
     },
@@ -106,13 +117,19 @@ export function createModManager(host) {
     tick(dt) {
       if (!handle || !(dt > 0)) return;
       clock += dt;
-      acts.refill(dt); says.refill(dt);
+      acts.refill(dt); says.refill(dt); sprs.refill(dt);
       handle.tick(dt);
     },
+    // the keys the running mod listens for ('up', 'a', 'space'...), for on-screen buttons
+    keys: () => keys.slice(),
+    // an on-screen key button was pressed
+    press(k) { if (handle && keys.includes(k)) handle.onKey(k); },
     onKey(code) {
       const k = keyName(code);
       if (handle && k) handle.onKey(k);
     },
+    // the player clicked sprite number i (a "when this sprite clicked" script)
+    onSpriteClick(i) { if (handle && Number.isInteger(i)) handle.onClick(i); },
     stats: () => ({ ...stats, placed }),
     origin: () => (origin ? { ...origin } : null),
   };

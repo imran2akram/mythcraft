@@ -17,6 +17,8 @@ import { runCommand, modNames } from './commands.js';
 import { moo } from './extrasaudio.js';
 import { speakFlorence, setFlorenceVolume } from './florence.js';
 import * as ModRun from './modrun.js';           // mods made in Block Lab (modrun.js)
+import { createSpriteStage } from './blsprites.js';      // Block Lab sprites: one entity per sprite with its own look (blsprites.js, blslook.js)
+import { spriteParts } from './blslook.js';
 import { cleanSetup, cleanName } from './trustsim.js';          // Who Can You Trust? (trustgame.js)
 import { placeTitle } from './places.js';
 import * as MP from './mp.js';
@@ -6377,6 +6379,10 @@ const modHost = {
   tp: (x, y, z) => commandCtx.tp(x, y, z),
   setGravity: on => { modGravity = on; player.fallPeak = player.body.pos.y; },
   jump: power => { player.body.vel.y = Math.min(30, power * 1.8); player.fallPeak = player.body.pos.y; },       // power 5 is a normal jump
+  facing: () => { const f = forwardFlat(); return { fx: f.x, fz: f.z }; },
+  spriteStart: (defs, o) => { blSprites().start(defs, o); },
+  spriteStop: () => { if (blSpriteStage) blSpriteStage.stop(); },
+  sprite: (i, a) => { if (blSpriteStage) blSpriteStage.act(i, a); },
   move: (n, dir) => {
     const f = forwardFlat(), yaw = player.yaw;
     const v = { forward: [f.x, f.z], back: [-f.x, -f.z], right: [Math.cos(yaw), -Math.sin(yaw)], left: [-Math.cos(yaw), Math.sin(yaw)] }[dir];
@@ -6389,17 +6395,24 @@ const modHost = {
   },
 };
 const modMgr = ModRun.createModManager(modHost);
+let blSpriteStage = null;
+function blSprites() {
+  if (!blSpriteStage) blSpriteStage = createSpriteStage({ scene, parts: spriteParts, groundY: (x, z) => spawnY(Math.floor(x), Math.floor(z), player.body.pos.y + 3) });
+  return blSpriteStage;
+}
 function modTick(dt) {
   modMgr.tick(dt);
+  if (blSpriteStage) blSpriteStage.tick(dt);
   if (!modGravity) player.fallPeak = player.body.pos.y;           // floating is not falling
 }
 // Run a mod code. Returns chat lines.
 function runModCode(code) {
   const r = modMgr.start(code);
+  paintModKeys();
   return [r.ok ? `🧩 Mod running (${r.actions} actions). /mod stop stops it.` : `🧩 Mod not started: ${r.error}`];
 }
 function modCommand(code) {
-  if (code === 'stop') return [modMgr.stop() ? '🧩 Mod stopped.' : '🧩 No mod is running.'];
+  if (code === 'stop') { const was = modMgr.stop(); paintModKeys(); return [was ? '🧩 Mod stopped.' : '🧩 No mod is running.']; }
   if (!code) return ['Usage: /mod <MC1:code>   or   /mod stop'];
   return runModCode(code);
 }
@@ -6407,6 +6420,30 @@ document.addEventListener('keydown', e => {
   if (!char || e.repeat || chatOpen || screen || MUI.typing() || player.dead || spectating()) return;
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
   modMgr.onKey(e.code);
+});
+// On-screen buttons for the keys a mod listens for ("when up key pressed"...), so it works on a tablet with no keyboard too.
+const MOD_KEY_LABEL = { up: '⬆️', down: '⬇️', left: '⬅️', right: '➡️', space: 'Space' };
+function paintModKeys() {
+  const box = $('modKeys');
+  const ks = modMgr.running() ? modMgr.keys() : [];
+  box.textContent = '';
+  box.hidden = !ks.length;
+  for (const k of ks) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = MOD_KEY_LABEL[k] || k.toUpperCase();
+    b.title = `Your code's "when ${k} key pressed"`;
+    b.style.cssText = 'pointer-events:auto;touch-action:none;min-width:56px;height:56px;padding:0 10px;border-radius:12px;border:3px solid #fff;background:rgba(224,80,122,.8);color:#fff;font:700 20px system-ui,sans-serif';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!player.dead) modMgr.press(k); });
+    box.appendChild(b);
+  }
+}
+// "when this sprite clicked": a click (or tap) aimed at a Block Lab sprite
+document.addEventListener('mousedown', () => {
+  if (!blSpriteStage || !blSpriteStage.count || !char || chatOpen || screen || player.dead) return;
+  const o = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d);
+  const i = blSpriteStage.pick(o, d, 14);
+  if (i >= 0) modMgr.onSpriteClick(i);
 });
 // Block Lab test launch: index.html#blocklab with the code in sessionStorage skips the menus and plays a temporary world.
 function blocklabTestLaunch() {
@@ -6421,6 +6458,7 @@ function blocklabTestLaunch() {
   bar.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;background:rgba(0,0,0,.65);color:#fff;font:600 13px sans-serif;padding:4px 12px;border-radius:12px;pointer-events:none';
   document.body.appendChild(bar);
   paintPauseButtons();
+  resume();                                                       // start playing at once (Free Mouse needs no click), so the sprites show
   chatLines(runModCode(code));
   window.addEventListener('message', e => {
     const m = ModRun.parseParentMessage(e, location.origin);
@@ -6432,5 +6470,5 @@ setCowTalkListener(t => { chatLines([t]); try { moo(); } catch (e) { /* no sound
 blocklabTestLaunch();                  // (needs everything above to be set up, so it runs last)
 // Test hook: with ?debug in the address, a script can drive the game (used by the browser checks).
 if (location.search.includes('debug')) {
-  window.mythcraftDebug = { tm: TM, rs: { hitMob: (m, d, f, at) => hitMob(m, d, f, at), mobs: () => mobList(), RSR, JR, damage: (n, src, from, part) => damage(n, src, from, part) }, openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
+  window.mythcraftDebug = { tm: TM, blSprites: () => blSpriteStage, modMgr, rs: { hitMob: (m, d, f, at) => hitMob(m, d, f, at), mobs: () => mobList(), RSR, JR, damage: (n, src, from, part) => damage(n, src, from, part) }, openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
 }
