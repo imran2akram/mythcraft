@@ -25,7 +25,7 @@ var MYTHS = {
     people: ['Farmer Nikos', 'Old Sailor Theo', 'Shield Maker Daphne', 'Temple Keeper Iris'],
     item: 'golden apples',
     camp: 'Olive Grove Camp',
-    friends: ['Kora', 'Leon', 'Pip'],
+    friends: ['Kora', 'Dion', 'Pip', 'Thea', 'Milo'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
       "A harpy dropped a note. It says: \"Bring the hero to the maze. The boss is lonely.\" Lonely?!",
@@ -62,7 +62,7 @@ var MYTHS = {
     people: ['Fisher Olaf', 'Storyteller Ingrid', 'Smith Bjorn', 'Bridge Keeper Astrid'],
     item: 'rune stones',
     camp: 'Pine Hall Camp',
-    friends: ['Sigrid', 'Erik', 'Tove'],
+    friends: ['Sigrid', 'Erik', 'Tove', 'Bo', 'Liv'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
       "One wolf wore a collar. The tag says: \"Belongs to the Frost Giant King. Find the warm ones.\"",
@@ -99,7 +99,7 @@ var MYTHS = {
     people: ['Baker Nefer', 'Boatman Paneb', 'Scribe Amon', 'Painter Merit'],
     item: 'lost scrolls',
     camp: 'Palm Oasis Camp',
-    friends: ['Tia', 'Omar', 'Zed'],
+    friends: ['Mina', 'Omar', 'Zed', 'Nour', 'Sami'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
       "One beetle carried a tiny scroll. It says: \"Find the sun. The boss wants it.\"",
@@ -162,20 +162,32 @@ var KINDS = {
 };
 var DUMMY_LOOK = { name: 'Training Dummy', color: '#c9a36a' };
 var TRAINER_LOOK = { skin: '#c68642', hair: '#d9482b', shirt: '#3fae5f', style: 'Spiky' };
-// Three friends live at camp. One of them is secretly a spy for the boss!
-// A different friend is the spy each time you play.
+// Five friends live at camp. Sometimes one of them is secretly a spy for
+// the boss, and sometimes nobody is. It changes each time you play.
 var FRIEND_LOOKS = [
   { skin: '#8d5524', hair: '#2b1b10', shirt: '#8f5fe0', style: 'Long' },
   { skin: '#ffe0c4', hair: '#e8c15a', shirt: '#e2572b', style: 'Short' },
-  { skin: '#f1c27d', hair: '#3f6fe0', shirt: '#f2c230', style: 'Spiky' }
+  { skin: '#f1c27d', hair: '#3f6fe0', shirt: '#f2c230', style: 'Spiky' },
+  { skin: '#c68642', hair: '#d9482b', shirt: '#3f8fe0', style: 'Long' },
+  { skin: '#5a3a1e', hair: '#f2f2f2', shirt: '#333333', style: 'Short' }
 ];
-var FRIEND_SPOTS = [[290, 225], [680, 110], [90, 400]];
+var FRIEND_SPOTS = [[290, 225], [680, 110], [90, 400], [60, 215], [720, 405]];
 // What they say on each visit to camp. The spy says the sneaky line.
 var FRIEND_LINES = [
-  { good: ['I have lived at camp since I was six.', 'Nice fighting out there!'], spy: 'So... what powers do you have? Just asking.' },
-  { good: ['I made soup. Want some?', 'The boss scares me a LOT.'], spy: 'Which way are you going next? No reason.' },
-  { good: ['I fixed your shoes for you.', 'I will guard the camp tonight.'], spy: 'I was NOT out of camp last night. Who said that?' },
-  { good: ['Somebody is telling the boss our plans!', 'It was not me. I promise!'], spy: 'A spy? Here? Ha ha... how silly.' }
+  { good: ['I have lived at camp since I was six.', 'Nice fighting out there!', 'I can juggle three apples. Watch!', 'Do you like my hat? I am not wearing one.', 'Welcome! The soup is nearly ready.'],
+    spy: 'So... what powers do you have? Just asking.' },
+  { good: ['I made soup. Want some?', 'The boss scares me a LOT.', 'I am learning to whistle.', 'You are getting really strong!', 'I counted the stars. There are lots.'],
+    spy: 'Which way are you going next? No reason.' },
+  { good: ['I fixed your shoes for you.', 'I will guard the camp tonight.', 'I drew a picture of you fighting.', 'My tent has a hole in it.', 'We believe in you!'],
+    spy: 'I was NOT out of camp last night. Who said that?' },
+  { good: ['Is somebody telling the boss our plans?', 'It was not me. I promise!', 'I trust everyone here. I think.', 'Be careful in the last fight!', 'I am too sleepy to be a spy.'],
+    spy: 'A spy? Here? Ha ha... how silly.' }
+];
+// Jobs your friends sometimes ask you to do at camp.
+var CAMP_QUESTS = [
+  { type: 'fetch', count: 4, thing: 'lost socks', prize: 'heart' },
+  { type: 'bash', count: 10, prize: 'weapon' },
+  { type: 'fetch', count: 5, thing: 'bits of firewood', prize: 'star' }
 ];
 var TIPS = [
   'Bash the dummy to practise!',
@@ -359,7 +371,8 @@ function godScreen() {
 }
 
 function questText(q) {
-  if (q.type === 'fetch') return 'Find my ' + q.count + ' ' + myth.item + '!';
+  if (q.type === 'fetch') return 'Find my ' + q.count + ' ' + (q.thing || myth.item) + '!';
+  if (q.type === 'bash') return 'Hit the dummy ' + q.count + ' times!';
   var name = myth[q.kind].name;
   if (q.count > 1) name = name.slice(-1) === 'y' ? name.slice(0, -1) + 'ies' : name + 's';
   return 'Beat ' + q.count + ' ' + name + '!';
@@ -387,7 +400,7 @@ function questStep() {
   if (quest.got < quest.info.count) return;
   quest.done = true;
   quest.cheer = 3;
-  p.questsDone[level] = true;
+  p.questsDone[quest.key] = true;
   var prize = quest.info.prize;
   if (prize === 'heart') { p.maxHp += 1; p.hp += 1; }
   if (prize === 'weapon') p.sword += 1;
@@ -454,32 +467,39 @@ function weaponScreen() {
   ]);
 }
 
-// Before the last fight you have to work out who the spy is.
+// Before the last fight you have to work out who the spy is, if anyone.
 function spyScreen() {
   var cards = myth.friends.map(function (name, i) {
-    return button(name, 'card', function () { spyAnswer(i); });
+    return button(name, '', function () { spyAnswer(i); });
   });
+  cards.push(button('Nobody is a spy', '', function () { spyAnswer(-1); }));
   show([
-    el('h2', 'There is a spy at camp!'),
-    el('p', 'Somebody has been telling ' + myth.boss.name + ' all my secrets. Think about what they said to you. Who is the spy?'),
+    el('h2', 'Is there a spy at camp?'),
+    el('p', 'The boss seems to know all my secrets. Is one of my friends telling him? Think about what they said to you.'),
     row(cards)
   ]);
 }
 
 function spyAnswer(guess) {
-  var name = myth.friends[p.spy];
   var parts = [];
   p.spyDone = true;
   if (guess === p.spy) {
     p.maxHp += 1;
-    parts.push(el('h2', 'You got it! It was ' + name + '!'));
+    parts.push(el('h2', p.spy < 0 ? 'You got it! Nobody is a spy!' : 'You got it! It was ' + myth.friends[p.spy] + '!'));
     parts.push(el('p', 'Great detective work. Prize: one more heart.'));
+  } else if (p.spy < 0) {
+    parts.push(el('h2', 'Oops! Nobody is a spy!'));
+    parts.push(el('p', 'Poor ' + myth.friends[guess] + ' did nothing wrong. Sorry, ' + myth.friends[guess] + '.'));
   } else {
-    parts.push(el('h2', 'Oh no! It was ' + name + '!'));
-    parts.push(el('p', 'Poor ' + myth.friends[guess] + ' did nothing wrong. Oops. Sorry, ' + myth.friends[guess] + '.'));
+    parts.push(el('h2', 'Oh no! It was ' + myth.friends[p.spy] + '!'));
+    if (guess >= 0) parts.push(el('p', 'Poor ' + myth.friends[guess] + ' did nothing wrong. Sorry, ' + myth.friends[guess] + '.'));
   }
-  parts.push(el('p', name + ' looks at the floor. "The boss promised I could be the leader of the camp. I wanted everyone to listen to me for once."'));
-  parts.push(el('p', 'My own friend! Now the boss knows all my moves.'));
+  if (p.spy < 0) {
+    parts.push(el('p', 'All my friends are true friends. The boss just has very big ears.'));
+  } else {
+    parts.push(el('p', myth.friends[p.spy] + ' looks at the floor. "The boss promised I could be the leader of the camp. I wanted everyone to listen to me for once."'));
+    parts.push(el('p', 'My own friend! Now the boss knows all my moves.'));
+  }
   parts.push(button('Go to the last fight', 'big', storyScreen));
   show(parts);
 }
@@ -497,7 +517,7 @@ function winScreen() {
     el('h1', 'You win!'),
     el('p', hero.name + ', child of ' + god.name + ', beat ' + myth.boss.name + '. You are a true hero!'),
     el('p', myth.ending),
-    el('p', myth.friends[p.spy] + ' said sorry for being a spy. Now ' + myth.friends[p.spy] + ' has to do the camp washing up for a whole year.'),
+    el('p', p.spy < 0 ? 'And all five of my camp friends threw me a party. Best friends ever.' : myth.friends[p.spy] + ' said sorry for being a spy. Now ' + myth.friends[p.spy] + ' has to do the camp washing up for a whole year.'),
     button('Play again', 'big', titleScreen)
   ]);
 }
@@ -513,7 +533,7 @@ function newGame() {
     weapon: 'sword', pickedWeapon: false, walk: 0,
     powers: [god.power],
     questsDone: {},
-    spy: Math.floor(Math.random() * 3), spyDone: false,
+    spy: Math.random() < 0.3 ? -1 : Math.floor(Math.random() * 5), spyDone: false,   // -1 means nobody is a spy
     stars: {},        // how many times each power has been upgraded
     cool: {},
     swing: 0, swingCool: 0, hurt: 0, shield: 0, dash: 0
@@ -537,6 +557,18 @@ function startCamp() {
   pet = null;
   quest = null;
   inCamp = true;
+  // sometimes a friend who is not the spy has a job for you
+  if (Math.random() < 0.6) {
+    var asker = Math.floor(Math.random() * 5);
+    if (asker === p.spy) asker = (asker + 1) % 5;
+    var job = CAMP_QUESTS[Math.floor(Math.random() * CAMP_QUESTS.length)];
+    quest = { info: job, key: 'camp' + level, who: myth.friends[asker], friend: asker, got: 0, done: false, cheer: 0 };
+    if (job.type === 'fetch') {
+      for (var j = 0; j < job.count; j++) {
+        items.push({ x: 120 + Math.random() * (W - 300), y: 190 + Math.random() * (H - 300) });
+      }
+    }
+  }
   spawn('dummy', 400, 340);
   buildPowerBar();
   hideScreen();
@@ -557,7 +589,7 @@ function startLevel() {
   items = [];
   var q = QUESTS[level];
   if (q) {
-    quest = { info: q, who: myth.people[level], got: 0, done: !!p.questsDone[level], cheer: 0, x: 80, y: 210 };
+    quest = { info: q, key: level, who: myth.people[level], got: 0, done: !!p.questsDone[level], cheer: 0, x: 80, y: 210 };
     if (q.type === 'fetch' && !quest.done) {
       for (var j = 0; j < q.count; j++) {
         items.push({ x: 180 + Math.random() * (W - 260), y: 90 + Math.random() * (H - 180) });
@@ -690,6 +722,7 @@ function hurtMonster(m, amount, push) {
   m.hp -= amount;
   m.flash = 0.12;
   var a = Math.atan2(m.y - p.y, m.x - p.x);
+  if (m.kind === 'dummy' && quest && quest.info.type === 'bash') questStep();
   var weight = m.kind === 'dummy' ? 0 : m.kind === 'boss' ? 0.15 : m.kind === 'mini' ? 0.3 : m.kind === 'big' ? 0.5 : 1;
   m.kx += Math.cos(a) * push * weight;
   m.ky += Math.sin(a) * push * weight;
@@ -1075,13 +1108,16 @@ function drawFriends() {
   myth.friends.forEach(function (name, i) {
     var x = FRIEND_SPOTS[i][0], y = FRIEND_SPOTS[i][1];
     var line = i === p.spy ? lines.spy : lines.good[goodOnes++];
+    var asking = quest && quest.friend === i;
     drawHero(c, x, y, FRIEND_LOOKS[i], 1.2, 0, 1, 0, 'none');
     c.font = 'bold 13px Trebuchet MS, sans-serif';
     c.textAlign = 'center';
     c.fillStyle = 'rgba(0,0,0,0.6)';
     c.fillText(name, x, y + 44);
     // walk up to a friend to hear what they say
-    if (Math.hypot(p.x - x, p.y - y) < 80) drawBubble(c, line, x, y - 45);
+    if (asking && quest.cheer > 0) drawBubble(c, 'Thank you!', x, y - 45);
+    else if (asking && !quest.done) drawBubble(c, 'Quest! ' + questText(quest.info), x, y - 45);
+    else if (Math.hypot(p.x - x, p.y - y) < 80) drawBubble(c, line, x, y - 45);
     else drawBubble(c, '...', x, y - 45);
   });
 }
@@ -1160,7 +1196,7 @@ function draw() {
     c.fillStyle = '#fff3b0';
     c.beginPath(); c.arc(it.x - 3, it.y + bob - 3, 4, 0, 7); c.fill();
   });
-  if (quest) {
+  if (quest && !inCamp) {
     drawHero(c, quest.x, quest.y, HELPER_LOOK, 0.6, 0, 1, 0, 'none');
     var say = quest.cheer > 0 ? 'Thank you!' : quest.done ? '' : questText(quest.info);
     c.font = 'bold 13px Trebuchet MS, sans-serif';
