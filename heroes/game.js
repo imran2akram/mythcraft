@@ -22,6 +22,8 @@ var POWERS = {
 var MYTHS = {
   greek: {
     name: 'Greek',
+    people: ['Farmer Nikos', 'Old Sailor Theo', 'Shield Maker Daphne', 'Temple Keeper Iris'],
+    item: 'golden apples',
     gods: [
       { name: 'Zeus', title: 'god of the sky', power: 'bolt' },
       { name: 'Poseidon', title: 'god of the sea', power: 'wave' },
@@ -45,6 +47,8 @@ var MYTHS = {
   },
   norse: {
     name: 'Norse',
+    people: ['Fisher Olaf', 'Storyteller Ingrid', 'Smith Bjorn', 'Bridge Keeper Astrid'],
+    item: 'rune stones',
     gods: [
       { name: 'Thor', title: 'god of thunder', power: 'bolt' },
       { name: 'Freya', title: 'goddess of magic', power: 'heal' },
@@ -68,6 +72,8 @@ var MYTHS = {
   },
   egypt: {
     name: 'Egyptian',
+    people: ['Baker Nefer', 'Boatman Paneb', 'Scribe Amon', 'Painter Merit'],
+    item: 'lost scrolls',
     gods: [
       { name: 'Ra', title: 'god of the sun', power: 'bolt' },
       { name: 'Isis', title: 'goddess of magic', power: 'heal' },
@@ -99,6 +105,16 @@ var WAVES = [
   { small: 6, mid: 6, big: 3, boss: 0 },
   { small: 0, mid: 0, big: 0, boss: 1 }
 ];
+
+// The quest a person gives you in each level, and the prize for doing it.
+var QUESTS = [
+  { type: 'fetch', count: 3, prize: 'heart' },
+  { type: 'hunt', kind: 'mid', count: 3, prize: 'weapon' },
+  { type: 'hunt', kind: 'big', count: 1, prize: 'star' },
+  { type: 'fetch', count: 5, prize: 'heart' }
+];
+var PRIZES = { heart: 'one more heart', weapon: 'a stronger weapon', star: 'a power upgrade' };
+var HELPER_LOOK = { skin: '#e0ac69', hair: '#888888', shirt: '#b08a4f', style: 'Short' };
 
 var KINDS = {
   small: { r: 12, hp: 2, speed: 110, dmg: 1 },
@@ -141,6 +157,8 @@ var decor = [];
 var queue = [];
 var spawnTimer = 0;
 var clearTimer = 0;
+var quest = null;    // the quest for this level
+var items = [];      // things to find for a quest
 var pet = null;      // an animal friend, when you call one
 
 var keys = {};
@@ -276,13 +294,47 @@ function godScreen() {
   show([el('h2', 'Who is your god parent?'), el('p', 'They give you your first power.'), row(cards)]);
 }
 
+function questText(q) {
+  if (q.type === 'fetch') return 'Find my ' + q.count + ' ' + myth.item + '!';
+  var name = myth[q.kind].name;
+  if (q.count > 1) name = name.slice(-1) === 'y' ? name.slice(0, -1) + 'ies' : name + 's';
+  return 'Beat ' + q.count + ' ' + name + '!';
+}
+
 function storyScreen() {
   var info = myth.levels[level];
-  show([
+  var parts = [
     el('h2', 'Level ' + (level + 1) + ': ' + info.title),
-    el('p', info.story),
-    button('Fight!', 'big', startLevel)
-  ]);
+    el('p', info.story)
+  ];
+  var q = QUESTS[level];
+  if (q && !p.questsDone[level]) {
+    parts.push(el('p', 'Quest! ' + myth.people[level] + ' says: "' + questText(q) + '" Prize: ' + PRIZES[q.prize] + '.'));
+  }
+  parts.push(button('Fight!', 'big', startLevel));
+  show(parts);
+}
+
+// Call this each time you do one bit of the quest.
+function questStep() {
+  if (!quest || quest.done) return;
+  quest.got += 1;
+  if (quest.got < quest.info.count) return;
+  quest.done = true;
+  quest.cheer = 3;
+  p.questsDone[level] = true;
+  var prize = quest.info.prize;
+  if (prize === 'heart') { p.maxHp += 1; p.hp += 1; }
+  if (prize === 'weapon') p.sword += 1;
+  if (prize === 'star') {
+    var canGrow = shuffle(p.powers.filter(function (id) { return powerLevel(id) < 3; }));
+    if (canGrow.length) {
+      p.stars[canGrow[0]] = (p.stars[canGrow[0]] || 0) + 1;
+      buildPowerBar();
+    } else {
+      p.sword += 1;
+    }
+  }
 }
 
 function rewardScreen() {
@@ -358,6 +410,7 @@ function newGame() {
     sword: SWORD_DAMAGE,
     weapon: 'sword', pickedWeapon: false, walk: 0,
     powers: [god.power],
+    questsDone: {},
     stars: {},        // how many times each power has been upgraded
     cool: {},
     swing: 0, swingCool: 0, hurt: 0, shield: 0, dash: 0
@@ -379,6 +432,17 @@ function startLevel() {
   monsters = []; shots = []; effects = []; pickups = [];
   pet = null;
   p.fast = 0;
+  quest = null;
+  items = [];
+  var q = QUESTS[level];
+  if (q) {
+    quest = { info: q, who: myth.people[level], got: 0, done: !!p.questsDone[level], cheer: 0, x: 80, y: 210 };
+    if (q.type === 'fetch' && !quest.done) {
+      for (var j = 0; j < q.count; j++) {
+        items.push({ x: 180 + Math.random() * (W - 260), y: 90 + Math.random() * (H - 180) });
+      }
+    }
+  }
   queue = [];
   var wave = WAVES[level];
   ['small', 'mid', 'big', 'boss'].forEach(function (kind) {
@@ -514,6 +578,7 @@ function hurtMonster(m, amount, push) {
       effects.push({ type: 'bit', x: m.x, y: m.y, vx: Math.cos(s) * 140, vy: Math.sin(s) * 140, life: 0.4, color: m.look.color });
     }
     if (Math.random() < 0.18) pickups.push({ x: m.x, y: m.y });
+    if (quest && quest.info.type === 'hunt' && m.kind === quest.info.kind) questStep();
   }
 }
 
@@ -668,6 +733,12 @@ function update(dt) {
     return true;
   });
 
+  items = items.filter(function (it) {
+    if (dist(it, p) < 26) { questStep(); return false; }
+    return true;
+  });
+  if (quest) quest.cheer = Math.max(0, quest.cheer - dt);
+
   // is the level finished?
   if (!queue.length && !monsters.length) {
     clearTimer += dt;
@@ -696,6 +767,7 @@ function drawWeapon(c, weapon, a, swing) {
     c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round';
     c.beginPath(); c.moveTo(hx * from, 6 + hy * from); c.lineTo(hx * to, 6 + hy * to); c.stroke();
   }
+  if (weapon === 'none') return;
   if (weapon === 'spear') {
     line(6, 50, '#8a5a2b', 3);
     line(50, 60, '#d9dde6', 5);
@@ -836,6 +908,29 @@ function draw() {
     c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill();
   });
 
+  items.forEach(function (it) {
+    var bob = Math.sin(clock * 4 + it.x) * 3;
+    c.fillStyle = '#f2c230';
+    c.beginPath(); c.arc(it.x, it.y + bob, 10, 0, 7); c.fill();
+    c.fillStyle = '#fff3b0';
+    c.beginPath(); c.arc(it.x - 3, it.y + bob - 3, 4, 0, 7); c.fill();
+  });
+  if (quest) {
+    drawHero(c, quest.x, quest.y, HELPER_LOOK, 0.6, 0, 1, 0, 'none');
+    var say = quest.cheer > 0 ? 'Thank you!' : quest.done ? '' : questText(quest.info);
+    c.font = 'bold 13px Trebuchet MS, sans-serif';
+    c.textAlign = 'center';
+    if (say) {
+      var wide = c.measureText(say).width + 16;
+      c.fillStyle = '#fff';
+      roundBox(c, quest.x - wide / 2 + 20, quest.y - 62, wide, 24, 8); c.fill();
+      c.fillStyle = '#222';
+      c.fillText(say, quest.x + 20, quest.y - 45);
+    }
+    c.fillStyle = 'rgba(0,0,0,0.6)';
+    c.fillText(quest.who, quest.x + 20, quest.y + 44);
+    c.textAlign = 'left';
+  }
   pickups.forEach(function (h) { drawHeart(h.x, h.y + Math.sin(clock * 5) * 2, true); });
   monsters.forEach(drawMonster);
 
@@ -886,6 +981,17 @@ function draw() {
   c.fillText('Level ' + (level + 1) + ': ' + info.title, W - 12, 24);
   c.textAlign = 'left';
   c.fillText(hero.name + ', child of ' + god.name, 12, 50);
+  if (quest) {
+    c.fillText(quest.done ? 'Quest done! You got ' + PRIZES[quest.info.prize] + '.' : 'Quest: ' + quest.got + ' of ' + quest.info.count, 12, 72);
+    if (quest.cheer > 0) {
+      c.font = 'bold 30px Trebuchet MS, sans-serif';
+      c.textAlign = 'center';
+      c.fillStyle = '#fff';
+      c.fillText('Quest done! Prize: ' + PRIZES[quest.info.prize], W / 2, 120);
+      c.textAlign = 'left';
+      c.font = 'bold 16px Trebuchet MS, sans-serif';
+    }
+  }
   monsters.forEach(function (m) {
     if (m.kind !== 'boss') return;
     c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(200, H - 26, 400, 14);
