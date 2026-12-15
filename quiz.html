@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The All About You Quiz</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    background: linear-gradient(160deg, #2b1a5e, #0f6b8f);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #card {
+    width: min(560px, 92vw);
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 24px;
+    padding: 28px;
+    box-sizing: border-box;
+    text-align: center;
+  }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  p { font-size: 19px; line-height: 1.4; }
+  .small { font-size: 15px; opacity: 0.8; }
+  button {
+    display: block;
+    width: 100%;
+    margin: 12px 0;
+    padding: 16px;
+    font: inherit;
+    font-size: 20px;
+    font-weight: bold;
+    color: #2b1a5e;
+    background: #ffd84d;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+  }
+  button:hover, button:focus { background: #fff; }
+  .rec {
+    background: rgba(255, 255, 255, 0.92);
+    color: #2b1a5e;
+    border-radius: 16px;
+    padding: 14px;
+    margin: 12px 0;
+    font-size: 19px;
+    font-weight: bold;
+  }
+  .rec span { display: block; font-size: 15px; font-weight: normal; }
+  #bar { height: 12px; background: rgba(255, 255, 255, 0.25); border-radius: 6px; margin-bottom: 18px; }
+  #fill { height: 100%; width: 0; background: #ffd84d; border-radius: 6px; transition: width 0.3s; }
+</style>
+</head>
+<body>
+<div id="card"></div>
+
+<script>
+// ---------------------------------------------------------------
+// THE FIVE KINDS OF PERSON
+// The quiz works out which one of these you are most like.
+// ---------------------------------------------------------------
+var kinds = {
+  explorer: { name: "Brave Explorer", emoji: "🗺️", about: "You love adventures and far away places." },
+  joker:    { name: "Giggle Machine", emoji: "🤣", about: "You love anything that makes you laugh." },
+  animal:   { name: "Animal Friend",  emoji: "🐾", about: "You love creatures, big and small." },
+  maker:    { name: "Clever Maker",   emoji: "🔧", about: "You love to build and invent things." },
+  detective:{ name: "Super Detective",emoji: "🔍", about: "You love puzzles and secrets." }
+};
+
+// ---------------------------------------------------------------
+// THE QUESTIONS
+// Each answer gives one point to one kind of person.
+// ---------------------------------------------------------------
+var questions = [
+  {
+    ask: "It is Saturday! What do you do first?",
+    answers: [
+      { say: "🌳 Explore outside",        kind: "explorer" },
+      { say: "🤪 Tell silly jokes",        kind: "joker" },
+      { say: "🐶 Play with a pet",         kind: "animal" },
+      { say: "🧱 Build something",         kind: "maker" },
+      { say: "🧩 Do a tricky puzzle",      kind: "detective" }
+    ]
+  },
+  {
+    ask: "Pick a super power.",
+    answers: [
+      { say: "🦜 Talk to animals",         kind: "animal" },
+      { say: "🕵️ See hidden clues",        kind: "detective" },
+      { say: "🚀 Fly anywhere",            kind: "explorer" },
+      { say: "🤖 Make any machine",        kind: "maker" },
+      { say: "😂 Make everybody laugh",    kind: "joker" }
+    ]
+  },
+  {
+    ask: "You find a strange door. What now?",
+    answers: [
+      { say: "🔦 Look for clues first",    kind: "detective" },
+      { say: "🚪 Run straight through!",   kind: "explorer" },
+      { say: "🔑 Make a key to open it",   kind: "maker" },
+      { say: "✊ Knock knock... who's there?", kind: "joker" },
+      { say: "🐭 Ask the mouse who lives there", kind: "animal" }
+    ]
+  },
+  {
+    ask: "Which pet would you pick?",
+    answers: [
+      { say: "🐉 A dragon to ride",        kind: "explorer" },
+      { say: "🐒 A cheeky monkey",         kind: "joker" },
+      { say: "🐕 Every dog in the world",  kind: "animal" },
+      { say: "🤖 A robot dog I built",     kind: "maker" },
+      { say: "🦉 A wise owl",              kind: "detective" }
+    ]
+  },
+  {
+    ask: "What is the best kind of story?",
+    answers: [
+      { say: "🤣 A really funny one",      kind: "joker" },
+      { say: "🛠️ One about inventors",     kind: "maker" },
+      { say: "❓ A mystery to solve",       kind: "detective" },
+      { say: "🦁 One about animals",       kind: "animal" },
+      { say: "⚔️ A big adventure",         kind: "explorer" }
+    ]
+  }
+];
+
+// ---------------------------------------------------------------
+// THE THINGS YOU CAN ASK FOR
+// For each thing, every kind of person gets three ideas.
+// ---------------------------------------------------------------
+var things = {
+  books: {
+    label: "📚 Books",
+    explorer: [
+      ["How to Train Your Dragon", "by Cressida Cowell"],
+      ["Magic Tree House", "by Mary Pope Osborne"],
+      ["Beast Quest", "by Adam Blade"]
+    ],
+    joker: [
+      ["Dog Man", "by Dav Pilkey"],
+      ["The Bad Guys", "by Aaron Blabey"],
+      ["The 13-Storey Treehouse", "by Andy Griffiths"]
+    ],
+    animal: [
+      ["Fantastic Mr Fox", "by Roald Dahl"],
+      ["Charlotte's Web", "by E. B. White"],
+      ["The Owl Who Was Afraid of the Dark", "by Jill Tomlinson"]
+    ],
+    maker: [
+      ["Rosie Revere, Engineer", "by Andrea Beaty"],
+      ["The Most Magnificent Thing", "by Ashley Spires"],
+      ["Iggy Peck, Architect", "by Andrea Beaty"]
+    ],
+    detective: [
+      ["Nate the Great", "by Marjorie Weinman Sharmat"],
+      ["A to Z Mysteries", "by Ron Roy"],
+      ["The Secret Seven", "by Enid Blyton"]
+    ]
+  },
+  films: {
+    label: "🎬 Films",
+    explorer: [
+      ["Moana", "sail across the sea"],
+      ["Finding Nemo", "a trip across the whole ocean"],
+      ["How to Train Your Dragon", "fly on a dragon"]
+    ],
+    joker: [
+      ["Paddington", "a bear who makes a big mess"],
+      ["Shaun the Sheep Movie", "sheep on the loose"],
+      ["The Lego Movie", "everything is awesome"]
+    ],
+    animal: [
+      ["Zootopia", "a city full of animals"],
+      ["The Lion King", "a lion cub grows up"],
+      ["Babe", "a pig who herds sheep"]
+    ],
+    maker: [
+      ["Big Hero 6", "a boy builds a robot friend"],
+      ["WALL-E", "a little robot cleans the world"],
+      ["Robots", "a robot inventor in the big city"]
+    ],
+    detective: [
+      ["The Great Mouse Detective", "a mouse solves a crime"],
+      ["Zootopia", "a bunny cracks the case"],
+      ["Scooby-Doo", "who is under the mask?"]
+    ]
+  },
+  fun: {
+    label: "🎈 Things to do",
+    explorer: [
+      ["Draw a treasure map", "then hide some treasure"],
+      ["Build a den", "with blankets and chairs"],
+      ["Go on a bug hunt", "how many can you spot?"]
+    ],
+    joker: [
+      ["Write a joke book", "ten jokes of your own"],
+      ["Put on a puppet show", "socks make great puppets"],
+      ["Invent a silly dance", "and teach it to someone"]
+    ],
+    animal: [
+      ["Make a bird feeder", "and watch who visits"],
+      ["Draw a made-up animal", "half cat, half shark?"],
+      ["Count the birds", "outside your window"]
+    ],
+    maker: [
+      ["Build a marble run", "from cardboard tubes"],
+      ["Make a paper plane", "and test how far it goes"],
+      ["Build the tallest tower", "out of anything you find"]
+    ],
+    detective: [
+      ["Write a secret code", "and send a message"],
+      ["Set up a treasure hunt", "with clues to follow"],
+      ["Make invisible ink", "lemon juice works"]
+    ]
+  }
+};
+
+// ---------------------------------------------------------------
+// HOW THE QUIZ RUNS
+// ---------------------------------------------------------------
+var card = document.getElementById("card");
+var chosenThing = "";   // books, films or fun
+var questionNumber = 0; // which question we are on
+var points = {};        // how many points each kind has
+
+// A little helper that makes one button.
+function addButton(text, whenClicked) {
+  var button = document.createElement("button");
+  button.textContent = text;
+  button.onclick = whenClicked;
+  card.appendChild(button);
+}
+
+// A little helper that adds some words to the card.
+function addWords(tag, text, className) {
+  var el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  card.appendChild(el);
+  return el;
+}
+
+// Step 1: choose what you want ideas for.
+function showStart() {
+  card.innerHTML = "";
+  points = { explorer: 0, joker: 0, animal: 0, maker: 0, detective: 0 };
+  questionNumber = 0;
+  addWords("h1", "✨ The All About You Quiz ✨");
+  addWords("p", "Answer 5 questions and I will find things you will love!");
+  addWords("p", "What do you want ideas for?");
+  Object.keys(things).forEach(function (key) {
+    addButton(things[key].label, function () {
+      chosenThing = key;
+      showQuestion();
+    });
+  });
+}
+
+// Step 2: ask the questions, one at a time.
+function showQuestion() {
+  var question = questions[questionNumber];
+  card.innerHTML = '<div id="bar"><div id="fill"></div></div>';
+  document.getElementById("fill").style.width = (questionNumber / questions.length * 100) + "%";
+  addWords("p", "Question " + (questionNumber + 1) + " of " + questions.length, "small");
+  addWords("h1", question.ask);
+  question.answers.forEach(function (answer) {
+    addButton(answer.say, function () {
+      points[answer.kind] = points[answer.kind] + 1;
+      questionNumber = questionNumber + 1;
+      if (questionNumber < questions.length) {
+        showQuestion();
+      } else {
+        showResult();
+      }
+    });
+  });
+}
+
+// Work out which kind has the most points.
+function findWinner() {
+  var winner = "explorer";
+  Object.keys(points).forEach(function (kind) {
+    if (points[kind] > points[winner]) winner = kind;
+  });
+  return winner;
+}
+
+// Step 3: show who you are and what you might like.
+function showResult() {
+  var winner = findWinner();
+  var kind = kinds[winner];
+  card.innerHTML = "";
+  addWords("p", "You are a...", "small");
+  addWords("h1", kind.emoji + " " + kind.name + " " + kind.emoji);
+  addWords("p", kind.about);
+  addWords("p", "Try these " + things[chosenThing].label + ":");
+  things[chosenThing][winner].forEach(function (idea) {
+    var box = addWords("div", idea[0], "rec");
+    var extra = document.createElement("span");
+    extra.textContent = idea[1];
+    box.appendChild(extra);
+  });
+  addButton("🔁 Play again", showStart);
+}
+
+showStart();
+</script>
+</body>
+</html>
