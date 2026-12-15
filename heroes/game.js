@@ -24,6 +24,7 @@ var MYTHS = {
     name: 'Greek',
     people: ['Farmer Nikos', 'Old Sailor Theo', 'Shield Maker Daphne', 'Temple Keeper Iris'],
     item: 'golden apples',
+    camp: 'Olive Grove Camp',
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
       "A harpy dropped a note. It says: \"Bring the hero to the maze. The boss is lonely.\" Lonely?!",
@@ -45,7 +46,8 @@ var MYTHS = {
     small: { name: 'Harpy', color: '#b565c9', wings: true },
     mid: { name: 'Skeleton', color: '#e8e4d0' },
     big: { name: 'Cyclops', color: '#c9853f', oneEye: true },
-    boss: { name: 'The Minotaur', color: '#8a3b2a', horns: true },
+    mini: { name: 'The Hydra', color: '#3f9f6f', heads: true, style: 'split' },
+    boss: { name: 'The Minotaur', color: '#8a3b2a', horns: true, style: 'charge' },
     levels: [
       { title: "My Lunch Gets Stolen by a Bird Lady", ground: '#6fbf5f', story: "I was just eating my sandwich at school. Then a bird lady stole it! A voice boomed in my head: \"You are my child. Fight!\" Worst lunch break ever." },
       { title: "I Get Chased Through a Forest by Bones", ground: '#3f8f4f', story: "A talking owl told me to run to a hidden temple. It forgot to mention the skeleton warriors. Thanks a lot, owl." },
@@ -58,6 +60,7 @@ var MYTHS = {
     name: 'Norse',
     people: ['Fisher Olaf', 'Storyteller Ingrid', 'Smith Bjorn', 'Bridge Keeper Astrid'],
     item: 'rune stones',
+    camp: 'Pine Hall Camp',
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
       "One wolf wore a collar. The tag says: \"Belongs to the Frost Giant King. Find the warm ones.\"",
@@ -79,7 +82,8 @@ var MYTHS = {
     small: { name: 'Wolf', color: '#7d8597' },
     mid: { name: 'Draugr', color: '#5fa38a' },
     big: { name: 'Frost Giant', color: '#8fd3f4' },
-    boss: { name: 'The Frost Giant King', color: '#4a7fd0', horns: true },
+    mini: { name: 'Fenrir the Giant Wolf', color: '#555b6e', ears: true, style: 'pounce' },
+    boss: { name: 'The Frost Giant King', color: '#4a7fd0', horns: true, style: 'shoot', shot: '#dff6ff' },
     levels: [
       { title: "My Snowman Gets Eaten by Wolves", ground: '#dfe9f2', story: "It was a snow day. No school! Then wolves with glowing eyes ate my snowman. A voice said: \"You are my child. Fight!\" So much for a day off." },
       { title: "A Bossy Raven Gives Me Directions", ground: '#5f8f6f', story: "A raven told me to find the rainbow bridge. It did not tell me about the spooky draugr. Ravens are terrible at directions." },
@@ -92,6 +96,7 @@ var MYTHS = {
     name: 'Egyptian',
     people: ['Baker Nefer', 'Boatman Paneb', 'Scribe Amon', 'Painter Merit'],
     item: 'lost scrolls',
+    camp: 'Palm Oasis Camp',
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
       "One beetle carried a tiny scroll. It says: \"Find the sun. The boss wants it.\"",
@@ -113,7 +118,8 @@ var MYTHS = {
     small: { name: 'Scarab', color: '#2f7f8f' },
     mid: { name: 'Mummy', color: '#e6dcb8' },
     big: { name: 'Crocodile Guard', color: '#4f8f3f' },
-    boss: { name: 'Apep the Giant Snake', color: '#7a2f8f', tail: true },
+    mini: { name: 'The Sphinx', color: '#d9b45a', ears: true, style: 'shoot', shot: '#f2d98a' },
+    boss: { name: 'Apep the Giant Snake', color: '#7a2f8f', tail: true, style: 'pounce' },
     levels: [
       { title: "Beetles Wreck My Sandcastle", ground: '#ead9a0', story: "I built the best sandcastle ever. Then beetles burst out of it! A voice said: \"You are my child. Fight!\" I wanted an ice cream, not a battle." },
       { title: "A Cat Takes Me for a Walk", ground: '#e6c77a', story: "A clever cat led me into the desert. Then mummies climbed out of the sand. I think the cat did that on purpose." },
@@ -128,7 +134,7 @@ var MYTHS = {
 var WAVES = [
   { small: 6, mid: 0, big: 0, boss: 0 },
   { small: 6, mid: 4, big: 0, boss: 0 },
-  { small: 5, mid: 5, big: 1, boss: 0 },
+  { small: 4, mid: 4, big: 1, mini: 1, boss: 0 },
   { small: 6, mid: 6, big: 3, boss: 0 },
   { small: 0, mid: 0, big: 0, boss: 1 }
 ];
@@ -147,8 +153,19 @@ var KINDS = {
   small: { r: 12, hp: 2, speed: 110, dmg: 1 },
   mid:   { r: 16, hp: 5, speed: 75, dmg: 1 },
   big:   { r: 26, hp: 12, speed: 50, dmg: 2 },
-  boss:  { r: 46, hp: 60, speed: 60, dmg: 2 }
+  mini:  { r: 34, hp: 28, speed: 70, dmg: 1 },
+  boss:  { r: 46, hp: 60, speed: 60, dmg: 2 },
+  dummy: { r: 20, hp: 9999, speed: 0, dmg: 0 }
 };
+var DUMMY_LOOK = { name: 'Training Dummy', color: '#c9a36a' };
+var TRAINER_LOOK = { skin: '#c68642', hair: '#d9482b', shirt: '#3fae5f', style: 'Spiky' };
+var TIPS = [
+  'Bash the dummy to practise!',
+  'Press 1 to use your power.',
+  'Upgraded powers are ready sooner.',
+  'Do quests to win prizes.',
+  'Big bosses have tricks. Keep moving!'
+];
 
 // The weapons you can be handed after level 2.
 var WEAPONS = {
@@ -186,6 +203,8 @@ var spawnTimer = 0;
 var clearTimer = 0;
 var quest = null;    // the quest for this level
 var items = [];      // things to find for a quest
+var badShots = [];   // things the bosses shoot at you
+var inCamp = false;  // true when you are resting at camp
 var pet = null;      // an animal friend, when you call one
 
 var keys = {};
@@ -405,7 +424,7 @@ function weaponScreen() {
     var b = button(w.name, 'card', function () {
       p.weapon = id;
       p.pickedWeapon = true;
-      storyScreen();
+      startCamp();
     });
     b.appendChild(el('small', w.help));
     return b;
@@ -455,10 +474,28 @@ function newGame() {
 function nextLevel() {
   level += 1;
   if (level === 2 && !p.pickedWeapon) weaponScreen();
-  else storyScreen();
+  else startCamp();
+}
+
+// Camp is a safe place between levels. Walk through the gate to carry on.
+function startCamp() {
+  p.x = 140; p.y = H / 2;
+  p.hp = p.maxHp;
+  p.cool = {};
+  p.swing = 0; p.swingCool = 0; p.hurt = 0; p.shield = 0; p.dash = 0; p.fast = 0;
+  monsters = []; shots = []; badShots = []; effects = []; pickups = []; items = []; queue = []; decor = [];
+  pet = null;
+  quest = null;
+  inCamp = true;
+  spawn('dummy', 400, 340);
+  buildPowerBar();
+  hideScreen();
+  playing = true;
 }
 
 function startLevel() {
+  inCamp = false;
+  badShots = [];
   p.x = W / 2; p.y = H / 2;
   p.hp = p.maxHp;
   p.cool = {};
@@ -479,7 +516,7 @@ function startLevel() {
   }
   queue = [];
   var wave = WAVES[level];
-  ['small', 'mid', 'big', 'boss'].forEach(function (kind) {
+  ['small', 'mid', 'big', 'mini', 'boss'].forEach(function (kind) {
     for (var i = 0; i < wave[kind]; i++) queue.push(kind);
   });
   shuffle(queue);
@@ -496,7 +533,7 @@ function startLevel() {
 
 function spawn(kind, x, y) {
   var k = KINDS[kind];
-  var look = myth[kind];
+  var look = kind === 'dummy' ? DUMMY_LOOK : myth[kind];
   if (x === undefined) {
     var side = Math.floor(Math.random() * 4);
     x = side === 0 ? -30 : side === 1 ? W + 30 : Math.random() * W;
@@ -505,7 +542,8 @@ function spawn(kind, x, y) {
   monsters.push({
     kind: kind, look: look, x: x, y: y, r: k.r, hp: k.hp, maxHp: k.hp,
     speed: k.speed, dmg: k.dmg, frozen: 0, flash: 0, kx: 0, ky: 0,
-    timer: 3, charge: 0, cx: 0, cy: 0, helpers: 5, dashed: false
+    timer: 3, charge: 0, cx: 0, cy: 0, helpers: 5, dashed: false,
+    style: look.style, rush: 280, child: false
   });
 }
 
@@ -602,7 +640,7 @@ function hurtMonster(m, amount, push) {
   m.hp -= amount;
   m.flash = 0.12;
   var a = Math.atan2(m.y - p.y, m.x - p.x);
-  var weight = m.kind === 'boss' ? 0.15 : m.kind === 'big' ? 0.5 : 1;
+  var weight = m.kind === 'dummy' ? 0 : m.kind === 'boss' ? 0.15 : m.kind === 'mini' ? 0.3 : m.kind === 'big' ? 0.5 : 1;
   m.kx += Math.cos(a) * push * weight;
   m.ky += Math.sin(a) * push * weight;
   if (m.hp <= 0) {
@@ -612,6 +650,14 @@ function hurtMonster(m, amount, push) {
       effects.push({ type: 'bit', x: m.x, y: m.y, vx: Math.cos(s) * 140, vy: Math.sin(s) * 140, life: 0.4, color: m.look.color });
     }
     if (Math.random() < 0.18) pickups.push({ x: m.x, y: m.y });
+    if (m.style === 'split' && !m.child) {
+      // beat it once and two smaller ones jump out
+      for (var n = -1; n <= 1; n += 2) {
+        spawn('mini', m.x + n * 30, m.y);
+        var baby = monsters[monsters.length - 1];
+        baby.child = true; baby.r = 22; baby.hp = 10; baby.maxHp = 10; baby.style = 'pounce';
+      }
+    }
     if (quest && quest.info.type === 'hunt' && m.kind === quest.info.kind) questStep();
   }
 }
@@ -682,17 +728,29 @@ function update(dt) {
 
     var a = Math.atan2(p.y - m.y, p.x - m.x);
     var speed = m.speed;
-    if (m.kind === 'boss') {
+    if (m.style) {
+      // bosses do a special trick each time their timer runs out
       m.timer -= dt;
       if (m.charge > 0) {
         m.charge -= dt;
-        m.x += m.cx * 280 * dt; m.y += m.cy * 280 * dt;
+        m.x += m.cx * m.rush * dt; m.y += m.cy * m.rush * dt;
         speed = 0;
       } else if (m.timer <= 0) {
-        m.timer = 4;
-        m.charge = 0.9;
-        m.cx = Math.cos(a); m.cy = Math.sin(a);
-        if (m.helpers > 0 && monsters.length < 7) {
+        if (m.style === 'shoot') {
+          m.timer = 2.4;
+          var count = m.kind === 'boss' ? 3 : 1;
+          for (var k = 0; k < count; k++) {
+            var sa = a + (k - (count - 1) / 2) * 0.35;
+            badShots.push({ x: m.x, y: m.y, vx: Math.cos(sa) * 230, vy: Math.sin(sa) * 230, r: 9, color: m.look.shot });
+          }
+        } else {
+          var quick = m.style === 'pounce';
+          m.timer = quick ? 2.2 : 4;
+          m.charge = quick ? 0.45 : 0.9;
+          m.rush = quick ? 430 : 280;
+          m.cx = Math.cos(a); m.cy = Math.sin(a);
+        }
+        if (m.kind === 'boss' && m.helpers > 0 && monsters.length < 7) {
           m.helpers -= 1;
           spawn('small'); spawn(m.hp < m.maxHp / 2 ? 'mid' : 'small');
         }
@@ -704,7 +762,7 @@ function update(dt) {
       m.x = Math.max(m.r, Math.min(W - m.r, m.x));
       m.y = Math.max(m.r, Math.min(H - m.r, m.y));
     }
-    if (dist(m, p) < m.r + 13) hurtHero(m.dmg);
+    if (m.dmg > 0 && dist(m, p) < m.r + 13) hurtHero(m.dmg);
   });
   if (!playing) return;
 
@@ -755,6 +813,13 @@ function update(dt) {
     return s.x > -20 && s.x < W + 20 && s.y > -20 && s.y < H + 20;
   });
 
+  badShots = badShots.filter(function (s) {
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (dist(s, p) < s.r + 13) { hurtHero(1); return false; }
+    return s.x > -20 && s.x < W + 20 && s.y > -20 && s.y < H + 20;
+  });
+  if (!playing) return;
+
   effects = effects.filter(function (e) {
     e.life -= dt;
     if (e.type === 'bit') { e.x += e.vx * dt; e.y += e.vy * dt; }
@@ -772,6 +837,12 @@ function update(dt) {
     return true;
   });
   if (quest) quest.cheer = Math.max(0, quest.cheer - dt);
+
+  if (inCamp) {
+    monsters.forEach(function (m) { m.hp = m.maxHp; });
+    if (p.x > W - 60 && Math.abs(p.y - H / 2) < 60) storyScreen();
+    return;
+  }
 
   // is the level finished?
   if (!queue.length && !monsters.length) {
@@ -900,6 +971,19 @@ function drawMonster(m) {
     c.beginPath(); c.moveTo(r * 0.8, -r * 0.5); c.lineTo(r * 1.1, -r * 1.4); c.lineTo(r * 0.3, -r * 0.9); c.fill();
     c.fillStyle = body;
   }
+  if (look.ears) {
+    c.beginPath(); c.moveTo(-r * 0.9, -r * 0.3); c.lineTo(-r * 0.8, -r * 1.35); c.lineTo(-r * 0.15, -r * 0.8); c.fill();
+    c.beginPath(); c.moveTo(r * 0.9, -r * 0.3); c.lineTo(r * 0.8, -r * 1.35); c.lineTo(r * 0.15, -r * 0.8); c.fill();
+  }
+  if (look.heads) {
+    for (var side = -1; side <= 1; side += 2) {
+      c.fillStyle = body;
+      c.beginPath(); c.arc(side * r, -r * 0.8 + Math.sin(clock * 5 + side) * 3, r * 0.5, 0, 7); c.fill();
+      c.fillStyle = '#222';
+      c.beginPath(); c.arc(side * r, -r * 0.85, r * 0.1, 0, 7); c.fill();
+    }
+    c.fillStyle = body;
+  }
   c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
   c.fillStyle = '#fff';
   if (look.oneEye) {
@@ -914,10 +998,54 @@ function drawMonster(m) {
   c.strokeStyle = '#222'; c.lineWidth = 2;
   c.beginPath(); c.moveTo(-r * 0.3, r * 0.45); c.lineTo(r * 0.3, r * 0.45); c.stroke();
   c.restore();
-  if (m.kind !== 'boss' && m.hp < m.maxHp) {
+  if ((!m.style || m.child) && m.hp < m.maxHp) {
     c.fillStyle = '#400'; c.fillRect(m.x - r, m.y - r - 10, r * 2, 4);
     c.fillStyle = '#f44'; c.fillRect(m.x - r, m.y - r - 10, r * 2 * m.hp / m.maxHp, 4);
   }
+}
+
+function drawCamp() {
+  var c = ctx;
+  // tents
+  [[150, 120, '#e2572b'], [320, 95, '#3f8fe0'], [520, 115, '#f2c230']].forEach(function (t) {
+    c.fillStyle = t[2];
+    c.beginPath(); c.moveTo(t[0] - 50, t[1] + 40); c.lineTo(t[0], t[1] - 40); c.lineTo(t[0] + 50, t[1] + 40); c.fill();
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    c.beginPath(); c.moveTo(t[0] - 12, t[1] + 40); c.lineTo(t[0], t[1] + 2); c.lineTo(t[0] + 12, t[1] + 40); c.fill();
+  });
+  // camp fire
+  c.fillStyle = '#6b4a2b'; c.fillRect(196, 396, 48, 8);
+  c.fillStyle = '#ff8a2b';
+  c.beginPath(); c.moveTo(204, 398); c.lineTo(220, 362 + Math.sin(clock * 9) * 5); c.lineTo(236, 398); c.fill();
+  c.fillStyle = '#ffd84a';
+  c.beginPath(); c.moveTo(212, 398); c.lineTo(220, 378 + Math.sin(clock * 13) * 4); c.lineTo(228, 398); c.fill();
+  // the trainer and a tip
+  drawHero(c, 560, 250, TRAINER_LOOK, 2.4, 0, 1, 0, 'none');
+  var tip = TIPS[level % TIPS.length];
+  c.font = 'bold 13px Trebuchet MS, sans-serif';
+  c.textAlign = 'center';
+  var wide = c.measureText(tip).width + 16;
+  c.fillStyle = '#fff';
+  roundBox(c, 560 - wide / 2, 188, wide, 24, 8); c.fill();
+  c.fillStyle = '#222';
+  c.fillText(tip, 560, 205);
+  c.fillStyle = 'rgba(0,0,0,0.6)';
+  c.fillText('Trainer', 560, 294);
+  c.fillText('Training Dummy', 400, 384);
+  // the gate to the next level
+  c.fillStyle = '#6b4a2b';
+  c.fillRect(W - 62, H / 2 - 70, 12, 140);
+  c.fillRect(W - 62, H / 2 - 70, 62, 12);
+  c.fillRect(W - 62, H / 2 + 58, 62, 12);
+  c.fillStyle = 'rgba(0,0,0,0.6)';
+  c.font = 'bold 15px Trebuchet MS, sans-serif';
+  c.fillText('Level ' + (level + 1), W - 100, H / 2 - 6);
+  c.fillText('this way >>', W - 100, H / 2 + 14);
+  c.font = 'bold 20px Trebuchet MS, sans-serif';
+  c.fillText('Welcome to ' + myth.camp + '!', W / 2, 440);
+  c.font = 'bold 15px Trebuchet MS, sans-serif';
+  c.fillText('Practise on the dummy. Walk through the gate when you are ready.', W / 2, 466);
+  c.textAlign = 'left';
 }
 
 function drawHeart(x, y, full) {
@@ -933,7 +1061,7 @@ function drawHeart(x, y, full) {
 function draw() {
   var c = ctx;
   var info = myth ? myth.levels[level] : null;
-  c.fillStyle = info ? info.ground : '#333';
+  c.fillStyle = !info ? '#333' : inCamp ? '#8fcf7f' : info.ground;
   c.fillRect(0, 0, W, H);
   if (!p || !info) return;
 
@@ -965,6 +1093,7 @@ function draw() {
     c.fillText(quest.who, quest.x + 20, quest.y + 44);
     c.textAlign = 'left';
   }
+  if (inCamp) drawCamp();
   pickups.forEach(function (h) { drawHeart(h.x, h.y + Math.sin(clock * 5) * 2, true); });
   monsters.forEach(drawMonster);
 
@@ -995,6 +1124,11 @@ function draw() {
     }
     c.beginPath(); c.arc(s.x, s.y, s.arrow ? 3 : s.r, 0, 7); c.fill();
   });
+  badShots.forEach(function (s) {
+    c.fillStyle = s.color;
+    c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 2; c.stroke();
+  });
   effects.forEach(function (e) {
     if (e.type === 'ring') {
       c.strokeStyle = e.color; c.lineWidth = 5;
@@ -1012,7 +1146,7 @@ function draw() {
   c.fillStyle = 'rgba(0,0,0,0.6)';
   c.font = 'bold 16px Trebuchet MS, sans-serif';
   c.textAlign = 'right';
-  c.fillText('Level ' + (level + 1) + ': ' + info.title, W - 12, 24);
+  c.fillText(inCamp ? myth.camp : 'Level ' + (level + 1) + ': ' + info.title, W - 12, 24);
   c.textAlign = 'left';
   c.fillText(hero.name + ', child of ' + god.name, 12, 50);
   if (quest) {
@@ -1027,7 +1161,7 @@ function draw() {
     }
   }
   monsters.forEach(function (m) {
-    if (m.kind !== 'boss') return;
+    if (!m.style || m.child) return;
     c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(200, H - 26, 400, 14);
     c.fillStyle = '#f23a4a'; c.fillRect(200, H - 26, 400 * Math.max(0, m.hp) / m.maxHp, 14);
     c.fillStyle = '#fff'; c.textAlign = 'center';
