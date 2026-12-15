@@ -5,7 +5,8 @@ import { CREATURE_B as CB } from './creatureblocks.js';
 
 // Biome numbers (the same as BIOME in world.js; test/creatures.test.mjs checks they match).
 export const BIO = { PLAINS: 0, FOREST: 1, DESERT: 2, SNOW: 3, JUNGLE: 4, MOUNTAINS: 5, OCEAN: 6, CHERRY: 7, MUSHROOM: 8,
-  ICE_SPIKES: 9, BADLANDS: 10, BAMBOO: 11, CANDY: 12, VOLCANO: 13 };
+  ICE_SPIKES: 9, BADLANDS: 10, BAMBOO: 11, CANDY: 12, VOLCANO: 13, ICEBERGS: 20, CORAL: 21 };
+const isSeaBiome = b => b === BIO.OCEAN || b === BIO.ICEBERGS || b === BIO.CORAL;      // oceans, frozen oceans and coral reefs
 // A few ids from the other block lists (the test checks them against blocks.js).
 export const BASE = { GRASS: 1, DIRT: 2, SAND: 4, WATER: 8, FARMLAND: 62, MYTHIC_CHEST: 81, PRISMARINE: 98, MOSS: 156, MYCELIUM: 134 };
 
@@ -45,9 +46,9 @@ export function spawnCandidates(c) {
   const out = [];
   const outdoors = !c.cave;
   if (c.inWater && c.cave && c.lush) out.push(['axolotl', 0.7]);
-  if (c.inWater && outdoors && c.biome === BIO.OCEAN && c.depth >= 3) out.push(['cod', 0.5], ['salmon', 0.3], ['tropical', 0.3]);
-  if (c.inWater && outdoors && c.biome !== BIO.OCEAN && c.biome !== BIO.MUSHROOM && c.depth >= 1 && c.depth <= 3) out.push(['tadpole', 0.4]);
-  if (!c.inWater && outdoors && c.lowland && c.nearWater && c.biome !== BIO.OCEAN && c.biome !== BIO.MUSHROOM) out.push(['frog', 0.5]);
+  if (c.inWater && outdoors && isSeaBiome(c.biome) && c.depth >= 3) out.push(['cod', 0.5], ['salmon', 0.3], ['tropical', 0.3]);
+  if (c.inWater && outdoors && !isSeaBiome(c.biome) && c.biome !== BIO.MUSHROOM && c.depth >= 1 && c.depth <= 3) out.push(['tadpole', 0.4]);
+  if (!c.inWater && outdoors && c.lowland && c.nearWater && !isSeaBiome(c.biome) && c.biome !== BIO.MUSHROOM) out.push(['frog', 0.5]);
   if (c.day && !c.inWater && outdoors && (c.biome === BIO.FOREST || c.biome === BIO.CHERRY)) out.push(['allay', 0.05]);
   if (c.day && !c.inWater && outdoors && (c.biome === BIO.CHERRY || c.flowers || c.nearNest)) out.push(['bee', c.biome === BIO.CHERRY || c.nearNest ? 0.6 : 0.4]);
   return out;
@@ -219,7 +220,7 @@ export const MERMAID_TALK = [
 ];
 
 // ---------- the Trident ----------
-export const TRIDENT_RANGE = 14, TRIDENT_SPEED = 26, TRIDENT_DMG = 9, TRIDENT_COOLDOWN = 1.5;
+export const TRIDENT_RANGE = 14, TRIDENT_SPEED = 26, TRIDENT_DMG = 8, TRIDENT_COOLDOWN = 1.5;
 // How far along its path the thrown trident is at age t: it flies out, stops, and comes back. Returns { d, back }.
 export function tridentAt(t, range = TRIDENT_RANGE, speed = TRIDENT_SPEED) {
   const out = range / speed, ret = range / (speed * 0.8);

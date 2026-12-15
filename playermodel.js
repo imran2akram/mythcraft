@@ -1,5 +1,6 @@
 // A blocky player character in the Minecraft style. The skin is painted here, not copied from the game.
 import * as THREE from 'three';
+import { patternOn } from './extras.js';
 
 const css = n => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -21,6 +22,27 @@ function paintFace(skin = 0xd9a477, hair = 0x4a2f1d) {
   return tex;
 }
 
+// A small black-and-white pattern for shirts and capes (skin editor). It multiplies the colour of the material.
+// 1 stripes, 2 dots, 3 checks, 4 stars, 5 zigzag. Returns null for 0 (plain).
+const patCache = new Map();
+function patternTex(p) {
+  if (!p) return null;
+  if (patCache.has(p)) return patCache.get(p);
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 16;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16);
+  g.fillStyle = '#5a5a5a';
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const on = patternOn(p, x, y);
+    if (on) g.fillRect(x, y, 1, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+  patCache.set(p, tex);
+  return tex;
+}
+
 // Build the player. `look` (from characters.js) sets colours and extras like wings, horns or a tail.
 // Returns { group, update(walkedDistance) }.
 export function buildPlayer(look = null) {
@@ -30,6 +52,7 @@ export function buildPlayer(look = null) {
   const faceMat = new THREE.MeshLambertMaterial({ map: paintFace(L.skin, L.hair) });
   const hairMat = mat(L.hair ?? 0x4a2f1d);
   const shirt = mat(L.shirt ?? 0x3cb4c8);
+  if (L.shirtPattern) shirt.map = patternTex(L.shirtPattern);        // skin editor (extras.js)
   const pants = mat(L.pants ?? 0x3a3a8a);
   const shoes = new THREE.MeshLambertMaterial({ color: 0x2b2b2b });
 
@@ -90,15 +113,36 @@ export function buildPlayer(look = null) {
   ];
   const setArmor = colors => {
     armor.forEach((parts, i) => {
-      const c = colors && colors[i];
-      for (const p of parts) { p.visible = typeof c === 'number'; if (p.visible) p.material.color.setHex(c); }
+      const e = colors && colors[i];
+      const c = e && typeof e === 'object' ? e.c : e;             // a number, or { c, see, glow } (glass is see-through, glowstone glows)
+      for (const p of parts) {
+        p.visible = typeof c === 'number';
+        if (!p.visible) continue;
+        p.material.color.setHex(c);
+        p.material.transparent = !!(e && e.see); p.material.opacity = e && e.see ? 0.35 : 1;
+        p.material.emissive.setHex(e && e.glow ? c : 0x000000);
+      }
     });
   };
 
   let phase = 0;
+  let emote = null, emoteT = 0;          // 'w' wave or 'd' dance (see social.js)
   return {
     group,
     setArmor,
+    // Real Sword Fighting (realsword.js): hide the limbs that came off. `lost` is a list of 'la', 'ra', 'll', 'rl'.
+    setLost(lost) {
+      const l = lost || [];
+      armL.visible = !l.includes('la'); armR.visible = !l.includes('ra');
+      legL.visible = !l.includes('ll'); legR.visible = !l.includes('rl');
+    },
+    limbColors: { la: shirt.color.getHex(), ra: shirt.color.getHex(), ll: pants.color.getHex(), rl: pants.color.getHex() },
+    // Start or stop an emote animation (null stops it).
+    setEmote(kind) {
+      if (kind === emote) return;
+      emote = kind || null; emoteT = 0;
+      if (!emote) { armL.rotation.z = 0; armR.rotation.z = 0; head.rotation.z = 0; }
+    },
     // Swing the limbs while walking. `walked` is how far the player moved this frame.
     update(walked) {
       phase += walked * 2.2;
@@ -107,6 +151,16 @@ export function buildPlayer(look = null) {
       legR.rotation.x = -swing;
       armL.rotation.x = -swing;
       armR.rotation.x = swing;
+      if (emote) {
+        emoteT += 0.12;
+        if (emote === 'w') {                                // wave: the right arm goes up and swings
+          armR.rotation.x = Math.PI * 0.95; armR.rotation.z = Math.sin(emoteT * 2.6) * 0.45;
+        } else {                                            // dance: arms and legs swing, head wobbles
+          armL.rotation.x = Math.sin(emoteT * 2.2) * 2.3; armR.rotation.x = -Math.sin(emoteT * 2.2) * 2.3;
+          legL.rotation.x = Math.sin(emoteT * 2.2) * 0.6; legR.rotation.x = -Math.sin(emoteT * 2.2) * 0.6;
+          head.rotation.z = Math.sin(emoteT * 1.1) * 0.25;
+        }
+      }
       if (extras.wings) extras.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (0.5 + Math.sin(phase * 0.5) * 0.15); });
     },
   };
@@ -116,7 +170,11 @@ export function buildPlayer(look = null) {
 function addExtras(group, head, L, add) {
   const out = {};
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  const colour = key => new THREE.MeshLambertMaterial({ color: typeof L[key] === 'number' ? L[key] : 0xcccccc });
+  const colour = key => {
+    const m = new THREE.MeshLambertMaterial({ color: typeof L[key] === 'number' ? L[key] : 0xcccccc });
+    if (key === 'cape' && L.capePattern) m.map = patternTex(L.capePattern);
+    return m;
+  };
   if (L.wings) {
     const m = colour('wings');
     out.wings = [1, -1].map(side => {
@@ -138,6 +196,12 @@ function addExtras(group, head, L, add) {
   if (L.cape) add(group, box(0.5, 0.95, 0.05), colour('cape'), 0, 1.0, -0.17);
   if (L.crown) add(head, box(0.54, 0.1, 0.54), colour('crown'), 0, 0.55, 0);
   if (L.halo) add(head, box(0.6, 0.04, 0.6), colour('halo'), 0, 0.85, 0);
+  if (L.bulb) {                                          // Who Can You Trust?: a lightbulb robot (a glowing bulb on the head, a metal screw base)
+    const glow = new THREE.MeshLambertMaterial({ color: L.bulb, emissive: L.bulb, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 });
+    add(head, box(0.62, 0.62, 0.62), glow, 0, 0.25, 0);
+    add(head, box(0.3, 0.14, 0.3), new THREE.MeshLambertMaterial({ color: 0x8a8f99 }), 0, 0.64, 0);
+    add(head, box(0.2, 0.1, 0.2), new THREE.MeshLambertMaterial({ color: 0x5a5f6b }), 0, 0.74, 0);
+  }
   if (L.helmet) add(head, box(0.56, 0.2, 0.56), colour('helmet'), 0, 0.5, 0);
   if (L.hat) add(head, box(0.64, 0.12, 0.64), colour('hat'), 0, 0.56, 0);
   return out;

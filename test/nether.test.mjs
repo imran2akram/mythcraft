@@ -156,7 +156,18 @@ W.setDimension('overworld');
 check('changes made to another dimension appear when you go there', W.getBlock(9, 9, 9) === B.OBSIDIAN);
 check('the End is a real dimension now', W.setDimension('end') === true && W.dimension() === 'end');
 W.setDimension('overworld');
-check('unknown dimensions are refused', W.setDimension('mars') === false && W.dimension() === 'overworld');
+check('unknown dimensions are refused', W.setDimension('jupiter') === false && W.dimension() === 'overworld');
+
+// ---- /dimension knows every dimension ----
+{
+  const { runCommand } = await import('../commands.js');
+  const went = [];
+  const ctx = { cheats: () => true, dimension: () => 'overworld', setDimension: d => { went.push(d); return true; } };
+  const usage = (runCommand('/dimension jupiter', ctx) || []).join(' ');
+  check('/dimension lists moon, mars, upside, dream and crystal (and jupiter is not one)', ['moon', 'mars', 'upside', 'dream', 'crystal'].every(d => usage.includes(d)) && went.length === 0);
+  for (const d of ['moon', 'mars', 'upside', 'dream', 'crystal']) runCommand('/dimension ' + d, ctx);
+  check('each of them can be entered', went.join() === 'moon,mars,upside,dream,crystal', `(${went.join()})`);
+}
 
 // ---- recipes, drops ----
 check('flint and steel is crafted from iron ingot + flint', (findRecipe([I.IRON_INGOT, I.FLINT, 0, 0], 2, 'hand') || {}).out?.[0] === I.FLINT_STEEL);

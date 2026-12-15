@@ -11,6 +11,8 @@ export const PET_RECIPES = [
   { station: 'crafting', pattern: ['PPP', '.D.'], key: { P: B.PLANKS, D: I.DIAMOND }, out: [I.MAGIC_CARPET, 1] },
   // Robot Miner: iron and redstone
   { station: 'crafting', pattern: ['IRI', 'III'], key: { I: I.IRON_INGOT, R: I.REDSTONE }, out: [I.ROBOT_MINER, 1] },
+  // Robot Dog: iron, redstone and a bone
+  { station: 'crafting', pattern: ['III', 'IRB'], key: { I: I.IRON_INGOT, R: I.REDSTONE, B: I.BONE }, out: [I.ROBOT_DOG, 1] },
   // 4 scutes make Wolf Armor
   { station: 'hand', pattern: ['SS', 'SS'], key: { S: I.SCUTE }, out: [I.WOLF_ARMOR, 1] },
   // Golden Apple: an apple and a diamond 

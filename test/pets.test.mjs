@@ -69,7 +69,7 @@ check('dragon age survives saving', L.isAdult(d4) && d4.age === dr.age);
 check('skeletons drop bones', L.dropsFor('skeleton', () => 0).includes(PET_I.BONE));
 check('slimes drop slimeballs', L.dropsFor('slime', () => 0).includes(PET_I.SLIMEBALL));
 check('flying monsters can drop a feather', L.dropsFor('phoenix', () => 0).includes(PET_I.PHOENIX_FEATHER) && L.dropsFor('zombie', () => 0.99).length === 0);
-check('desert has camels and armadillos', (() => { const seen = new Set(); for (let i = 0; i < 400; i++) { const k = L.pickWild(2, false, false, Math.random); if (k) seen.add(k); } return seen.has('camel') && seen.has('armadillo') && seen.size === 2; })());
+check('desert has camels and armadillos', (() => { const seen = new Set(); for (let i = 0; i < 400; i++) { const k = L.pickWild(2, false, false, Math.random); if (k) seen.add(k); } return seen.has('camel') && seen.has('armadillo') && [...seen].every(k => ['camel', 'armadillo', 'fire_fox'].includes(k)); })());   // (the Mythcraft Fire Fox lives there too)
 check('forests have wolves, not horses', (() => { const seen = new Set(); for (let i = 0; i < 400; i++) { const k = L.pickWild(1, false, false); if (k) seen.add(k); } return seen.has('wolf') && !seen.has('horse'); })());
 check('pet slimes only on low ground', (() => { for (let i = 0; i < 300; i++) if (L.pickWild(0, false, false) === 'pet_slime') return false; return true; })());
 check('pet item ids are unique and above ITEM_BASE', new Set(Object.values(PET_I)).size === Object.values(PET_I).length && Object.values(PET_I).every(id => id >= 1000));

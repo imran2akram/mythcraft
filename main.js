@@ -5,21 +5,67 @@ import { I, itemIcon, itemName, toolOf, isValidId } from './items.js';
 import { findRecipe, STATION_SIZE, STATION_NAME, TABLE_SCREEN, FURNITURE } from './recipes.js';
 import * as S from './survival.js';
 import { CHALLENGES, CHARACTERS, characterById, canPick, progressText, loadUnlocked, saveUnlocked, loadStats, saveStats } from './progress.js';
-import { lookFor } from './characters.js';
+import { lookFor, parseLook } from './characters.js';
 import { makePicker, civName, kindName } from './charpicker.js';
+import { presenceFields, registerCustom, registerAllCustom, defOf } from './customchars.js';
+import * as MX from './mixes.js';
 import { createFx } from './powerfx.js';
 import { loadSettings, saveSettings, buildSettingsUI } from './settings.js';
-import { runCommand } from './commands.js';
+import * as Ctl from './controls.js';
+import { createAimBox } from './aimfx.js';
+import { runCommand, modNames } from './commands.js';
+import { moo } from './extrasaudio.js';
+import { speakFlorence, setFlorenceVolume } from './florence.js';
+import * as ModRun from './modrun.js';           // mods made in Block Lab (modrun.js)
+import { cleanSetup, cleanName } from './trustsim.js';          // Who Can You Trust? (trustgame.js)
 import { placeTitle } from './places.js';
 import * as MP from './mp.js';
 import * as M from './machines.js';
+import * as RS from './redstone.js';
+import * as PTm from './playtime.js';
+import { initPlaytime } from './playtimeui.js';       // party time limit, break reminders, grown-up daily limit (playtime.js)
+import { createCarry } from './carry.js';            // carry a whole build in your inventory (carry.js, carrylogic.js)
+import { carryLabel } from './carrylogic.js';
+import * as WLm from './wireless.js';             // wireless channels, range and the Remote (wireless.js)
 import { createEndExtras } from './endmain.js';
 import * as Modes from './modes.js';
+import * as TG from './teamgames.js';
+import { STEALTH_RANGE } from './upgrades.js';
+import { HUNTER_BOWS, HIT_CAP } from './hunteritems.js';
+import * as Social from './social.js';
+import * as ZC from './zombiecurse.js';          // Zombie Curse: lightning turns you into a zombie (zombiecurse.js)
+import * as Friends from './friendsui.js';        // friends, groups and kid-safety chat rules (friends.js)
+import * as Store from './storegame.js';
+import { usableMods, loadUnlocked as loadUnlockedMods } from './storelogic.js';
+import { storeFoods } from './modpacks.js';
+import { isFurniture } from './storeblocks.js';
+import { createK6 } from './k6game.js';             // kitchen appliances, Fridge, Shop Counter, Picnic Blanket (k6game.js, k6logic.js)
 import { MODS, MOD_AUTHOR, MOD_VERSION, CATEGORIES, MOD_CONTROLS, DEFAULTS, MAX_CUSTOM, loadMods, saveMods, combineMods,
   loadCustomMods, saveCustomMods, cleanCustomMod, newCustomId } from './mods.js';
 import { listWorlds, saveWorldMeta, loadWorldData, saveWorldData, deleteWorld, migrateSave, SAVE_VERSION } from './saves.js';
 import { buildPlayer } from './playermodel.js';
+import * as XF from './extrasfx.js';
+import * as R2 from './redstone2.js';           // plates and tripwires: other players set them off too (redstone2.js)
+import { awardTrophy } from './shop.js';
+import { dayLengthSeconds, planetGravity, nextPlanet } from './extras.js';
 import * as F from './fighting.js';
+import * as MF from './matforge.js';          // Material Forge: armour and tools from any block (matforge.js)
+import * as EX from './enchantx.js';          // enchant everything, enchanted blocks (enchantx.js)
+import * as MCU from './mcui.js';             // Recipe Book panel, Enchanted Books, Anvil screen: the rules (mcui.js)
+import * as MUI from './mcuiui.js';           // ... and their screens (mcuiui.js)
+import * as RSR from './rsrun.js';              // Real Sword Fighting: the player's body parts (rsrun.js, rules in realsword.js)
+import * as RW from './realsword.js';
+import * as TJ from './teamjobs.js';
+import * as JR from './jobsrun.js';             // Team Battle jobs, Doctor Potions, Call Doctor (jobsrun.js)
+import { updateLimbFx, clearLimbFx } from './limbfx.js';
+import * as WR from './worldrules.js';        // game modes, world types and Game Rules (worldrules.js)
+import { FORGE_B, FORGE_NEEDS } from './forgeblocks.js';
+import * as K1 from './k1game.js';                 // K1 doors, lifts, belts, bridges, statues, switches, fireplaces (k1game.js)
+import { K1_NEEDS, K1_B } from './k1blocks.js';
+import * as K9 from './k9game.js';                 // K9 sports, balls, sled, skis, kite, planes, dance floors, karaoke (k9game.js)
+import * as K10 from './k10game.js';                // K10 mail, shops, bank, town hall, claims, guild hall, museum, calendar (k10game.js)
+import { K10_NEEDS } from './k10blocks.js';
+import * as ForgeUI from './forgeui.js';
 import { shootArrow, updateArrows, clearArrows } from './arrows.js';
 import {
   WANDS, WAND_USES, FIRE_DAMAGE, FIRE_SPEED, ICE_RADIUS, ICE_SECONDS, ICE_RANGE, HEAL_AMOUNT, UNSTACKABLE,
@@ -36,13 +82,48 @@ import {
   buildPortalAt, NETHER_KIT, MOON_KIT, findNetherSpot, findNetherFortress, netherFortressWithin, findRuinedPortal, spawnY,
   findStronghold, findPlace, placeAround, endPortalRing, endPillars, buildEndExit, buildEndGateway, END_TOP, END_PLATFORM, chunkLoaded, isSolid, findWizardTower,
   BIOME, findKrakenLair, findHydraLair, krakenLairWithin, findMermaidKingdom, mermaidKingdomWithin,
-  H, findBiome, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
-  getData, setData, exportBlockData, importBlockData,
+  H, findBiome, findNetherBiome, netherBastionWithin, findNetherBastion, locateVolcano, volcanoWithin, locateSkyKingdom, editedBlocksOf,
+  getData, setData, exportBlockData, importBlockData, DIM_KITS, FRAME_DIMS, PORTAL_DIMS, findMyth, worldSeed, findK5, k5ChestAt, k5PensNear, voidBlockMined,
 } from './world.js';
+import { createTimeMachine } from './timegame.js';      // the Time Machine: rewind, freeze, skip time, Long Ago (timegame.js)
+import { createBedrock } from './bedrockgame.js';      // Bedrock Golems and what they do to armour and swords (bedrockgame.js)
+import { BED_NEEDS } from './bedrockblocks.js';
+import { bedrockFloor } from './bedrockdim.js';
+import { createVoid } from './voidgame.js';      // the Void Compass, void damage and rescue (voidgame.js)
+import { hasRoomFor } from './voidlogic.js';
+import { createPlatform } from './platformgame.js';      // the Platform World: side camera, coins, checkpoints (platformgame.js)
+import { ARRIVAL as PLATFORM_ARRIVAL } from './platformdim.js';
+import { PLAT_NEEDS, PLAT_B } from './platformblocks.js';
+import { MYTH_DIMS, MYTH_DIM_NAMES, MYTH_DIM_TITLES, MYTH_DIM_ICONS, MYTH_DIM_TEXT, MYTH_LOOK, gravityMulOf, DREAM_FALL_SPEED, nearestDreamSpot, UPSIDE_FLOOR } from './mythdims.js';
 import * as Pets from './pets.js';
+import { createTools } from './toolgame.js';      // compass, crossbow, brush, anvil, jukebox... (toolgame.js, tools.js)
+import * as TL from './tools.js';
+import * as BAL from './balance.js';      // weapon numbers, armour formula, power caps (balance.js)
+import { TOOL_NEEDS } from './toolblocks.js';
+import { TI } from './toolitems.js';
+import * as M2 from './mobs2.js';
+import { PET_I } from './petitems.js';
+import { CI as CRI } from './creatureitems.js';
 import * as SX from './structfx.js';          // villages, raids, outposts, monuments... (structfx.js)
-import { findStructure } from './world.js';
+import { findStructure, onBlockChange } from './world.js';
 import * as Creatures from './creatures.js';
+import * as RB from './recipebook.js';             // the Recipe Book on F (recipebook.js)
+import * as Build from './buildlogic.js';        // stairs, doors, campfires, concrete powder... (buildlogic.js)
+import { cleanShape } from './buildblocks.js';
+import * as Myth from './mythcreatures.js';
+import * as K3 from './k3.js';                 // K3 weapons and armour: boomerang, slingshot, water gun, whip, lance, suits and costumes (k3.js)
+import * as KT from './trapgame.js';              // K2 traps, locks, security monitors, robot guards, the maze builder (trapgame.js, traplogic.js)
+import { k5Tick, k5Loot, K5_CHEST_TITLE } from './k5crit.js';        // K5 places: zoo and aquarium animals, loot chests (k5places.js)
+import * as Comp from './companions.js';          // Mythic Companions: wild myths, taming, companions that follow, fight and can be ridden (companions.js)
+import * as K4 from './k4.js';                          // baby farm animals, breeding, the Fish Bowl's goldfish (k4.js, k4logic.js)
+import * as Animals from './animals.js';              // real animals: elephants, lions, sharks... (animals.js, animallogic.js)
+import * as AnimalBook from './animalbook.js';        // the Animal Book screen (key Y)
+import * as Overmon from './overmon.js';          // Overmon: wild ones, catching, your squad, Orb Stops and Arenas (overmon.js)
+import * as KM from './mclike.js';              // control presets, key rebinding, Classic Minecraft rules (mclike.js, keysui.js)
+import { openKeysScreen, askMinecraftControls } from './keysui.js';
+import * as K8 from './k8.js';                 // magic: spell scrolls, potions, circles, brooms, the Spell Table... (k8.js, k8logic.js)
+import { K8_NEEDS, K8_B } from './k8blocks.js';
+import * as Gadgets from './gadgetfx.js';          // magic gadgets: paintbrush, rays, portal gun, camera... (gadgetfx.js)
 import { PET_KEYS } from './petlogic.js';
 import {
   initDecor, clearDecor, updateDecor, decorCount, updateBursts, burst, initData, cleanData, hasData, cycleBanner, cyclePainting, openSignEditor,
@@ -54,16 +135,17 @@ import { LEGEND_XP } from './legendmobs.js';
 import { LEGEND_FOODS } from './legenditems.js';
 import { initFx, fxSpawn, fxBurst, fxUpdate, fxClear } from './fx.js';
 import { initWeather, updateWeather, weatherLook, setWeather, getWeather, resetWeather, hideWeather, nextWeather } from './weather.js';
-import { newMapId, showMap, hideMap, exportMaps, importMaps } from './maps.js';
+import { newMapId, showMap, hideMap, exportMaps, importMaps, setGroupMarks } from './maps.js';
 import {
-  spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, clearMobs, blastMobs, setKillListener, raiseAllies,
+  mobsWithin, spawnTick, updateMobs, raycastMobs, hitMob as hitMobRaw, setCowTalkListener, clearMobs, blastMobs, setKillListener, raiseAllies, setRealSword, mobList,
   hostilesWithin, nearestHostile, hostilesInCone, freezeMobs, fearMobs, pushMobs, robots, removeRobots, igniteMob,
-  spawnMob, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
+  spawnMob, freezeAllNear, mobsOfKey, mobAt, bossStatus, mobAlive, trialAlive, clearTrial, clearHostiles, MOBS, animalTick, launchFireball, shootPlayerFireball, iceMobs,
 } from './mobs.js';
 
 // ---------- config ----------
 let REACH = 5;                       // (the Mods can change REACH and the player's size)
-const DAY_LENGTH = 240;              // seconds for a full day and night
+const DAY_LENGTH = 240;              // seconds for a full day and night at the normal setting
+const dayLen = () => dayLengthSeconds(settings.dayLength);       // the Day Length slider in Options (extras.js)
 const MINE_BASE = 0.6;               // seconds per hardness point
 const GRAVITY = 28;
 const BOUNCE = 19.8;                 // bouncy mushroom launch speed: about 7 blocks high
@@ -85,24 +167,29 @@ const NEIGH = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
 // ---------- state ----------
 const $ = id => document.getElementById(id);
 const keys = {};
-let mouseLeft = false, attackQueued = false;
+let mouseLeft = false, attackQueued = false, carryLong = false;
 let mouseRight = false, rightEat = false, eatT = 0;   // holding right click with food in hand eats it
 let openFurnace = null;              // the furnace whose screen is open: [x, y, z]
 let sleep = null;                    // going to bed: { t, done } while the screen fades and the night passes
 let bedRest = 0;                     // multiplayer: seconds left that this player counts as asleep
 let fishing = null;                  // a cast line: { x, y, z, t, wait, bite, biteT, bobber, line }
 const splashes = [];                 // little water drops from a bite
-let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel;
+let scene, camera, held, solidMat, waterMat, sun, ambient, playerModel, rendererRef = null;
 let char = null, builtSeed = null;
+// Out of a Team Battle, or in Spectator mode: watch only (fly through blocks, touch nothing).
+const spectating = () => Modes.spectating() || gamemode === 'spectator';
+const extraHp = () => ((char && char.bonus && char.bonus.hp) || 0) + (RSR.active() ? RSR.maxHp() - 20 : 0);      // a hybrid's Giant Heart
 let world = null;                    // the world being played: its saved details (name, mode, cheats, ...)
 let saveT = 0;                       // autosave timer
 // Every block and item, for the Creative inventory. Lit levers and lamps are left out.
 const CREATIVE_ITEMS = [
   ...BLOCKS.map((b, id) => id).filter(id => id > 0 && id !== B.LEVER_ON && id !== B.WIRELESS_RX_ON && id !== B.NETHER_PORTAL
-    && id !== B.MOON_PORTAL && id !== B.END_PORTAL && id !== B.END_GATEWAY && id !== B.END_PORTAL_FRAME_EYE && !M.HIDDEN_BLOCKS.has(id) && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
+    && id !== B.MOON_PORTAL && !PORTAL_DIMS.has(id) && id !== B.END_PORTAL && id !== B.END_GATEWAY && id !== B.END_PORTAL_FRAME_EYE && !M.HIDDEN_BLOCKS.has(id) && id !== B.FURNACE_LIT && !BLOCKS[id].plant),
   ...Object.values(I),
 ];
 let dayTime = 0.25;                  // 0.25 = noon, 0.75 = midnight
+let insomnia = M2.newInsomnia();     // nights without sleeping (phantoms come after three)
+let lastLight = 1;                   // how bright the sky was last frame (the Tech Pack's solar panels work by day)
 let dayCount = 0;                    // whole days gone by since the world began (the weather plan follows it)
 let attackCd = 0, mineProgress = 0, lookTarget = '';
 let slot = 0;                        // selected hotbar slot, 0-8
@@ -119,6 +206,7 @@ const loadout = { armor: [null, null, null, null], off: null };
 let effects = F.newEffects();
 let enchSeed = 1;                    // changes after every enchanting, so the three offers change
 let bowT = 0, drinkT = 0, blocking = false;
+let healBlockT = 0;                   // seconds on a Healing block
 let armorKey = '';                   // which armour the player model is showing
 let unlocked = loadUnlocked();       // powers unlocked by challenges
 let stats = loadStats();             // lifetime counters for the challenges
@@ -127,6 +215,19 @@ let runBest = {};                    // best height/depth since pressing Play (r
 let runTime = 0;                     // seconds since pressing Play
 let statsDirty = false, statsSaveT = 0;
 let settings = loadSettings();
+settings.keyBinds = KM.cleanBinds(settings.keyBinds);
+settings.controlPreset = KM.cleanPreset(settings.controlPreset);
+// The keys in use: the preset plus the player's own changes (Who Can You Trust? keeps the Mythcraft keys, it owns them).
+const MYTH_MAP = KM.presetMap('Mythcraft');
+let kmapSig = '', kmapVal = MYTH_MAP;
+function kmap() {
+  if (Modes.controlLines()) return MYTH_MAP;
+  const sig = settings.controlPreset + JSON.stringify(settings.keyBinds);
+  if (sig !== kmapSig) { kmapSig = sig; kmapVal = KM.effectiveMap(settings.controlPreset, settings.keyBinds); }
+  return kmapVal;
+}
+const isMcPreset = () => settings.controlPreset === 'Minecraft';
+const keyLabel = id => KM.keyName(kmap()[id]);
 let gamemode = 'survival';           // 'survival' or 'creative'
 let lastSpace = 0;                   // double-tap Space to fly in Creative
 // Manhunt: players try to survive `goalDays` days; hunters (or an AI Hunter) try to defeat them.
@@ -135,6 +236,8 @@ let lastAttacker = '';               // who hit this player last (for "defeated 
 let listOpen = false;                // player list (hold Tab, or the List button)
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 let sprinting = false, lastForward = 0;   // sprint: double-tap W (or Up), hold Ctrl, or the Run button
+let emote = null;                    // the emote being played: { kind, t } (G waves, X dances)
+let friendsT = 0;
 let hudHidden = false;               // F1
 let chatOpen = false;
 let trial = null;                    // the running Trial: { pos, wave, time }
@@ -153,11 +256,36 @@ let touchPlaying = false;
 const touchMove = { x: 0, y: 0 };   // joystick, -1..1 (y down is positive)
 
 // Is the player in control right now (mouse locked, or playing on a touch screen)?
-const active = () => !!document.pointerLockElement || (TOUCH && touchPlaying && !screen && !chatOpen && !player.dead);
+// Free Mouse mode (the default on a computer): the mouse is never locked; `freePlaying` is true while the game has control.
+const freeMode = () => !TOUCH && !!settings.freeMouse;
+let freePlaying = false;
+const cursor = { x: 0, y: 0, inside: false };        // the mouse position as -1..1 (x right, y up)
+const arrowKeys = {};                                 // arrow keys that turn the camera in Free Mouse mode
+let pendYaw = 0, pendPitch = 0;                       // mouse turn waiting to be smoothed in
+let rightDown = null;                                 // Free Mouse: { t, moved, state } for the right button
+let aimBox = null;
+const active = () => freeMode()
+  ? (freePlaying && !screen && !chatOpen && !player.dead)
+  : (!!document.pointerLockElement || (TOUCH && touchPlaying && !screen && !chatOpen && !player.dead));
+
+// The "Click to play" box: shown whenever the game is waiting for you to click.
+function syncHint() {
+  const playing = freeMode() ? freePlaying : !!document.pointerLockElement;
+  $('clickHint').style.display = playing || player.dead || screen || chatOpen ? 'none' : 'flex';
+  $('hintTip').textContent = TOUCH ? '' : freeMode() ? 'Click to play · Esc pauses · you can use the mouse any time' : 'Click to play · Esc frees the mouse';
+}
+
+// Every menu and screen calls document.exitPointerLock(). In Free Mouse mode there is no lock, so that call pauses instead.
+const realExitLock = document.exitPointerLock ? document.exitPointerLock.bind(document) : () => {};
+document.exitPointerLock = () => {
+  realExitLock();
+  if (freeMode() && freePlaying) { freePlaying = false; rightDown = null; for (const k of Object.keys(keys)) keys[k] = false; for (const k of Object.keys(arrowKeys)) arrowKeys[k] = false; mouseLeft = false; mouseRight = false; syncHint(); paintPauseButtons(); }
+};
 
 // Take control again after a menu closes: lock the mouse, or carry on with touch controls.
 function resume() {
   if (TOUCH) { touchPlaying = true; $('clickHint').style.display = 'none'; return; }
+  if (freeMode()) { freePlaying = true; syncHint(); paintPauseButtons(); return; }
   try {
     const r = $('game').requestPointerLock();
     if (r && r.catch) r.catch(() => {});
@@ -168,9 +296,17 @@ let customMods = loadCustomMods();
 let mods = combineMods(activeMods, customMods);
 
 // Combine the active mods again, and resize the player (Tiny Me, Giant Me, Long Arms).
+let unlockedMods = loadUnlockedMods();            // store mods you bought (storelogic.js)
+// Of the mods that are switched on, the ones that work: free ones, bought ones, and all of them in Creative or with cheats.
+const freeAllMods = () => gamemode === 'creative' || !!(world && world.cheats);
+const workingMods = () => (world && world.cl ? new Set() : usableMods(activeMods, unlockedMods, freeAllMods()));     // Classic Minecraft rules: no mods
 function refreshMods(bump = false) {
-  mods = combineMods(activeMods, customMods);
-  const s = mods.playerScale;
+  unlockedMods = loadUnlockedMods();
+  const working = workingMods();
+  mods = combineMods(working, customMods);
+  Store.refresh(mods, working);                 // content packs and silly effects (storegame.js)
+  if (typeof camera !== 'undefined' && camera) { camera.fov = settings.fov * mods.fovMul; camera.updateProjectionMatrix(); }
+  const s = mods.playerScale * Gadgets.playerScale();      // (the Shrink and Grow Rays change it for a while)
   HALF = 0.3 * s; PLAYER_H = 1.8 * s; EYE = 1.6 * s;
   REACH = 5 * mods.reachMul * Math.max(1, s);
   player.body.half = HALF; player.body.height = PLAYER_H;
@@ -178,11 +314,11 @@ function refreshMods(bump = false) {
   if (bump && collidesBox(player.body.pos.x, player.body.pos.y, player.body.pos.z, HALF, PLAYER_H)) player.body.pos.y += 1;   // grew into a ceiling
 }
 
-const strengthMul = () => (effects.strength > 0 ? F.STRENGTH_MUL : 1);      // Potion of Strength
+const strengthMul = () => (effects.strength > 0 ? F.STRENGTH_MUL : 1) * Modes.damageMul();      // Potion of Strength
 
 // Monster hits: Glass Cannon and friends make them stronger, One-Hit Monsters kills non-bosses at once.
-function hitMob(m, dmg, from) {
-  hitMobRaw(m, mods.oneHit && !m.boss ? 9999 : dmg * mods.hitMul, from);
+function hitMob(m, dmg, from, at) {
+  hitMobRaw(m, mods.oneHit && !m.boss ? 9999 : dmg * mods.hitMul, from, at);
 }
 
 const player = {
@@ -215,9 +351,9 @@ function toast(title, text) {
 }
 
 // A Super Hunter: a human hunter facing more than 5 players is stronger, but has no powers at all.
-const superHunter = () => !!manhunt && manhunt.role === 'hunter' && MP.players().filter(o => o.role === 'player').length > 5;
-const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyF'];       // a god can have four powers: E, Q, R, F
-const SLOT_NAMES = ['E', 'Q', 'R', 'F'];
+const superHunter = () => !!manhunt && manhunt.role === 'hunter' && (manhunt.team || MP.players().filter(o => o.role === 'player').length > 5);     // Team Battle hunters are always Ultra Hunters
+const SLOT_KEYS = ['KeyE', 'KeyQ', 'KeyR', 'KeyZ', 'KeyN'];       // a god can have four powers: E, Q, R, Z (F opens the Recipe Book); a 5-mix (Team Battle Captain) also has N
+const slotName = i => keyLabel(`power${i + 1}`);      // the key for power 1-5 (depends on the controls preset)
 const KIND_ICONS = { creature: '🐾', god: '⚡', hero: '🛡️' };
 // Hunter powers only work for a hunter in a manhunt game.
 const roleAllows = k => !POWERS[k].hunter || (!!manhunt && manhunt.role === 'hunter');
@@ -279,13 +415,15 @@ function levelInfo(xp) {
 const XP_FOR = {
   zombie: 5, skeleton: 5, spider: 5, creeper: 5, slime: 3, enderman: 8, dragon: 30, griffin: 25, phoenix: 25,
   hydra: 40, kraken: 30, basilisk: 20, wendigo: 30, robot_hunter: 50, ender_dragon: 500, wither: 300, kraken_boss: 300, hydra_boss: 300,
+  witch: 10, phantom: 8, creaking: 15, hoglin: 8, drowned: 6, husk: 6, stray: 6, endermite: 3, silverfish: 3, polar_bear: 5,
   blaze: 10, piglin: 6, magma_cube: 6, ghast: 15, end_crystal: 5,
 };
 Object.assign(XP_FOR, LEGEND_XP);                  // Legends: ice dragon, pirates, giant slime, aliens
 function addXp(n) {
   if (gamemode === 'creative' || !n) return;
   const before = levelInfo(player.xp).level;
-  player.xp += n;
+  player.xp += n * mods.xpMul;      // Brainy mod
+  F.mend([...loadout.armor, loadout.off, inv[slot]], n);       // Mending: experience repairs worn gear
   const after = levelInfo(player.xp).level;
   if (after > before) toast(`⭐ Level ${after}!`, after % 10 === 0 ? 'Ten more levels. Amazing!' : 'Keep going!');
 }
@@ -297,13 +435,13 @@ function unlockPower(power, title, text) {
   const name = POWERS[power].name;
   let how;
   if (char && char.powers.includes(power)) {
-    how = `You can use it now: press ${SLOT_NAMES[char.powers.indexOf(power)]}.`;
+    how = `You can use it now: press ${slotName(char.powers.indexOf(power))}.`;
   } else {
     const who = CHARACTERS.filter(c => c.powers.includes(power)).map(c => c.name);
     const list = who.length > 4 ? `${who.slice(0, 4).join(', ')} or ${who.length - 4} more` : who.join(' or ');
     how = `${char ? char.name : 'Your character'} doesn't have this power. Play as ${list} to use it.`;
   }
-  toast(`🏆 ${title}`, `${text} Power unlocked: ${name}. ${how} (${unlocked.size} of ${CHALLENGES.length} unlocked)`);
+  if (WR.rule('announceAdvancements')) toast(`🏆 ${title}`, `${text} Power unlocked: ${name}. ${how} (${unlocked.size} of ${CHALLENGES.length} unlocked)`);
   refreshMenuAchievements();
 }
 
@@ -332,6 +470,7 @@ function checkChallenges(stat) {
 function record(stat, amount = 1) {
   if (gamemode === 'creative') return;   // Creative doesn't count, like Minecraft's achievements
   Modes.onStat(stat, amount);
+  K10.onStat(stat, amount);               // jobs and group quests
   stats[stat] = (stats[stat] || 0) + amount;
   const now = performance.now() / 1000;
   const list = recent[stat] || (recent[stat] = []);
@@ -367,7 +506,14 @@ const NEEDS_PICKAXE = {
   [B.NETHERRACK]: 1, [B.NETHER_BRICKS]: 1, [B.NETHER_QUARTZ_ORE]: 1,
   [B.STONE_BRICKS]: 1, [B.END_STONE]: 1, [B.PRISMARINE]: 1, [B.MOSSY_BRICKS]: 1,
   [B.OBSIDIAN]: 4,                     // only a diamond pickaxe breaks obsidian
-  ...SX.NEEDS,                         // emerald ore, prismarine bricks, iron and emerald blocks...
+  ...SX.NEEDS,
+  ...FORGE_NEEDS,
+  ...K1_NEEDS,
+  ...K8_NEEDS,
+  ...BED_NEEDS,                        // the Bedrock Portal Frame
+  ...PLAT_NEEDS,
+  ...K10_NEEDS,
+  ...TOOL_NEEDS,                       // anvil, grindstone, smoker, blast furnace, stonecutter, ender chest                         // emerald ore, prismarine bricks, iron and emerald blocks...
   [B.COPPER_ORE]: 2,
   [B.ANCIENT_DEBRIS]: 4,               // a diamond pickaxe or better
   [B.BEDROCK]: 5,                      // only a Netherite Pickaxe (see fighting.js, canBreakUnbreakable)
@@ -377,9 +523,17 @@ const NEEDS_PICKAXE = {
 };
 const PICKAXE_NAMES = ['', 'Wooden Pickaxe', 'Stone Pickaxe', 'Iron Pickaxe', 'Diamond Pickaxe', 'Netherite Pickaxe'];
 // What each other tool is good at.
-const AXE_BLOCKS = new Set([B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON, B.DARK_PLANKS]);
+const AXE_BLOCKS = new Set([B.WARDROBE, B.BAMBOO, B.MUSH_STEM, B.MUSH_RED, B.MUSH_BROWN, B.WOOD, B.PLANKS, B.CRAFTING, B.CARTOGRAPHY, B.FLETCHING, B.CHEST, B.BOOKSHELF, B.BARREL, B.LEVER_OFF, B.LEVER_ON, B.DARK_PLANKS]);
 const SHOVEL_BLOCKS = new Set([B.MOON_DUST, B.MYCELIUM, B.FROSTING, B.CHOCOLATE, B.MOSS, B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.SOUL_SAND, B.FARMLAND]);
-const heldTool = () => (inv[slot] ? toolOf(inv[slot].id) : null);
+const heldTool = () => (inv[slot] ? (MF.isMatItem(inv[slot].id) ? MF.toolOfStack(inv[slot]) : toolOf(inv[slot].id)) : null);      // Material Forge tools take their tier from the block
+// Melee damage of what is in your hand (Minecraft numbers: fist 1, swords 4-8, axes 3-7, Battle Axes 5-9) with Sharpness.
+// `crit` (falling) makes it x1.5. Strength and powers are multiplied in by the caller.
+const meleeBase = (crit = true) => {
+  const s = inv[slot], t = heldTool(), k = t && (t.kind === 'sword' || t.kind === 'axe');
+  const hit = (s && MF.isMatItem(s.id) ? MF.weaponDamageOf(s) : BAL.weaponDamage(s ? s.id : 0, t)) + (k ? F.sharpnessBonus(s) : 0);      // a Material Forge weapon: from its block, capped by balance.js
+  return hit * (crit ? BAL.critMul(player.body.onGround, player.body.vel.y, !player.flying) : 1);
+};
+const swingTime = () => BAL.swingCooldown(inv[slot] ? inv[slot].id : 0, heldTool());
 
 // How long a block takes to break with what's in your hand, and whether it drops anything.
 const ORE_BLOCKS = new Set(['COAL', 'IRON', 'DIAMOND', 'REDSTONE_ORE', 'GOLD_ORE', 'COPPER_ORE', 'CRYSTAL_ORE', 'NETHER_QUARTZ_ORE', 'ANCIENT_DEBRIS']
@@ -394,6 +548,7 @@ function mineInfo(id) {
   const tier = tool ? tool.tier : 0;
   const right = tool && ((tool.kind === 'pickaxe' && (need || id === B.SMITHING)) ||
     (tool.kind === 'axe' && AXE_BLOCKS.has(id)) || (tool.kind === 'shovel' && SHOVEL_BLOCKS.has(id)));
+  if (id === B.BEDROCK && dimension() === 'bedrock') time = Math.min(time, 3);        // the whole Bedrock Dimension is bedrock: quick enough with a Netherite Pickaxe
   if (need && !(tool && tool.kind === 'pickaxe' && tier >= need)) { time *= 5; drops = false; }
   else if (right) time /= (1 + tier * 0.5) * F.efficiencyMul(inv[slot]);          // better tools are faster (and Efficiency)
   return { time, drops, need };
@@ -403,9 +558,24 @@ function mineInfo(id) {
 // What a broken block gives you. 0 means nothing.
 const isOre = id => id === B.GOLD_ORE || id === B.CRYSTAL_ORE || id === B.COAL || id === B.IRON || id === B.DIAMOND || id === B.REDSTONE_ORE || id === B.NETHER_QUARTZ_ORE || SX.isOre(id);
 
+// What the ground and the armour do to walking: { speed, slip }. A Speedy block is 1.3 times faster; honey armour is slower; ice armour slides.
+function groundEffects() {
+  const sp = MF.wornSpecials(loadout.armor);
+  let speed = sp.slow, slip = sp.slip;
+  const b = player.body;
+  if (b.onGround) {
+    const e = EX.blockEnchants(getData(Math.floor(b.pos.x), Math.floor(b.pos.y - 0.1), Math.floor(b.pos.z)));
+    if (e && e.speedy) speed *= EX.SPEEDY_MUL;
+  }
+  const boots = loadout.armor[3];
+  if (boots && F.enchLevel(boots, 'depth_strider') && getBlock(Math.floor(b.pos.x), Math.floor(b.pos.y + 0.5), Math.floor(b.pos.z)) === B.WATER) speed *= 1 + 0.15 * F.enchLevel(boots, 'depth_strider');
+  if (boots && F.enchLevel(boots, 'soul_speed') && getBlock(Math.floor(b.pos.x), Math.floor(b.pos.y - 0.1), Math.floor(b.pos.z)) === B.SOUL_SAND) speed *= 1 + 0.15 * F.enchLevel(boots, 'soul_speed');
+  return { speed, slip };
+}
+
 // Walking speed: slippery ground (Slippery World) slides toward the wanted speed instead of jumping to it.
-function slideTo(body, tx, tz, dt) {
-  const k = mods.slippery ? Math.min(1, dt * 1.2) : 1;
+function slideTo(body, tx, tz, dt, slip = false) {
+  const k = mods.slippery || slip ? Math.min(1, dt * 1.2) : 1;
   body.vel.x += (tx - body.vel.x) * k;
   body.vel.z += (tz - body.vel.z) * k;
 }
@@ -415,6 +585,8 @@ function dropOf(id) {
   if (machine !== undefined) return machine;
   const struct = SX.dropOf(id);
   if (struct !== undefined) return struct;
+  const built = Build.dropOf(id);
+  if (built !== undefined) return built;
   switch (id) {
     case B.GRASS: return B.DIRT;
     case B.STONE: return B.COBBLE;
@@ -432,6 +604,8 @@ function dropOf(id) {
     case B.GLASS: return 0;                                  // glass breaks
     case B.FARMLAND: return B.DIRT;
     case B.FURNACE_LIT: return B.FURNACE;
+    case B.SUSPICIOUS_SAND: return B.SAND;                   // (brush it first to find the treasure)
+    case B.SUSPICIOUS_GRAVEL: return B.GRAVEL;
     case B.REDSTONE_ORE: return I.REDSTONE;
     case B.COPPER_ORE: return I.RAW_COPPER;
     case B.AMETHYST_CLUSTER: case B.BUDDING_AMETHYST: return I.AMETHYST_SHARD;
@@ -441,7 +615,10 @@ function dropOf(id) {
     case B.CHORUS_PLANT: case B.CHORUS_FLOWER: return I.CHORUS_FRUIT;                 // chorus plants drop Chorus Fruit
     case B.END_CITY_CHEST: case B.END_SHIP_CHEST: return B.CHEST;
     case B.WATER: case B.LAVA: case B.NETHER_PORTAL: case B.MOON_PORTAL: case B.END_PORTAL: case B.END_GATEWAY: return 0;
-    case B.BEDROCK: return gamemode === 'creative' ? id : 0;     // a Netherite Pickaxe breaks it, but it gives nothing
+    case B.UPSIDE_PORTAL: case B.DREAM_PORTAL: case B.CRYSTAL_PORTAL: case K8_B.TIME_PORTAL: case B.BEDROCK_PORTAL: return 0;
+    case B.BEDROCK: return gamemode === 'creative' ? id : dimension() === 'bedrock' ? I.BEDROCK_SHARD : 0;     // a Netherite Pickaxe breaks it, but it gives nothing (a Bedrock Shard in the Bedrock Dimension)
+    case B.GLOWING_BEDROCK: case B.BEDROCK_BRICKS: return gamemode === 'creative' ? id : dimension() === 'bedrock' ? I.BEDROCK_SHARD : 0;
+    case PLAT_B.PLATFORM_PORTAL: return 0;
     default: return id;
   }
 }
@@ -450,7 +627,9 @@ function dropOf(id) {
 // harvest from a crop, and whatever was left inside a furnace (you always get that back).
 function blockDrops(id, x, y, z, gives) {
   const out = [];
-  if (id === B.FURNACE || id === B.FURNACE_LIT) {
+  out.push(...Tg.brokenDrops(id, x, y, z));                       // the disc in a jukebox, the book on a lectern
+  out.push(...K6.drops(id, x, y, z, gives));                      // what was in a fridge or shop counter; rice, corn, lemons, cocoa from plants
+  if (TL.isAnyFurnace(id) || id === B.ELECTRIC_FURNACE) {
     const f = S.furnaceAt(dimension(), x, y, z);
     if (f) for (const s of f.slots) if (s) for (let n = 0; n < s.count; n++) out.push(s.id);
     S.removeFurnace(dimension(), x, y, z);
@@ -462,6 +641,7 @@ function blockDrops(id, x, y, z, gives) {
   }
   const d = dropOf(id);
   if (d) out.push(d);
+  out.push(...Store.extraDrops(id));                       // More Ores: gems in stone
   if (id === B.GRASS) {                                    // grass sometimes gives seeds, and now and then a carrot or a potato
     const r = Math.random();
     if (r < 0.12) out.push(I.WHEAT_SEEDS); else if (r < 0.15) out.push(I.CARROT); else if (r < 0.18) out.push(I.POTATO);
@@ -472,7 +652,8 @@ function blockDrops(id, x, y, z, gives) {
 // `extra` is for items that must stay apart, like a Map (each has its own picture): { mid }.
 function addItem(id, extra) {
   fire('item', id);
-  if (!extra && !UNSTACKABLE.has(id)) for (const s of inv) if (s && s.id === id && !s.mid && s.count < STACK) { s.count++; return true; }
+  const plain = !extra || Object.keys(extra).every(k => k === 'ench' || k === 'mat');       // enchanted blocks stack with the same enchantments
+  if (plain && !UNSTACKABLE.has(id)) for (const s of inv) if (s && s.id === id && !s.mid && s.count < STACK && EX.sameKind(s, { id, ...extra })) { s.count++; return true; }
   const empty = inv.findIndex(s => !s);
   if (empty < 0) return false;
   inv[empty] = { id, count: 1, ...extra };
@@ -484,6 +665,25 @@ function consumeSelected() {
   if (!s) return;
   s.count--;
   if (s.count <= 0) inv[slot] = null;
+}
+
+// Q (Minecraft keys): drop one of the held item in front of you (Ctrl+Q: the whole stack). Anyone nearby can pick it up.
+// Items with extra details (enchantments, wear, a Material Forge material, a map) are kept: they can not be dropped yet.
+function dropHeld(all) {
+  const st = inv[slot];
+  if (!st || player.dead || spectating()) return;
+  if (Object.keys(st).some(k => k !== 'id' && k !== 'count')) { toast('🖐️ Keep it safe', 'This special item cannot be dropped. Put it in a chest instead.'); return; }
+  const n = all ? st.count : 1, d = lookDir(), e = eyePos();
+  M.spawnItem(st.id, n, e.x + d.x * 0.6, e.y - 0.4, e.z + d.z * 0.6, d.x * 3.5, d.y * 3.5 + 1.5, d.z * 3.5);
+  st.count -= n;
+  if (st.count <= 0) inv[slot] = null;
+}
+// F (Minecraft keys): swap the held item with the off-hand (the slot next to the armour).
+function swapOffhand() {
+  if (player.dead || spectating() || (!inv[slot] && !loadout.off)) return;
+  if (!RSR.canShield()) { toast('💨 No left arm', 'No shield or off-hand without your left arm.'); return; }
+  [inv[slot], loadout.off] = [loadout.off, inv[slot]];
+  toast('🖐️ Off-hand', loadout.off ? `${MF.stackName(loadout.off) || itemName(loadout.off.id)} is in your off-hand.` : 'Your off-hand is empty.');
 }
 
 // What the rides-and-pets code can use from the game.
@@ -501,6 +701,8 @@ const petCtx = {
   },
   toast: (t, x) => toast(t, x),
   heal: n => heal(n),
+  coins: (n, why) => Modes.giveCoins(n, why),                          // ice cream van (k7fx.js)
+  rocket: () => XF.Rides.use(I.ROCKET_SHIP, null, lookDir()),          // space shuttle blast-off (k7fx.js)
   dim: () => dimension(),
   night: () => dayTime > 0.5,
   canHatch: () => endDefeated || !!(world && world.cheats),
@@ -514,6 +716,55 @@ const petCtx = {
     if (drop && addItem(drop)) return itemName(drop);
     return null;
   },
+};
+
+// What the gadgets (paintbrush, rays, portal gun, camera, megaphone...) can use from the game.
+const gadgetCtx = {
+  held: () => inv[slot],
+  inv: () => inv,
+  gamemode: () => gamemode,
+  toast: (t, x) => toast(t, x),
+  raycast: (o, d, r) => raycast(o, d, r),
+  eyePos: () => eyePos(),
+  lookDir: () => lookDir(),
+  rightFlat: () => rightFlat(),
+  reach: () => REACH,
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  body: () => player.body,
+  player: () => player,
+  dimension: () => dimension(),
+  getBlock: (x, y, z) => getBlock(x, y, z),
+  getData: (x, y, z) => getData(x, y, z),
+  setDecor: (x, y, z, d) => setDecor(x, y, z, d),
+  isOre: id => isOre(id),
+  changeBlock: (x, y, z, id) => changeBlock(x, y, z, id),
+  rebuild: () => rebuildMesh(),
+  collides: (px, py, pz, x, y, z) => px + HALF > x && px - HALF < x + 1 && pz + HALF > z && pz - HALF < z + 1 && py + PLAYER_H > y && py < y + 1,
+  heal: n => heal(n),
+  addItem: id => addItem(id),
+  takeItem: id => crCtx.takeItem(id),
+  countItem: id => crCtx.countItem(id),
+  refreshSize: () => refreshMods(true),
+  goHome: () => respawn(true),                       // the Magic Mirror: your bed, or the world spawn
+  openChat: prefix => openChat(prefix),
+  // pause the game while a screen of ours is open; the function it returns carries on
+  pauseFor: () => {
+    chatOpen = true;
+    for (const k of Object.keys(keys)) keys[k] = false;
+    mouseLeft = false;
+    document.exitPointerLock();
+    $('clickHint').style.display = 'none';
+    return () => { chatOpen = false; resume(); };
+  },
+};
+
+// What K3 weapons and armour (k3.js) can use from the game.
+const k3Ctx = {
+  held: () => inv[slot], gamemode: () => gamemode, toast: (t, x) => toast(t, x), active: () => active() && !screen,
+  eyePos: () => eyePos(), lookDir: () => lookDir(), body: () => player.body, player: () => player, dimension: () => dimension(),
+  worn: () => loadout.armor, mouseRight: () => mouseRight,
+  takeItem: id => crCtx.takeItem(id),
+  wearHeld: n => { const st = inv[slot]; if (st && gamemode !== 'creative' && F.wear(st, n)) { inv[slot] = null; toast('💥 It broke!', 'Craft a new one.'); } },
 };
 
 // What the creatures (fish, frogs, allays, bees, mermaids, buckets...) can use from the game.
@@ -538,12 +789,122 @@ const crCtx = {
     if (!addItem(id)) toast('🎒 Inventory full', 'The bucket was left behind.');
   },
   toast: (t, x) => toast(t, x),
+  inventory: () => inv,                   // the monkey picks a plain item from here (animals.js)
+  takeSlot: i => { const st = inv[i]; if (!st) return 0; const id = st.id; if (--st.count <= 0) inv[i] = null; return id; },
+  openBook: () => openAnimalBook(),
   hurt: (n, from) => { damage(n); knockPlayer(from, 4); },
   dim: () => dimension(),
   night: () => dayTime > 0.5,
+  peaceful: () => settings.difficulty === 'Peaceful',
   setBlock: (x, y, z, id) => { changeBlock(x, y, z, id); rebuildMesh(); },
-  attackDamage: () => { const t = heldTool(); return (t && t.kind === 'sword' ? 5 + t.tier * 1.5 : 5) * fx.strMul(); },
+  attackDamage: () => meleeBase() * fx.strMul(),
 };
+
+// What the Mythic Companions (companions.js) can use from the game.
+const compCtx = {
+  get scene() { return scene; },
+  player,
+  held: () => inv[slot],
+  consume: () => { if (gamemode !== 'creative') consumeSelected(); },
+  toast: (t, x) => toast(t, x),
+  heal: n => heal(n),
+  hurt: (n, from) => { damage(n); knockPlayer(from, 4); },
+  dim: () => dimension(),
+  peaceful: () => settings.difficulty === 'Peaceful',
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  enemies: () => enemyPlayers(),                         // only in a manhunt or Team Battle, and never your teammates
+  myTeam: () => { const t = Modes.teamBattle(); return (t && t.team && t.team()) || ''; },
+  hitPlayer: (peer, dmg) => hitPlayer(peer, dmg),
+  pause: () => gadgetCtx.pauseFor(),
+  noFight: () => !!(world && world.cl),                  // Classic Minecraft rules: companions do not fight
+};
+
+// What the K2 traps (trapgame.js) can use from the game.
+const trapCtx = {
+  get scene() { return scene; },
+  player, eye: () => eyePos(), look: () => lookDir(), dim: () => dimension(),
+  set: (x, y, z, id) => changeBlock(x, y, z, id), rebuild: () => rebuildMesh(),
+  toast: (t, x) => toast(t, x), chat: text => chatLines([text]),
+  addItem: id => addItem(id), consume: () => consumeSelected(), gamemode: () => gamemode,
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  hurt: (n, from) => { if (JR.teamTrap(from)) return; damage(n, 'trap', from); },      // a Trapper's traps do not hurt their team
+  teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  enemies: () => enemyPlayers(), hitPlayer: (peer, dmg) => hitPlayer(peer, dmg),
+  remotePlayers: () => R2.playerPresence(MP.players(), dimension()),
+  myId: () => { try { return Friends.myId() || ''; } catch (e) { return ''; } },
+  myTeam: () => { const t = Modes.teamBattle(); return (t && t.team && t.team()) || ''; },
+  isFriend: id => { try { return Friends.isFriend(id); } catch (e) { return false; } },
+  snowFight: () => Modes.snowFightOn(),
+  anyInput: () => mouseLeft || mouseRight || Object.values(keys).some(Boolean),
+  health: () => player.health,
+  share: (x, y, z, id) => MP.sendBlock(x, y, z, id, dimension(), getData(x, y, z)),
+};
+
+// What Overmon (overmon.js) can use from the game.
+const ovCtx = {
+  get scene() { return scene; },
+  player,
+  held: () => inv[slot],
+  addItem: id => addItem(id),
+  takeItem: id => crCtx.takeItem(id),
+  countItem: id => crCtx.countItem(id),
+  toast: (t, x) => toast(t, x),
+  dim: () => dimension(),
+  storm: () => getWeather().kind === 'thunder',
+  health: () => player.health,
+  dead: () => !!player.dead,
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  pause: () => gadgetCtx.pauseFor(),
+  noFight: () => !!(world && world.cl),                  // Classic Minecraft rules: no Overmon battles or squad fights
+  // squad orders (Battle!, Mine!)
+  raycast: (o, d, r) => raycast(o, d, r),
+  raycastPlayers: (o, d, r) => MP.raycastPlayers(o, d, r),
+  enemyPlayers: () => enemyPlayers(),
+  hitPlayer: (peer, dmg) => hitPlayer(peer, dmg),
+  isFriend: peer => { const o = MP.players().find(p => p.peer === peer); return !!o && Friends.isFriend(o.fid); },
+  needTier: id => NEEDS_PICKAXE[id] || 0,
+  unbreakable: id => UNBREAKABLE.has(id),
+  minable: id => !!id && !!BLOCKS[id] && id !== B.WATER && id !== B.LAVA && id !== B.NETHER_PORTAL && id !== B.END_PORTAL && !hasData(id),
+  mineBlock: (x, y, z) => petCtx.mineBlock(x, y, z),
+  // Overmon Orbs in the bag
+  inventory: () => inv,
+  cursor: () => cursorItem,
+  addStack: stack => { const i = inv.findIndex(s => !s); if (i < 0) return false; inv[i] = stack; return true; },
+  // Overmon Keepers, "Show me" arrows and trading with players
+  day: () => dayCount,
+  tp: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  arrow: (x, z) => arrowTo(x, z),
+  players: () => MP.players(),
+  sendGm: m => MP.sendGame(m),
+};
+
+// What the magic (k8.js) can use from the game.
+K8.init({
+  get scene() { return scene; },
+  player, get fx() { return fx; },
+  held: () => inv[slot],
+  gamemode: () => gamemode,
+  toast: (t, x) => toast(t, x),
+  consume: () => consumeSelected(),
+  addItem: id => addItem(id),
+  takeItem: id => crCtx.takeItem(id),
+  countItem: id => crCtx.countItem(id),
+  itemName: id => itemName(id),
+  heal: n => heal(n),
+  day: () => dayCount,
+  sneaking: () => !!(keys.ShiftLeft || keys.ShiftRight),
+  eyePos: () => eyePos(),
+  lookDir: () => lookDir(),
+  tp: (x, y, z) => commandCtx.tp(x, y, z),
+  setScale: (lvl, secs) => Gadgets.setScale(lvl, secs),
+  locate: kind => commandCtx.locateStructure(kind),
+  hasPet: kind => PET_KEYS.includes(kind),
+  summonPet: (kind, x, y, z) => Pets.summon(scene, kind, { x, y, z }),
+  removePet: p => Pets.removePetNow(p),
+});
+
+// The Animal Book (animalbook.js): the animals you have seen. Key J, the touch button or /animals book.
+function openAnimalBook() { AnimalBook.toggle({ seen: () => Animals.seenSet(), pause: () => gadgetCtx.pauseFor() }); }
 
 // Click a slot in any grid (inventory or crafting). Picks up, puts down, merges or swaps.
 function clickIn(arr, i) {
@@ -552,7 +913,7 @@ function clickIn(arr, i) {
     if (a) { cursorItem = a; arr[i] = null; }
   } else if (!a) {
     arr[i] = cursorItem; cursorItem = null;
-  } else if (a.id === cursorItem.id && a.mid === cursorItem.mid && a.count < STACK && !UNSTACKABLE.has(a.id)) {
+  } else if (EX.sameKind(a, cursorItem) && a.count < STACK && !UNSTACKABLE.has(a.id)) {
     const t = Math.min(STACK - a.count, cursorItem.count);
     a.count += t;
     cursorItem.count -= t;
@@ -578,7 +939,7 @@ function rightClickIn(arr, i, accepts) {
     }
   } else if (!accepts || accepts(cursorItem.id)) {
     if (!a) { arr[i] = { ...cursorItem, count: 1 }; cursorItem.count--; }
-    else if (a.id === cursorItem.id && a.count < STACK && !UNSTACKABLE.has(a.id)) { a.count++; cursorItem.count--; }
+    else if (EX.sameKind(a, cursorItem) && a.count < STACK && !UNSTACKABLE.has(a.id)) { a.count++; cursorItem.count--; }
     if (cursorItem.count <= 0) cursorItem = null;
   }
   renderScreen();
@@ -589,6 +950,7 @@ function takeOutput() {
   const size = STATION_SIZE[screen];
   const recipe = findRecipe(craft.map(c => (c ? c.id : 0)), size, screen);
   if (!recipe) return;
+  if (!hasRoomFor(inv, recipe.out[0], recipe.out[1], STACK, UNSTACKABLE.has(recipe.out[0]))) { toast('🎒 Inventory full', 'Make some room first.'); return; }      // big crafts (1 Void Block makes 64) never lose items
   const kept = recipe.upgrade ? F.upgradeExtras(craft.find(c => c && c.id === recipe.upgrade[0]), recipe.upgrade[1]) : null;
   for (let i = 0; i < craft.length; i++) {
     if (craft[i]) {
@@ -609,14 +971,22 @@ function iconURL(id) {
   return iconURLs[id];
 }
 
+// Material Forge pieces are tinted with the colour of the block they are made of.
+function stackIconURL(it) {
+  if (!MF.isMatItem(it.id) || it.mat === undefined) return iconURL(it.id);
+  const tint = MF.iconColor(it), key = `${it.id}:${tint}`;
+  if (!iconURLs[key]) iconURLs[key] = itemIcon(it.id, tint).toDataURL();
+  return iconURLs[key];
+}
+
 function setSlot(el, item) {
   const img = el.querySelector('img'), em = el.querySelector('em');
   if (item) {
-    const url = iconURL(item.id);
+    const url = stackIconURL(item);
     if (img.dataset.src !== url) { img.src = url; img.dataset.src = url; }
     img.hidden = false;
     em.textContent = item.count > 1 ? item.count : WANDS[item.id] ? (item.left ?? WAND_USES) : '';
-    el.title = [itemName(item.id), ...F.enchantLines(item), F.hasDurability(item.id) ? `Durability ${F.durOf(item)}/${F.maxDurability(item.id)}` : ''].filter(Boolean).join('\n');   // the name shows when the mouse rests on the slot
+    el.title = [item.carry ? carryLabel(item.carry) : item.name || MF.stackName(item) || itemName(item.id), ...F.enchantLines(item), item.bundle ? `Bundle: ${TL.bundleCount(item)}/${TL.BUNDLE_MAX}` : '', F.hasDurability(item.id, item) ? `Durability ${F.durOf(item)}/${F.maxDurability(item.id, item)}` : MF.isMatArmour(item.id) && item.mat !== undefined && F.armorOfStack(item).unbreakable ? 'Unbreakable' : '', ...(MF.isMatItem(item.id) && item.mat !== undefined && MF.matStats(item.mat) && MF.matStats(item.mat).special ? [MF.matStats(item.mat).special.text] : [])].filter(Boolean).join('\n');   // the name shows when the mouse rests on the slot
     el.classList.toggle('ench', !!item.ench);         // enchanted: a purple shimmer
     setDurBar(el, item);
   } else {
@@ -632,7 +1002,7 @@ function setSlot(el, item) {
 // A thin bar under a worn tool, armour piece, bow or shield: green, then yellow, then red.
 function setDurBar(el, item) {
   let bar = el.querySelector('.dur');
-  const max = item ? F.maxDurability(item.id) : 0;
+  const max = item ? F.maxDurability(item.id, item) : 0;
   if (!max || item.dur === undefined || item.dur >= max) { if (bar) bar.hidden = true; return; }
   if (!bar) { bar = document.createElement('u'); bar.className = 'dur'; bar.appendChild(document.createElement('b')); el.appendChild(bar); }
   const f = Math.max(0, item.dur / max);
@@ -701,20 +1071,46 @@ function renderFurnace() {
 }
 
 // Show or hide the open screen and redraw it.
+// The Recipe Book (F): what it needs from the game. `near` looks for a station block within reach.
+let bookShown = false;
+const bookCtx = {
+  inv, get bookKey() { return kmap().book; },
+  iconURL: id => { if (!iconURLs[id]) iconURLs[id] = itemIcon(id).toDataURL(); return iconURLs[id]; },
+  near: ids => {
+    const p = player.body.pos, R = RB.REACH;
+    for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) {
+      if (ids.includes(getBlock(Math.floor(p.x) + dx, Math.floor(p.y) + dy, Math.floor(p.z) + dz))) return true;
+    }
+    return false;
+  },
+  addItem: id => addItem(id),
+  toast: (t, x) => toast(t, x),
+  close: () => closeScreen(),
+  changed: () => updateHud(),
+};
+
 function renderScreen() {
   const overlay = $('inv');
+  if (screen === 'book') { overlay.style.display = 'none'; $('cursor').hidden = true; if (!bookShown) { bookShown = true; RB.open(bookCtx); } return; }
+  if (bookShown) { bookShown = false; RB.hide(); }
   if (!screen) { overlay.style.display = 'none'; return; }
   overlay.style.display = 'flex';
-  const furnaceScreen = screen === 'furnace', enchantScreen = screen === 'enchant';
+  const furnaceScreen = screen === 'furnace', enchantScreen = screen === 'enchant', forgeScreen = screen === 'forge', anvilScreen = screen === 'anvil';
   $('screenTitle').textContent = furnaceScreen ? 'Furnace' : STATION_NAME[screen];
-  $('craftArea').hidden = furnaceScreen || enchantScreen;
+  $('craftArea').hidden = furnaceScreen || enchantScreen || forgeScreen || anvilScreen;
+  MUI.anvilVisible(anvilScreen);
   $('furnaceArea').hidden = !furnaceScreen;
   $('enchantArea').hidden = !enchantScreen;
+  $('forgeArea').hidden = !forgeScreen;
 
   if (furnaceScreen) {
     renderFurnace();
+  } else if (anvilScreen) {
+    renderAnvil();
   } else if (enchantScreen) {
     renderEnchant();
+  } else if (forgeScreen) {
+    renderForge();
   } else {
     const grid = $('craftGrid');
     const box = screen === 'chest';      // chests, hoppers and droppers show their slots in place of the crafting grid
@@ -738,6 +1134,9 @@ function renderScreen() {
     el.classList.toggle('empty', !item);
     if (!item) el.title = el.dataset.label;
   });
+
+  MUI.renderPanel(panelCtx);                        // the Recipe Book panel beside the crafting grid
+  MUI.applyGhost(panelCtx, craft);
 
   // Creative: a palette of everything, like Minecraft's creative inventory
   const creative = gamemode === 'creative' && screen === 'hand';
@@ -763,6 +1162,7 @@ function openScreen(name) {
   if (screen === name) { closeScreen(); return; }
   if (screen) closeScreen();
   screen = name;
+  MUI.setGhost(null);
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseLeft = false;
   mouseRight = false;
@@ -794,8 +1194,8 @@ function giveBack(s) {
 // Click an armour slot (0-3) or the off-hand (4). Armour only goes in its own slot.
 function clickGear(i) {
   if (cursorItem && i < 4) {
-    const a = F.armorOf(cursorItem.id);
-    if (!a || a.slot !== i) { toast('🛡️ Wrong slot', `This slot is for ${F.ARMOR_SLOT_NAMES[i].toLowerCase()}.`); return; }
+    const a = F.armorOfStack(cursorItem);
+    if (!a || a.slot !== i) { toast('🛡️ Wrong slot', `This slot is for ${F.ARMOR_slotName(i).toLowerCase()}.`); return; }
   }
   if (i < 4) clickIn(loadout.armor, i);
   else { const box = [loadout.off]; clickIn(box, 0); loadout.off = box[0]; }
@@ -811,8 +1211,7 @@ function spendLevels(n) {
 }
 
 function clickEnchantSlot() {
-  if (cursorItem && !F.canEnchant(cursorItem.id)) { toast('✨ Cannot enchant', 'Try a tool, a sword, armour, a bow or a shield.'); return; }
-  clickIn(craft, 0);
+  clickIn(craft, 0);                       // anything can be enchanted now (even a stack of dirt)
 }
 
 function renderEnchant() {
@@ -820,32 +1219,119 @@ function renderEnchant() {
   setSlot($('eSlot'), st);
   const level = levelInfo(player.xp).level;
   const free = gamemode === 'creative';
-  const offers = st && st.count === 1 ? F.enchantOffers(st.id, enchSeed) : [];
+  const offers = st ? (MCU.isEnchBook(st) ? [] : MCU.isBook(st) ? MCU.bookOffers(enchSeed) : F.enchantOffers(st.id, enchSeed)) : [];
   [...$('eOpts').children].forEach((b, i) => {
     const o = offers[i];
     b.textContent = o ? `${F.enchantName(o.key, o.level)}  (${o.cost} level${o.cost > 1 ? 's' : ''})` : '-';
     b.disabled = !o || (!free && level < o.cost);
   });
-  $('eNote').textContent = !st ? 'Put a tool, sword, armour, bow or shield in the slot.'
-    : st.count > 1 ? 'Put just one item in the slot.'
+  $('eNote').textContent = !st ? 'Put anything in the slot: tools, armour, a Book, or even a stack of blocks.'
+    : MCU.isEnchBook(st) ? 'This book is already enchanted. Use an Anvil to put it on an item.'
+    : MCU.isBook(st) ? (free ? 'Creative: enchanting is free. A Book becomes an Enchanted Book.' : `A Book becomes an Enchanted Book. You have level ${level}.`)
     : !offers.length ? 'This cannot be enchanted.'
     : free ? 'Creative: enchanting is free.' : `You have level ${level}. Fight monsters and mine ores for more.`;
 }
 
 function doEnchant(i) {
   const st = craft[0];
-  if (!st || st.count !== 1) return;
-  const o = F.enchantOffers(st.id, enchSeed)[i];
+  if (!st) return;
+  const book = MCU.isBook(st);
+  const o = (book ? MCU.bookOffers(enchSeed) : MCU.isEnchBook(st) ? [] : F.enchantOffers(st.id, enchSeed))[i];
   if (!o) return;
   if (gamemode !== 'creative') {
     if (levelInfo(player.xp).level < o.cost) { toast('✨ Not enough levels', `You need ${o.cost} level${o.cost > 1 ? 's' : ''}.`); return; }
     spendLevels(o.cost);
   }
+  if (book) {                              // one Book at a time becomes an Enchanted Book
+    const eb = MCU.enchantedBook(o.key, o.level);
+    if (st.count <= 1) craft[0] = eb;
+    else { st.count--; if (!addItem(eb.id, { ench: eb.ench })) { cursorItem = cursorItem || eb; } }
+    enchSeed++;
+    toast('✨ Enchanted Book!', F.enchantName(o.key, o.level));
+    renderScreen();
+    return;
+  }
   F.applyEnchant(st, o.key, o.level);
   enchSeed++;
-  toast('✨ Enchanted!', `${itemName(st.id)}: ${F.enchantName(o.key, o.level)}`);
+  toast('✨ Enchanted!', `${MF.stackName(st) || itemName(st.id)}${st.count > 1 ? ` x${st.count}` : ''}: ${F.enchantName(o.key, o.level)}`);
   renderScreen();
 }
+
+// ---------- the Material Forge ----------
+function renderForge() {
+  const st = craft[0] || null;
+  setSlot($('fSlot'), st);
+  const creative = gamemode === 'creative';
+  ForgeUI.showForgeOptions($('fOpts'), MF.forgeOptions(st ? st.id : 0, st ? st.count : 0, creative));
+  $('fNote').textContent = st && MF.canMake(st.id) ? MF.describeMaterial(st.id) : 'Put any block in the slot (dirt, stone, glass, even Bedrock), then pick what to make.';
+}
+
+function doForge(i) {
+  const st = craft[0];
+  if (!st) return;
+  const o = MF.forgeOptions(st.id, st.count, gamemode === 'creative')[i];
+  if (!o || !o.ok) { toast('🔨 Material Forge', o ? `You need ${o.need} blocks.` : 'Nothing to make.'); return; }
+  const made = MF.makeStack(o.key, st.id);
+  if (gamemode !== 'creative') { st.count -= o.need; if (st.count <= 0) craft[0] = null; }
+  if (!addItem(made.id, { mat: made.mat })) { toast('🔨 Material Forge', 'Your inventory is full.'); return; }
+  toast('🔨 Forged!', MF.stackName(made));
+  renderScreen();
+}
+
+function openForge() {
+  openScreen('forge');
+  craft = [null];
+  renderScreen();
+}
+
+// ---------- the Anvil screen (mcui.js, mcuiui.js) ----------
+const anvilCompute = () => MCU.anvilResult(craft[0], craft[1], MUI.anvilName(), gamemode === 'creative');
+function renderAnvil() {
+  const a = MUI.anvilEls();
+  if (!a) return;
+  setSlot(a.l, craft[0] || null);
+  setSlot(a.r, craft[1] || null);
+  const r = anvilCompute();
+  setSlot(a.out, r.out && !r.tooExpensive ? r.out : null);
+  MUI.paintAnvil(r, levelInfo(player.xp).level);
+}
+function clickAnvilSlot(i) {
+  clickIn(craft, i);
+  if (i === 0) MUI.setAnvilName(craft[0] ? craft[0].name || '' : '');
+  renderScreen();
+}
+function takeAnvilOutput() {
+  const r = anvilCompute(), level = levelInfo(player.xp).level;
+  if (!r.out) return;
+  if (r.tooExpensive) { toast('⚒️ Too expensive!', 'Anvil jobs of 40 levels or more are too much. Try a smaller job.'); return; }
+  if (!MCU.canTake(r, level)) { toast('⚒️ Not enough levels', `This needs ${r.cost} level${r.cost === 1 ? '' : 's'}. You have ${level}.`); return; }
+  if (cursorItem) { toast('⚒️ Hands full', 'Put down what you are holding first.'); return; }
+  if (!r.free) spendLevels(r.cost);
+  craft[0] = null;
+  if (craft[1]) { craft[1].count -= r.use; if (craft[1].count <= 0) craft[1] = null; }
+  cursorItem = r.out;
+  MUI.setAnvilName('');
+  toast('⚒️ Done!', r.note || 'Your item is ready.');
+  renderScreen();
+}
+function openAnvil() {
+  STATION_NAME.anvil = 'Repair & Name';
+  openScreen('anvil');
+  craft = [null, null];
+  MUI.setAnvilName('');
+  renderScreen();
+}
+
+// The Recipe Book panel: what it needs from the game. Clicking a recipe fills the crafting grid from the inventory.
+const panelCtx = {
+  inv, iconURL, screen: () => screen, hasGrid: s => !!STATION_SIZE[s], refresh: () => renderScreen(),
+  fill: (e, all) => {
+    const r = MCU.autoFill(e, STATION_SIZE[screen], craft, inv, all);
+    if (r.noRoom) toast('📖 No room', 'Your inventory is full.');
+    MUI.setGhost(r.ghost);                              // not enough items: a faint picture of where they go
+    renderScreen();
+  },
+};
 
 function openEnchant() {
   openScreen('enchant');
@@ -871,9 +1357,32 @@ function closeScreen() {
 // ---------- movement helpers ----------
 const forwardFlat = () => new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
 const rightFlat = () => new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-function lookDir() {
+// Where the camera points.
+function camDir() {
   const cp = Math.cos(player.pitch);
   return new THREE.Vector3(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
+}
+// Where you are aiming: the camera centre, or in Free Mouse mode the point under the cursor.
+function lookDir() {
+  if (!freeMode() || !freePlaying || !camera) return camDir();
+  camera.updateMatrixWorld();
+  const q = camera.quaternion;
+  const basis = {
+    fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(q).toArray(),
+    right: new THREE.Vector3(1, 0, 0).applyQuaternion(q).toArray(),
+    up: new THREE.Vector3(0, 1, 0).applyQuaternion(q).toArray(),
+  };
+  const d = Ctl.cursorRayDir(cursor.x, cursor.y, camera.fov, camera.aspect, basis);
+  if (!view3) return new THREE.Vector3(d[0], d[1], d[2]);
+  // third person: the ray starts at the camera, so aim from the eyes at the point it points to
+  const far = camera.position.clone().add(new THREE.Vector3(d[0], d[1], d[2]).multiplyScalar(14));
+  return far.sub(eyePos()).normalize();
+}
+// A block ray with a little aim assist: if the straight line misses, take the nearest block face within a few degrees.
+function reachHit(eye, dir, reach) {
+  const hit = raycast(eye, dir, reach);
+  if (hit || !settings.aimAssist) return hit;
+  return Ctl.assistedHit(a => raycast(eye, new THREE.Vector3(a[0], a[1], a[2]), reach), dir.toArray());
 }
 // Where the player's eyes are. Raycasts start here, even in third-person view.
 function eyePos() {
@@ -886,14 +1395,38 @@ const inWater = () => {
   return getBlock(x, Math.floor(p.y + 0.9), z) === B.WATER || getBlock(x, Math.floor(p.y + 0.1), z) === B.WATER;
 };
 
+// A spot within the Spawn radius game rule of the world spawn (the spawn itself when the radius is 0 or the spot is bad).
+function spawnSpotNear(s) {
+  const base = { x: s.x + 0.5, y: s.y, z: s.z + 0.5 };
+  const r = WR.rule('spawnRadius');
+  if (!(r > 0)) return base;
+  const q = WR.spawnSpot(s.x, s.z, r);
+  const y = surfaceY(q.x, q.z);
+  return y > SEA && getBlock(q.x, y + 1, q.z) === 0 && getBlock(q.x, y + 2, q.z) === 0 ? { x: q.x + 0.5, y: y + 1, z: q.z + 0.5 } : base;
+}
+
+// Game Rules: Keep inventory off. Everything you carry drops where you fell (it lasts 5 minutes, then it is gone).
+function dropInventory() {
+  const p = player.body.pos;
+  const drop = st => { if (st) M.spawnItem(st.id, st.count, p.x, p.y + 0.8, p.z, (Math.random() - 0.5) * 3, 3, (Math.random() - 0.5) * 3, Object.keys(F.stackExtras(st)).length ? F.stackExtras(st) : null, true); };
+  inv.forEach((st, i) => { drop(st); inv[i] = null; });
+  loadout.armor.forEach((st, i) => { drop(st); loadout.armor[i] = null; });
+  drop(loadout.off); loadout.off = null;
+  armorKey = '';
+}
+
 function respawn(announce = true) {
+  if (world && characterById(world.charId).mix) applyCharacter(characterById(world.charId), world.playerName);      // a mix over the member limit is trimmed
   Pets.dropRider();
+  XF.Rides.dismount(true);
   End.stop();
   endHook(); endBoard(false);
   if (dimension() !== 'overworld') { setDimension('overworld'); clearMobs(scene); portalT = 0; portalLocked = true; }   // you wake up at home
   const s = findSpawn();
-  let at = { x: s.x + 0.5, y: s.y, z: s.z + 0.5 };
-  if (player.spawn) {                                  // wake up at your bed, if it is still there
+  let at = spawnSpotNear(s);
+  const ts = Modes.teamSpawn();                        // Capture the Flag: back at your team's flag
+  if (ts) { at = { x: ts.x, y: ts.y, z: ts.z }; }
+  else if (player.spawn) {                             // wake up at your bed, if it is still there
     const spot = bedSpot();
     if (spot) at = spot;
     else {
@@ -910,8 +1443,11 @@ function respawn(announce = true) {
 // ---------- health ----------
 // `src` is what hurt you ('fall' and 'drown' ignore armour) and `from` is where a hit came from ({ x, z }), which lets a
 // shield block it. Returns true if a shield blocked the whole hit.
-function damage(n, src = '', from = null) {
-  if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative') return false;
+function damage(n, src = '', from = null, part = '', hit = null) {
+  if (player.dead || player.invuln > 0 || n <= 0 || gamemode === 'creative' || gamemode === 'spectator') return false;
+  if (RSR.koActive()) return false;                 // Real Sword Fighting: a Knocked out player can't be hurt more
+  if (src === 'fall' && !WR.rule('fallDamage')) return false;               // Game Rules: fall, drowning and fire damage
+  if (src === 'drown' && !WR.rule('drowningDamage')) return false;
   if (superHunter()) n /= 2;              // Super Hunters take half damage
   if (blocking && from && src !== 'fall' && src !== 'drown') {      // a shield held up blocks hits from the front
     const f = forwardFlat(), p = player.body.pos;
@@ -923,14 +1459,23 @@ function damage(n, src = '', from = null) {
     }
   }
   if (src === 'fall') n = F.featherFall(n, F.enchLevel(loadout.armor[3], 'feather_falling'));
-  n = F.reduceDamage(n, { points: F.armorPoints(loadout.armor), protection: F.protectionLevels(loadout.armor), src });   // armour
+  n *= Modes.takeMul();                    // Team Battle: Babies take more damage, Durability upgrades less
+  const worn = loadout.armor.map((a, i) => (i < Modes.armorSlots() ? a : null));        // Babies can't use armour yet
+  n = src === 'legend' ? F.reduceDamage(n, { points: F.armorPoints(worn) * 0.15, protection: 0, src: 'pvp' })       // Legend hits barely feel armour
+    : F.reduceDamage(n, { points: F.armorPoints(worn), toughness: F.armorToughness(worn), protection: F.protectionLevels(worn, src), src });   // armour like Minecraft
   n = Math.max(1, Math.round(n * mods.takeMul));   // Iron Skin, Glass Cannon
   n *= fx.shieldMul();                    // Divine Shield and friends
-  player.health = Math.max(0, player.health - n);
+  let rsStatus = '';
+  if (RSR.active() && src !== 'fall' && src !== 'drown') {      // Real Sword Fighting: a body part takes the hit (head x1.5, a limb may pop off)
+    const hp = part || RW.attackPart(1.8);
+    const r = RSR.onDamage(n, hp, { fy: hit ? hit.fy : 0.5, lat: hit ? hit.lat : 0, health: player.health });
+    n = r.n; rsStatus = r.status; lastHitPart = r.part;
+  }
+  player.health = rsStatus ? Math.max(1, player.health - n) : Math.max(0, player.health - n);      // Downed / Knocked out: you do not die from this hit
   player.invuln = 0.5;
   player.sinceHurt = 0;
   player.hurtFlash = 0.35;
-  if (src !== 'fall' && src !== 'drown') wearArmor(n);
+  if (src !== 'fall' && src !== 'drown' && src !== 'void') wearArmor(n);
   if (player.health <= 0) die();
   return false;
 }
@@ -957,20 +1502,43 @@ function wearShield(uses) {
   }
 }
 
+// Shows who or what is hurting you, e.g. "Zombie is hitting you" or "Sam is hitting you with Diamond Sword".
+let hitByT = 0, lastHitPart = '';
+function showHitBy(who, weapon = '', text = '', part = '') {
+  const el = $('hitBy');
+  if (!el) return;
+  const where = RSR.active() && part ? ` ${RW.hitPhrase(part)}` : '';        // Real Sword Fighting: "in the leg"
+  el.textContent = text || (weapon ? `⚠️ ${who} is hitting you${where} with ${weapon}` : `⚠️ ${who} is hitting you${where}`);
+  el.hidden = false;
+  clearTimeout(hitByT);
+  hitByT = setTimeout(() => { el.hidden = true; }, 2500);
+}
+
 // A monster (or its arrow) hit you from `from`.
-function mobHurt(n, from) {
+function mobHurt(n, from, who = 'A monster', mobH = 1.8, at = null) {
   lastAttacker = '';
   const before = player.health;
   Pets.playerHurt(player.body.pos);      // tamed wolves defend you
-  const blocked = damage(n, 'mob', from);
+  lastHitPart = '';
+  const blocked = damage(n, 'mob', from, RSR.active() ? (at ? arrowPart(at) : RW.attackPart(mobH)) : '');       // Real Sword Fighting: the mob's attack height picks the part (an arrow: where it hit)
+  if (player.health < before) showHitBy(who, '', '', lastHitPart);
   if ((player.health < before || blocked) && from) knockPlayer(from, 8);
+  if (player.health < before) {                       // Thorns: the attacker takes a little damage
+    const th = loadout.armor.reduce((a, st) => a + EX.thornsDamage(F.enchLevel(st, 'thorns'), Math.random()), 0);
+    if (th > 0 && from) for (const m of hostilesWithin(player.body.pos, 3).slice(0, 1)) hitMob(m, Math.min(4, th), player.body.pos);
+  }
+}
+// Real Sword Fighting: the body part an arrow hit on the player (from its height and side).
+function arrowPart(at) {
+  const b = player.body.pos;
+  return RW.pickPart((at.y - b.y) / PLAYER_H, RW.sideOf(at.x, at.z, b.x, b.z, player.yaw, 0.35));
 }
 const mobDmgMul = () => mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT;
 
 // Push the player away from a point, like being hit in Minecraft.
 function knockPlayer(from, force) {
   if (player.flying || player.dead) return;
-  force *= (blocking ? F.SHIELD_KNOCK : 1) * (1 - F.knockResist(loadout.armor));       // a shield and netherite resist the push
+  force *= Modes.knockMul() * (blocking ? F.SHIELD_KNOCK : 1) * (1 - F.knockResist(loadout.armor));       // a shield and netherite resist the push
   const p = player.body.pos;
   const dx = p.x - from.x, dz = p.z - from.z;
   const l = Math.hypot(dx, dz) || 1;
@@ -982,7 +1550,9 @@ function knockPlayer(from, force) {
 
 function heal(n) {
   if (player.dead) return;
-  player.health = Math.min(20, player.health + n);
+  n = RSR.healAmount(n);                 // Real Sword Fighting: nothing heals while a limb is missing (except a Doctor Potion)
+  if (n <= 0) return;
+  player.health = Math.min(Math.max(20, (Modes.maxHealth() + extraHp())), player.health + n);
 }
 
 // A Totem of Undying in your hand or off-hand: you live on with one heart and regeneration.
@@ -1000,29 +1570,93 @@ function totemSave() {
 
 function die(reason, force) {
   if (!force && (totemSave() || Pets.phoenixSave(petCtx))) return;       // a Totem of Undying or a Phoenix Feather brings you back
+  if (Modes.onDeath()) {                                                    // Team Battle: no respawning, you become a spectator
+    if (MP.active()) MP.sendDied(lastAttacker);
+    spectate(lastAttacker ? `${lastAttacker} defeated you.` : 'You were defeated.');
+    lastAttacker = '';
+    return;
+  }
   Pets.dropRider();
+  if (!WR.rule('keepInventory') && gamemode === 'survival' && !(world && world.mode === 'hardcore')) { dropInventory(); toast('💀 You dropped your things', 'Your items are where you fell. Go and pick them up!'); }
+  Tg.died(player.body.pos.x, player.body.pos.y, player.body.pos.z, dimension());
+  XF.Rides.dismount(true);
   player.dead = true;
+  ZC.onDeath();                                // Zombie Curse: death lifts it
   nightAlive = false;
   stopFishing();
   sleep = null; bedRest = 0;
   $('sleepFade').style.opacity = '0';
   if (trial) { clearTrial(scene); trial = null; toast('💀 Trial failed', 'You died. Try the Trial Spawner again!'); }
-  const hardcore = world && world.mode === 'hardcore';
+  const rs = Modes.respawnSeconds();                                          // Capture the Flag: back after 5 seconds, never hardcore
+  const hardcore = world && world.mode === 'hardcore' && !rs;
   $('deadTitle').textContent = hardcore ? 'Game over! 💀' : 'You died! 💀';
   $('deadText').textContent = hardcore ? 'Hardcore mode: you only get one life. This world is over.' : '';
-  $('respawn').hidden = hardcore;
+  $('respawn').hidden = hardcore || rs > 0;
   if (hardcore) { world.gameOver = true; saveWorldMeta(world); }
   if (MP.active()) MP.sendDied(lastAttacker);
-  if (manhunt && manhunt.role === 'player') $('deadText').textContent = lastAttacker ? `${lastAttacker} got you. The hunters win this round!` : 'The hunters win this round!';
+  const by = lastAttacker;
+  if (manhunt && manhunt.role === 'player' && !rs) $('deadText').textContent = lastAttacker ? `${lastAttacker} got you. The hunters win this round!` : 'The hunters win this round!';
   lastAttacker = '';
   if (reason && !hardcore) $('deadText').textContent = reason;
+  if (rs) {
+    $('deadText').textContent = `${by ? `${by} defeated you.` : reason || 'You were defeated.'} Back at your team spawn in ${rs} seconds...`;
+    setTimeout(() => { if (player.dead && !(world && world.gameOver)) revive(); }, rs * 1000);
+  }
   $('dead').style.display = 'flex';
   document.exitPointerLock();
 }
 
+// Team Battle: you are out. Everything you carried is gone (chests in your base keep their things), and you fly around
+// and watch. Nothing you do touches the world; other players can't see or hurt you.
+function clearAllItems() {
+  Overmon.orbsLost([...inv, cursorItem]);                 // Overmon Orbs in the bag: their Overmon go to the Overmon box
+  for (let i = 0; i < inv.length; i++) inv[i] = null;
+  loadout.armor = [null, null, null, null];
+  loadout.off = null;
+}
+function spectate(why) {
+  Pets.dropRider();
+  stopFishing();
+  if (trial) { clearTrial(scene); trial = null; }
+  clearAllItems();
+  player.health = RSR.startHp();
+  player.dead = false;
+  player.flying = true;
+  toast("👻 You're out!", `${why} You can fly around and watch the battle.`);
+}
+
+// Team Battle: this round's role (Hunter or Player). A character that does not fit the role is swapped for the plain
+// Minecraft Player or a Wolf; during peace time the player can pick another one (pause screen, Change Character).
+function teamRole(role) {
+  if (!manhunt) return;
+  manhunt.role = role;
+  const cur = characterById(world.charId);
+  if (!canPick(cur, role)) {
+    const c = characterById(role === 'hunter' ? 'wolf' : 'player');
+    world.charId = c.id;
+    applyCharacter(c, world.playerName);
+    toast(`🎭 You are a ${role === 'hunter' ? 'Hunter' : 'Player'}`, `Your character is now ${c.name}. Pick another in peace time (pause screen, Change Character).`);
+  } else if (cur.mix) applyCharacter(cur, world.playerName);       // a mix is trimmed if you are no longer the Captain
+}
+// Round 2 of a Team Battle: alive again, bag emptied, back at the spawn.
+function newRound() {
+  clearAllItems();
+  Pets.dropRider();
+  player.health = RSR.startHp();
+  RSR.onRespawn();
+  player.hunger = S.newHunger();
+  player.dead = false;
+  player.flying = false;
+  player.invuln = 2;
+  $('dead').style.display = 'none';
+  clearMobs(scene);
+  respawn(false);
+}
+
 function revive() {
   $('dead').style.display = 'none';
-  player.health = 20;
+  player.health = RSR.startHp();
+  RSR.onRespawn();             // Real Sword Fighting: Downed, Knocked out and Wounded are cleared (lost limbs stay lost)
   player.hunger = S.newHunger();
   player.dead = false;
   player.air = AIR_MAX;
@@ -1033,27 +1667,39 @@ function revive() {
   fx.reset();
   clearMobs(scene);
   respawn();
+  Modes.onRespawn();                                   // Capture the Flag: the basic kit again
   resume();
 }
 
 // ---------- generic powers (powerfx.js) ----------
 // Hit another player. A hunter's hits count for the hunter challenges.
-function hitPlayer(peer, dmg) {
-  MP.sendHit(peer, dmg);
+// The point on the line of sight at distance t (Real Sword Fighting: where a melee hit lands).
+function hitPointOf(t) { const e = eyePos(), d = lookDir(); return { x: e.x + d.x * t, y: e.y + d.y * t, z: e.z + d.z * t }; }
+// The body part of a hit on another player: from the aim point if we are looking at them, else the body.
+function partOfPeer(peer, hit) {
+  if (!RSR.active()) return '';
+  const h = hit && hit.peer === peer ? hit : MP.raycastPlayers(eyePos(), lookDir(), 8);
+  return h && h.peer === peer ? RW.pickPart(h.fy, h.lat) : 'b';
+}
+function hitPlayer(peer, dmg, part = '', hit = null) {
+  MP.sendHit(peer, dmg, inv[slot] ? itemName(inv[slot].id) : 'their fist', part || partOfPeer(peer, hit));
+  Overmon.assist({ peer }, ovCtx);                     // your Overmon squad joins in
   if (manhunt && manhunt.role === 'hunter') record('hunt:hit');
 }
 // The players on the other side of a manhunt (empty when there is no manhunt).
-const enemyPlayers = () => (manhunt ? MP.players().filter(o => !o.isMe && o.role !== manhunt.role && o.dim === dimension() && Number.isFinite(o.x)) : []);
+// Is this player on the other side? In a Team Battle that is the other team (all three battle types); in a manhunt, the other role.
+const isEnemyOf = o => (manhunt.team ? Modes.isEnemy(o) : o.role !== manhunt.role);
+const enemyPlayers = () => (manhunt ? MP.players().filter(o => !o.isMe && !Modes.peaceHides(o.peer) && isEnemyOf(o) && o.dim === dimension() && Number.isFinite(o.x)) : []);
 const fx = createFx({
   get scene() { return scene; },
   player, eye: eyePos, dir: lookDir, forward: forwardFlat, heal, hitPlayer,
-  enemies: enemyPlayers, players: () => MP.players(), arrow: arrowTo,
+  enemies: enemyPlayers, players: () => MP.players().filter(o => !Modes.peaceHides(o.peer)), arrow: arrowTo,        // tracking powers skip hidden enemies (peace time)
   getBlock, changeBlock, rebuild: () => rebuildMesh(), giveItem: id => addItem(id), toast,
   sendEmp: secs => MP.sendEmp(secs),
 });
 
 // ---------- powers ----------
-// slotIdx 0 is E, 1 is Q, 2 is R, 3 is F. Creatures have two powers; gods can have up to four.
+// slotIdx 0 is E, 1 is Q, 2 is R, 3 is Z. Creatures have two powers; gods can have up to four.
 function activatePower(slotIdx) {
   const k = char.powers[slotIdx];
   if (!k) return;
@@ -1073,7 +1719,7 @@ function activatePower(slotIdx) {
       player.dashT = 0.2;
       player.dashDir.copy(forwardFlat());
       player.dashHit = new Set();
-      cd[k] = 1.2;
+      cd[k] = 3;
       break;
     case 'superJump':
       if (!body.onGround) return;
@@ -1127,11 +1773,11 @@ function activatePower(slotIdx) {
       cd[k] = 6;
       break;
     case 'gust':
-      pushMobs(at, 7, 14);
+      pushMobs(at, 6, 14);
       cd[k] = 4;
       break;
     case 'howl':
-      fearMobs(at, 12, 5);
+      fearMobs(at, 6, 4);
       cd[k] = 12;
       break;
     case 'frostNova':
@@ -1140,12 +1786,12 @@ function activatePower(slotIdx) {
       cd[k] = 8;
       break;
     case 'fireBreath':
-      for (const m of hostilesInCone(eye, dir, 7, Math.cos(Math.PI / 6))) hitMob(m, 8, eye);
+      for (const m of hostilesInCone(eye, dir, 6, Math.cos(Math.PI / 6))) hitMob(m, 8, eye);
       cd[k] = 4;
       break;
     case 'lightning': {
-      const t = nearestHostile(at, 14);
-      if (t) hitMob(t, 25, at);
+      const t = nearestHostile(at, 12);
+      if (t) hitMob(t, 10, at);
       cd[k] = 5;
       break;
     }
@@ -1163,6 +1809,21 @@ function activatePower(slotIdx) {
       heal(8);
       cd[k] = 10;
       break;
+    case 'banish': {
+      // the monster you look at (up to 24 blocks away), else the nearest one within 12. Any monster: bosses and Bedrock Golems too.
+      let t = null, bd = Infinity;
+      for (const m of hostilesInCone(eye, dir, 24, Math.cos(Math.PI / 12))) {
+        const d = Math.hypot(m.pos.x - at.x, m.pos.y - at.y, m.pos.z - at.z);
+        if (m.hp > 0 && !m.def.invulnerable && d < bd) { bd = d; t = m; }
+      }
+      t = t || nearestHostile(at, 12);
+      if (!t || t.hp <= 0 || t.def.invulnerable) { toast('💀 Banish', 'No monster close enough to banish.'); return; }
+      t.hp = 0;
+      t.playerHit = 5;                 // counts as your kill, so it drops its loot
+      toast('💀 Banished!', `${t.def.name || 'The monster'} is gone.`);
+      cd[k] = 20;
+      break;
+    }
     case 'invisibility':
       player.invisT = 6;
       cd[k] = 20;
@@ -1186,7 +1847,7 @@ function stepSurvival(dt, force) {
   S.tickFurnaces(dim, dt, chunkLoaded, (x, y, z, lit) => {
     const id = getBlock(x, y, z);
     if (id === B.FURNACE || id === B.FURNACE_LIT) { changeBlock(x, y, z, lit ? B.FURNACE_LIT : B.FURNACE); changed = true; }
-  });
+  }, Store.furnacePowered);                       // Tech Pack: the Electric Furnace smelts without fuel while it has power
   cropT -= dt;
   if (cropT <= 0 || force) { cropT = 1; if (S.tickCrops(dim, S.clock(), cropIO)) changed = true; }
   if (changed) rebuildMesh();
@@ -1201,6 +1862,7 @@ function tickSurvival(dt) {
 function useHeld(hit) {
   const it = inv[slot];
   if (!it) return false;
+  if (it.id === I.TIME_MACHINE) { TM.open(); return true; }       // the Time Machine menu (timegame.js)
   if (useFightItem(it)) return true;
   const tool = toolOf(it.id);
   if (tool && tool.kind === 'hoe') {                  // till grass or dirt into farmland
@@ -1226,12 +1888,12 @@ function useHeld(hit) {
 
 // Right click with armour (wear it), a Glass Bottle (fill it at water). Returns true if it did something.
 function useFightItem(it) {
-  const a = F.armorOf(it.id);
+  const a = F.armorOfStack(it);
   if (a) {
     const old = loadout.armor[a.slot];
     loadout.armor[a.slot] = it;
     inv[slot] = old;                                  // whatever you wore comes into the hand
-    toast('🛡️ Armour on', `${itemName(it.id)}: ${F.armorPoints(loadout.armor)} armour points.`);
+    toast('🛡️ Armour on', `${MF.stackName(it) || itemName(it.id)}: ${F.armorPoints(loadout.armor)} armour points.`);
     return true;
   }
   if (it.id === I.GLASS_BOTTLE && findWater(eyePos(), lookDir(), REACH)) {
@@ -1295,6 +1957,7 @@ function reelIn() {
   if (!caught) { toast('🎣 Nothing yet', 'Wait for the bobber to dip, then reel in.'); return; }
   const item = S.rollCatch();
   addItem(item);
+  K9.fished(item);
   addXp(3);
   toast(`🎣 You caught ${itemName(item)}!`, item === I.RAW_FISH ? 'Cook it in a furnace to eat it.' : 'A little treasure!');
 }
@@ -1375,6 +2038,7 @@ function updateSleep(dt) {
     const skipped = S.secondsToMorning(dayTime);
     const before = dayTime;
     dayTime = S.MORNING;
+    M2.sleepNow(insomnia);                              // a night in a bed: no phantoms
     if (manhunt && dayTime < before) newDay();
     stepSurvival(skipped, true);                       // crops and furnaces get the night too
     toast('☀️ Good morning!', 'You slept through the night. This bed is now your respawn point.');
@@ -1388,7 +2052,7 @@ function updateSleep(dt) {
 function bedSpot() {
   if (!player.spawn) return null;
   const [x, y, z] = player.spawn;
-  if (getBlock(x, y, z) !== B.BED) return null;
+  if (getBlock(x, y, z) !== B.BED && getBlock(x, y, z) !== K1_B.BUNK_BED) return null;
   return S.bedSpawnSpot(player.spawn, getBlock, isSolid);
 }
 
@@ -1399,12 +2063,14 @@ function changeBlock(x, y, z, id, data) {
   const old = getBlock(x, y, z);
   setBlock(x, y, z, id);
   if (!data && hasData(id)) data = initData(id, [0, 0, 1]);
-  if (data) setData(x, y, z, data);
   redstoneDirty = true;
-  M.blockChanged(x, y, z, old, id);          // redstone machines: wires, pistons, rails and so on
+  M.blockChanged(x, y, z, old, id);          // redstone machines: wires, pistons, rails and so on (it clears the old block's details, so this comes first)
+  if (data) setData(x, y, z, data);
+  XF.blockChanged(x, y, z, old, id);         // firework launchers and zip line ropes (extrasfx.js)
   MP.sendBlock(x, y, z, id, dimension(), data);
+  K8.blockChanged(x, y, z, id);              // Teleport Circles (k8.js)
   if (old === B.OBSIDIAN && id !== B.OBSIDIAN) unlightPortal(x, y, z);   // breaking the frame puts the portal out
-  if (old === B.MOON_PORTAL_FRAME && id !== old) unlightPortal(x, y, z, B.MOON_PORTAL);
+  if (FRAME_DIMS.has(old) && id !== old) unlightPortal(x, y, z, DIM_KITS[FRAME_DIMS.get(old)].portal);   // Moon, Upside-down, Dream and Crystal frames
 }
 
 // Blast power: clear a ball of blocks, shared with other players.
@@ -1412,22 +2078,42 @@ function blastBlocks(cx, cy, cz, R) {
   for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (dx * dx + dy * dy + dz * dz > R * R) continue;
     const x = Math.round(cx + dx), y = Math.round(cy + dy), z = Math.round(cz + dz);
-    if (y > 0 && inBounds(x, y, z) && getBlock(x, y, z) !== 0 && !UNBREAKABLE.has(getBlock(x, y, z))) changeBlock(x, y, z, 0);
+    if (y > 0 && inBounds(x, y, z) && getBlock(x, y, z) !== 0 && !UNBREAKABLE.has(getBlock(x, y, z)) && !EX.hasBlockEnch(getData(x, y, z), 'sturdy')) changeBlock(x, y, z, 0);
   }
 }
+// What buildlogic.js needs from the game (shared with other players through setDecor and changeBlock).
+const buildCtx = {
+  getBlock: (x, y, z) => getBlock(x, y, z),
+  setBlock: (x, y, z, id) => { changeBlock(x, y, z, id); rebuildMesh(); },
+  getData: (x, y, z) => getData(x, y, z),
+  setData: (x, y, z, d) => setDecor(x, y, z, d),
+  spawnItem: (id, x, y, z) => M.spawnItem(id, 1, x, y, z),
+  consume: () => { if (gamemode !== 'creative') consumeSelected(); },
+  toast: (t, x) => toast(t, x),
+  smoke: (x, y, z) => M.smoke(x, y, z),
+  editedBlocksOf: ids => editedBlocksOf(ids),
+  playerPos: () => player.body.pos,
+};
 function placeBlock() {
   const id = inv[slot] && inv[slot].id;
   if (!id || id >= ITEM_BASE) return;          // only blocks can be placed
-  const hit = raycast(eyePos(), lookDir(), REACH);
+  const hit = reachHit(eyePos(), lookDir(), REACH);
   if (!hit) return;
   const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
   if (!inBounds(x, y, z)) return;
   const cur = getBlock(x, y, z);
   if (cur !== 0 && cur !== B.WATER && cur !== B.LAVA) return;
-  if ((overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false)) || !Modes.canEdit(x, y, z)) return;
-  if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id)) return;
-  changeBlock(x, y, z, id, hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined);
+  if ((overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false)) || !Modes.canEdit(x, y, z) || PlatG.noEdit(gamemode)) return;
+  if (!decorSpot(id, hit) || !M.canPlace(x, y, z, id) || !Build.canPlace(buildCtx, x, y, z, id)) return;
+  changeBlock(x, y, z, id, EX.placedData(inv[slot], hasData(id) ? initData(id, [hit.nx, hit.ny, hit.nz], player.yaw) : undefined));      // an enchanted block keeps its enchantments
   M.placed(x, y, z, id);                 // facing, rail shape, pad pairing, door password
+  JR.placed(x, y, z, id);                // a Trapper tells the team where a trap is
+  KT.placed(x, y, z, id, lookDir());     // gate facing, lock owners, keypad code (trapgame.js)
+  Tg.placed(x, y, z, id);                // an Ender Chest asks for its code (toolgame.js)
+  const look = lookDir(), aimY = eyePos().y + look.y * hit.t;
+  K1.placed(x, y, z, id, look);          // belts, platforms, bridge starters, statues and fans remember which way they face
+  K10.placed(x, y, z, id);               // shop owners, the Town Hall spot, lantern festival coins (k10game.js)
+  Build.placed(buildCtx, x, y, z, id, { look, top: hit.ny === -1 || (hit.ny === 0 && aimY - Math.floor(aimY) >= 0.5) });   // stairs, slabs and doors face the right way
   if (id === B.SHULKER_BOX) End.boxRestore(x, y, z, inv[slot]);       // put back what the box held
   SX.placed(x, y, z, id);                // a carved pumpkin on snow or iron makes a golem
   record('place');
@@ -1444,8 +2130,8 @@ function decorSpot(id, hit) {
   const base = getBlock(hit.x, hit.y, hit.z);
   const ok = !BLOCKS[base].pick && isSolidId(base);
   let right = ok && (hit.ny === 0 || (hit.ny === 1 && !WALL_ONLY.has(id)));
-  if (id === B.BIRTHDAY_CAKE) right = ok && hit.ny === 1;
-  if (!right) toast('🎀 Not there', id === B.BIRTHDAY_CAKE ? 'Put the cake on the ground.' : WALL_ONLY.has(id) ? 'Put it on a wall.' : 'Put it on a wall or the ground.');
+  if (id === B.BIRTHDAY_CAKE || isFurniture(id)) right = ok && hit.ny === 1;
+  if (!right) toast('🎀 Not there', id === B.BIRTHDAY_CAKE ? 'Put the cake on the ground.' : isFurniture(id) ? 'Put furniture on the ground.' : WALL_ONLY.has(id) ? 'Put it on a wall.' : 'Put it on a wall or the ground.');
   return right;
 }
 
@@ -1455,27 +2141,58 @@ function useBlock() {
   if (sleep) return true;
   if (Modes.frozen()) return false;
   const held = inv[slot] ? inv[slot].id : 0;
+  if (held === I.DOCTOR_POTION) return JR.useHeldPotion();         // Doctor Potion: only a Doctor can use it (jobsrun.js)
+  if (held >= ITEM_BASE && K9.use(held, null, lookDir(), !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // Sports Kit, balls, golf club, sled, skis, kite, paper plane
+  if (held === I.WIRELESS_REMOTE) return WL.useRemote(!!(keys.ShiftLeft || keys.ShiftRight));      // toggle its channel (sneak: pick the channel)
+  if (held === I.CARRY_BUILD && !Carry.selecting()) return Carry.useHeld(inv[slot], reachHit(eyePos(), lookDir(), REACH), !!(keys.ShiftLeft || keys.ShiftRight));      // a carried build: ghost, then put down
+  if (K6.use(reachHit(eyePos(), lookDir(), REACH), held, !!(keys.ShiftLeft || keys.ShiftRight))) return true;      // appliances, fridge, shop counter, picnic blanket, recipe cards
   if (held === I.GRAPPLING_HOOK) { useGrapple(); return; }
+  if (HUNTER_BOWS[held]) { fireHunterBow(HUNTER_BOWS[held]); return; }
   if (held === I.LAVA_SURFBOARD) { useBoard(); return; }
   if (held === I.WEATHER_WAND) { useWand(); return; }
+  if (K3.use(held)) return true;                    // boomerang, slingshot, water gun, snowball cannon, ninja stars, lightning spear
+  if (K8.isK8Item(held) && K8.useHeld(held)) return true;                    // spell scrolls, magic potions, the Book of Gravity, the Broomstick (k8.js)
+  if (!(world && world.cl) && Gadgets.use(held)) return true;               // paintbrush, rays, clock, whistle, mirror, portal gun, wands, goggles, pot, camera...
   if ((held === I.CHORUS_FRUIT || held === I.FIREWORK_ROCKET) && End.useItem(held)) return true;     // teleport / rocket boost
-  const hit = raycast(eyePos(), lookDir(), REACH);
+  const hit = reachHit(eyePos(), lookDir(), REACH);
+  if (Overmon.useKeeper({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity }, ovCtx)) return true;       // talk to an Overmon Keeper
+  if (WL.useBlock(hit, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // a transmitter or receiver: channel and range
+  if (K10.useHeld(held)) return true;              // the Newspaper
+  if (Tg.use(hit)) return true;                    // tools and workstations (toolgame.js)
+  if (KT.useItem(held, hit, lookDir())) return true;       // Robot Guard, Maze Builder
+  if (KT.use(hit)) { rebuildMesh(); return true; }         // keypads, monitors, fingerprint doors, trap chests, guards
+  if (held === I.TREEHOUSE_KIT) { useTreehouse(hit); return true; }
+  if (XF.useItem(held, hit, lookDir())) return true;                // go-kart, balloon, submarine, coaster cart, zip handle, rocket
+  if (held >= ITEM_BASE && Store.useHeld(inv[slot], hit)) return true;      // backpack, store wands, biome seeds
   if (Pets.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, petCtx)) return;   // pets, rides, the Dragon Egg
+  if (Comp.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, compCtx)) return;   // wild myths (offerings) and your companions (orders)
   if (Legends.useMob(eyePos(), lookDir(), hit ? hit.t : Infinity)) return;      // the goblin's shop and friendly ghosts
   if (SX.useEntity(eyePos(), lookDir(), hit ? hit.t : Infinity)) return true;      // a villager or the Wandering Trader: trade
   if (Creatures.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;   // buckets, hives, seeds, allays, mermaids, the trident
+  if (K4.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity }, crCtx)) return;                 // feed a cow, pig, sheep, chicken or panda: a baby
+  if (Animals.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;         // read a fact about a real animal
+  if (Myth.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, crCtx)) return;         // mushroom people, fairies, the mimic chest...
+  if (Overmon.use({ eye: eyePos(), dir: lookDir(), blockT: hit ? hit.t : Infinity, hit }, ovCtx)) return;       // catch an Overmon with an orb, Orb Stops
   if (M.use(hit)) { rebuildMesh(); return; }      // chests, note blocks, buttons, doors, dust, minecarts
   if (hit) {
     const id = getBlock(hit.x, hit.y, hit.z);
+    if (K9.useBlock(hit, id)) return true;            // karaoke and talent stages
+    if (K1.use(hit, id, held, !!(keys.ShiftLeft || keys.ShiftRight))) return true;     // statues, wallpaper, switches, secret doors, lifts, bridges, platforms
+    if (K10.use(hit, id, held, !!(keys.ShiftLeft || keys.ShiftRight))) return true;    // Mailbox, Shop Counter, Bank, Town Hall, Land Claim, Guild Hall, Museum Plinth
+    if (Build.use(buildCtx, hit.x, hit.y, hit.z, id, held)) return true;     // doors, trapdoors, gates, candles, campfires
+    if (Store.useBlock(hit, id)) return true;       // chairs, TVs, teleport stones (storegame.js)
     if (useDecor(hit, id, held)) return;
+    if (XF.useBlock(hit, id)) return true;         // arcade machines and firework launchers
     if (Modes.useBlock(hit)) return;               // a treasure chest
+    if (K8.useBlock(hit, id)) return true;         // Spell Table, Potion Cauldron, Wishing Well, Fairy Ring, Crystal Ball, Summoning Circle (k8.js)
     if (Legends.useBlock(hit, id)) return;         // chests of the Ice Dragon, pirate ships, haunted houses, slime arenas, moon bases
     if (id === B.ENCHANTING_TABLE) { openEnchant(); return true; }
+    if (id === FORGE_B.MATERIAL_FORGE) { openForge(); return true; }
     if (SX.useBlock(hit)) return true;             // loot chests of the structures, vaults, the village bell
     if (TABLE_SCREEN[id]) { openScreen(TABLE_SCREEN[id]); return; }
-    if (id === B.FURNACE || id === B.FURNACE_LIT) {
+    if (TL.isAnyFurnace(id) || id === B.ELECTRIC_FURNACE) {
       openFurnace = [hit.x, hit.y, hit.z];
-      S.furnaceFor(dimension(), hit.x, hit.y, hit.z);
+      S.furnaceFor(dimension(), hit.x, hit.y, hit.z, TL.FURNACE_KIND[id]);
       openScreen('furnace');
       return true;
     }
@@ -1488,7 +2205,7 @@ function useBlock() {
     if (End.useBlock(hit, id)) return;               // End City and End Ship chests
     if (id === B.HYDRA_ALTAR) { useHydraAltar(hit.x, hit.y, hit.z); return; }
     if (id === B.OBSIDIAN && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z); return; }
-    if (id === B.MOON_PORTAL_FRAME && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z, MOON_KIT); return; }
+    if (FRAME_DIMS.has(id) && inv[slot] && inv[slot].id === I.FLINT_STEEL) { lightPortal(hit.x, hit.y, hit.z, DIM_KITS[FRAME_DIMS.get(id)]); return; }
     if (id === B.TRIAL_SPAWNER) { startTrial(hit.x, hit.y, hit.z); return; }
     if (id === B.END_ALTAR) { summonBoss('ender_dragon'); return; }
     if (id === B.WITHER_ALTAR) { summonBoss('wither'); return; }
@@ -1501,6 +2218,7 @@ function useBlock() {
     }
   }
   if (useHeld(hit)) return true;
+  if (inv[slot] && !Modes.trust() && throwOrb()) return true;       // a Catch Orb or an Overmon Orb: throw it (the Place / Use button on a tablet too)
   if (inv[slot] && Modes.useItem(inv[slot].id)) return true;      // snowball, apple, clue scroll
   if (inv[slot] && inv[slot].id === I.EYE_OF_ENDER) { useEye(); return; }
   if (useMagicItem()) return;
@@ -1569,6 +2287,46 @@ function editSign(x, y, z) {
 // Grappling hook: a hook flies to the block you aim at (up to 24 blocks) and pulls you there in about half a second.
 let hook = null;                                    // { target, t, speed, rope }
 const HOOK_RANGE = 24, HOOK_COOLDOWN = 2;
+// The hunter bows (hunteritems.js HUNTER_BOWS): the Light-Speed Bow, Triple-shot Bow, Explosive Crossbow and Ice Bow. The
+// arrow hits at once along the aim line and leaves a bright streak. No hit does more than 9 damage.
+// Ice Bow slows what it hits; the Explosive Crossbow's blast hurts enemy players near the hit and never breaks blocks.
+function fireHunterBow(def) {
+  if ((player.cd.lbow || 0) > 0) return;
+  const eye = eyePos(), look = lookDir();
+  for (let i = 0; i < def.rays; i++) {
+    const a = (i - (def.rays - 1) / 2) * def.spread, c = Math.cos(a), s = Math.sin(a);      // fan the rays out sideways
+    shootRay(def, eye, { x: look.x * c - look.z * s, y: look.y, z: look.x * s + look.z * c });
+  }
+  player.cd.lbow = def.cooldown;
+  record('shoot');
+}
+function shootRay(def, eye, dir) {
+  const R = def.range;
+  const bh = raycast(eye, dir, R), mh = raycastMobs(eye, dir, R), ph = MP.active() ? MP.raycastPlayers(eye, dir, R) : null;
+  let t = bh ? bh.t : R;
+  const dmg = Math.min(HIT_CAP, def.damage * strengthMul());
+  if (ph && ph.t < t && (!mh || ph.t <= mh.t)) {
+    t = ph.t;
+    if (!Modes.shootPlayer(ph.peer, dmg) && manhunt && isEnemyOf(ph)) hitPlayer(ph.peer, dmg);
+    if (def.slow) Modes.slowPeer(ph.peer, def.slow);
+  } else if (mh && mh.t < t) {
+    t = mh.t;
+    hitMob(mh.mob, dmg, eye);
+  }
+  for (let d = 0.6; d <= t; d += 0.9) fxSpawn(eye.x + dir.x * d, eye.y - 0.1 + dir.y * d, eye.z + dir.z * d, 0, 0, 0, def.color, 0.45, 0);
+  if (def.blast) blast(def, eye.x + dir.x * t, eye.y + dir.y * t, eye.z + dir.z * t, ph && ph.t <= t ? ph.peer : null);
+}
+// A blast of sparks that hurts enemy players within `def.blast` blocks (not the one already hit); no block is changed.
+function blast(def, x, y, z, skip) {
+  for (let i = 0; i < 14; i++) fxSpawn(x, y, z, (Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6, 0xffa030, 0.5, 0);
+  if (!manhunt || !MP.active()) return;
+  const dmg = Math.min(HIT_CAP, def.blastDamage * strengthMul());
+  for (const o of enemyPlayers()) {
+    if (o.peer === skip || Math.hypot(o.x - x, o.y + 0.9 - y, o.z - z) > def.blast) continue;
+    if (!Modes.shootPlayer(o.peer, dmg)) hitPlayer(o.peer, dmg);
+  }
+}
+
 function useGrapple() {
   if (hook || board) return;
   if (player.cd.hook > 0) { toast('🪝 Grappling hook', `Wait ${Math.ceil(player.cd.hook)} second${player.cd.hook > 1 ? 's' : ''}.`); return; }
@@ -1659,6 +2417,18 @@ function liquidAt(x, y, z) {
   const id = getBlock(Math.floor(x), y - 1, Math.floor(z));
   return (id === B.LAVA || id === B.WATER) && !isSolidId(getBlock(Math.floor(x), y, Math.floor(z)));
 }
+// Push the player out of an enemy base zone (to a spot just outside) or gently away from a close enemy.
+function applyPeaceMove(pm) {
+  const b = player.body;
+  const tx = pm.to ? pm.to.x : b.pos.x + pm.x, tz = pm.to ? pm.to.z : b.pos.z + pm.z;
+  const y0 = Math.floor(b.pos.y);
+  for (let dy = 0; dy <= (pm.to ? 6 : 0); dy++) {
+    if (isSolidId(getBlock(Math.floor(tx), y0 + dy, Math.floor(tz))) || isSolidId(getBlock(Math.floor(tx), y0 + dy + 1, Math.floor(tz)))) continue;
+    b.pos.x = tx; b.pos.z = tz; b.pos.y += dy;
+    if (pm.to) { b.vel.x = 0; b.vel.z = 0; }
+    return;
+  }
+}
 function keepOnLiquid(prevX, prevZ) {
   const p = player.body.pos;
   p.y = board.y;
@@ -1678,12 +2448,12 @@ function useWand() {
   toast('🪄 Weather Wand', { clear: 'The sky clears up.', rain: 'It starts to rain.', snow: 'It starts to snow.', thunder: 'A thunderstorm rolls in!' }[k]);
 }
 
-// Climbing: the block the player stands in is a ladder or scaffolding (0 if neither).
+// Climbing: the block the player stands in is a ladder, scaffolding or a beanstalk vine (0 if none).
 function climbing() {
   const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
   for (const dy of [0.1, 0.9]) {
     const id = getBlock(x, Math.floor(p.y + dy), z);
-    if (id === B.LADDER || id === B.SCAFFOLDING) return id;
+    if (id === B.LADDER || id === B.SCAFFOLDING || id === B.BEAN_VINE) return id;
   }
   return 0;
 }
@@ -1697,6 +2467,7 @@ function overlapsPlayer(x, y, z) {
 
 // ---------- Manhunt ----------
 function newDay() {
+  if (manhunt.team) return;                 // Team Battle has its own days (modes.js)
   manhunt.days++;
   if (manhunt.role === 'player' && !player.dead) addXp(20);
   if (manhunt.role !== 'player' || manhunt.won) return;
@@ -1718,11 +2489,11 @@ function superHunterKit() {
   const tier = I.NETHERITE_HELMET !== undefined ? 'NETHERITE' : 'DIAMOND';
   const gear = [`${tier}_SWORD`, `${tier}_PICKAXE`, `${tier}_AXE`, `${tier}_SHOVEL`, 'PHOENIX_FEATHER', 'BOW', 'TOTEM'];
   const lots = [['COOKED_BEEF', 32], ['GOLDEN_APPLE', 8], ['ENDER_PEARL', 16], ['ARROW', 64]];
-  ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS'].forEach((piece, i) => { if (I[`${tier}_${piece}`] !== undefined) loadout.armor[i] = { id: I[`${tier}_${piece}`], count: 1 }; });
+  ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS'].forEach((piece, i) => { if (I[`${tier}_${piece}`] !== undefined) loadout.armor[i] = { id: I[`${tier}_${piece}`], count: 1, ...(manhunt.team ? { ench: { protection: 4 } } : {}) }; });       // Team Battle: crazy armour
   if (I.BATTLE_SHIELD !== undefined) loadout.off = { id: I.BATTLE_SHIELD, count: 1 };
   for (const k of gear) if (I[k] !== undefined) addItem(I[k]);
   for (const [k, n] of lots) if (I[k] !== undefined) for (let i = 0; i < n; i++) addItem(I[k]);
-  toast('⚡ Super Hunter gear', 'You face more than 5 players: the best armour, tools, a shield, a bow, food and supplies are ready.');
+  toast('⚡ Super Hunter gear', `${manhunt.team ? 'Team Battle: you are an Ultra Hunter.' : 'You face more than 5 players:'} the best armour, tools, a shield, a bow, food and supplies are ready.`);
 }
 
 function updateManhunt(dt) {
@@ -1757,12 +2528,15 @@ function manhuntLine() {
     let best = null, bd = Infinity;
     for (const o of MP.players()) {
       if (o.isMe || o.role !== 'player' || !Number.isFinite(o.x)) continue;
+      if (o.ot || Modes.peaceHides(o.peer)) continue;      // out of the battle, or hidden in peace time
+      if (STEALTH_RANGE[o.su] && Math.hypot(o.x - p.x, o.z - p.z) > STEALTH_RANGE[o.su]) continue;       // Stealth: hidden from the tracker unless close
       const d = Math.hypot(o.x - p.x, o.z - p.z);
       if (d < bd) { bd = d; best = o; }
     }
     const sup = superHunter() ? ' · ⚡ Super Hunter' : '';
     return (best ? `🎯 Hunter · ${best.name}: ${Math.round(bd)} blocks ${arrowTo(best.x, best.z)}` : '🎯 Hunter · No players here yet') + sup;
   }
+  if (manhunt.team) return '';
   let line = manhunt.won ? '🏆 You won! Keep playing' : `🏃 Player · Day ${manhunt.days + 1} of ${manhunt.goalDays}`;
   const r = robots(p);
   if (r.n) line += ` · 🤖 ${Math.round(r.nearest)} blocks away`;
@@ -1783,12 +2557,13 @@ function renderPlayerList() {
     row.className = 'player-row';
     row.innerHTML = '<span></span><span></span><span class="hp"></span>';
     row.children[0].textContent = r.isMe ? `${r.name} (you)` : r.name;
-    row.children[1].textContent = manhunt || MP.active() ? (r.role === 'hunter' ? 'Hunter' : 'Player') : '';
-    const full = Math.ceil((r.isMe ? player.health : r.hp) / 2);
+    row.children[1].textContent = Modes.teamLabel(r) || (manhunt || MP.active() ? (r.role === 'hunter' ? 'Hunter' : 'Player') : '');
+    const full = Math.min(10, Math.ceil((r.isMe ? player.health : r.hp) / 2));
     row.children[2].textContent = '♥'.repeat(full) + '♡'.repeat(10 - full);
     list.appendChild(row);
   }
   $('playerCount').textContent = `${rows.length} playing${world ? ` in ${world.name}` : ''}`;
+  $('teamScore').textContent = Modes.scoreLines().join('\n');
 }
 
 // ---------- trials and bosses ----------
@@ -1844,7 +2619,7 @@ const pickaxeOrSword = r => (r < 0.34 ? I.DIAMOND_PICKAXE : r < 0.67 ? I.DIAMOND
 
 // Give the loot, and turn the chest into an ordinary (empty) chest.
 function takeLoot(x, y, z, loot, title) {
-  for (const [id, n] of loot) for (let i = 0; i < n * Math.round(mods.lootMul); i++) addItem(id);   // Treasure Luck
+  for (const [id, n, extra] of loot) for (let i = 0; i < n * Math.round(mods.lootMul); i++) addItem(id, extra ? { ...extra, ...(extra.ench ? { ench: { ...extra.ench } } : {}) } : undefined);   // Treasure Luck (an Enchanted Book carries its enchantment)
   changeBlock(x, y, z, B.CHEST);
   rebuildMesh();
   toast(title, 'Found ' + loot.map(([id, n]) => `${n} ${itemName(id)}`).join(', ') + '.');
@@ -1857,6 +2632,7 @@ function openAncientChest(x, y, z) {
   if (r(5) < 0.3) loot.push([I.PHOENIX_FEATHER, 1]);
   if (r(6) < F.TOTEM_LOOT_CHANCE) loot.push([I.TOTEM, 1]);          // a Totem of Undying now and then
   if (r(6) < 0.2) loot.push([I.SNIFFER_EGG, 1]);                    // a Sniffer Egg, now and then
+  if (r(10) < MCU.BOOK_LOOT_CHANCE) loot.push(MCU.lootBook(r));      // an Enchanted Book, sometimes
   takeLoot(x, y, z, loot, '🧰 Ancient chest!');
 }
 
@@ -1887,6 +2663,7 @@ function openMythicChest(x, y, z) {
   }
   const place = placeAround(x, z);
   const loot = [[I.DIAMOND, 3 + Math.floor(chestRoll(x, y, z, 1) * 4)], ...(place ? PLACE_LOOT[place.id] : [[I.IRON_INGOT, 8]])];
+  if (chestRoll(x, y, z, 10) < MCU.BOOK_LOOT_CHANCE) loot.push(MCU.lootBook(n => chestRoll(x, y, z, n)));      // an Enchanted Book, sometimes
   if (place && place.id === 'atlantis' && chestRoll(x, y, z, 2) < 0.5) loot.push([I.SNIFFER_EGG, 1]);   // ocean ruins
   takeLoot(x, y, z, loot, `🏛️ ${place ? placeTitle(place.id)[0].toUpperCase() + placeTitle(place.id).slice(1) : 'A mythic'} treasure!`);
 }
@@ -1939,6 +2716,96 @@ function openWizardChest(x, y, z) {
 const spells = { levitate: 0, night: 0, speed: 0 };    // seconds left on each spell book's effect
 let levitateTail = 0;                                  // gentle landing after Levitate, until you touch down
 const nextJoke = makeJokeBag();
+
+// Tools and workstations: what toolgame.js needs from the game.
+let toolSpawn = null;
+const toolCtx = {
+  inv: () => inv, slot: () => slot, gamemode: () => gamemode, screen: () => screen, active: () => active(), mouseRight: () => mouseRight,
+  toast: (a, b) => toast(a, b), addItem: id => addItem(id), consume: () => { if (gamemode !== 'creative') consumeSelected(); }, openAnvil: () => openAnvil(),
+  level: () => levelInfo(player.xp).level, spendLevels: n => spendLevels(n), addXp: n => addXp(n),
+  pos: () => player.body.pos, yaw: () => player.yaw, dimension: () => dimension(), dayTime: () => dayTime, day: () => dayCount,
+  spawn: () => (toolSpawn = toolSpawn || findSpawn()), sneak: () => !!(keys.ShiftLeft || keys.ShiftRight), joke: () => nextJoke(),
+  getBlock: (x, y, z) => getBlock(x, y, z), changeBlock: (x, y, z, id) => changeBlock(x, y, z, id),
+  getData: (x, y, z) => getData(x, y, z), setData: (x, y, z, d) => { setData(x, y, z, d); MP.sendBlock(x, y, z, getBlock(x, y, z), dimension(), d); },
+  raycast: () => reachHit(eyePos(), lookDir(), REACH), raycastMob: () => raycastMobs(eyePos(), lookDir(), REACH - 1),
+  rebuild: () => rebuildMesh(), puff: (x, y, z) => burst(x, y, z), setLook: t => { lookTarget = t; },
+  openContainer: (slots, title) => openContainer(slots, title), prompt: (title, hint, initial, done, last) => M.prompt(title, hint, initial, done, last),
+  shoot: (speed, dmg) => { const d = lookDir(); shootArrow(scene, eyePos().addScaledVector(d, 0.6), d, { speed, dmg: dmg * strengthMul() }); record('shoot'); },
+  petTool: (kind, text) => Pets.useTool({ eye: eyePos(), dir: lookDir(), blockT: Infinity }, kind, text, petCtx),
+  tagMob: (m, text) => { const sp = Pets.nameSprite(text); if (sp) { sp.position.y = m.height + 0.6; m.group.add(sp); } },
+};
+const Tg = createTools(toolCtx);
+// Void: the Void Compass line, damage below the world and the armour rescue (voidgame.js).
+const VoidG = createVoid({
+  held: () => inv[slot], pos: () => player.body.pos, yaw: () => player.yaw, dim: () => dimension(), seed: () => worldSeed(), mined: () => voidBlockMined(),
+  gamemode: () => gamemode, flying: () => player.flying, onGround: () => player.body.onGround, vel: () => player.body.vel,
+  worn: () => loadout.armor, tierOf: s => { const a = F.armorOfStack(s); return a ? a.tier : ''; },
+  hurt: n => damage(n, 'void'), teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  toast: (t, x) => toast(t, x), respawn: () => respawn(),
+});
+// Platform World: side camera, left/right running, coins, checkpoints, goals (platformgame.js).
+const PlatG = createPlatform({
+  dim: () => dimension(), seed: () => worldSeed(), body: () => player.body, dead: () => player.dead, flying: () => player.flying, gamemode: () => gamemode,
+  getBlock, change: (x, y, z, id) => { changeBlock(x, y, z, id); meshDirty = true; }, toast: (a, b) => toast(a, b),
+  teleport: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
+  addItem: (id, n) => addItem(id, n), burst: (...a) => fxBurst(...a),
+});
+
+// Bedrock Dimension: Bedrock Golems break armour and non-Bedrock swords (bedrockgame.js).
+const BG = createBedrock({
+  canHurt: () => !(player.dead || player.invuln > 0 || gamemode === 'creative' || gamemode === 'spectator' || RSR.koActive()),
+  worn: () => loadout.armor,
+  describeArmour: s => { const a = F.armorOfStack(s); return a ? { tier: a.tier, unbreakable: a.unbreakable === true } : { tier: '', unbreakable: false }; },
+  removeWorn: i => { loadout.armor[i] = null; armorKey = ''; },
+  held: () => inv[slot],
+  describeTool: s => {
+    const t = MF.isMatItem(s.id) ? MF.toolOfStack(s) : toolOf(s.id);
+    return t ? { kind: t.kind, tier: t.tier, bedrock: t.bedrock === true, unbreakable: MF.isMatItem(s.id) && s.mat !== undefined && !!MF.matStats(s.mat) && MF.matStats(s.mat).unbreakable === true } : null;
+  },
+  clearHeld: () => { inv[slot] = null; },
+  nameOf: s => MF.stackName(s) || itemName(s.id),
+  gamemode: () => gamemode,
+  toast: (t, x) => toast(t, x),
+  hitBy: text => showHitBy('The Bedrock Golem', '', `⚠️ ${text}`),
+  big: (n, from) => { const before = player.health; damage(n, 'legend', from); if (player.health < before) knockPlayer(from, 14); },
+  kill: msg => { lastAttacker = 'The Bedrock Golem'; player.health = 0; die(msg); },       // (a Totem of Undying still saves you)
+  give: (id, n) => { for (let i = 0; i < n; i++) addItem(id); },
+  addXp: n => addXp(n),
+  shardId: I.BEDROCK_SHARD, timeShardId: I.TIME_SHARD,
+});
+const tpHere = (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; updateChunks(x, z, 9999); meshDirty = false; rebuildMesh(); };
+const TM = createTimeMachine({
+  pos: () => player.body.pos, look: () => ({ yaw: player.yaw, pitch: player.pitch }), setLook: (y, p) => { player.yaw = y; player.pitch = p; },
+  watchBlocks: fn => onBlockChange(fn), editBlock: (x, y, z, id) => changeBlock(x, y, z, id), rebuild: () => rebuildMesh(), gameRunning: () => Modes.gameRunning(),
+  dim: () => dimension(), health: () => player.health, setHealth: n => { player.health = n; }, food: () => player.hunger.food, setFood: n => { player.hunger.food = n; },
+  tpTo: tpHere, toast: (a, b) => toast(a, b), freeze: (r, s) => freezeAllNear(player.body.pos, r, s), skipTime: () => { dayTime = dayTime < 0.5 ? 0.75 : 0.25; },
+  travel: d => travel(d), resume: () => resume(),
+});
+// A swing at a Bedrock Golem: true when it was stopped (a fist bounces off, a non-Bedrock tool shatters), so nothing else happens.
+function golemBlocked(m) {
+  if (BG.strike(m)) return false;
+  attackCd = Modes.swingCd(swingTime()) * K3.swingMul();
+  return true;
+}
+
+// Spyglass: hold right click to zoom in (the view narrows to a quarter).
+let zoomK = 1;
+function updateZoom(dt) {
+  const want = Tg.zooming() ? 0.25 : 1;
+  if (Math.abs(zoomK - want) < 0.002 && camera.fov === settings.fov * want) return;
+  zoomK += (want - zoomK) * Math.min(1, dt * 12);
+  if (Math.abs(zoomK - want) < 0.01) zoomK = want;
+  camera.fov = settings.fov * zoomK;
+  camera.updateProjectionMatrix();
+}
+let Carry = null;                                      // Select / Choose / carried builds
+const carryCtx = {
+  dimension: () => dimension(), gamemode: () => gamemode, getBlock: (x, y, z) => getBlock(x, y, z), getData: (x, y, z) => getData(x, y, z),
+  changeBlock: (x, y, z, id, d) => changeBlock(x, y, z, id, d), rebuild: () => rebuildMesh(), toast: (a, b) => toast(a, b),
+  prompt: (t, h, i, done) => M.prompt(t, h, i, done), hasRoom: () => inv.some(s => !s), addItem: (id, extra) => addItem(id, extra),
+  consume: () => consumeSelected(), inBounds: (x, y, z) => inBounds(x, y, z), canEdit: (x, y, z) => Modes.canEdit(x, y, z),
+  blocksPlayer: (x, y, z, id) => overlapsPlayer(x, y, z) && !(BLOCKS[id].solid === false),
+};
 let ghost = null;                                      // the blueprint ghost (a picture only, never in the world)
 let blueprint = null;                                  // { design, door: [x, z], y, face, dim } while a house is shown
 const SPELL_HUD = [['levitate', 'Levitate'], ['night', 'Night Vision'], ['speed', 'Speed']];
@@ -1962,7 +2829,7 @@ function castWand(it) {
   if (w.kind === 'fire') shootPlayerFireball(scene, eye, dir, FIRE_DAMAGE, FIRE_SPEED);
   else if (w.kind === 'ice') castIce(eye, dir);
   else { heal(HEAL_AMOUNT); flashSphere(scene, new THREE.Vector3(eye.x, eye.y - 0.8, eye.z), 1.6, 0x7dff9a); toast('💚 Healing Wand', 'You feel better.'); }
-  player.cd[key] = w.cd;
+  player.cd[key] = w.cd * K3.spellCdMul();       // the Wizard Hat and Robe
   if (gamemode === 'creative') return;
   it.left = (it.left ?? WAND_USES) - 1;
   if (it.left <= 0) { inv[slot] = null; toast('✨ Your wand crumbles', `It had ${WAND_USES} spells in it. Find more Magic Crystals!`); }
@@ -1994,10 +2861,13 @@ function fireBow(t) {
   if (gamemode !== 'creative') {
     const ai = inv.findIndex(st => st && st.id === I.ARROW);
     if (ai < 0) { toast('🏹 No arrows', 'A Fletching Table makes 4 arrows from a stick and coal.'); return; }
-    if (--inv[ai].count <= 0) inv[ai] = null;
+    if (!F.enchLevel(bow, 'infinity') && --inv[ai].count <= 0) inv[ai] = null;        // Infinity: the arrow is not used up
   }
   const dir = lookDir();
-  shootArrow(scene, eyePos().addScaledVector(dir, 0.6), dir, { speed: F.arrowSpeed(power), dmg: F.arrowDamage(power, bow) * strengthMul() });
+  for (const a of F.enchLevel(bow, 'multishot') ? [-0.14, 0, 0.14] : [0]) {          // Multishot: three arrows
+    const d = new THREE.Vector3(dir.x * Math.cos(a) - dir.z * Math.sin(a), dir.y, dir.x * Math.sin(a) + dir.z * Math.cos(a));
+    shootArrow(scene, eyePos().addScaledVector(d, 0.6), d, { speed: F.arrowSpeed(power), dmg: F.arrowDamage(power, bow) * strengthMul(), fire: F.enchLevel(bow, 'flame') ? 5 : 0 });       // Flame sets monsters on fire
+  }
   record('shoot');
   if (gamemode !== 'creative' && F.wear(bow)) { inv[slot] = null; toast('💥 Bow broke!', 'Craft a new one from sticks and string.'); }
 }
@@ -2012,7 +2882,26 @@ function drinkPotion(id) {
   toast(`🧪 Potion of ${pot.name}`, pot.heal ? `You healed ${pot.heal / 2} hearts.` : `For ${pot.secs} seconds.`);
 }
 
+let blastCd = 0;                       // seconds until a TNT sword can blast again
+// Extras of what you hit with: Knockback, Lifesteal (a heart a hit at most), Sweeping Edge and the TNT sword's small no-grief blast.
+function afterMeleeHit(m, dmg, st) {
+  if (!st) return;
+  const kb = F.enchLevel(st, 'knockback');
+  if (kb) { m.kx *= EX.knockbackMul(kb); m.kz *= EX.knockbackMul(kb); }
+  const ls = F.enchLevel(st, 'lifesteal');
+  if (ls && gamemode !== 'creative') heal(EX.lifestealHeal(ls, dmg));
+  const sw = F.enchLevel(st, 'sweeping_edge');
+  if (sw) for (const o of hostilesWithin(m.pos, 2.5)) if (o !== m) hitMob(o, Math.max(1, Math.min(dmg * 0.75, dmg * 0.25 * sw)), player.body.pos);
+  const sp = MF.heldSpecial(st);
+  if (sp && sp.blast && blastCd <= 0) {                // no blocks break
+    blastCd = MF.BLAST_COOLDOWN;
+    for (const o of hostilesWithin(m.pos, MF.BLAST_RADIUS)) hitMob(o, MF.BLAST_DAMAGE, m.pos);
+    fxBurst(m.pos.x, m.pos.y + 0.8, m.pos.z, 16, 0xff7a1a, 4, 0.6);
+  }
+}
+
 function updateFighting(dt, eye) {
+  blastCd = Math.max(0, blastCd - dt);
   const st = inv[slot];
   // Bow: hold right click to draw, let go to shoot. Power comes from how long you held.
   const bowHeld = !!st && st.id === I.BOW && active() && !screen && !player.dead;
@@ -2028,10 +2917,10 @@ function updateFighting(dt, eye) {
     if (drinkT >= F.DRINK_TIME) { drinkT = 0; drinkPotion(st.id); }
   } else drinkT = 0;
   // the armour you wear shows on the player model (third person)
-  const key = loadout.armor.map(a => (a ? a.id : 0)).join(',');
+  const key = loadout.armor.map(a => (a ? `${a.id}:${a.mat ?? ''}` : 0)).join(',');
   if (key !== armorKey && playerModel) {
     armorKey = key;
-    playerModel.setArmor(loadout.armor.map(a => (a && F.armorOf(a.id) ? F.armorOf(a.id).color : null)));
+    playerModel.setArmor(loadout.armor.map(a => { const e = F.armorOfStack(a); return e ? { c: e.color, see: !!(e.special && e.special.see), glow: !!(e.special && e.special.glow) } : null; }));
   }
 }
 
@@ -2069,7 +2958,7 @@ function nightVision() {
 // The HUD lines for spells in effect and the blueprint counter.
 function magicLines() {
   const out = SPELL_HUD.filter(([k]) => spells[k] > 0).map(([k, name]) => `${name}: ${Math.ceil(spells[k])}s`);
-  out.push(...fightLines());
+  out.push(...fightLines(), ...Carry.lines());
   if (blueprint) {
     const st = ghost.status();
     out.push(`Blueprint: ${st.filled} of ${st.total} blocks`);
@@ -2103,8 +2992,22 @@ function useBlueprint() {
   announceBlueprint(true);
 }
 
+// Right click with the Treehouse Kit: the same blue ghost as the House Blueprint, but a treehouse on stilts.
+function useTreehouse(hit) {
+  if (keys.ShiftLeft || keys.ShiftRight) {
+    if (blueprint) { clearBlueprint(); toast('🌳 Treehouse put away', 'The ghost treehouse is gone.'); }
+    return;
+  }
+  if (!hit || hit.ny !== 1) { toast('🌳 Treehouse Kit', 'Aim at the ground next to a big tree and right click to see a treehouse.'); return; }
+  blueprint = { design: 'treehouse', door: [hit.x, hit.z], y: hit.y + 1, face: facingFromYaw(player.yaw), dim: dimension() };
+  showBlueprint();
+  toast('🌳 Treehouse', `${ghost.status().total} blocks. Build the ladder, the stilts, the floor, the walls and the roof yourself. Shift + right click puts it away.`);
+}
+const bpName = () => (blueprint.design === 'treehouse' ? 'Treehouse' : DESIGNS[blueprint.design].name);
+
 function cycleBlueprint() {
   if (!blueprint) return;
+  if (blueprint.design === 'treehouse') { toast('🌳 Treehouse', 'The treehouse has only one design. Shift + right click puts it away.'); return; }
   blueprint.design = (blueprint.design + 1) % DESIGN_COUNT;
   showBlueprint();
   announceBlueprint(false);
@@ -2113,7 +3016,7 @@ function cycleBlueprint() {
 function announceBlueprint(first) {
   const text = first ? 'The blue ghost is only a picture: build it yourself with blocks. Right click again (or press B) for another house. Shift + right click puts it away.'
     : 'Right click again for the next house.';
-  toast(`📐 ${DESIGNS[blueprint.design].name}`, `${ghost.status().total} blocks. ${text}`);
+  toast(`📐 ${bpName()}`, `${ghost.status().total} blocks. ${text}`);
 }
 
 // Every frame: hide the ghost blocks that are built, and celebrate when the house is done.
@@ -2123,35 +3026,39 @@ function updateBlueprint() {
   ghost.update();
   const st = ghost.status();
   if (st.total > 0 && st.filled >= st.total) {
-    toast('🏠 House finished!', `You built the whole ${DESIGNS[blueprint.design].name} yourself. Amazing!`);
+    toast('🏠 House finished!', `You built the whole ${bpName()} yourself. Amazing!`);
     clearBlueprint();
   }
 }
 
 // Lair chests: the Kraken's Lair (in the ocean) and the Hydra Lair (on land) each hold treasure.
 function openLairChest(x, y, z) {
+  const k5 = k5ChestAt(x, y, z);                  // a chest of the zoo, museum, harbour... (k5places.js)
+  if (k5) { takeLoot(x, y, z, k5Loot(k5.kind, x, y, z), K5_CHEST_TITLE[k5.kind]); return; }
   const r = n => chestRoll(x, y, z, n);
-  const sea = biomeAt(x, z) === BIOME.OCEAN;
+  const sea = [BIOME.OCEAN, BIOME.ICEBERGS, BIOME.CORAL].includes(biomeAt(x, z));
   const loot = [[I.DIAMOND, 3 + Math.floor(r(1) * 4)], [I.IRON_INGOT, 4 + Math.floor(r(2) * 6)], [pickaxeOrSword(r(3)), 1],
     [sea ? B.PRISMARINE : B.MOSSY_BRICKS, 8]];
   takeLoot(x, y, z, loot, sea ? "🧰 Kraken's Lair chest!" : '🧰 Hydra Lair chest!');
 }
 
 // ---------- the Nether ----------
+let rocketTrip = false;                      // true while a Rocket Ship takes you to the next planet
 let portalT = 0, portalLocked = false;       // seconds standing in a portal; locked after arriving until you step out
-const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End', moon: 'the Moon' };
+const NETHER_NAME = { overworld: 'the Overworld', nether: 'the Nether', end: 'the End', moon: 'the Moon', mars: 'Mars', ...MYTH_DIM_NAMES };
 
 // Right click obsidian with Flint and Steel: if it is part of a valid frame, fill the inside with portal.
 // kit says which blocks make the frame and the portal: obsidian for the Nether, Moon Portal Frames for the Moon.
 function lightPortal(x, y, z, kit = NETHER_KIT) {
   const frame = findPortalFrame(x, y, z, kit.frame);
   if (!frame) {
-    toast('🔥 Nothing happens', `A portal needs a rectangle of ${kit === MOON_KIT ? 'Moon Portal Frames' : 'obsidian'} with an empty inside, at least 2 wide and 3 high. Corners are not needed.`);
+    toast('🔥 Nothing happens', `A portal needs a rectangle of ${kit === NETHER_KIT ? 'obsidian' : BLOCKS[kit.frame].name + 's'} with an empty inside, at least 2 wide and 3 high. Corners are not needed.`);
     return;
   }
   for (const [px, py, pz] of frame.cells) changeBlock(px, py, pz, kit.portal);
   rebuildMesh();
-  toast(kit === MOON_KIT ? '🌙 Moon portal lit!' : '🌀 Portal lit!', `Stand inside it for ${PORTAL_TIME} seconds to travel.`);
+  const kd = Object.keys(DIM_KITS).find(d => DIM_KITS[d] === kit);
+  toast(kit === MOON_KIT ? '🌙 Moon portal lit!' : kd ? `${MYTH_DIM_ICONS[kd]} ${MYTH_DIM_TITLES[kd]} portal lit!` : '🌀 Portal lit!', `Stand inside it for ${PORTAL_TIME} seconds to travel.`);
 }
 
 // A frame block was broken: every portal block joined to it goes out.
@@ -2167,9 +3074,10 @@ const inPortal = () => {
   return getBlock(x, Math.floor(p.y + 0.1), z) === B.NETHER_PORTAL || getBlock(x, Math.floor(p.y + 1), z) === B.NETHER_PORTAL;
 };
 
-const inMoonPortal = () => {
+// The dimension of the Moon, Upside-down, Dream or Crystal portal the player stands in, or null.
+const portalDimHere = () => {
   const p = player.body.pos, x = Math.floor(p.x), z = Math.floor(p.z);
-  return getBlock(x, Math.floor(p.y + 0.1), z) === B.MOON_PORTAL || getBlock(x, Math.floor(p.y + 1), z) === B.MOON_PORTAL;
+  return PORTAL_DIMS.get(getBlock(x, Math.floor(p.y + 0.1), z)) || PORTAL_DIMS.get(getBlock(x, Math.floor(p.y + 1), z)) || null;
 };
 
 const inEndPortal = () => {
@@ -2183,13 +3091,13 @@ function updatePortal(dt) {
     if (!portalLocked) travel(dimension() === 'end' ? 'overworld' : 'end');
     return;
   }
-  const moonPortal = inMoonPortal();
-  if (!inPortal() && !moonPortal) {
+  const other = portalDimHere();
+  if (!inPortal() && !other) {
     portalLocked = false;
     portalT = Math.max(0, portalT - dt * 2);
   } else if (!portalLocked) {
     portalT += dt;
-    if (gamemode === 'creative' || portalT >= PORTAL_TIME) travel(moonPortal ? (dimension() === 'moon' ? 'overworld' : 'moon') : dimension() === 'nether' ? 'overworld' : 'nether');
+    if (gamemode === 'creative' || portalT >= PORTAL_TIME) travel(other ? (dimension() === 'overworld' ? other : 'overworld') : dimension() === 'nether' ? 'overworld' : 'nether');
   }
   $('portalFx').style.opacity = String(Math.min(0.85, portalT / PORTAL_TIME));
 }
@@ -2197,14 +3105,22 @@ function updatePortal(dt) {
 // Where to stand in the new dimension: in a portal that is already there, or in a new small one we build
 // (an obsidian frame on an obsidian platform), so there is always a way back.
 function arrivalSpot(dim, tx, tz, from = 'overworld') {
+  if (dim === 'platform') return { ...PLATFORM_ARRIVAL };            // the start platform of the course, with the return portal
   tx = Math.round(tx); tz = Math.round(tz);
-  const kit = dim === 'moon' || from === 'moon' ? MOON_KIT : NETHER_KIT;       // the Moon has its own portal frames
+  const kit = DIM_KITS[dim] || DIM_KITS[from] || NETHER_KIT;       // the Moon, Upside-down, Dream and Crystal worlds have their own portal frames
   const found = findPortalNear(tx, tz, 16, kit.portal);
   if (found) return { x: found.x + 0.5, y: found.y, z: found.z + 0.5 };
   let x = tx, z = tz, floor;
-  if (dim === 'nether') {
+  if (dim === 'nether' || dim === 'crystal') {
     const s = findNetherSpot(tx, tz);
     if (s) { x = s.x; z = s.z; floor = s.y - 1; } else floor = 27;           // no cave here: carve out room
+  } else if (dim === 'bedrock') {
+    floor = bedrockFloor(worldSeed(), tx, tz);                                 // the bedrock hills (bedrockdim.js)
+  } else if (dim === 'upside') {
+    floor = UPSIDE_FLOOR;                                                      // the cloud sea below the hanging land
+  } else if (dim === 'dream') {
+    const i = nearestDreamSpot(worldSeed(), tx, tz);                           // an island to arrive on
+    x = i.x; z = i.z; floor = i.floor;
   } else if (dim === 'moon') {
     floor = Math.min(Math.max(surfaceY(tx, tz), 6), 38);
   } else {
@@ -2217,18 +3133,26 @@ function arrivalSpot(dim, tx, tz, from = 'overworld') {
 // Go to another dimension (Nether coordinates are the Overworld's divided by 8).
 function travel(dim) {
   const from = dimension();
+  const landing = dim === 'mars' || from === 'mars' || rocketTrip;       // rockets and Mars: land on the ground, no portal (extras.js)
   if (dim === from) return;
   stopFishing();
   End.stop();
   const p = player.body.pos;
   const scale = dim === 'nether' ? 1 / 8 : from === 'nether' ? 8 : 1;
-  const tx = p.x * scale, tz = p.z * scale;
+  let tx = p.x * scale, tz = p.z * scale;
+  if (dim === 'platform') PlatG.noteEntry(p.x, p.z);                   // the Platform World remembers where its portal was, so the way home is short
+  if (from === 'platform' && PlatG.entry()) { tx = PlatG.entry().x; tz = PlatG.entry().z; }
   saveWorld();                                         // keep the edits of the dimension we are leaving
   if (!setDimension(dim)) { toast('🚧 Not built yet', `${NETHER_NAME[dim]} does not exist yet.`); return; }
   if (trial) { clearTrial(scene); trial = null; }
   clearMobs(scene);
   Pets.dropRider();
-  const spot = dim === 'end' ? endArrival() : from === 'end' ? homeSpot() : arrivalSpot(dim, tx, tz, from);
+  XF.Rides.dismount(true);
+  let spot;
+  if (landing && dim !== 'end' && from !== 'end') {
+    const lx = Math.floor(p.x), lz = Math.floor(p.z), ly = surfaceY(lx, lz) + 1;
+    spot = { x: lx + 0.5, y: dim === 'overworld' ? Math.max(ly, SEA + 1) : ly, z: lz + 0.5 };
+  } else spot = dim === 'end' ? endArrival() : from === 'end' ? homeSpot() : arrivalSpot(dim, tx, tz, from);
   p.set(spot.x, spot.y, spot.z);
   player.body.vel.set(0, 0, 0);
   player.fallPeak = spot.y;
@@ -2240,7 +3164,9 @@ function travel(dim) {
   rebuildMesh();
   Legends.resetSession();
   if (dim === 'end') startEndFight();
-  else if (dim === 'moon') toast('🌙 The Moon', 'Low gravity: jump high! Look up to see the Earth. Step back into the portal to go home.');
+  else if (dim === 'moon') toast('🌙 The Moon', rocketTrip ? 'Low gravity: jump high! Use your Rocket Ship again to fly on to Mars or home.' : 'Low gravity: jump high! Look up to see the Earth. Step back into the portal to go home.');
+  else if (dim === 'mars') toast('🔴 Mars', 'Red dust, mesas and canyons, and low gravity. Use your Rocket Ship to fly on or go home.');
+  else if (MYTH_DIMS.includes(dim)) toast(`${MYTH_DIM_ICONS[dim]} ${MYTH_DIM_TITLES[dim]}`, MYTH_DIM_TEXT[dim]);
   else toast(dim === 'nether' ? '🔥 The Nether' : '🌍 The Overworld', dim === 'nether'
     ? 'Dark, hot and full of lava. Step back into the portal to go home.' : 'Welcome back.');
   saveWorld();
@@ -2337,6 +3263,11 @@ function fillFrame(x, y, z, id) {
 
 // Right click an Eye of Ender in the Overworld: it points at the nearest stronghold. Like a thrown eye, it
 // sometimes breaks (1 time in 5).
+// Q with an orb in your hand: a Catch Orb is thrown forward in an arc (it catches a wild Overmon it hits); an Overmon's orb sends it out where it lands (or calls it back).
+function throwOrb() {
+  const s = inv[slot];
+  return !!s && Overmon.throwOrb(s, { eye: eyePos(), dir: lookDir() }, ovCtx);
+}
 function useEye() {
   if (dimension() !== 'overworld') { toast('👁️ The eye is quiet', 'Eyes of Ender only find strongholds in the Overworld.'); return; }
   const p = player.body.pos;
@@ -2353,10 +3284,23 @@ function useEye() {
   }
 }
 
+// Falling out of the Dream World: you float back onto the nearest island, no harm done.
+function checkDreamVoid() {
+  const body = player.body;
+  if (dimension() !== 'dream' || body.pos.y >= 2 || player.dead) return false;
+  const i = nearestDreamSpot(worldSeed(), body.pos.x, body.pos.z);
+  body.pos.set(i.x + 0.5, i.y, i.z + 0.5);
+  body.vel.set(0, 0, 0);
+  player.fallPeak = i.y;
+  toast('☁️ Wheee!', 'The clouds carried you back to an island.');
+  return false;
+}
+
 // Falling out of the End kills you (Creative just puts you back on the platform).
 function checkEndVoid() {
   const body = player.body;
   if (dimension() !== 'end' || body.pos.y >= -2 || player.dead) return false;
+  if (gamemode !== 'creative' && VoidG.protectedNow()) return false;      // Void and Nightmare armour: voidgame.js floats you back
   if (gamemode === 'creative') {
     const a = endArrival();
     body.pos.set(a.x, a.y, a.z);
@@ -2376,17 +3320,17 @@ const inLava = () => {
 };
 function updateFire(dt, lava) {
   const p = player;
-  if (gamemode === 'creative' || mods.fireImmune || effects.fire > 0) { p.burnT = 0; p.lavaT = 0; return; }
+  if (gamemode === 'creative' || mods.fireImmune || effects.fire > 0 || Modes.fireImmune() || !WR.rule('fireDamage')) { p.burnT = 0; p.lavaT = 0; return; }
   if (lava) {
     p.burnT = 6;
     p.lavaT += dt;
-    if (p.lavaT >= 0.5) { p.lavaT = 0; damage(2); }
+    if (p.lavaT >= 0.5) { p.lavaT = 0; damage(2); showHitBy('', '', '🔥 You are burning! Get out of the lava!'); }
   } else p.lavaT = 0;
   if (p.burnT > 0) {
     if (inWater() && !lava) { p.burnT = 0; return; }
     p.burnT -= dt;
     p.burnTick += dt;
-    if (p.burnTick >= 1) { p.burnTick = 0; damage(1); }
+    if (p.burnTick >= 1) { p.burnTick = 0; damage(1); showHitBy('', '', '🔥 You are burning! Find water!'); }
   }
 }
 
@@ -2454,6 +3398,7 @@ const BOSS_LOOT = {
 };
 const BOSS_COUNTS_AS = { kraken_boss: 'kraken', hydra_boss: 'hydra' };       // also counts for the normal monster's challenge
 function bossDefeated(key) {
+  K10.event('boss', key);                  // the newspaper
   fire('kill', BOSS_COUNTS_AS[key]);
   for (const [id, n] of BOSS_LOOT[key]) for (let i = 0; i < n; i++) addItem(id);
   if (lairFights.delete(key)) { if (key === 'kraken_boss') krakenDefeated = true; else hydraDefeated = true; saveWorld(); }
@@ -2462,23 +3407,27 @@ function bossDefeated(key) {
     'Loot: ' + BOSS_LOOT[key].map(([id, n]) => `${n} ${itemName(id)}`).join(', ') + '.');
 }
 
-// Wireless network: a transmitter next to a lit lever powers every receiver lamp in the world.
-// There is one shared channel for now.
+// Wireless network (wireless.js): a transmitter next to a lit lever (or button, or Redstone Block) powers the receivers on its
+// channel inside its range; a Wireless Remote switches a whole channel. A receiver that lights up powers what touches it.
+WLm.register(RS);
+const WL = WLm.makeWireless({
+  getBlock: (x, y, z) => getBlock(x, y, z), getData: (x, y, z) => getData(x, y, z), setData: (x, y, z, d) => setData(x, y, z, d),
+  findBlocks: ids => findBlocks(ids),
+  flip: (x, y, z, id) => { const old = getBlock(x, y, z); setBlock(x, y, z, id); M.blockChanged(x, y, z, old, id); },   // every player works this out alone
+  share: (x, y, z, id) => MP.sendBlock(x, y, z, id, dimension(), getData(x, y, z)),
+  toast: (t, s) => toast(t, s), prompt: (t, h, i, done) => M.prompt(t, h, i, done),
+  sendGame: o => MP.sendGame(o), dimension: () => dimension(), dirty: () => { redstoneDirty = true; redTimer = 0; },
+});
+const PT = initPlaytime({
+  toast: (t, s) => toast(t, s), saveWorld: () => saveWorld(), quitToTitle: () => quitToTitle(),
+  sendGame: o => MP.sendGame(o), setting: id => settings[id],
+});
 function updateRedstone(dt) {
   redTimer -= dt;
   if (redTimer > 0 || !redstoneDirty) return;
   redTimer = 0.5;
   redstoneDirty = false;
-  let powered = false;
-  for (const [x, y, z] of findBlocks([B.WIRELESS_TX])) {
-    for (const [dx, dy, dz] of NEIGH) if (getBlock(x + dx, y + dy, z + dz) === B.LEVER_ON) powered = true;
-  }
-  const want = powered ? B.WIRELESS_RX_ON : B.WIRELESS_RX_OFF;
-  let changed = false;
-  for (const [x, y, z] of findBlocks([B.WIRELESS_RX_OFF, B.WIRELESS_RX_ON])) {
-    if (getBlock(x, y, z) !== want) { setBlock(x, y, z, want); changed = true; }
-  }
-  if (changed) rebuildMesh();
+  if (WL.update()) rebuildMesh();
 }
 
 // ---------- update ----------
@@ -2511,9 +3460,19 @@ function updateEndLight() {
 
 // Weather darkens and greys the sky; a lightning flash lights it up for a moment.
 const STORM_SKY = new THREE.Color(0x5b6472);
+const PALE_SKY = new THREE.Color(0x9aa39e);
 const FLASH_SKY = new THREE.Color(0xf0f0ff);
+let paleFog = 0;                      // 0 to 1: how much the Pale Garden's dim grey fog has crept in
 function weatherLight(L) {
   const wl = weatherLook();
+  const inPale = dimension() === 'overworld' && biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z)) === BIOME.PALE_GARDEN;
+  paleFog += ((inPale ? 1 : 0) - paleFog) * 0.03;
+  if (paleFog > 0.01) {
+    scene.background.lerp(PALE_SKY.clone().multiplyScalar(0.35 + 0.65 * L), paleFog * 0.75);
+    scene.fog.near *= 1 - 0.7 * paleFog;
+    scene.fog.far *= 1 - 0.55 * paleFog;
+    ambient.intensity *= 1 - 0.25 * paleFog;
+  }
   if (wl.dim > 0) {
     scene.background.lerp(STORM_SKY.clone().multiplyScalar(0.2 + 0.8 * L), wl.dim * 0.8);
     scene.fog.near *= 1 - 0.4 * wl.dim;
@@ -2544,12 +3503,46 @@ function updateMoonLight() {
   return L;
 }
 
+// The Upside-down, Dream and Crystal worlds: one fixed sky colour and soft light all day (see MYTH_LOOK in mythdims.js).
+const mythSky = new THREE.Color();
+function updateMythLight(look) {
+  mythSky.setHex(look.sky);
+  scene.background = mythSky;
+  scene.fog.color.copy(mythSky);
+  scene.fog.near = fogFar * 0.5;
+  scene.fog.far = fogFar * 1.1;
+  ambient.color.setHex(look.ambient);
+  ambient.intensity = look.light + (settings.brightness - 50) / 250;
+  sun.intensity = 0.35;
+  sun.position.set(30, 100, 30);
+  return 1;
+}
+
+// Mars: a dusty orange sky by day, black and starry at night. Same sun as the Moon.
+const MARS_DAY = new THREE.Color(0xc98a62), MARS_NIGHT = new THREE.Color(0x120a0c);
+function updateMarsLight() {
+  const sunH = Math.sin(dayTime * Math.PI * 2);
+  const L = Math.max(0, Math.min(1, (sunH + 0.15) / 0.4));
+  scene.background = MARS_NIGHT.clone().lerp(MARS_DAY, L);
+  scene.fog.color.copy(scene.background);
+  scene.fog.near = fogFar * 0.5;
+  scene.fog.far = fogFar * 1.1;
+  ambient.color.setHex(0xffe0cc);
+  ambient.intensity = 0.3 + 0.4 * L + (settings.brightness - 50) / 250;
+  sun.intensity = 0.1 + 0.6 * L;
+  const a = dayTime * Math.PI * 2;
+  sun.position.set(Math.cos(a) * 100, Math.sin(a) * 100, 30);
+  return L;
+}
+
 function updateLight() {
-  stars.visible = dimension() === 'end' || dimension() === 'moon';
+  stars.visible = dimension() === 'end' || dimension() === 'moon' || dimension() === 'mars' || (MYTH_LOOK[dimension()] || {}).stars === true;
   if (stars.visible) { stars.position.copy(camera.position); stars.scale.setScalar(camera.far * 0.9); }
   if (dimension() === 'end') return updateEndLight();
   if (dimension() === 'moon') return updateMoonLight();
+  if (dimension() === 'mars') return updateMarsLight();
   if (dimension() === 'nether') return updateNetherLight();
+  if (MYTH_LOOK[dimension()]) return updateMythLight(MYTH_LOOK[dimension()]);
   ambient.color.setHex(0xffffff);
   scene.fog.near = fogFar * 0.45;
   scene.fog.far = fogFar;
@@ -2570,7 +3563,7 @@ function updateLight() {
 function nextDayTime(t, dt) {
   if (mods.alwaysDay) return 0.25;
   if (mods.alwaysNight) return 0.75;
-  return (t + dt * mods.dayMul / DAY_LENGTH) % 1;
+  return (t + dt * mods.dayMul / dayLen()) % 1;
 }
 
 // Rainbow World: tint all blocks with a slowly turning colour.
@@ -2623,14 +3616,27 @@ function checkRoof(dt) {
 
 // Lightning only starts a fire if the game has a fire block.
 function lightningStrike(x, y, z) {
+  ZC.onStrike(player.body.pos, x, z);      // Zombie Curse: a bolt that hits you
   if (B.FIRE && getBlock(x, y, z) === B.GRASS && getBlock(x, y + 1, z) === 0) { changeBlock(x, y + 1, z, B.FIRE); meshDirty = true; }
 }
 
+// Zombie Curse wiring: what the module needs from the game (it does the rest).
+ZC.init({
+  toast: (t, s) => toast(t, s), burnMsg: t => showHitBy('', '', t), damage: n => damage(n, 'fire'),
+  rebuild: () => { if (char) rebuildPlayerModel(); }, enabled: () => !(world && world.cl),      // off in Classic rules
+  solid: (x, y, z) => isSolid(x, y, z),
+  state: () => ({ dim: dimension(), day: dimension() === 'overworld' && lastLight >= 0.4, wet: inWater(), rain: getWeather().precip === 'rain',
+    helmet: !!loadout.armor[0], gm: gamemode, x: player.body.pos.x, y: player.body.pos.y, z: player.body.pos.z }),
+});
+
+// The day the weather plan reads: it stands still while the Weather cycle rule is off.
+let frozenWeatherDay = 0;
+function weatherDay() { if (WR.rule('doWeatherCycle')) frozenWeatherDay = dayCount + dayTime; return frozenWeatherDay; }
 function tickWeather(dt) {
   checkRoof(dt);
   const p = player.body.pos, biome = biomeAt(Math.floor(p.x), Math.floor(p.z));
   const changed = updateWeather(dt, {
-    seed: builtSeed || 1, day: dayCount + dayTime, active: dimension() === 'overworld', pos: p,
+    seed: builtSeed || 1, day: weatherDay(), active: dimension() === 'overworld', pos: p,
     cold: biome === BIOME.SNOW || biome === BIOME.ICE_SPIKES || p.y >= 36, covered: roofed,
     groundY: (x, z) => surfaceY(x, z), onStrike: lightningStrike,
   });
@@ -2703,27 +3709,65 @@ function tickMap() {
   if (!(it && it.id === I.MAP) || dimension() !== 'overworld') { hideMap(); return; }
   if (!it.mid) it.mid = newMapId();           // an old Map from before they had pictures
   const p = player.body.pos;
+  setGroupMarks(MP.active() ? Friends.mapMarks() : []);
   showMap(it.mid, { x: p.x, z: p.z, yaw: player.yaw }, topBlockAt);
 }
 
+// Turn the camera: smooth in the mouse turn that is waiting, then arrow keys and the screen edge (Free Mouse).
+function applyLook(dt) {
+  if (pendYaw || pendPitch) {
+    const ty = settings.smoothing ? Ctl.smoothTake(pendYaw, dt) : pendYaw, tp = settings.smoothing ? Ctl.smoothTake(pendPitch, dt) : pendPitch;
+    pendYaw = Math.abs(pendYaw - ty) < 1e-5 ? 0 : pendYaw - ty;
+    pendPitch = Math.abs(pendPitch - tp) < 1e-5 ? 0 : pendPitch - tp;
+    turnBy(ty, tp);
+  }
+  if (freeMode() && active()) {
+    const dragging = rightDown && rightDown.state === 'drag';
+    const r = Ctl.freeTurnRates(arrowKeys, cursor.inside && !dragging && settings.edgeTurn ? cursor : null, settings.sensitivity);
+    turnBy(r.yaw * dt, r.pitch * dt);
+  }
+}
+// Add to the camera angles (pitch is kept from flipping over).
+function turnBy(dyaw, dpitch) {
+  player.yaw += dyaw;
+  player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch + dpitch));
+}
+// A mouse turn in pixels: smoothed in over a few frames, or applied at once.
+function mouseTurn(dx, dy) {
+  const sens = 0.002 * settings.sensitivity / 100;
+  const dyaw = -dx * sens, dpitch = -dy * sens * (settings.invertMouse ? -1 : 1);
+  if (settings.smoothing) { pendYaw += dyaw; pendPitch += dpitch; } else turnBy(dyaw, dpitch);
+}
+
 function update(dt) {
+  { const tt = $('tThrow'), s = inv[slot]; const on = !!s && (s.id === I.CATCH_ORB || !!s.om) && !Modes.trust(); if (tt && tt.hidden === on) tt.hidden = !on; }     // the Throw button shows only with an orb in your hand
   const p = player;
   const body = p.body;
   if (sleep) { updateSleep(dt); updateHud(); return; }
+  if (XF.photoActive()) { XF.photoUpdate(dt); return; }        // photo mode: the game is paused, the camera flies
+  applyLook(dt);
   const prevTime = dayTime;
-  dayTime = nextDayTime(dayTime, dt);
-  if (dayTime < prevTime) { dayCount++; Modes.onNewDay(); if (manhunt) newDay(); }
+  if (WR.rule('doDaylightCycle')) dayTime = nextDayTime(dayTime, dt);       // Game Rules: daylight cycle
+  if (dayTime < prevTime) { dayCount++; M2.endNight(insomnia, false); Modes.onNewDay(); if (manhunt) newDay(); }
   if (manhunt) updateManhunt(dt);
   const light = updateLight();
+  lastLight = light;
   tickWeather(dt);
   tickPetals(dt);
   updateVolcano(dt);
   tickCopper(dt);
   fxUpdate(dt);
+  updateLimbFx(scene, dt);            // lost limb cubes and Wounded hearts (limbfx.js)
+  RSR.tick(dt);                       // Wounded, Downed and Knocked out timers (rsrun.js)
+  JR.tick(dt);                        // Doctor Potions grow back, the Spy's burst, Call Doctor marker (jobsrun.js)
   updateSpells(dt);
-  if (spells.night > 0) nightVision();
+  Gadgets.update(dt);
+  K3.update(dt);
+  K8.update(dt);
+  if (spells.night > 0 || (char && char.bonus && char.bonus.night)) nightVision();
   updateFx(scene, dt);
   updateBlueprint();
+  Carry.update(inv[slot], Carry.previewing() ? reachHit(eyePos(), lookDir(), REACH) : null);
   updateRainbow(dt);
   updateItemRain(dt);
   if (fx.nightOn()) ambient.intensity = Math.max(ambient.intensity, 0.9);   // Night Vision
@@ -2741,25 +3785,29 @@ function update(dt) {
 
   for (const k of Object.keys(p.cd)) p.cd[k] = Math.max(0, p.cd[k] - dt);
   attackCd = Math.max(0, attackCd - dt);
+  if (!RSR.canAct()) { attackQueued = false; mouseLeft = false; }              // Real Sword Fighting: Downed / Knocked out
+  JR.builderRepeat(dt, mouseRight && rightEat);                                 // a Builder who holds right click keeps placing blocks
   p.invuln = Math.max(0, p.invuln - dt);
   p.hurtFlash = Math.max(0, p.hurtFlash - dt);
   p.rushT = Math.max(0, p.rushT - dt);
   p.invisT = Math.max(0, p.invisT - dt);
   fx.update(dt);
   for (const k of Object.keys(effects)) effects[k] = Math.max(0, effects[k] - dt);
-  if (effects.regen > 0 && p.health > 0) p.health = Math.min(20, p.health + dt);       // Totem: heal 1 a second
+  if (effects.regen > 0 && p.health > 0 && !RSR.healBlocked()) p.health = Math.min(20, p.health + dt);       // Totem: heal 1 a second
   // a shield held up (right click) blocks hits from the front, and slows you down; a bow in hand draws instead
-  blocking = mouseRight && !screen && !!shieldStack() && !(inv[slot] && inv[slot].id === I.BOW) && !p.dead;
+  blocking = mouseRight && !screen && RSR.canShield() && !!shieldStack() && !(inv[slot] && inv[slot].id === I.BOW) && !p.dead;
   p.sinceHurt += dt;
   // you heal on your own, but not while you are starving
-  if (!mods.noRegen && p.sinceHurt > 5 && p.health > 0 && p.health < 20 && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(20, p.health + dt * 0.5);
+  if (!mods.noRegen && !RSR.healBlocked() && WR.rule('naturalRegeneration') && p.sinceHurt > 5 && p.health > 0 && p.health < Math.max(20, (Modes.maxHealth() + extraHp())) && (gamemode === 'creative' || p.hunger.food >= 7)) p.health = Math.min(Math.max(20, (Modes.maxHealth() + extraHp())), p.health + dt * ((Modes.maxHealth() + extraHp()) > 20 ? 2 : 0.5));
   let jumped = false;
 
   // movement input
   // sprinting stops when you stop moving forward, like Minecraft
   if (keys.ControlLeft || keys.ControlRight) sprinting = true;
   if (!keys.KeyW && !keys.ArrowUp && !(touchMove.y < -0.3)) sprinting = false;
-  const walkMul = (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1);
+  if (inWater() && mobsWithin(body.pos, 10).some(m => m.key === 'dolphin')) spells.speed = Math.max(spells.speed, 1);   // a dolphin nearby: swim faster
+  if (!Modes.canSprint() || !RSR.canSprint()) sprinting = false;              // Team Battle Babies can't sprint
+  const walkMul = Modes.speedMul() * (superHunter() ? 1.3 : 1) * (sprinting ? 1.3 * mods.sprintMul : 1) * (hasPower('speed') ? 1.5 : 1) * (spells.speed > 0 ? SPELL_MUL.speed : 1) * Gadgets.walkMul() * K3.walkMul(inWater()) * K8.walkMul() * K9.walkMul() * (p.rushT > 0 ? 1.8 : 1) * fx.speedMul() * mods.walkMul * Legends.slowMul() * (blocking ? F.SHIELD_WALK : 1) * M.moveMul() * KT.moveMul() * (1 + ((char && char.bonus && char.bonus.speed) || 0)) * RSR.speedMul();      // Real Sword Fighting: lost legs, Downed, Knocked out
   const lava = inLava();
   const onTop = walkOnWater(body);
   const water = (inWater() && !onTop) || lava;                 // lava slows you down like water, and you can swim up out of it
@@ -2767,11 +3815,11 @@ function update(dt) {
   // Breath: runs out while your head is underwater, then you lose a heart every second.
   const headUnder = getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y + EYE), Math.floor(body.pos.z)) === B.WATER;
   if (headUnder && Creatures.breathing() && !p.kingToast) { p.kingToast = true; toast('🫧 Air bubbles!', 'You can breathe in the Mermaid Kingdom.'); }
-  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0 && !Creatures.breathing()) {
-    p.air = Math.max(0, p.air - dt);
+  if (headUnder && gamemode !== 'creative' && !fx.waterOn() && effects.water <= 0 && !(char && char.bonus && char.bonus.water) && !Creatures.breathing() && !K3.waterBreathing() && !XF.Rides.inSub()) {
+    p.air = Math.max(0, p.air - dt / (1 + 0.5 * F.enchLevel(loadout.armor[0], 'respiration')));       // Respiration: longer breath
     if (p.air === 0) {
       p.drownT += dt;
-      if (p.drownT >= 1) { p.drownT = 0; damage(2, 'drown'); }
+      if (p.drownT >= 1) { p.drownT = 0; damage(2, 'drown'); showHitBy('', '', '🌊 You are drowning! Swim up for air!'); }
     }
   } else {
     p.air = Math.min(AIR_MAX, p.air + dt * 5);
@@ -2787,21 +3835,40 @@ function update(dt) {
     wx += f.x * -touchMove.y + r.x * touchMove.x;
     wz += f.z * -touchMove.y + r.z * touchMove.x;
   }
-  const frz = Modes.frozen();                  // race countdown, the seeker's 30 seconds, viewing builds
+  if (PlatG.side()) { const sd = PlatG.steer(keys, touchMove); wx = sd.wx; wz = sd.wz; player.yaw = PlatG.facingYaw(); player.pitch = 0; }       // Platform World side view: left/right along the course
+  { const mh = (Modes.maxHealth() + extraHp()); if (player.health > mh) player.health = mh; if (Modes.regen() > 0 && !player.dead && !RSR.healBlocked() && player.health < mh) player.health = Math.min(mh, player.health + dt * Modes.regen()); }   // Team Battle hearts and Regeneration
+  { const g = playerModel.group; if (g.userData.base === undefined) g.userData.base = g.scale.x; g.scale.setScalar(g.userData.base * Modes.bodySize()); }     // Babies are small
+  if (spectating()) { player.flying = true; player.invuln = 1; attackQueued = false; mouseLeft = false; mouseRight = false; }   // out of a Team Battle: watch only
+  { const tf = Modes.trustFlies(); if (tf) { player.flying = true; player.invuln = 1; trustFlew = true; } else if (trustFlew) { trustFlew = false; player.flying = false; } }     // Who Can You Trust?: ghosts and half-dead robots fly
+  const frz = Modes.frozen() || KT.viewing();                  // race countdown, the seeker's 30 seconds, viewing builds
   if (frz) { wx = 0; wz = 0; attackQueued = false; }
   const wl = Math.hypot(wx, wz);
   if (wl > 0) { wx /= wl; wz /= wl; }
   const waterMul = water ? 0.6 : 1;
-  const gravity = GRAVITY * mods.gravityMul * (dimension() === 'moon' ? Legends.MOON_GRAVITY : 1);        // the Moon pulls 0.3 times as hard
+  const gravity = (modGravity ? 1 : 0) * GRAVITY * mods.gravityMul * planetGravity(dimension()) * gravityMulOf(dimension()) * K8.gravityMul();        // the Moon pulls 0.3 times as hard
   const sneak = !!(keys.ShiftLeft || keys.ShiftRight);
   const climb = p.flying || p.dashT > 0 || hook || board ? 0 : climbing();
   const prevX = body.pos.x, prevZ = body.pos.z;
 
   End.update(dt);                              // gateway, End City Shulkers, starting and stopping a glide (endmain.js)
   // riding: the mount moves (and carries the player); see pets.js
-  const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx);
+  const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touchMove.y;
+  const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchMove.x;
+  const compRide = Comp.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, compCtx);       // companions follow, fight and carry you (companions.js)
+  const riding = Pets.update(dt, { wx, wz, jump: !!keys.Space, sneak, sprint: sprinting }, petCtx) || compRide
+    || XF.Rides.update(dt, { thr: Math.max(-1, Math.min(1, thr)), steer: Math.max(-1, Math.min(1, steer)), wx, wz, sneak })   // karts, balloons, coasters... (extrasrides.js)
+    || K9.rideUpdate(dt, { thr: Math.max(-1, Math.min(1, thr)), steer: Math.max(-1, Math.min(1, steer)), sneak });     // the sled (k9game.js)
+  K3.noteRiding(riding);                                  // the Lance charges while you ride
+  const seated = !riding && Store.sitStep(body, { wx, wz, jump: !!keys.Space, sneak });      // sitting on a chair (storegame.js)
+  Store.update(dt, { x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension() });
   Creatures.update(dt, crCtx);
-  if (riding) {
+  Myth.update(dt, crCtx);                      // Mythcraft creatures (mythcreatures.js)
+  Animals.update(dt, crCtx);                   // real animals (animals.js)
+  K4.update(dt, crCtx);                        // baby farm animals and pandas, goldfish in Fish Bowls (k4.js)
+  k5Tick(dt, scene, dimension(), player.body.pos, k5PensNear);   // zoo and aquarium animals (k5crit.js)
+  Overmon.update(dt, ovCtx);                   // wild Overmon, your squad, arenas (overmon.js)
+  KT.update(dt);                               // traps, lasers, motion sensors, guards, turrets, the camera view (trapgame.js)
+  if (riding || seated) {
     body.vel.set(0, 0, 0);
   } else if (hook) {
     pullHook(dt);
@@ -2830,31 +3897,41 @@ function update(dt) {
       p.knockT -= dt;
       body.vel.x = p.kx; body.vel.z = p.kz;
     } else {
-      slideTo(body, wx * WALK * walkMul * waterMul + (p.pullX || 0), wz * WALK * walkMul * waterMul + (p.pullZ || 0), dt);
+      const gm = groundEffects();       // Speedy blocks, honey armour, ice armour
+      slideTo(body, wx * WALK * walkMul * gm.speed * waterMul + (p.pullX || 0), wz * WALK * walkMul * gm.speed * waterMul + (p.pullZ || 0), dt, gm.slip);
     }
     p.pullX = p.pullZ = 0;
     if (climb) {
       // ladder: forward or jump climbs, sneak holds, otherwise you slide down slowly; scaffolding: jump up, sneak down, else hold
       const fwd = keys.KeyW || keys.ArrowUp || touchMove.y < -0.3;
-      if (climb === B.LADDER) body.vel.y = sneak ? 0 : fwd || keys.Space ? 4 : -2.5;
+      if (climb === B.LADDER || climb === B.BEAN_VINE) body.vel.y = sneak ? 0 : fwd || keys.Space ? 4 : -2.5;
       else body.vel.y = keys.Space ? 5 : sneak ? -4 : 0;
     } else if (water) {
       body.vel.y = Math.max(body.vel.y - 8 * dt, -2);
       if (keys.Space && !frz) body.vel.y = 3;
+      const bub = M.bubbleAt(Math.floor(body.pos.x), Math.floor(body.pos.y + 0.5), Math.floor(body.pos.z));   // bubble column: soul sand lifts, magma drags
+      if (bub > 0) body.vel.y = Math.max(body.vel.y, 6); else if (bub < 0) body.vel.y = Math.min(body.vel.y, -4);
     } else {
       body.vel.y -= gravity * dt;
+      if (dimension() === 'dream') body.vel.y = Math.max(body.vel.y, -DREAM_FALL_SPEED);       // slow falling in the Dream World
       const glideKey = SLOT_KEYS[char.powers.indexOf('glide')];
       if ((hasPower('glide') && keys[glideKey] || fx.floating()) && body.vel.y < -3) body.vel.y = -3;
-      if (keys.Space && body.onGround && !frz) { body.vel.y = JUMP * mods.jumpMul; jumped = true; }
+      if (keys.Space && body.onGround && !frz && RSR.canJump()) { body.vel.y = JUMP * mods.jumpMul * Gadgets.jumpMul() * Modes.jumpMul() * K3.jumpMul() * K8.jumpMul(); jumped = true; }
       levitate(body);
     }
   }
 
+  if (!riding) XF.Rides.slide(dt, body);       // water slides push you along
   M.jetpackThrust(dt);
+  Gadgets.move(dt, gravity, !!keys.Space && !frz);       // Gravity and Rocket Boots, the Umbrella
+  K3.move(dt, !!keys.Space && !frz, sneak);               // Superhero Cape (slow fall), Jetpack Armour, Space Suit
+  K8.move(dt, !!keys.Space && !frz, !!(keys.ShiftLeft || keys.ShiftRight));       // flying on a Broomstick
   const vyBefore = body.vel.y;
   const leap = fx.lungeVel();
   if (leap) { body.vel.x = leap.x; body.vel.z = leap.z; }   // a leap keeps its speed
-  moveBody(body, dt);
+  if (PlatG.side()) PlatG.lane(body);                // side view: stay in the lane
+  if (Modes.noclip() || gamemode === 'spectator') { body.pos.x += body.vel.x * dt; body.pos.y += body.vel.y * dt; body.pos.z += body.vel.z * dt; } else moveBody(body, dt);       // ghosts go through walls
+  if (PlatG.side()) PlatG.lane(body);
   End.afterMove();                           // too fast into the ground or a wall hurts; a slow landing ends the glide
   // a Bouncy Mushroom launches you about 7 blocks up and you take no fall damage landing on it
   const under = body.onGround ? getBlock(Math.floor(body.pos.x), Math.floor(body.pos.y - 0.1), Math.floor(body.pos.z)) : 0;
@@ -2864,12 +3941,34 @@ function update(dt) {
     p.fallPeak = body.pos.y;
     fxBurst(body.pos.x, body.pos.y + 0.2, body.pos.z, 8, 0xf4f0e6, 2, 0.5);
   }
+  const bounceV = XF.Rides.bounce(under, vyBefore, !!keys.Space && !frz);     // trampolines
+  if (bounceV) {
+    body.vel.y = bounceV; body.onGround = false; p.fallPeak = body.pos.y;
+    fxBurst(body.pos.x, body.pos.y + 0.2, body.pos.z, 10, 0x3a6ad0, 3, 0.5);
+  }
+  const underEnch = under ? EX.blockEnchants(getData(Math.floor(body.pos.x), Math.floor(body.pos.y - 0.1), Math.floor(body.pos.z))) : null;       // enchanted block under your feet
+  if (underEnch && underEnch.bouncy && vyBefore < -4 && !p.flying && !(keys.ShiftLeft || keys.ShiftRight)) {      // Bouncy: like a Slime Block
+    body.vel.y = EX.BOUNCE_SPEED; body.onGround = false; p.fallPeak = body.pos.y;
+    fxBurst(body.pos.x, body.pos.y + 0.2, body.pos.z, 8, 0x8fe06a, 2, 0.5);
+  }
+  if (underEnch && underEnch.healing && gamemode !== 'creative' && player.health < EX.HEAL_MAX_HEALTH && !player.dead) {      // Healing: slow regeneration, up to 7 hearts
+    healBlockT += dt;
+    if (healBlockT >= EX.HEAL_EVERY) { healBlockT = 0; heal(EX.HEAL_AMOUNT); }
+  } else healBlockT = 0;
   M.update(dt);                              // redstone machines, TNT, minecarts, pads (the rider's position too)
+  K9.update(dt);                             // balls, goals, sled, skis, kite, planes, dance floors, karaoke (k9game.js)
+  K10.update(dt, { dim: dimension() });       // clock and town line, festivals, mail delivery, quests (k10game.js)
+  K1.update(dt, { gamemode });               // lifts, belts, fireplaces, fountains, statues, fans, bridges, platforms (k1game.js)
   if (board) keepOnLiquid(prevX, prevZ);
+  { const pm = Modes.peaceMove({ x: prevX, z: prevZ }, { x: body.pos.x, z: body.pos.z }, dimension()); if (pm) applyPeaceMove(pm); }       // Team Battle peace time: base zones, no following
+  checkDreamVoid();
+  TM.update(dt);                             // Time Machine cooldowns and rewind snapshots (timegame.js)
+  PlatG.update(dt);                          // coins, checkpoints, goals, Oops Blocks, springs and falling back to the checkpoint (platformgame.js)
+  VoidG.update(dt);                          // void damage below the world; Void and Nightmare armour float you back (voidgame.js)
   if (checkEndVoid()) return;
-  if (body.pos.y < -10) respawn();
+  if (body.pos.y < VoidG.respawnY()) respawn();
   // Auto-Jump: hop up a block when walking into it
-  if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) { body.vel.y = JUMP * mods.jumpMul; jumped = true; }
+  if (settings.autoJump && !p.flying && body.onGround && wl > 0 && (body.bumpX || body.bumpZ)) { body.vel.y = JUMP * mods.jumpMul * Modes.jumpMul(); jumped = true; }
 
   // how far we walked this frame (for achievements and the walk animation)
   p.frameWalk = 0;
@@ -2883,7 +3982,7 @@ function update(dt) {
   }
   // hunger: it drains slowly with walking, sprinting and jumping, and a full bar heals you
   if (gamemode !== 'creative') {
-    const hg = S.stepHunger(p.hunger, { dt, health: p.health, walked: p.frameWalk < 5 ? p.frameWalk : 0, sprinting, jumps: jumped ? 1 : 0, noDrain: mods.noHunger,
+    const hg = S.stepHunger(p.hunger, { dt, health: p.health, walked: p.frameWalk < 5 ? p.frameWalk : 0, sprinting, jumps: jumped ? 1 : 0, noDrain: mods.noHunger, drainMul: mods.hungerMul,
       peaceful: settings.difficulty === 'Peaceful' });
     if (hg.heal) heal(hg.heal);
     if (hg.hurt) { p.health -= hg.hurt; p.sinceHurt = 0; p.hurtFlash = 0.35; }
@@ -2895,13 +3994,13 @@ function update(dt) {
   if (statsDirty && statsSaveT > 3) { saveStats(stats); statsDirty = false; statsSaveT = 0; }
 
   // fall damage (not when flying, not into water, not with Feather Feet)
-  if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0) p.fallPeak = body.pos.y;
+  if (p.flying || water || climb || hook || board || riding || End.gliding() || spells.levitate > 0 || levitateTail > 0 || Gadgets.noFall() || K8.noFall()) p.fallPeak = body.pos.y;
   if (!body.onGround && body.vel.y < 0) p.fallPeak = Math.max(p.fallPeak, body.pos.y);
   if (body.onGround && !p.wasOnGround) {
-    const fall = (p.fallPeak - body.pos.y) * (dimension() === 'moon' ? Legends.MOON_GRAVITY : 1);
+    const fall = (p.fallPeak - body.pos.y) * (dimension() === 'dream' || dimension() === 'platform' ? 0 : planetGravity(dimension()));
     if (mods.bouncy && fall > 1.5 && !keys.ShiftLeft && !keys.ShiftRight) body.vel.y = Math.min(16, Math.sqrt(2 * gravity * fall) * 0.8);   // bounce
     else if (under === B.STALAGMITE && fall > 1.5 && !mods.noFall) { damage(Math.floor(fall * 2), 'fall'); toast('🪨 Ouch!', 'Pointed dripstone is sharp. Do not land on it.'); }
-    else if (fall > 3.5 && !mods.noFall && !fx.noFall()) damage(Math.floor(fall - 3), 'fall');   // same as Minecraft: a heart for every 2 blocks past 3
+    else if (fall > 3.5 && !mods.noFall && !fx.noFall() && !(underEnch && underEnch.featherweight) && !MF.wornSpecials(loadout.armor).noFall && !F.enchLevel(loadout.armor[3], 'featherweight')) damage(Math.floor(fall - 3), 'fall');       // (Featherweight blocks and boots, slime armour: no fall damage)   // same as Minecraft: a heart for every 2 blocks past 3
     p.fallPeak = body.pos.y;
   }
   if (body.onGround) p.fallPeak = body.pos.y;
@@ -2909,7 +4008,11 @@ function update(dt) {
 
   // camera: first person from the eyes, third person from behind
   const eye = eyePos();
-  if (view3) {
+  if (PlatG.side()) {
+    const cp = PlatG.cameraPose(body.pos, dt);
+    camera.position.set(cp.x, cp.y, cp.z);
+    camera.lookAt(cp.lx, cp.ly, cp.lz);
+  } else if (view3) {
     const back = 3.5;
     camera.position.set(eye.x + Math.sin(p.yaw) * back, eye.y + 0.4, eye.z + Math.cos(p.yaw) * back);
     camera.lookAt(eye.x, eye.y - 0.2, eye.z);
@@ -2922,73 +4025,108 @@ function update(dt) {
     }
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
   }
+  Store.cameraFx(camera, bobT + performance.now() / 1000);       // Upside-Down Camera, Dizzy World
+  KT.cameraView(camera);                                          // looking through a security camera
   if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
-  playerModel.group.visible = view3;
+  playerModel.group.visible = view3 || PlatG.side();
   playerModel.group.position.set(body.pos.x, body.pos.y, body.pos.z);
   playerModel.group.rotation.y = p.yaw + Math.PI;
+  if (emote) { emote.t -= dt; if (emote.t <= 0 || p.frameWalk > 0.05) emote = null; }
+  playerModel.setEmote(emote ? emote.kind : null);
   playerModel.update(p.frameWalk);
 
   // attack or mine
   const dir = lookDir();
   if (attackQueued && (Pets.fire(eye, dir) || Pets.leftClick({ eye, dir, blockT: Infinity }, petCtx))) attackQueued = false;   // dragon fireball, or pick up a boat
+  if (attackQueued && Comp.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, compCtx)) attackQueued = false;   // scare a wild myth, or use a ridden companion's power
   if (attackQueued && Creatures.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;   // hit a fish or a frog
-  const blockHit = raycast(eye, dir, REACH);
-  const mobHit = raycastMobs(eye, dir, REACH - 1);
-  const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1) : null;
+  if (attackQueued && Animals.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;       // hit a lion, a deer...
+  if (attackQueued && Myth.leftClick({ eye, dir, blockT: (raycast(eye, dir, REACH) || { t: Infinity }).t }, crCtx)) attackQueued = false;         // hit a goblin, a mimic, a worm...
+  if (attackQueued && attackCd <= 0 && Modes.scytheSweep()) { attackCd = Modes.swingCd(swingTime()) * K3.swingMul(); attackQueued = false; }      // Scythe: hits everyone in front
+  const blockHit = reachHit(eye, dir, REACH);
+  const mobHit = raycastMobs(eye, dir, REACH - 1 + K3.reachBonus());
+  const playerHit = MP.active() ? MP.raycastPlayers(eye, dir, REACH - 1 + Modes.reachBonus()) : null;      // Spear: a block more
+  if (aimBox) aimBox.show(active() && !hudHidden && !XF.photoActive() && blockHit && !(mobHit && mobHit.t < blockHit.t) ? blockHit : null);   // outline on the targeted block
   lookTarget = '';
   if (attackQueued && M.punch(blockHit)) attackQueued = false;     // hit a minecart, or tap a note block
   if (playerHit && (!blockHit || playerHit.t <= blockHit.t) && (!mobHit || playerHit.t <= mobHit.t)) {
-    const hearts = Math.ceil(playerHit.hp / 2);
-    lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'}) ${'♥'.repeat(hearts)}${'♡'.repeat(10 - hearts)}`;
+    const hearts = Math.min(10, Math.ceil(playerHit.hp / 2));
+    lookTarget = `${playerHit.name} (${playerHit.role === 'hunter' ? 'Hunter' : 'Player'}) ${'♥'.repeat(hearts)}${'♡'.repeat(10 - hearts)}${playerHit.hp > 20 ? ` ${Math.ceil(playerHit.hp / 2)}` : ''}`;
     if (attackQueued && attackCd <= 0) {
       // hunters and players can hit each other; players on the same side can't
       if (Modes.attackPlayer(playerHit)) { /* a game mode handled the hit */ }
-      else if (manhunt && playerHit.role !== manhunt.role) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(8, 4 * fx.strMul() * strengthMul()));
-      attackCd = 0.4;
+      else if (manhunt && isEnemyOf(playerHit)) hitPlayer(playerHit.peer, superHunter() ? 8 : Math.min(HIT_CAP, JR.attack(meleeBase() * fx.strMul() * strengthMul() * RSR.meleeMul(), HIT_CAP)), '', playerHit);
+      attackCd = Modes.swingCd(swingTime()) * K3.swingMul();
     }
     mineProgress = 0;
     p.lastMineKey = null;
   } else if (mobHit && (!blockHit || mobHit.t <= blockHit.t)) {
     lookTarget = mobHit.mob.def.name;
-    if (attackQueued && attackCd <= 0) {
+    if (attackQueued && attackCd <= 0 && !(mobHit.mob.def.bedrock && golemBlocked(mobHit.mob))) {
       Pets.playerAttacked(mobHit.mob);       // tamed wolves join in
+      Overmon.assist({ mob: mobHit.mob }, ovCtx);   // your Overmon squad joins in
       const sword = heldTool();
-      const sharp = sword && (sword.kind === 'sword' || sword.kind === 'axe') ? F.sharpnessBonus(inv[slot]) : 0;
-      hitMob(mobHit.mob, ((sword && sword.kind === 'sword' ? 5 + sword.tier * 1.5 : 5) + sharp) * fx.strMul() * strengthMul(), eye);   // swords hit harder
+      const smash = inv[slot] && inv[slot].id === TI.MACE && !p.body.onGround ? TL.maceBonus(p.fallPeak - p.body.pos.y) : 0;      // Mace: smash after a fall
+      const swing = (meleeBase(!smash) + smash + K3.meleeAdd()) * K3.meleeMul() * fx.strMul() * strengthMul();
+      hitMob(mobHit.mob, JR.attack(swing * RSR.meleeMul(), 10), eye, hitPointOf(mobHit.t));   // Minecraft numbers; falling = critical x1.5 (Real Sword Fighting: right arm, Attacker job, the hit point picks the body part)
+      afterMeleeHit(mobHit.mob, swing, inv[slot]);       // Knockback, Lifesteal, Sweeping Edge, TNT swords
+      K3.afterMelee(mobHit.mob, inv[slot] ? inv[slot].id : 0, eye);      // Whip pull, Ice Sword slow, Shockwave Hammer
+      if (smash) { p.fallPeak = p.body.pos.y; toast('💥 Smash!', `+${smash} damage from the fall.`); }
+      if (inv[slot] && inv[slot].id === TI.MACE && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Mace broke!', 'Craft a new one.'); }
       if (sword && sword.kind === 'sword' && F.fireAspectSeconds(inv[slot]) > 0) igniteMob(mobHit.mob, F.fireAspectSeconds(inv[slot]));   // Fire Aspect
-      attackCd = 0.4;
+      attackCd = Modes.swingCd(swingTime()) * K3.swingMul();
     }
     mineProgress = 0;
     p.lastMineKey = null;
+  } else if (Carry.selecting() && blockHit && active() && !frz) {        // Select is on: taps pick blocks instead of mining
+    Carry.frame(dt, blockHit, mouseLeft, attackQueued, carryLong);
+    carryLong = false; mineProgress = 0; p.lastMineKey = null;
   } else if (mouseLeft && blockHit && active() && !frz) {
     const id = getBlock(blockHit.x, blockHit.y, blockHit.z);
     const mi = mineInfo(id);
     lookTarget = BLOCKS[id].name + (mi.drops || gamemode === 'creative' ? '' : ` (needs a ${PICKAXE_NAMES[mi.need]})`);
-    if (!Modes.canEdit(blockHit.x, blockHit.y, blockHit.z)) {
+    if (PlatG.noEdit(gamemode)) {
+      lookTarget = BLOCKS[id].name;
+      mineProgress = 0;
+      p.lastMineKey = null;
+    } else if (!Modes.canEdit(blockHit.x, blockHit.y, blockHit.z)) {
       lookTarget = 'You can only build on your own plot';
       mineProgress = 0;
       p.lastMineKey = null;
     } else if (UNBREAKABLE.has(id) && gamemode !== 'creative' && !F.canBreakUnbreakable(id, heldTool())) {
       lookTarget = `${BLOCKS[id].name} can't be broken${id === B.BEDROCK ? ' (only a Netherite Pickaxe can)' : ''}`;
+      if (id === B.VOID_BLOCK) { lookTarget = BLOCKS[B.NETHERRACK].name; VoidG.wontBreak(); }      // it looks like Netherrack: only the toast gives it away
       mineProgress = 0;
       p.lastMineKey = null;
     } else {
     const key = `${blockHit.x},${blockHit.y},${blockHit.z}`;
+    const sturdy = EX.hasBlockEnch(getData(blockHit.x, blockHit.y, blockHit.z), 'sturdy') ? EX.STURDY_MINE_MUL : 1;       // Sturdy: 3 times longer to mine
     const time = gamemode === 'creative' ? 0.05
-      : mi.time * (hasPower('fastMine') ? 0.25 : 1) * SX.mineMul() / mods.mineMul;
+      : mi.time * sturdy * (hasPower('fastMine') ? 0.25 : 1) * SX.mineMul() / mods.mineMul;
     if (key !== p.lastMineKey) mineProgress = 0;
     p.lastMineKey = key;
     mineProgress += dt / time;
     if (mineProgress >= 1) {
       const box = id === B.SHULKER_BOX ? End.boxContents(blockHit.x, blockHit.y, blockHit.z) : null;   // a Shulker Box keeps its contents
+      const enchBack = EX.brokenStack(id, getData(blockHit.x, blockHit.y, blockHit.z));        // an enchanted block drops itself again
+      const silk = F.enchLevel(inv[slot], 'silk_touch') > 0 && mi.drops && !UNBREAKABLE.has(id);       // Silk Touch: the block itself
       changeBlock(blockHit.x, blockHit.y, blockHit.z, 0);
+      Build.broken(buildCtx, id, blockHit.x, blockHit.y, blockHit.z);          // the other half of a door
       Creatures.blockBroken(blockHit.x, blockHit.y, blockHit.z, id, crCtx);      // a hive full of bees
       fire('mine', id);
       Modes.onMined(id);
       if (mi.drops) addXp({ [B.COAL]: 1, [B.COPPER_ORE]: 1, [B.CRYSTAL_ORE]: 5, [B.IRON]: 2, [B.GOLD_ORE]: 3, [B.REDSTONE_ORE]: 2, [B.DIAMOND]: 7, [B.NETHER_QUARTZ_ORE]: 3, [B.ANCIENT_DEBRIS]: 10 }[id] || SX.xpFor(id));
       const fortune = mi.drops && isOre(id) ? F.fortuneCopies(F.enchLevel(inv[slot], 'fortune'), Math.random()) : 1;      // Fortune
-      const copies = (isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1) * fortune;       // Double Ores
-      for (let n = 0; n < copies; n++) for (const drop of blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : undefined);
+      const shear = inv[slot] && inv[slot].id === TI.SHEARS && TL.SHEARABLE.has(id);      // Shears keep leaves, cobwebs and wool
+      if (shear && gamemode !== 'creative' && F.wear(inv[slot])) { inv[slot] = null; toast('💥 Shears broke!', 'Craft new ones.'); }
+      const copies = (isOre(id) ? Math.max(1, Math.round(mods.oreMul)) : 1) * fortune + Comp.mineBonus(compCtx);       // Double Ores
+      for (let n = 0; n < (enchBack || silk ? 1 : copies); n++) for (const drop of enchBack || silk || shear ? [id] : blockDrops(id, blockHit.x, blockHit.y, blockHit.z, mi.drops || gamemode === 'creative')) addItem(drop, box && drop === B.SHULKER_BOX ? { box } : enchBack ? { ench: enchBack.ench } : undefined);
+      for (const [bx, by, bz] of Store.extraBreaks(inv[slot] ? inv[slot].id : 0, blockHit)) {       // Mega Tools: a 3 x 3 square
+        const oid = getBlock(bx, by, bz);
+        if (!Modes.canEdit(bx, by, bz) || UNBREAKABLE.has(oid)) continue;
+        changeBlock(bx, by, bz, 0);
+        for (const drop of blockDrops(oid, bx, by, bz, mi.drops || gamemode === 'creative')) addItem(drop);
+      }
       rebuildMesh();
       mineProgress = 0;
       p.lastMineKey = null;
@@ -2998,17 +4136,22 @@ function update(dt) {
     mineProgress = 0;
     p.lastMineKey = null;
   }
+  if (!lookTarget && blockHit && WLm.isWirelessBlock(getBlock(blockHit.x, blockHit.y, blockHit.z))) lookTarget = WL.lookText(blockHit.x, blockHit.y, blockHit.z);   // channel (and range)
+  if (!lookTarget && blockHit) lookTarget = KT.lookText(blockHit);                 // counters, gates, locks, monitors
+  if (!lookTarget && inv[slot]) lookTarget = Modes.radarHint(inv[slot].id);      // Radar Compass
   if (!lookTarget) lookTarget = SX.heldHint(inv[slot], player.body.pos);      // a Treasure Map shows where the X is
   attackQueued = false;
 
   // eating: hold right click with food in hand
   const foodItem = inv[slot] && S.FOODS[inv[slot].id] ? inv[slot] : null;
-  if (mouseRight && rightEat && foodItem && gamemode !== 'creative' && p.hunger.food < S.MAX_FOOD && active()) {
+  if (mouseRight && rightEat && foodItem && gamemode !== 'creative' && (p.hunger.food < S.MAX_FOOD || (ZC.isCursed() && foodItem.id === I.GOLDEN_APPLE)) && active()) {      // (a Golden Apple can cure the Zombie Curse even when full)
     eatT += dt;
     lookTarget = `😋 Eating ${Math.round(100 * Math.min(1, eatT / S.EAT_TIME))}%`;
     if (eatT >= S.EAT_TIME) {
       eatT = 0;
       S.eat(p.hunger, foodItem.id);
+      ZC.onEat(foodItem.id, I.GOLDEN_APPLE);         // Zombie Curse: a Golden Apple cures it (the game has no Weakness effect)
+      K6.onEat();                                  // a bonus heart on a picnic blanket
       consumeSelected();
     }
   } else {
@@ -3016,6 +4159,9 @@ function update(dt) {
   }
   updateFishing(dt);
   updateFighting(dt, eye);
+  Tg.update(dt);
+  K6.update(dt, active());
+  updateZoom(dt);
   if (bedRest > 0) {                       // multiplayer: waiting for everyone else to get into bed
     bedRest -= dt;
     if (S.allSleeping(sleepers())) startSleep();
@@ -3024,9 +4170,13 @@ function update(dt) {
   // monsters
   updateChunks(body.pos.x, body.pos.z, 2);
   updateRedstone(dt);
+  PT.tick(dt);                                  // break reminders, party countdown, daily limit (playtimeui.js)
+  Build.tick(buildCtx, dt);
   if (meshDirty) { meshDirty = false; rebuildMesh(); }
-  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', role: manhunt ? manhunt.role : 'player',
-    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: Modes.presenceExtra() });
+  MP.update(dt, { name: char.name, charId: world ? world.charId : 'player', custom: { ...presenceFields(characterById(world ? world.charId : 'player')), ...MX.presenceFields(characterById(world ? world.charId : 'player')) }, role: manhunt ? manhunt.role : 'player',
+    sleeping: bedRest > 0, hp: player.health, x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: p.yaw, dim: dimension(), extra: XF.presenceExtra({ ...Modes.presenceExtra(), ...Overmon.presenceExtra(), ...Comp.presenceExtra(), ...(emote ? { em: emote.kind } : {}), ...Friends.presenceExtra(), ...ZC.presenceExtra(), ...(RSR.active() ? { lp: RSR.lostString() } : {}), ...JR.presence() }, world ? world.charId : 'player') });
+  friendsT -= dt;
+  if (friendsT <= 0 && MP.active()) { friendsT = 5; Social.rememberPlayers(MP.players().filter(o => !o.isMe).map(o => o.name), Date.now(), char.name); Friends.setName(char.name); Friends.tick(); }       // the Friends list
   Modes.update(dt);
   updateTrial(dt);
   updateWarden(dt);
@@ -3034,27 +4184,30 @@ function update(dt) {
   updateBossLairs(dt);
   inkT = Math.max(0, inkT - dt);
   updateFire(dt, lava && !board);
+  ZC.tick(dt);                                   // Zombie Curse: the sun burns zombies
   updateDecor(dt, body.pos.x, body.pos.z, dimension());
   updateBursts(dt);
   updatePortal(dt);
   const peaceful = settings.difficulty === 'Peaceful';
   const dim = dimension();
-  animalTick(scene, dt, body.pos, { day: light >= 0.4, dim });
-  spawnTick(scene, dt, body.pos, light < 0.4,
-    { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim,
+  const spawning = WR.rule('doMobSpawning');               // Game Rules: Mob spawning
+  if (spawning) animalTick(scene, dt, body.pos, { day: light >= 0.4, dim });
+  if (spawning) spawnTick(scene, dt, body.pos, light < 0.4,
+    { capMul: mods.capMul * (settings.difficulty === 'Hard' ? 1.5 : 1), scale: mods.mobScale, peaceful, dim: dim === 'mars' ? 'moon' : dim,
       fortress: dim === 'nether' && !!netherFortressWithin(body.pos.x, body.pos.z, 48),
-      biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1 });
+      bastion: dim === 'nether' && !!netherBastionWithin(body.pos.x, body.pos.z, 40),
+      biome: dim === 'overworld' ? biomeAt(Math.floor(body.pos.x), Math.floor(body.pos.z)) : -1, sleepless: WR.rule('doInsomnia') ? insomnia.nights : 0 });
   SX.tick(dt, { day: dayCount, dayTime, light });
   updateMobs(scene, dt, body, {
     onHurt: mobHurt,
+    onBedrockHit: BG.golemHit,               // a Bedrock Golem's hand came down (bedrockgame.js)
     onShoot: (from, aim, bow) => shootArrow(scene, from, aim, { speed: bow.speed, dmg: bow.dmg, mob: true }),
     onBoom: (x, y, z) => {
-      explode(x, y, z, 2);
-      rebuildMesh();
+      if (WR.rule('mobGriefing')) { explode(x, y, z, 2); rebuildMesh(); }       // Game Rules: Mob griefing off = no holes
       const d = Math.hypot(body.pos.x - (x + 0.5), body.pos.y - y, body.pos.z - (z + 0.5));
       if (d < 4) { damage(Math.round(12 * (1 - d / 4) * MONSTER_HIT * DIFFICULTY_DMG[settings.difficulty])); knockPlayer({ x: x + 0.5, z: z + 0.5 }, 12); }
     },
-    onBreak: (x, y, z) => { if (explode(x, y, z, 1.5)) rebuildMesh(); },
+    onBreak: (x, y, z) => { if (WR.rule('mobGriefing') && explode(x, y, z, 1.5)) rebuildMesh(); },
     onCrystal: crystalBoom,
     onSiteDead: End.siteDead,                // a Shulker was beaten: it stays beaten
     onLevitate: sec => { spells.levitate = Math.max(spells.levitate, sec); toast('🟣 Floating!', 'A Shulker bullet lifts you up for 3 seconds.'); },
@@ -3076,22 +4229,24 @@ function update(dt) {
       if (y > 0 && id !== 0 && id !== B.WATER && id !== B.TRIAL_SPAWNER && !UNBREAKABLE.has(id)) { changeBlock(x, y, z, 0); meshDirty = true; }
     },
     aiPlace: (x, y, z) => { if (getBlock(x, y, z) === 0) { changeBlock(x, y, z, B.COBBLE); meshDirty = true; } },
-  }, { invisible: p.invisT > 0, friendly: mods.friendlyMobs, peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4 });
+  }, { look: (() => { const d = camDir(); return { x: d.x, z: d.z }; })(), invisible: p.invisT > 0 || K3.invisible() || gamemode === 'spectator', invisRange: p.invisT > 0 ? 3 : K3.invisRange(), friendly: mods.friendlyMobs, camo: ZC.active(), peaceful, dmgMul: mods.dmgMul * DIFFICULTY_DMG[settings.difficulty] * MONSTER_HIT, day: dim === 'overworld' && light >= 0.4, mobSpeed: mods.mobSpeed });
   if (endVictory) { endVictory = false; finishDragon(); }
   Legends.update(dt);
+  XF.update(dt, { dim, night: dayTime > 0.5, day: dayCount, seed: builtSeed || 1 });    // seasons, party, eggs, fireworks, music (extrasfx.js)
   Legends.updateSky(camera, dt);
   updateArrows(scene, dt, {
     player: { x: body.pos.x, y: body.pos.y, z: body.pos.z },
-    hurtPlayer: (d, from) => mobHurt(d * mobDmgMul(), from),
-    enemies: () => enemyPlayers().map(o => ({ peer: o.peer, x: o.x, y: o.y, z: o.z })),
-    hitPeer: (peer, d) => hitPlayer(peer, Math.min(F.ARROW_PVP_CAP, d)),
+    hurtPlayer: (d, from, at) => mobHurt(d * mobDmgMul(), from, 'An arrow', 1.8, at),
+    enemies: () => enemyPlayers().map(o => ({ peer: o.peer, x: o.x, y: o.y, z: o.z, yw: o.yw })),
+    hitPeer: (peer, d, at, e) => hitPlayer(peer, Math.min(F.ARROW_PVP_CAP, d), RSR.active() && at && e ? RW.pickPart((at.y - e.y) / 1.85, RW.sideOf(at.x, at.z, e.x, e.z, (e.yw || 0) + Math.PI, 0.35)) : ''),
     canPickUp: () => gamemode !== 'creative' && inv.some(st => !st || (st.id === I.ARROW && st.count < STACK)),
     pickUp: () => addItem(I.ARROW),
+    stuckAt: (x, y, z) => M.arrowHit(x, y, z),            // an arrow hit a target block
   });
 
   // the block in hand (first person only)
   const it = inv[slot];
-  held.visible = !view3 && !!(it && isBlock(it.id));
+  held.visible = !view3 && !PlatG.side() && !!(it && isBlock(it.id));
   if (it && isBlock(it.id)) held.material.color.set(blockColor(it.id));
 
   tickMap();
@@ -3103,7 +4258,7 @@ function powerLine(i) {
   const k = char.powers[i];
   if (!k) return '';
   const p = POWERS[k];
-  const key = SLOT_NAMES[i];
+  const key = slotName(i);
   let state;
   if (!unlocked.has(k)) state = '🔒 locked';
   else if (!roleAllows(k)) state = 'hunters only';
@@ -3121,6 +4276,8 @@ function placeName() {
   if (d === 'nether') return 'The Nether';
   if (d === 'end') return 'The End';
   if (d === 'moon') return 'The Moon';
+  if (MYTH_DIM_TITLES[d]) return MYTH_DIM_TITLES[d];
+  if (d === 'mars') return 'Mars';
   return BIOME_NAMES[biomeAt(Math.floor(player.body.pos.x), Math.floor(player.body.pos.z))];
 }
 
@@ -3151,8 +4308,9 @@ function updateHud() {
   if (radar) lines.push(radar);
   $('hudPower').textContent = lines.length ? lines.join('\n')
     : `${char.name} has no powers. ${unlocked.size} of ${CHALLENGES.length} powers unlocked: see Power Challenges on the pause screen.`;
-  const full = Math.ceil(player.health / 2);
-  $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full) + (player.burnT > 0 ? ' 🔥' : '');
+  const mh = Math.max(20, (Modes.maxHealth() + extraHp()));
+  const full = mh > 20 ? Math.min(10, Math.ceil(player.health / mh * 10)) : Math.ceil(player.health / 2);       // a Legend (50 hearts): ten hearts show the share left, plus a number
+  $('hearts').textContent = gamemode === 'creative' ? 'Creative Mode' : '♥'.repeat(full) + '♡'.repeat(10 - full) + (mh > 20 ? ` ${Math.ceil(player.health / 2)}/${mh / 2}` : '') + (player.burnT > 0 ? ' 🔥' : '') + (RSR.hudInfo() ? ` ${RSR.hudInfo()}` : '');
   // 10 bubbles, shown only while some breath is used up
   const bubbles = Math.ceil(player.air / AIR_MAX * 10);
   $('bubbles').hidden = player.air >= AIR_MAX || gamemode === 'creative';
@@ -3186,14 +4344,16 @@ function updateHud() {
   const info = [];
   const bp = player.body.pos;
   if (settings.debug) {
-    info.push(`Mythcraft 0.2.1  ${fps} fps`, `Dimension: ${dimension()}`, `Biome: ${placeName()}`,
+    info.push(`Mythcraft  ${fps} fps`, `Dimension: ${dimension()}`, `Biome: ${placeName()}`,
       `Mode: ${gamemode}  Difficulty: ${settings.difficulty}`, `Seed: ${builtSeed}`,
       `Time: ${dayTime.toFixed(2)}  Food: ${player.hunger.food.toFixed(1)}  Bed: ${player.spawn ? player.spawn.join(',') : 'none'}`);
   }
-  if (settings.debug || settings.showCoords) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
+  if (settings.debug || settings.showCoords || WR.rule('showCoordinates')) info.push(`XYZ: ${bp.x.toFixed(1)} / ${bp.y.toFixed(1)} / ${bp.z.toFixed(1)}`);
   if (trial) info.push(`Trial: wave ${trial.wave}/${TRIAL_WAVES}, ${Math.ceil(TRIAL_TIME - trial.time)}s left, ${trialAlive()} monsters`);
   $('debugInfo').textContent = info.join('\n');
   $('hudGoal').textContent = manhuntLine();
+  $('hudParty').textContent = PT.hudText();
+  renderControlsBox();
   $('controlsBox').hidden = !settings.showControls;
   renderQuests();
   const lv = levelInfo(player.xp);
@@ -3202,6 +4362,7 @@ function updateHud() {
   $('xpLevel').textContent = lv.level > 0 ? String(lv.level) : '';
   renderPlayerList();
   $('hudMagic').textContent = magicLines();
+  $('hudTools').textContent = Tg.hud() || VoidG.hud(I.VOID_COMPASS);
   $('hudMine').textContent = lookTarget ? `${lookTarget}${mineProgress > 0 ? ` ${Math.round(mineProgress * 100)}%` : ''}` : '';
   $('hurt').style.opacity = String(Math.min(0.45, player.hurtFlash));
   $('ink').style.opacity = String(Math.min(1, inkT) * 0.95);
@@ -3211,6 +4372,14 @@ function updateHud() {
 }
 
 // ---------- input ----------
+function paintPauseButtons() {
+  $('pauseRound').hidden = !Modes.needsStart();
+  $('pauseUp').hidden = !Modes.upgradesOn();
+  $('pausePick').hidden = !Modes.canRepick() || !!(world && world.cl);
+  $('pauseLoad').hidden = !Modes.canLoadout();
+  $('pauseSend').hidden = !(ModRun.isTempWorld(world) && window.parent !== window);      // Block Lab test: send the code to Claude
+}
+
 function setupInput() {
   const canvas = $('game');
   const lock = () => {
@@ -3220,10 +4389,7 @@ function setupInput() {
   canvas.addEventListener('click', lock);
   // The "Click to start" box sits on top of the game, so clicks on it must start the game too.
   $('clickHint').addEventListener('click', e => { if (!e.target.closest('button')) lock(); });
-  document.addEventListener('pointerlockchange', () => {
-    $('clickHint').style.display = document.pointerLockElement || player.dead || screen || chatOpen ? 'none' : 'flex';
-    $('pauseRound').hidden = !Modes.needsStart();
-  });
+  document.addEventListener('pointerlockchange', () => { syncHint(); paintPauseButtons(); });
   document.addEventListener('pointerdown', e => {
     if (!screen) return;
     $('cursor').style.left = e.clientX + 'px';
@@ -3236,64 +4402,156 @@ function setupInput() {
       c.style.top = e.clientY + 'px';
       return;
     }
+    if (freeMode()) {
+      const n = Ctl.cursorNdc(e.clientX, e.clientY, window.innerWidth, window.innerHeight);
+      cursor.x = n.x; cursor.y = n.y; cursor.inside = true;
+      if (rightDown && active()) {
+        rightDown.moved += Math.hypot(e.movementX, e.movementY);
+        if (rightDown.state === 'drag') mouseTurn(e.movementX, e.movementY);
+      }
+      return;
+    }
     if (!document.pointerLockElement) return;
-    const sens = 0.002 * settings.sensitivity / 100;
-    const invert = settings.invertMouse ? -1 : 1;
-    player.yaw -= e.movementX * sens;
-    player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * sens * invert));
+    mouseTurn(e.movementX, e.movementY);
   });
+  document.documentElement.addEventListener('mouseleave', () => { cursor.inside = false; });
   document.addEventListener('mousedown', e => {
+    if (freeMode()) {
+      // clicks on menus and panels are not for the game: only the canvas (and the HUD over it) counts
+      if (screen || !active() || e.target.closest('button, input, #chat, #menu, #controlsBox, [id$="Panel"]')) return;
+      if (e.button === 0) { mouseLeft = true; attackQueued = true; }
+      if (e.button === 2) { rightDown = { t: performance.now(), moved: 0, state: 'wait' }; setTimeout(decideRight, Ctl.DRAG_MS + 5); }
+      return;
+    }
     if (screen || !document.pointerLockElement) return;
     if (e.button === 0) { mouseLeft = true; attackQueued = true; }
     if (e.button === 2) startRightClick();
   });
-  document.addEventListener('mouseup', e => { if (e.button === 0) mouseLeft = false; if (e.button === 2) mouseRight = false; });
+  document.addEventListener('mouseup', e => {
+    if (e.button === 0) mouseLeft = false;
+    if (e.button === 2) {
+      if (rightDown && rightDown.state === 'wait' && active()) startRightClick();      // a quick right click: place / use
+      rightDown = null;
+      mouseRight = false;
+    }
+  });
   document.addEventListener('contextmenu', e => e.preventDefault());
+  // Tab always opens the Inventory, then Crafting, then the Recipe Book, then the Inventory again. It runs first (capture phase on the
+  // window) so nothing later can swallow it, and the browser's own Tab (moving the focus, out of an iframe too) never happens in the game.
+  window.addEventListener('keydown', e => {                       // the Team Battle Captain vote: nothing else works until you have voted
+    if (!Modes.voteBlocking()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'Tab' || !char) return;
+    e.preventDefault();
+    if (chatOpen || e.repeat || player.dead || spectating()) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    const CYCLE = ['hand', 'crafting', 'book'], i = CYCLE.indexOf(screen);
+    openScreen(i >= 0 ? CYCLE[(i + 1) % CYCLE.length] : 'hand');                 // from any other screen (a chest, a table...) it goes to the Inventory
+    e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('pointerdown', () => { try { window.focus(); } catch (err) { /* iframe without focus rights */ } }, true);     // the published game lives in an iframe: keys only arrive when it has the focus
   document.addEventListener('keydown', e => {
     if (!char || chatOpen) return;
-    if (e.code === 'Tab') { e.preventDefault(); listOpen = true; return; }
-    if (e.code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
-    if (e.code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
-    if (!e.repeat && e.code === 'KeyI' && !player.dead) { openScreen('hand'); return; }
-    if (screen && e.code === 'Escape') { closeScreen(); return; }
+    if (/^F([13-9])$/.test(e.code)) e.preventDefault();               // F1, F3-F9 are the game's (F5 is the camera view in the Minecraft keys)
+    if (screen === 'book' && e.code === 'Enter' && !e.repeat) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); openScreen('hand'); return; }   // Enter in the Recipe Book: back to the Inventory
+    if (MUI.typing()) { if (e.code === 'Escape') document.activeElement.blur(); return; }       // typing in the Recipe Book search or the Anvil name
+    if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text'))) return;      // typing in a box
+    if (screen && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) {                 // Enter: the next menu (Inventory -> Crafting -> Recipe Book)
+      const CYCLE = ['hand', 'crafting', 'book'], i = CYCLE.indexOf(screen);
+      if (i >= 0 && !player.dead && !spectating()) { e.preventDefault(); openScreen(CYCLE[(i + 1) % CYCLE.length]); return; }
+    }
+    const code = KM.canon(kmap(), e.code);                             // the key's action, as the code the game knows
+    if (!code) return;
+    if (screen === 'book') { RB.onKey(bookCtx, e); return; }      // the Recipe Book handles its own keys (typing, Y, F, Esc)
+    if (code === 'PlayerList') { e.preventDefault(); listOpen = true; return; }       // hold F6: the player list (Tab is always the Inventory)
+    if (code === 'KeyK' && !e.repeat && MP.active()) { e.preventDefault(); Friends.toggle(); return; }       // the Friends screen
+    if (XF.keyDown(e)) return;                       // F2 photo mode, P saves a photo
+    if (code === 'F1') { e.preventDefault(); hudHidden = !hudHidden; document.body.classList.toggle('hud-hidden', hudHidden); return; }
+    if (code === 'F3') { e.preventDefault(); changeSetting('debug', !settings.debug); return; }
+    if (!e.repeat && code === 'KeyI' && !player.dead) { if (screen && screen !== 'hand' && isMcPreset()) closeScreen(); else openScreen('hand'); return; }      // E also closes a table, like Minecraft
+    if (screen && code === 'Escape') { closeScreen(); return; }
+    if (code === 'Escape' && freeMode() && freePlaying && !player.dead) { document.exitPointerLock(); return; }   // Esc pauses in Free Mouse mode
     if (screen || !active()) return;
-    if (!e.repeat && (e.code === 'KeyR' || e.code === 'KeyB') && Modes.key(e.code)) return;     // start a round / the shop
-    if (!e.repeat && e.code === 'KeyV') { view3 = !view3; return; }
-    if (!e.repeat && e.code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
-    if (!e.repeat && e.code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
-    if (!e.repeat && e.code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
-    if (!e.repeat && e.code === 'KeyE') activatePower(0);
-    if (!e.repeat && e.code === 'KeyQ') activatePower(1);
-    if (!e.repeat && e.code === 'KeyR') activatePower(2);
-    if (!e.repeat && e.code === 'KeyF') activatePower(3);
-    if (!e.repeat && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
+    if (!e.repeat && (code === 'KeyQ' || code === 'Drop') && !player.dead && !spectating() && !Modes.trust() && !Modes.needsStart() && throwOrb()) { e.preventDefault(); return; }     // Q with an orb in your hand throws it (before Drop, power 2 and starting a round)
+    if (!e.repeat && code === 'Drop') { e.preventDefault(); dropHeld(e.ctrlKey); return; }               // Q in the Minecraft keys
+    if (!e.repeat && code === 'OffHand') { e.preventDefault(); swapOffhand(); return; }
+    if (!e.repeat && code === 'RsCallDoctor' && !player.dead && !spectating()) { JR.callDoctor(); return; }       // Call Doctor (Real Sword Fighting, Team Battle)
+    if (!e.repeat && code === 'RsSpy' && !player.dead && !spectating()) { JR.spyBurst(); return; }              // the Spy's invisibility burst                 // F in the Minecraft keys
+    if (!e.repeat && Modes.trustKey(code)) return;                  // Who Can You Trust?: Q kill, R report, E use, T Z V H Death Stalker (the mode owns these keys)
+    if (!e.repeat && (code === 'BracketLeft' || code === 'BracketRight')) {                                       // [ and ] change sensitivity
+      changeSetting('sensitivity', Ctl.stepSensitivity(settings.sensitivity, code === 'BracketLeft' ? -1 : 1));
+      toast('🖱️ Mouse Sensitivity', `${settings.sensitivity}%  ([ slower, ] faster)`);
+      return;
+    }
+    if (freeMode() && code.startsWith('Arrow')) { arrowKeys[code] = true; e.preventDefault(); return; }   // arrows turn the camera
+    if (!e.repeat && (code === 'KeyR' || code === 'KeyQ' || code === 'KeyB' || code === 'KeyU' || code === 'KeyL') && Modes.key(code)) return;     // start a round / the shop
+    if (!e.repeat && code === 'KeyY' && !player.dead && !spectating()) { openAnimalBook(); return; }     // the Animal Book (J is the Companion Book)
+    if (!e.repeat && code === 'Period' && !MUI.typing() && !player.dead && !spectating()) { Overmon.giveOrder('auto', { eye: eyePos(), dir: lookDir() }, ovCtx); return; }     // Period: Overmon Battle! / Mine! at what you point at (at nothing it toggles Follow/Stay)
+    if (!e.repeat && code === 'KeyO' && !player.dead && !spectating()) { Overmon.openScreen(ovCtx); return; }     // the Overmon screen
+    if (!e.repeat && code === 'OvCall' && !player.dead && !spectating()) { Overmon.callSquad(ovCtx); return; }     // L: the squad comes to you
+    if (!e.repeat && code === 'KeyJ' && !player.dead && !spectating()) { Comp.toggleBook(compCtx); return; }       // the Companion Book
+    if (!e.repeat && code === 'KeyM' && !player.dead && !spectating()) { Comp.cycleOrder(compCtx); return; }       // orders for your companions
+    if (!e.repeat && code === 'K9Cycle' && !MUI.typing() && !player.dead && !spectating() && K9.cycle(inv[slot] ? inv[slot].id : 0)) return;               // next arena / ball (Sports Kit, Sports Ball)
+    if (!e.repeat && code === 'K10Calendar' && !MUI.typing() && !player.dead && !spectating()) { K10.chatCommand('/calendar'); return; }     // the Calendar (K10)
+    if (!e.repeat && code === 'K10Clock' && !MUI.typing() && !player.dead && !spectating()) { K10.chatCommand('/clock'); toast('🕒 Clock', 'Press again to change it.'); return; }
+    if (!e.repeat && code === 'KeyV') { view3 = PlatG.cycleView(view3); return; }
+    if (!e.repeat && Social.emoteByKey(code) && !player.dead && !spectating()) { const em = Social.emoteByKey(code); emote = { kind: em.id, t: em.seconds }; view3 = true; return; }    // G wave, X dance
+    if (!e.repeat && code === 'Semicolon' && !player.dead && !spectating()) { Carry.toggleSelect(); return; }      // Select (carry a build)
+    if (!e.repeat && code === 'Quote' && !player.dead && !spectating()) { document.exitPointerLock(); Carry.choose(); return; }          // Choose: name it and carry it
+    if (!e.repeat && code === 'Comma' && !player.dead && !spectating()) { Carry.turn(); return; }          // turn the carried build's ghost
+    if (!e.repeat && code === 'KeyB' && blueprint) { cycleBlueprint(); return; }
+    if (!e.repeat && code === 'KeyC') { changeSetting('showControls', !settings.showControls); return; }
+    if (!e.repeat && code === 'KeyH') { $('helpPanel').hidden = false; document.exitPointerLock(); return; }
+    if (!e.repeat && code === 'KeyE') activatePower(0);
+    if (!e.repeat && code === 'KeyQ') activatePower(1);
+    if (!e.repeat && code === 'KeyR') activatePower(2);
+    if (!e.repeat && code === 'KeyZ') activatePower(3);
+    if (!e.repeat && code === 'KeyN') activatePower(4);
+    if (!e.repeat && code === 'KeyF' && !player.dead && !spectating()) { e.preventDefault(); openScreen('book'); return; }     // the Recipe Book
+    if (!e.repeat && (code === 'KeyW' || code === 'ArrowUp')) {
       const now = performance.now();
       if (now - lastForward < 300) sprinting = true;
       lastForward = now;
     }
-    if (!e.repeat && (e.code === 'KeyT' || e.code === 'Slash')) { e.preventDefault(); openChat(e.code === 'Slash' ? '/' : ''); return; }
-    if (!e.repeat && e.code === 'Space' && gamemode === 'creative') {
+    if (!e.repeat && (code === 'KeyT' || code === 'Slash')) { e.preventDefault(); openChat(code === 'Slash' ? '/' : ''); return; }
+    if (!e.repeat && code === 'Space' && gamemode === 'creative') {
       const now = performance.now();
       if (now - lastSpace < 300) { player.flying = !player.flying; player.body.vel.set(0, 0, 0); }
       lastSpace = now;
     }
-    const m = /^Digit([1-9])$/.exec(e.code);
+    const m = /^Digit([1-9])$/.exec(code);
     if (m && !Modes.digit(Number(m[1]))) slot = Number(m[1]) - 1;     // 1-5 vote while viewing builds
-    keys[e.code] = true;
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
+    keys[code] = true;
+    if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();   // don't scroll the page
   });
-  document.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') listOpen = false; });
-  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseLeft = false; mouseRight = false; });
+  document.addEventListener('keyup', e => {
+    const code = KM.canon(kmap(), e.code);
+    Modes.trustKeyUp(code || e.code); keys[e.code] = false; if (code) keys[code] = false; arrowKeys[e.code] = false;
+    if (code === 'PlayerList') listOpen = false;
+  });
+  // The mouse wheel scrolls the hotbar in the Minecraft controls.
+  document.addEventListener('wheel', e => {
+    if (!char || chatOpen || screen || !active() || !isMcPreset() || !e.deltaY) return;
+    if (e.target.closest && e.target.closest('input, #chat, [id$="Panel"]')) return;
+    slot = (slot + (e.deltaY > 0 ? 1 : 8)) % 9;
+  }, { passive: true });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in arrowKeys) arrowKeys[k] = false; rightDown = null; mouseLeft = false; mouseRight = false; });
   $('respawn').addEventListener('click', revive);
+  $('startGame').addEventListener('click', e => { e.stopPropagation(); if (Modes.needsStart()) Modes.key('KeyR'); });   // the Start Game pop-up (no keyboard needed)
   $('invClose').addEventListener('click', () => closeScreen());
   $('chatInput').addEventListener('keydown', e => {
     e.stopPropagation();
     if (e.key === 'Enter') {
       // "command powers" works the same as "/powers"
-      const text = e.target.value.trim().replace(/^command\s+/i, '/');
-      if (text && !text.startsWith('/')) { MP.sendChat(text); M.hear(text, player.body.pos); }
+      let text = e.target.value.trim().replace(/^command\s+/i, '/');
+      if (!text.startsWith('/')) text = text.slice(0, 120);      // chat lines stay short; only commands (like /mod <code>) may be long
+      if (text && !text.startsWith('/') && Modes.chatMuted()) { chatLines(['💡 Chat is off in Who Can You Trust? Use the buttons in meetings.']); e.target.value = ''; return; }
+      if (text && !text.startsWith('/') && !Friends.canSendChat()) { chatLines(['💡 Chat is turned off in Options (Safety).']); e.target.value = ''; return; }
+      if (text && !text.startsWith('/')) { MP.sendChat(text, false, Friends.chatFlag()); M.hear(text, player.body.pos); }   // (team chat is /t <message>)
       if (!text) { closeChat(); return; }      // Enter on an empty box closes the chat
-      chatLines(text.startsWith('/') ? runCommand(text, commandCtx) : [`<${char.name}> ${text}`]);
+      chatLines(text.startsWith('/') ? (Friends.chatCommand(text) || K10.chatCommand(text) || Modes.chatCommand(text) || runCommand(text, commandCtx)) : [`<${char.name}> ${text}`]);
       e.target.value = '';                      // stay open so you can read the answer
     } else if (e.key === 'Escape') {
       closeChat();
@@ -3303,7 +4561,18 @@ function setupInput() {
 
 // Right click (or the Place / Use button): use what is in front of you. If that did nothing and you hold food,
 // keep holding to eat it.
+// Free Mouse: the right button was held for 150 ms. Moved = turn the camera; still = keep using (eat, shield, bow).
+function decideRight() {
+  if (!rightDown || rightDown.state !== 'wait') return;
+  rightDown.state = Ctl.rightAction(performance.now() - rightDown.t, rightDown.moved, false) === 'wait' ? 'wait' : (rightDown.moved >= Ctl.DRAG_PX ? 'drag' : 'hold');
+  if (rightDown.state === 'wait') { setTimeout(decideRight, 20); return; }
+  if (rightDown.state === 'hold' && active()) startRightClick();
+}
+
 function startRightClick() {
+  if (!RSR.canAct()) return;                                                    // Real Sword Fighting: Downed and Knocked out players can't use things
+  if (Modes.trustRight()) { mouseRight = true; rightEat = false; return; }        // Who Can You Trust?: use a job station or the meeting table
+  if (spectating()) return;
   mouseRight = true;
   rightEat = !useBlock();
   const it = inv[slot];
@@ -3352,7 +4621,9 @@ function setupTouch() {
   const looks = new Map();
   pad.addEventListener('pointerdown', e => {
     capture(pad, e);
-    looks.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, t: performance.now() });
+    const rec = { x: e.clientX, y: e.clientY, moved: 0, t: performance.now(), long: false };
+    looks.set(e.pointerId, rec);
+    setTimeout(() => { if (looks.get(e.pointerId) === rec && rec.moved < 10 && Carry.selecting()) { rec.long = true; carryLong = true; } }, 520);      // long press: pick a whole box
   });
   pad.addEventListener('pointermove', e => {
     const l = looks.get(e.pointerId);
@@ -3366,7 +4637,7 @@ function setupTouch() {
   const padUp = e => {
     const l = looks.get(e.pointerId);
     looks.delete(e.pointerId);
-    if (l && l.moved < 10 && performance.now() - l.t < 300) attackQueued = true;   // a quick tap hits
+    if (l && !l.long && l.moved < 10 && performance.now() - l.t < 300) attackQueued = true;   // a quick tap hits
   };
   pad.addEventListener('pointerup', padUp);
   pad.addEventListener('pointercancel', padUp);
@@ -3389,16 +4660,31 @@ function setupTouch() {
     }
   }, () => { keys.Space = false; });
   hold('tDown', () => { keys.ShiftLeft = true; }, () => { keys.ShiftLeft = false; });
+  tap('tDoctor', () => { if (!screen && !player.dead && !spectating()) JR.callDoctor(); });
+  tap('tSpy', () => { if (!screen && !player.dead && !spectating()) JR.spyBurst(); });
   hold('tMine', () => { mouseLeft = true; attackQueued = true; }, () => { mouseLeft = false; });
-  hold('tE', () => { keys.KeyE = true; activatePower(0); }, () => { keys.KeyE = false; });
-  hold('tQ', () => { keys.KeyQ = true; activatePower(1); }, () => { keys.KeyQ = false; });
+  // Who Can You Trust? owns E Q R Z while a round is on: the touch buttons must go to the mode first, not to the character's powers
+  const tPower = (code, i) => () => { if (Modes.trustKey(code)) return; keys[code] = true; activatePower(i); };
+  const tPowerUp = code => () => { Modes.trustKeyUp(code); keys[code] = false; };
+  hold('tE', tPower('KeyE', 0), tPowerUp('KeyE'));
+  hold('tQ', () => { if (!player.dead && !spectating() && !screen && !Modes.trust() && !Modes.needsStart() && throwOrb()) return; if (Modes.trustKey('KeyQ')) return; if (Modes.key('KeyQ')) return; keys.KeyQ = true; activatePower(1); }, tPowerUp('KeyQ'));      // an orb in hand: throw it; Q also starts a mode's round
   hold('tPlace', startRightClick, () => { mouseRight = false; });
-  hold('tR', () => { keys.KeyR = true; activatePower(2); }, () => { keys.KeyR = false; });
-  hold('tF', () => { keys.KeyF = true; activatePower(3); }, () => { keys.KeyF = false; });
+  hold('tR', tPower('KeyR', 2), tPowerUp('KeyR'));
+  hold('tF', tPower('KeyZ', 3), tPowerUp('KeyZ'));
   tap('tInv', () => openScreen('hand'));
-  tap('tView', () => { view3 = !view3; });
+  tap('tView', () => { view3 = PlatG.cycleView(view3); });
+  tap('tBook', () => { if (!screen && !player.dead) openScreen('book'); });
+  tap('tCraft', () => { if (screen === 'crafting') closeScreen(); else if (!player.dead && !spectating()) openScreen('crafting'); });   // a 3x3 crafting grid anywhere
+  tap('tCp', () => { if (!screen && !player.dead && !spectating()) Comp.toggleBook(compCtx); });
+  tap('tAnimals', () => { if (!screen && !player.dead && !spectating()) openAnimalBook(); });
+  tap('tOv', () => { if (!screen && !player.dead && !spectating()) Overmon.openScreen(ovCtx); });
+  tap('tSel', () => { if (!screen && !player.dead && !spectating()) { Carry.toggleSelect(); $('tSel').classList.toggle('on', Carry.selecting()); } });
+  tap('tChoose', () => { if (!screen && !player.dead && !spectating()) Carry.choose(); });
+  tap('tTurn', () => { if (!screen && !player.dead && !spectating()) Carry.turn(); });
   tap('tRun', () => { sprinting = !sprinting; });
   tap('tList', () => { listOpen = !listOpen; });
+  tap('tThrow', () => { if (!screen && !player.dead && !spectating()) throwOrb(); });     // the Throw button (only shown with an orb in your hand)
+  tap('tCall', () => { if (!screen && !player.dead && !spectating()) Overmon.callSquad(ovCtx); });
   tap('tHelp', () => { $('helpPanel').hidden = false; touchPlaying = false; $('clickHint').style.display = 'flex'; });
   tap('tChat', () => openChat('/'));
   tap('tPause', () => {
@@ -3440,6 +4726,7 @@ function chatLines(lines) {
   for (const text of lines) {
     const line = document.createElement('div');
     line.textContent = text;
+    Gadgets.bigLine(text);               // megaphone words show big
     log.appendChild(line);
     setTimeout(() => line.classList.add('old'), 10000);   // old lines show only while the chat is open
   }
@@ -3451,20 +4738,25 @@ function chatLines(lines) {
 const commandCtx = {
   cheats: () => !!world && world.cheats,
   seed: () => builtSeed,
-  powers: () => {
-    const lines = [`Powers unlocked: ${unlocked.size} of ${CHALLENGES.length}`];
+  powers: (all = false) => {        // your own powers last, so they are what you see at the bottom of the chat
+    const locked = CHALLENGES.filter(ch => !unlocked.has(ch.power));
+    const lines = [];
+    if (all) for (const ch of locked) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
+    else if (locked.length) lines.push(`🔒 ${locked.length} powers still locked (type /powers all to see how to unlock them)`);
+    else lines.push('You unlocked every power! 🎉');
+    lines.push(`⚡ ${char.name}'s powers (unlocked ${unlocked.size} of ${CHALLENGES.length}):`);
     if (char.powers.length === 0) lines.push(`${char.name} has no powers of its own.`);
-    char.powers.forEach((k, i) => lines.push(`${SLOT_NAMES[i]}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ you can use it' : '🔒 locked'}`));
-    lines.push('Still locked:');
-    for (const ch of CHALLENGES) if (!unlocked.has(ch.power)) lines.push(`🔒 ${POWERS[ch.power].name}: ${ch.text}`);
-    if (unlocked.size === CHALLENGES.length) lines.push('Nothing. You unlocked them all! 🎉');
+    char.powers.forEach((k, i) => {
+      const ch = CHALLENGES.find(c => c.power === k);
+      lines.push(`${slotName(i)}: ${POWERS[k].name} ${unlocked.has(k) ? '✅ ready' : `🔒 locked${ch ? ' (' + ch.text + ')' : ''}`}`);
+    });
     return lines;
   },
-  setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (screen) renderScreen(); },
-  give: (id, n) => {
+  setMode: m => { gamemode = m; if (m === 'survival') player.flying = false; if (m === 'spectator') { player.flying = true; blocking = false; } if (screen) renderScreen(); },
+  give: (id, n, extra) => {
     let g = 0;
     const pp = player.body.pos;
-    for (let i = 0; i < n; i++) if (addItem(id, id === I.TREASURE_MAP ? SX.mapExtra(pp.x, pp.z) || undefined : undefined)) g++;   // a Treasure Map leads to the nearest buried treasure
+    for (let i = 0; i < n; i++) if (addItem(id, id === I.TREASURE_MAP ? SX.mapExtra(pp.x, pp.z) || undefined : extra ? { ...extra } : undefined)) g++;   // a Treasure Map leads to the nearest buried treasure
     return g;
   },
   locateStructure: kind => {
@@ -3475,8 +4767,9 @@ const commandCtx = {
   startRaid: () => SX.giveOmen(),
   summonTrader: () => SX.spawnTrader(player.body.pos.x, player.body.pos.z),
   setTime: t => { dayTime = t; },
+  mod: code => modCommand(code),
   setHunger: n => { player.hunger.food = n; },
-  skipTime: sec => { dayTime = (dayTime + sec / DAY_LENGTH) % 1; stepSurvival(sec, true); },
+  skipTime: sec => { dayTime = (dayTime + sec / dayLen()) % 1; stepSurvival(sec, true); },
   playerPos: () => player.body.pos,
   tp: (x, y, z) => { player.body.pos.set(x, y, z); player.body.vel.set(0, 0, 0); player.fallPeak = y; },
   summon: (key, word) => {
@@ -3488,14 +4781,40 @@ const commandCtx = {
       Creatures.summon(scene, key, { x: cx + 0.5, y: ['cod', 'salmon', 'tropical', 'axolotl', 'tadpole', 'mermaid', 'mermaid_queen'].includes(key) ? swim : fly ? p.y + 2 : ground, z: cz + 0.5 }, word);
       return;
     }
+    if (Overmon.KEYS.includes(key)) {                 // Overmon (overmon.js)
+      const ox = Math.floor(p.x + d.x * 4), oz = Math.floor(p.z + d.z * 4);
+      Overmon.summon(scene, key, { x: ox + 0.5, y: spawnY(ox, oz, p.y + 3), z: oz + 0.5 });
+      return;
+    }
+    if (Animals.KEYS.includes(key)) {                 // real animals (animals.js)
+      const ax = Math.floor(p.x + d.x * 5), az = Math.floor(p.z + d.z * 5);
+      Animals.summon(scene, key, { x: ax + 0.5, y: Animals.summonSpot(key, ax, az, spawnY(ax, az, p.y + 3), p.y), z: az + 0.5 });
+      return;
+    }
+    if (Myth.KEYS.includes(key)) {                    // Mythcraft creatures (mythcreatures.js)
+      const mx = Math.floor(p.x + d.x * 4), mz = Math.floor(p.z + d.z * 4);
+      Myth.summon(scene, key, { x: mx + 0.5, y: Myth.summonSpot(key, mx, mz, spawnY(mx, mz, p.y + 3), p.y), z: mz + 0.5 }, word, dimension());
+      return;
+    }
     const x = Math.floor(p.x + d.x * 6), z = Math.floor(p.z + d.z * 6);
     const seaSpot = MOBS[key] && MOBS[key].water && getBlock(x, SEA - 1, z) === B.WATER;          // water monsters go in the sea
     const y = seaSpot ? SEA - 2 : MOBS[key] && MOBS[key].fly ? p.y + 5 : spawnY(x, z, p.y + 3);
-    if (PET_KEYS.includes(key)) Pets.summon(scene, key, { x: x + 0.5, y: Math.max(y, spawnY(x, z, p.y + 3)) + (['royal_griffin', 'pet_dragon', 'magic_carpet'].includes(key) ? 2 : 0), z: z + 0.5 });
+    if (PET_KEYS.includes(key)) Pets.summon(scene, key, { x: x + 0.5, y: Math.max(y, spawnY(x, z, p.y + 3)) + (['royal_griffin', 'pet_dragon', 'magic_carpet', 'cloud_whale', 'mini_dragon'].includes(key) ? 2 : 0), z: z + 0.5 });
     else spawnMob(scene, key, { x: x + 0.5, y, z: z + 0.5 });
   },
   pet: sub => Pets.petCommand(sub, petCtx),
   creature: sub => Creatures.command(sub, crCtx),
+  myth: sub => Myth.command(sub, crCtx),
+  companion: (sub, rest) => Comp.command(sub, compCtx, rest[0]),
+  animals: sub => {
+    const m = /^baby\s+(\w+)/.exec(sub || '');           // /animals baby <animal>: a baby next to you (cheats)
+    if (!m) return Animals.command(sub, crCtx);
+    const bp = player.body.pos, k = m[1], at = { x: bp.x + 2, y: bp.y + 1, z: bp.z + 2 };
+    if (K4.babyCommand(scene, k, bp) || Animals.summonBaby(scene, k, at)) return [`A baby ${k} (grows up in 10 minutes)`];
+    return ['Babies: cow, pig, sheep, chicken, panda and any land animal (not water or tiny ones)'];
+  },
+  overmon: (sub, rest) => Overmon.command(sub, ovCtx, rest),
+  locateOvermon: kind => { const p = player.body.pos; return Overmon.locate(kind, p.x, p.z); },
   locateKingdom: () => { const p = player.body.pos; return findMermaidKingdom(p.x, p.z); },
   killSelf: () => { player.health = 0; die(undefined, true); },
   killAll: () => clearHostiles(scene),
@@ -3504,10 +4823,10 @@ const commandCtx = {
   // /enchant <name> [level]: put an enchantment on what you hold. Returns a message.
   enchant: (key, level) => {
     const st = inv[slot];
-    if (!st) return 'Hold a tool, armour, a bow or a shield first.';
-    if (!F.enchantsFor(st.id).includes(key)) return `${itemName(st.id)} cannot have ${F.ENCHANTS[key].name}. It fits: ${F.enchantsFor(st.id).map(k => F.ENCHANTS[k].name).join(', ') || 'nothing'}.`;
+    if (!st) return 'Hold something first (anything can be enchanted).';
+    if (!F.enchantsFor(st.id).includes(key)) return `${MF.stackName(st) || itemName(st.id)} cannot have ${F.ENCHANTS[key].name}. It fits: ${F.enchantsFor(st.id).map(k => F.ENCHANTS[k].name).join(', ') || 'nothing'}.`;
     F.applyEnchant(st, key, level);
-    return `Enchanted ${itemName(st.id)} with ${F.enchantName(key, st.ench[key])}`;
+    return `Enchanted ${MF.stackName(st) || itemName(st.id)} with ${F.enchantName(key, st.ench[key])}`;
   },
   locateTrial: () => {
     const p = player.body.pos;
@@ -3520,6 +4839,8 @@ const commandCtx = {
   },
   locateEndCity: () => End.locateCity(),
   locateLegend: kind => { const p = player.body.pos; return Legends.locate(kind, p.x, p.z); },
+  locateK5: kind => { const p = player.body.pos, s = findK5(kind, p.x, p.z); return s && { x: s.loc.x, y: s.loc.y, z: s.loc.z }; },
+  locateMyth: kind => { const p = player.body.pos, s = findMyth(kind, p.x, p.z); return s && { x: s.loc.x, y: s.loc.y, z: s.loc.z }; },
   locateKraken: () => { const p = player.body.pos; return findKrakenLair(p.x, p.z); },
   locateHydra: () => { const p = player.body.pos; return findHydraLair(p.x, p.z); },
   locateCity: () => {
@@ -3529,6 +4850,8 @@ const commandCtx = {
   },
   dimension: () => dimension(),
   setWeather: k => setWeather(k),
+  zombie: on => ZC.command(on),
+  extras: (sub, arg) => XF.command(sub, arg, { seed: builtSeed || 1 }),
   locateSky: () => {
     const p = player.body.pos;
     return dimension() === 'overworld' ? locateSkyKingdom(p.x, p.z) : null;
@@ -3539,10 +4862,19 @@ const commandCtx = {
   },
   locateBiome: idx => {
     const p = player.body.pos;
+    if (idx >= BIOME.NETHER_WASTES) {                  // Nether biomes: looked up in Nether coordinates (the Overworld's divided by 8)
+      const k = dimension() === 'nether' ? 1 : 1 / 8;
+      return findNetherBiome(Math.floor(p.x * k), Math.floor(p.z * k), idx);
+    }
     const f = dimension() === 'overworld' ? findBiome(Math.floor(p.x), Math.floor(p.z), idx) : null;
-    return f && { x: f.x, y: surfaceY(f.x, f.z) + 1, z: f.z };
+    return f && { x: f.x, y: f.y ?? surfaceY(f.x, f.z) + 1, z: f.z };       // the Deep Dark comes with a spot inside its cave
+  },
+  locateBastion: () => {
+    const p = player.body.pos, k = dimension() === 'nether' ? 1 : 1 / 8;
+    return findNetherBastion(p.x * k, p.z * k);
   },
   setDimension: d => travel(d),
+  platform: n => { if (dimension() !== 'platform') travel('platform'); if (n) PlatG.toLevel(n); },       // /platform [level]
   setBlock: (x, y, z, id) => {
     if (!inBounds(x, y, z) || y < 1) return false;
     changeBlock(x, y, z, id);
@@ -3600,27 +4932,67 @@ function changeSetting(id, value) {
     return;
   }
   if (id === 'difficulty' && world) world.difficulty = value;
+  if (id === 'changeKeys') { openKeys(); return; }
   settings[id] = value;
+  if (id === 'controlPreset') Object.assign(settings, KM.presetSettings(value));        // Minecraft: locked mouse, 100%; Mythcraft: Free Mouse, 60%
   saveSettings(settings);
   applySettings();
+  if (id === 'controlPreset') buildSettingsUI($('settingsList'), settings, changeSetting);
   const btn = $(`set-${id}`);
   if (btn && btn.tagName === 'BUTTON') btn.textContent = typeof value === 'boolean' ? (value ? 'ON' : 'OFF') : value;
 }
 
+// Options > Controls > Change keys: click an action, press a key.
+function openKeys() {
+  openKeysScreen({
+    preset: () => settings.controlPreset, binds: () => settings.keyBinds,
+    setBinds: b => { settings.keyBinds = KM.cleanBinds(b); saveSettings(settings); renderControlsBox(); },
+  });
+}
+// The first time someone presses Play: "Do you play Minecraft?" Yes picks the Minecraft keys (changeable in Options).
+function askControlsOnce(then) {
+  if (settings.mcAsked || TOUCH) { then(); return; }
+  askMinecraftControls(yes => {
+    settings.mcAsked = true;
+    if (yes) { settings.controlPreset = 'Minecraft'; Object.assign(settings, KM.presetSettings('Minecraft')); }
+    saveSettings(settings);
+    applySettings();
+    then();
+  });
+}
+// The controls box (bottom right) shows the keys in use.
+let cbMap = null;
+function renderControlsBox() {
+  const map = kmap();
+  if (map === cbMap) return;
+  cbMap = map;
+  $('controlsBox').innerHTML = KM.controlsHtml(map, settings.controlPreset, Modes.controlLines());
+  const hk = $('helpKeys');
+  if (hk) hk.innerHTML = KM.helpKeysHtml(settings.controlPreset, settings.keyBinds);
+}
+if ($('helpKeys')) $('helpKeys').innerHTML = KM.helpKeysHtml(settings.controlPreset, settings.keyBinds);
 function applySettings() {
   if (!camera) return;
+  cbMap = null;
+  renderControlsBox();
   setViewRadius(settings.renderDistance);
   const far = CHUNK * settings.renderDistance;
   fogFar = far;
   scene.fog.near = far * 0.45;
   scene.fog.far = far;
-  camera.fov = settings.fov;
+  camera.fov = settings.fov * mods.fovMul;
   camera.far = far + 30;
   camera.updateProjectionMatrix();
   const gui = { Small: 0.8, Normal: 1, Large: 1.25 }[settings.guiScale];
   for (const id of ['hud', 'hotbar', 'hearts', 'bossbar', 'debugInfo', 'chat']) $(id).style.zoom = gui;
   if (settings.difficulty === 'Peaceful') clearHostiles(scene);
+  XF.applySettings(settings);
+  setFlorenceVolume(settings.music, settings.musicVolume);
+  document.body.classList.toggle('free-mouse', freeMode());
+  document.body.classList.toggle('big-crosshair', !!settings.bigCrosshair);
+  if (freeMode() !== wasFree) { wasFree = freeMode(); freePlaying = false; syncHint(); }      // switching the mouse mode pauses (Options is only open while paused)
 }
+let wasFree = !TOUCH && !!settings.freeMouse;
 
 function openSettings() {
   buildSettingsUI($('settingsList'), settings, changeSetting);
@@ -3637,14 +5009,35 @@ function seedFrom(text) {
   return h;
 }
 
-// Become a character: its powers, its look, and the touch buttons for its R and F powers.
-function applyCharacter(c, playerName) {
-  char = { name: playerName || c.name, powers: c.powers };
+let lookId = 'player';
+let forcedLook = null;               // Who Can You Trust?: everybody is a lightbulb robot (a parsed look from trustsim.js)
+let trustFlew = false;
+// Make the player model again (a new character, or a new skin from the skin editor).
+function rebuildPlayerModel() {
   scene.remove(playerModel.group);
-  playerModel = buildPlayer(lookFor(c.id));
+  playerModel = buildPlayer(ZC.look() || forcedLook || XF.lookWithSkin(lookId, lookFor(lookId)));      // Zombie Curse: the zombie look
   armorKey = '';                                        // show the armour on the new model
+  if (RSR.active()) playerModel.setLost(RSR.bodyState().lost);      // Real Sword Fighting: lost limbs stay hidden
   playerModel.group.visible = false;
   scene.add(playerModel.group);
+}
+
+// A mix keeps at most 3 characters, or 5 while you are a Team Battle Captain. Extra ones are dropped (and you are told).
+function fitMix(c) {
+  if (!c || !c.mix) return c;
+  const { def, dropped } = MX.fitToLimit(MX.mixDefOf(c), MX.memberLimit(Modes.isCaptain()));
+  const t = dropped && def ? MX.registerMix(def) : null;
+  if (!t) return c;
+  if (world) world.mix = MX.mixDefOf(t);
+  toast('🧬 Mix trimmed', `Only a Team Battle Captain can mix 5 characters. Your mix is now ${t.name}.`);
+  return t;
+}
+// Become a character: its powers, its look, and the touch buttons for its R and Z powers.
+function applyCharacter(c, playerName) {
+  c = fitMix(c);
+  char = { name: c.mix ? c.name : playerName || c.name, powers: c.powers, bonus: c.bonus || null };       // a hybrid shows as its creature name
+  lookId = c.id;
+  rebuildPlayerModel();
   fx.reset();
   $('tR').hidden = char.powers.length < 3;
   $('tF').hidden = char.powers.length < 4;
@@ -3652,16 +5045,25 @@ function applyCharacter(c, playerName) {
 
 // Start playing a world. `save` is its saved state, or null for a brand new world.
 function startWorld(meta, save) {
+  if (!settings.mcAsked && !TOUCH && !ModRun.isTempWorld(meta)) { askControlsOnce(() => startWorld(meta, save)); return; }
   world = meta;
+  RSR.start(meta.rs === true, save && save.rs, false);       // Real Sword Fighting (world option): body parts, saved with the player
+  setRealSword(meta.rs === true);
+  clearLimbFx(scene);
+  JR.start(meta);                                           // Team Battle job and its numbers
   migrateSave(save);
   refreshMods();
   wardenWoken.clear();
   minotaurWoken.clear();
   placesSeen = new Set((save && save.places) || []);
+  // a custom character comes back from the world itself if the browser storage no longer has it
+  if (!CHARACTERS.some(x => x.id === meta.charId)) { registerCustom(meta.custom || (save && save.custom)); MX.registerMix(MX.autofillMix(meta.mix || (save && save.mix))); }
   let c = characterById(meta.charId);
   // hunters play hunter characters, players play myths: fix an old save or a mismatch
-  if (!canPick(c, meta.role || 'player')) c = characterById(meta.role === 'hunter' ? 'wolf' : 'player');
+  if (!canPick(c, meta.role || 'player') || meta.cl) c = characterById(meta.role === 'hunter' && !meta.cl ? 'wolf' : 'player');      // Classic Minecraft rules: everyone is the plain Player (no powers)
   meta.charId = c.id;
+  meta.custom = defOf(c) || undefined;                   // the world keeps its custom character
+  meta.mix = MX.mixDefOf(c) || undefined;                // ... or its mix
   applyCharacter(c, meta.playerName);
   $('menu').style.display = 'none';
   $('hud').style.display = 'block';
@@ -3670,9 +5072,10 @@ function startWorld(meta, save) {
   $('crosshair').style.display = 'block';
   $('clickHint').querySelector('p').textContent = TOUCH
     ? `${meta.name}: playing as ${char.name}. Tap to start. Left stick walks, drag on the right to look.`
-    : `${meta.name}: playing as ${char.name}. Click to start. I = inventory, V = third person.`;
+    : `${meta.name}: playing as ${char.name}. Click to start. ${keyLabel('inventory')} = inventory, ${keyLabel('view')} = camera view.`;
   touchPlaying = false;
-  $('clickHint').style.display = 'flex';
+  freePlaying = false;
+  syncHint();
 
   endDefeated = !!(save && save.endDefeated);
   krakenDefeated = !!(save && save.krakenDefeated);
@@ -3688,17 +5091,20 @@ function startWorld(meta, save) {
   player.hunger = S.newHunger();
   if (save && Number.isFinite(save.food)) player.hunger.food = Math.max(0, Math.min(S.MAX_FOOD, save.food));
   player.spawn = save && Array.isArray(save.bed) && save.bed.length === 3 && save.bed.every(Number.isInteger) ? save.bed : null;
-  generateWorld(meta.seed, { type: meta.type, structures: meta.structures });
+  generateWorld(meta.seed, { type: meta.type, structures: meta.structures, biome: meta.biome });
   // old saves only have `blocks`, which are Overworld changes; other dimensions are saved separately
   if (save && save.blocks) importBlocks(save.blocks);
   if (save && save.dimBlocks) for (const [d, list] of Object.entries(save.dimBlocks)) importBlocks(list, d);
   M.reset();                                       // redstone machines: timers and pending pad pairing
   if (save && save.blockData) importBlockData(save.blockData);
+  WL.importState(save && save.wlOn);               // the channels a Wireless Remote switched on
   M.afterLoad();                                   // pairs teleporter pads and restarts timed doors and buttons
+  KT.reset(); KT.importState(save && save.traps);  // K2: collapsed floors and trap water come back, robot guards return to their posts
   clearDecor();
   redstoneDirty = true;
   builtSeed = meta.seed;
   settings.difficulty = meta.difficulty;
+  WR.setRules(meta.rules);                         // Game Rules (an old world has none and plays as before)
   applySettings();
 
   player.xp = 0;
@@ -3706,10 +5112,11 @@ function startWorld(meta, save) {
   if (save && Array.isArray(save.inv)) save.inv.forEach((it, i) => { inv[i] = F.unpackStack(it, isValidId); });
   loadout.armor = [0, 1, 2, 3].map(i => {                        // armour, off-hand and potion effects
     const a = F.unpackStack(save && Array.isArray(save.armor) ? save.armor[i] : null, isValidId);
-    return a && F.armorOf(a.id) && F.armorOf(a.id).slot === i ? a : null;
+    return a && F.armorOfStack(a) && F.armorOfStack(a).slot === i ? a : null;
   });
   loadout.off = F.unpackStack(save && save.off, isValidId);
   effects = F.cleanEffects(save && save.fxe);
+  ZC.load(save && save.zc); if (ZC.isCursed() && char) rebuildPlayerModel();      // Zombie Curse (one boolean)
   enchSeed = save && Number.isInteger(save.eseed) ? save.eseed : 1;
   bowT = 0; drinkT = 0; blocking = false; armorKey = '';
   clearArrows(scene);
@@ -3721,7 +5128,7 @@ function startWorld(meta, save) {
   player.cd = {};
   player.rushT = 0;
   player.invisT = 0;
-  player.health = 20;
+  player.health = RSR.startHp();
   player.dead = false;
   player.air = AIR_MAX;
   player.drownT = 0;
@@ -3736,9 +5143,12 @@ function startWorld(meta, save) {
   trial = null;
   wasNight = null;
   nightAlive = false;
-  gamemode = (save && save.gamemode) || (meta.mode === 'creative' ? 'creative' : 'survival');
-  if (!save || !save.pos) dayCount = 0;
+  gamemode = (save && save.gamemode) || (meta.mode === 'creative' ? 'creative' : meta.mode === 'spectator' ? 'spectator' : 'survival');
+  if (!save || !save.pos) { dayCount = 0; insomnia = M2.newInsomnia(); }
   importMaps(save && save.maps);
+  Tg.importState(save && save.tools, isValidId);
+  K6.importState(save && save.k6);                // fridges, shop counters, dishes cooked
+  toolSpawn = null;
   resetWeather();
   weatherQuiet = 2;
   eruption = null;
@@ -3747,34 +5157,53 @@ function startWorld(meta, save) {
   clearMobs(scene);
   Pets.clearPets(scene);
   Creatures.clear(scene);
+  Myth.clear(scene);
+  Animals.clear(scene);
+  K4.clear(scene);
+  Overmon.clear(scene);
   respawn(false);
   if (save && save.pos) {
     player.body.pos.set(save.pos[0], save.pos[1], save.pos[2]);
     player.yaw = save.yaw || 0;
     player.pitch = save.pitch || 0;
-    player.health = save.health || 20;
+    player.health = save.health || RSR.startHp();
     player.xp = save.xp || 0;
     player.fallPeak = save.pos[1];
     if (save.dim) setDimension(save.dim);          // missing (an old save) means the Overworld
     if (save.carts) M.importCarts(save.carts);
     dayTime = save.dayTime ?? dayTime;
     dayCount = save.dayCount || 0;
+    insomnia = M2.newInsomnia(); insomnia.nights = save.insomnia || 0;
     if (dimension() === 'end') startEndFight();    // mobs are not saved: the dragon and crystals come back
   } else if (meta.bonus) {
     giveBonusChest();
   }
   SX.importState(save && save.struct);                                    // villages: Bad Omen, Hero of the Village, opened vaults
+  if (save && save.myth) Myth.importState(scene, save.myth);                     // summoned Mythcraft creatures
+  Comp.importState(scene, save && save.companions);                              // tamed companions: names, levels, orders
+  K9.importState(save && save.k9);                                                // arenas built with the Sports Kit and the bests
+  K10.load(world, save && save.k10);                                             // town, bank, claims, news, museum (k10game.js)
+  Animals.importState(scene, save && save.animals);                              // summoned real animals and the Animal Book's seen list
+  Overmon.importState(scene, save && save.overmon);                              // your Overmon box, squad, powers and Orb Stops
+  PlatG.importState(save && save.plat);                                        // Platform World: coins collected, levels completed
+  K8.importState(save && save.k8);                                             // magic schools, cauldrons, circles, daily gifts
+  Gadgets.importState(save && save.gadgets);                                         // painted blocks
+  XF.importState(save && save.extras);                                    // eggs found, presents, party, firework launchers
   if (save && save.creatures) Creatures.importState(scene, save.creatures);        // kept fish, frogs, allays, sniffers, hives and the Queen
   if (save && save.pets) Pets.importPets(scene, save.pets, petCtx);      // tamed animals, pets, boats and what you were riding
   // draw everything around the player before play starts; later chunks load a few per frame
   updateChunks(player.body.pos.x, player.body.pos.z, 9999);
-  manhunt = meta.multiplayer || meta.robot
+  manhunt = meta.multiplayer && meta.play === 'team'
+    ? { role: 'player', goalDays: 0, days: 0, robot: false, won: false, robotT: 0, team: true, kit: true }      // Team Battle: the team picks the role each round
+    : meta.multiplayer || meta.robot
     ? { role: meta.role || 'player', goalDays: meta.goalDays || 100, days: (save && save.days) || 0, robot: !!meta.robot, won: false, robotT: 10 }
     : null;
   lastAttacker = '';
   saveT = 0;
   Modes.start(meta, !!meta.multiplayer);
-  $('pauseRound').hidden = !Modes.needsStart();
+  PT.startWorld(meta);
+  PT.recheckStart();                            // over the daily limit already? then it stays locked
+  paintPauseButtons();
   renderScreen();
   saveWorld();
 }
@@ -3791,35 +5220,43 @@ function giveBonusChest() {
 
 // Save the world being played (blocks, inventory, where you are). Hardcore worlds that ended are not saved.
 function saveWorld() {
-  if (!world || world.gameOver || world.multiplayer) return;   // multiplayer worlds live with their players
+  if (!world || world.gameOver || world.multiplayer || ModRun.isTempWorld(world)) return;   // the Block Lab test world is never saved   // multiplayer worlds live with their players
   world.lastPlayed = Date.now();
+  world.rules = WR.changedRules(WR.rules());        // Game Rules that differ from the defaults (/gamerule changes them)
   const p = player.body.pos;
   const ok = saveWorldMeta(world) && saveWorldData(world.id, {
     v: SAVE_VERSION,
-    blocks: exportBlocks(), blockData: exportBlockData(), carts: M.exportCarts(),
+    blocks: exportBlocks(), blockData: exportBlockData(), wlOn: WL.exportState(), traps: KT.exportState(), carts: M.exportCarts(),
     dimBlocks: exportOtherBlocks(), dim: dimension(),
     inv: inv.map(F.packStack),
-    armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, eseed: enchSeed,        // fighting gear
-    dayCount, maps: exportMaps(),
+    armor: loadout.armor.map(F.packStack), off: F.packStack(loadout.off), fxe: effects, zc: ZC.save() || undefined, eseed: enchSeed,        // fighting gear
+    dayCount, insomnia: insomnia.nights, maps: exportMaps(),
     pos: [p.x, p.y, p.z], yaw: player.yaw, pitch: player.pitch,
     health: player.health, dayTime, gamemode, days: manhunt ? manhunt.days : 0, xp: player.xp,
+    custom: defOf(characterById(world.charId)) || undefined, mix: MX.mixDefOf(characterById(world.charId)) || undefined,
     endDefeated, krakenDefeated, hydraDefeated, places: [...placesSeen], legends: Legends.exportState(),
-    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(),
+    pets: Pets.exportPets(), struct: SX.exportState(), creatures: Creatures.exportState(), myth: Myth.exportState(), companions: Comp.exportState(), animals: Animals.exportState(), k9: K9.exportState(), overmon: Overmon.exportState(), gadgets: Gadgets.exportState(), k8: K8.exportState(), plat: PlatG.exportState(), extras: XF.exportState(),
     clock: S.clock(), crops: S.exportCrops(), furnaces: S.exportFurnaces(),      // farming and smelting
-    food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn,
+    tools: Tg.exportState(),                                                      // ender chest and last death
+    k6: K6.exportState(),                                                         // fridges, shop counters, dishes cooked
+    food: Math.round(player.hunger.food * 100) / 100, bed: player.spawn, rs: RSR.save(),
   });
   if (!ok) toast('💾 Could not save', 'The browser is out of room. Delete an old world on the Select World screen.');
 }
 
 // Save and Quit to Title, like Minecraft's pause menu.
 function quitToTitle() {
+  PlatG.hide();
+  PT.stopWorld();
   Modes.stop();
+  Store.reset();
   MP.leave();
   clearBlueprint();
   if (screen) closeScreen();
   if (chatOpen) closeChat();
   saveWorld();
   M.reset();
+  KT.reset();
   hideMap();
   hideWeather();
   world = null;
@@ -3829,13 +5266,27 @@ function quitToTitle() {
   sleep = null; bedRest = 0;
   $('sleepFade').style.opacity = '0';
   $('hunger').hidden = true;
-  touchPlaying = false;
+  touchPlaying = false; freePlaying = false;
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseLeft = false;
   clearMobs(scene);
   clearArrows(scene);
   Pets.clearPets(scene);
   Creatures.clear(scene);
+  Tg.stopAll();
+  K6.stop();
+  Myth.clear(scene);
+  Comp.clear(scene);
+  Animals.clear(scene);
+  K4.clear(scene);
+  Overmon.clear(scene);
+  Gadgets.clear();
+  K3.clear();
+  K8.clear();
+  XF.reset();
+  K1.reset();
+  K9.reset();
+  K10.reset();
   document.exitPointerLock();
   for (const id of ['hud', 'hotbar', 'hearts', 'crosshair']) $(id).style.display = 'none';
   $('touch').hidden = true;
@@ -3858,6 +5309,7 @@ function quitToTitle() {
 function initThree() {
   const canvas = $('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  rendererRef = renderer;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   scene = new THREE.Scene();
@@ -3865,6 +5317,7 @@ function initThree() {
   camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 220);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
+  aimBox = createAimBox(scene);
 
   ambient = new THREE.AmbientLight(0xffffff, 0.7);
   scene.add(ambient);
@@ -3886,6 +5339,7 @@ function initThree() {
   Legends.initSky(scene);
 
   ghost = createGhost(scene);
+  Carry = createCarry(scene, carryCtx);
   const atlas = makeAtlas();
   solidMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
   waterMat = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false });
@@ -3894,15 +5348,38 @@ function initThree() {
   const portalMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
   initRender(scene, solidMat, waterMat, glowMat, portalMat);
   initDecor(scene);
+  Gadgets.init(scene, gadgetCtx);
+  K3.init(scene, k3Ctx);
+  Pets.setBoatMul(() => K3.boatMul());
   initFx(scene);
   initWeather(scene);
 
+  KT.init(trapCtx);
+  JR.init({                                 // Team Battle jobs, Doctor Potions, Call Doctor (jobsrun.js)
+    player, toast: (t, x) => toast(t, x), addItem: id => addItem(id), consumeSelected: () => consumeSelected(),
+    countItem: id => inv.reduce((n, st) => n + (st && st.id === id ? st.count : 0), 0),
+    itemId: name => I[name] ?? B[name], isTrap: id => KT.isTrapBlock(id),
+    placeBlock: () => placeBlock(), heldIsBlock: () => !!(inv[slot] && inv[slot].id && inv[slot].id < ITEM_BASE),
+    setInvis: secs => { player.invisT = Math.max(player.invisT, secs); },
+    players: () => MP.players(), myPeer: () => MP.myPeer(), send: msg => MP.sendGame(msg), name: () => char.name, yaw: () => player.yaw, dim: () => dimension(),
+  });
+  RSR.init({                                // Real Sword Fighting: the player's body parts (rsrun.js)
+    player, get scene() { return scene; }, toast: (t, x) => toast(t, x),
+    setLost: list => { if (playerModel && playerModel.setLost) playerModel.setLost(list); },
+    limbColor: part => (playerModel && playerModel.limbColors ? playerModel.limbColors[part] : 0xd9a477),
+    directHurt: n => { player.health = Math.max(0, player.health - n); player.hurtFlash = 0.2; if (player.health <= 0) die(); },
+    die: why => { toast('💫 Out', why); player.health = 0; die(undefined, true); },
+  });
   M.init({
     scene, player, keys, inv,
-    set: changeBlock, rebuild: rebuildMesh, toast, addItem, consumeSelected, changed: renderHotbar,
+    set: changeBlock, rebuild: rebuildMesh, toast, addItem: (id, ex) => (gamemode === 'spectator' ? false : addItem(id, ex)), consumeSelected, changed: renderHotbar,
+    sturdy: (x, y, z) => EX.hasBlockEnch(getData(x, y, z), 'sturdy'),        // Sturdy enchanted blocks survive TNT
+    grief: () => WR.rule('mobGriefing'),                                      // TNT leaves blocks alone when Mob griefing is off
     heldId: () => (inv[slot] ? inv[slot].id : 0),
     hurt: (n, x, z) => { damage(Math.round(n * DIFFICULTY_DMG[settings.difficulty])); if (n > 0) knockPlayer({ x, z }, 12); },
     look: lookDir, eye: eyePos, gamemode: () => gamemode,
+    remotePlayers: () => R2.playerPresence(MP.players(), dimension()),
+    daylight: () => (dimension() === 'overworld' ? Math.max(0, Math.sin(dayTime * Math.PI * 2)) : 0),
     openContainer,
     pause: on => {
       if (on) {
@@ -3936,8 +5413,8 @@ function initThree() {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (char && !player.dead) tickSurvival(dt);       // furnaces and crops keep going while a screen is open
-    if (char && !player.dead && !screen && !chatOpen) update(dt);
-    if (char) renderer.render(scene, camera);
+    if (char && !player.dead && !screen && !chatOpen && !PT.locked()) { update(dt); modTick(dt); }
+    if (char) { renderer.render(scene, camera); Gadgets.afterRender(canvas); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -3961,6 +5438,10 @@ function setupSlots() {
     $('gearCol').appendChild(el);
   });
   $('eSlot').addEventListener('click', clickEnchantSlot);
+  MUI.initPanel(panelCtx);
+  MUI.buildAnvil($('invPanel'), { slot: clickAnvilSlot, take: takeAnvilOutput, changed: () => renderScreen() });
+  $('fSlot').addEventListener('click', () => clickIn(craft, 0));
+  ForgeUI.buildForgeButtons($('fOpts'), doForge);
   for (let i = 0; i < 3; i++) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'eopt';
@@ -4017,7 +5498,7 @@ function showCharacter(c, p = 'char') {
   c.powers.forEach((k, i) => {
     const li = document.createElement('li');
     const only = POWERS[k].hunter ? ' (hunters only)' : '';
-    li.textContent = `${SLOT_NAMES[i]}: ${POWERS[k].name}${only}. ${POWERS[k].desc} ${unlocked.has(k) ? '✅ unlocked' : '🔒 locked'}`;
+    li.textContent = `${slotName(i)}: ${POWERS[k].name}${only}. ${POWERS[k].desc} ${unlocked.has(k) ? '✅ unlocked' : '🔒 locked'}`;
     list.appendChild(li);
   });
 }
@@ -4076,6 +5557,9 @@ let selectedMod = MODS[0].id;
 let modTab = 'All';
 const allMods = () => [...MODS, ...customMods];
 
+// Is this mod yours to use? (free, bought, or Creative / cheats)
+const isUnlockedMod = id => usableMods(new Set([id]), unlockedMods, freeAllMods()).has(id);
+
 function setModActive(id, on) {
   if (on) activeMods.add(id); else activeMods.delete(id);
   saveMods(activeMods);
@@ -4100,12 +5584,13 @@ function modRow(m) {
   const row = document.createElement('button');
   row.type = 'button';
   row.className = 'mod-row' + (m.id === selectedMod ? ' sel' : '');
-  const on = activeMods.has(m.id);
+  const locked = !m.custom && !isUnlockedMod(m.id);
+  const on = activeMods.has(m.id) && !locked;
   row.innerHTML = '<span><i class="swatch"></i></span><span class="state"></span>';
   const sw = row.children[0].firstChild;
   if (m.color) sw.style.background = m.color; else sw.hidden = true;
   row.children[0].append(m.name);
-  row.children[1].textContent = on ? 'ON' : 'OFF';
+  row.children[1].textContent = locked ? `🔒 ${m.price}` : on ? 'ON' : 'OFF';
   row.children[1].classList.toggle('off', !on);
   row.addEventListener('click', () => { selectedMod = m.id; renderMods(); });
   return row;
@@ -4125,7 +5610,10 @@ function renderModInfo(m) {
     b.addEventListener('click', fn);
     info.children[5].appendChild(b);
   };
-  add(activeMods.has(m.id) ? 'Disable' : 'Enable', () => setModActive(m.id, !activeMods.has(m.id)));
+  if (!m.custom && !isUnlockedMod(m.id)) {          // a store mod you have not bought yet
+    info.children[4].textContent += ` In the coin shop for ${m.price} coins: press B in a game. Creative and cheats worlds get every mod free.`;
+    add('🔒 Buy it in the Shop', () => toast('🔒 Coin Store', 'Start a world and press B (the Shop) to buy this mod with coins.'));
+  } else add(activeMods.has(m.id) ? 'Disable' : 'Enable', () => setModActive(m.id, !activeMods.has(m.id)));
   if (m.custom) {
     add('Edit', () => openModMaker(m));
     add('Delete', () => deleteCustomMod(m.id));
@@ -4237,14 +5725,20 @@ const MODE_DESC = {
   Survival: 'Mine, craft, build, fight monsters and unlock powers.',
   Hardcore: 'Like Survival, but stuck on Hard and you only get one life.',
   Creative: 'Every block and item, no damage, fly with a double jump. Power challenges do not count.',
+  Spectator: 'Fly through blocks and watch. You cannot touch anything and nothing can touch you.',
 };
-const TYPE_NAMES = { default: 'Default', flat: 'Superflat', amplified: 'Amplified', large: 'Large Biomes' };
-const TYPE_DESC = {
-  default: 'Hills, forests, deserts, snow, jungles, mountains and sea.',
-  flat: 'Completely flat. Great for building.',
-  amplified: 'Giant mountains and deep valleys.',
-  large: 'The same land, but each biome is much bigger.',
-};
+const TYPE_NAMES = WR.TYPE_LABELS;
+// The Team Battle job picker (teamjobs.js): '' means no job.
+const JOBS_UI = { label: j => (j ? TJ.jobLabel(j) : 'None'), next: j => { const L = ['', ...TJ.JOB_IDS]; return L[(L.indexOf(j) + 1) % L.length]; } };
+const TYPE_DESC = WR.TYPE_INFO;
+
+// The Game Rules screen: edits the full rules object it is given, then goes back to `back`.
+let rulesBack = 'createScreen';
+function openRules(rules, back) {
+  rulesBack = back;
+  MUI.paintRules($('rulesList'), rules, () => {});
+  showMenu('rulesScreen');
+}
 
 function setupMenu() {
   // character picker (Create New World, Character tab)
@@ -4252,8 +5746,12 @@ function setupMenu() {
     showCharacter(characterById($('character').value), 'char');
     showCharacter(characterById($('mpCharacter').value), 'mpChar');
   };
-  makePicker($('characterPicker'), $('character'), 'player');
-  const mpPicker = makePicker($('mpCharacterPicker'), $('mpCharacter'), 'player');
+  registerAllCustom();
+  MX.registerAllMixes();
+  // The Character Maker may use the powers you have unlocked, or all of them in Creative or with cheats.
+  const powerPool = every => () => Object.keys(POWERS).filter(k => every() || unlocked.has(k));
+  makePicker($('characterPicker'), $('character'), 'player', { powerPool: powerPool(() => cw.mode === 'Creative' || cw.cheats), mixLimit: () => MX.memberLimit(false), mixBox: $('charMix') });
+  const mpPicker = makePicker($('mpCharacterPicker'), $('mpCharacter'), 'player', { powerPool: powerPool(() => mpW.mode === 'Creative' || mpW.cheats), mixLimit: () => MX.memberLimit(false), mixBox: $('mpCharMix') });
   $('character').addEventListener('change', showBoth);
   $('mpCharacter').addEventListener('change', showBoth);
   showBoth();
@@ -4263,26 +5761,62 @@ function setupMenu() {
   const info = (title, text) => { $('infoTitle').textContent = title; $('infoText').textContent = text; showMenu('infoScreen'); };
   $('toMultiplayer').addEventListener('click', () => {
     $('mpStatus').textContent = MP.available() ? '' : 'Multiplayer needs the game open on claude.ai while signed in.';
+    $('mpFriends').textContent = (f => (f.length ? `Recent players (friends): ${f.map(x => x.name).join(', ')}` : 'Recent players you meet will show up here.'))(Social.loadFriends());
     showMenu('mpScreen');
   });
   $('mpBack').addEventListener('click', () => showMenu('titleScreen'));
   // Manhunt choices on the Multiplayer screen
-  const GOALS = [1, 3, 10, 100];
-  const mpOpts = { role: 'player', robot: false, goal: 100 };   // AI Hunter only if you pick it
+  const GOALS = [1, 3, 5, 7, 10, 15, 20, 100];
+  const BT = TG.BATTLE_TYPES;
+  const mpOpts = { job: '', tl: 0, role: 'player', robot: false, goal: 100, team: 'auto', peace: 2, hf: 'r', bt: 'survive' };   // AI Hunter only if you pick it
   const paintMp = () => {
     $('mpRole').textContent = mpOpts.role === 'hunter' ? 'Hunter' : 'Player';
     $('mpRoleDesc').textContent = mpOpts.role === 'hunter'
       ? 'Hunt down the players. A tracker shows which way the nearest one is.'
       : 'Survive, and fight the hunters if they find you.';
     $('mpRobot').textContent = mpOpts.robot ? 'ON' : 'OFF';
-    $('mpGoal').textContent = `Survive ${mpOpts.goal} day${mpOpts.goal === 1 ? '' : 's'}`;
+    $('mpLimit').textContent = PTm.limitName(mpOpts.tl);
+    $('mpGoal').textContent = `${mpW.play === 'team' ? 'Battle lasts' : 'Survive'} ${mpOpts.goal} day${mpOpts.goal === 1 ? '' : 's'}`;
+    $('mpTeam').textContent = mpOpts.team === 'r' ? 'Red' : mpOpts.team === 'b' ? 'Blue' : 'Auto (smaller team)';
+    $('mpPeace').textContent = mpOpts.peace ? `${mpOpts.peace} day${mpOpts.peace === 1 ? '' : 's'}` : 'None';
+    $('mpHf').textContent = mpOpts.hf === 'r' ? 'Red' : 'Blue';
+    $('mpTeamRows').hidden = mpW.play !== 'team';
+    paintTrust();
+    const bt = mpW.play === 'team' ? mpOpts.bt : 'survive';              // what the Team Battle rows show
+    $('mpBt').textContent = BT.find(b => b.id === mpOpts.bt).name;
+    $('mpBtDesc').textContent = BT.find(b => b.id === mpOpts.bt).desc;
+    $('mpGoalRow').hidden = bt !== 'survive';
+    $('mpPeaceRow').hidden = bt !== 'survive';
+    $('mpSurviveNote').hidden = bt !== 'survive';
+    $('mpHfRow').hidden = bt === 'ctf';
+    $('mpHfLabel').textContent = bt === 'hs' ? 'Seekers in round 1' : 'Hunters in round 1';
+    $('mpMinsRow').hidden = !(mpW.play === 'contest' || (mpW.play === 'team' && bt !== 'survive'));
+    $('mpMinsLabel').textContent = mpW.play === 'contest' ? 'Contest time' : bt === 'ctf' ? 'Time limit' : 'Seek time (each round)';
   };
   $('mpRole').addEventListener('click', () => { mpOpts.role = mpOpts.role === 'player' ? 'hunter' : 'player'; paintMp(); mpPicker.setRole(mpOpts.role); });
   $('mpRobot').addEventListener('click', () => { mpOpts.robot = !mpOpts.robot; paintMp(); });
+  $('mpLimit').addEventListener('click', () => { mpOpts.tl = PTm.nextLimit(mpOpts.tl); paintMp(); });
   $('mpGoal').addEventListener('click', () => { mpOpts.goal = GOALS[(GOALS.indexOf(mpOpts.goal) + 1) % GOALS.length]; paintMp(); });
-  paintMp();
+  $('mpTeam').addEventListener('click', () => { mpOpts.team = { auto: 'r', r: 'b', b: 'auto' }[mpOpts.team]; paintMp(); });
+  $('mpBt').addEventListener('click', () => { mpOpts.bt = BT[(BT.findIndex(b => b.id === mpOpts.bt) + 1) % BT.length].id; paintMp(); });
+  $('mpHf').addEventListener('click', () => { mpOpts.hf = mpOpts.hf === 'r' ? 'b' : 'r'; paintMp(); });
+  $('mpPeace').addEventListener('click', () => { mpOpts.peace = [0, 1, 2, 3][(mpOpts.peace + 1) % 4]; paintMp(); });
+  // Who Can You Trust? choices: players 4-15, Foes, and which special roles are in
+  const mpT = { n: 8, foes: 1, d: true, e: true };
+  const trustSetup = () => cleanSetup({ n: mpT.n, foes: mpT.foes, roles: (mpT.d ? 'd' : '') + (mpT.e ? 'e' : '') });
+  const paintTrust = () => {
+    $('mpTrustRows').hidden = mpW.play !== 'trust';
+    const s = trustSetup();
+    mpT.n = s.n; mpT.foes = s.foes;
+    $('mpTn').textContent = String(s.n); $('mpTf').textContent = String(s.foes);
+    $('mpTrD').textContent = mpT.d ? 'ON' : 'OFF'; $('mpTrE').textContent = mpT.e ? (s.foes >= 2 ? 'ON' : 'ON (needs 2 Foes)') : 'OFF';
+  };
+  $('mpTn').addEventListener('click', () => { mpT.n = mpT.n >= 15 ? 4 : mpT.n + 1; paintMpWorld(); });
+  $('mpTf').addEventListener('click', () => { const max = cleanSetup({ n: mpT.n, foes: 99 }).foes; mpT.foes = mpT.foes >= max ? 1 : mpT.foes + 1; paintMpWorld(); });
+  $('mpTrD').addEventListener('click', () => { mpT.d = !mpT.d; paintMpWorld(); });
+  $('mpTrE').addEventListener('click', () => { mpT.e = !mpT.e; paintMpWorld(); });
   // the same world settings as Create New World
-  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10 };
+  const mpW = { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, play: 'normal', cm: 10, classic: false, rs: false, biome: 'Plains', rules: WR.defaultRules() };
   const paintMpWorld = () => {
     const hardcore = mpW.mode === 'Hardcore';
     $('mpMode').textContent = mpW.mode;
@@ -4292,28 +5826,45 @@ function setupMenu() {
     $('mpCheats').textContent = !hardcore && mpW.cheats ? 'ON' : 'OFF';
     $('mpCheats').disabled = hardcore;
     $('mpType').textContent = TYPE_NAMES[mpW.type];
+    $('mpBiomeRow').hidden = mpW.type !== 'single';
+    $('mpBiome').textContent = mpW.biome;
     $('mpStructures').textContent = mpW.structures ? 'ON' : 'OFF';
     $('mpBonus').textContent = mpW.bonus ? 'ON' : 'OFF';
+    $('mpClassic').textContent = mpW.classic ? 'ON' : 'OFF';
+    $('mpRealSword').textContent = mpW.rs ? 'ON' : 'OFF';
+    $('mpJob').textContent = JOBS_UI.label(mpOpts.job);
     const pl = Modes.PLAYS.find(x => x.id === mpW.play);
     $('mpPlay').textContent = pl.name;
     $('mpPlayDesc').textContent = pl.desc;
-    $('mpMinsRow').hidden = mpW.play !== 'contest';
     $('mpMins').textContent = `${mpW.cm} minutes`;
+    paintMp();
   };
   const cyc = (list, v) => list[(list.indexOf(v) + 1) % list.length];
-  $('mpMode').addEventListener('click', () => { mpW.mode = cyc(['Survival', 'Hardcore', 'Creative'], mpW.mode); mpW.cheats = mpW.mode === 'Creative'; paintMpWorld(); });
+  $('mpMode').addEventListener('click', () => { mpW.mode = cyc(['Survival', 'Hardcore', 'Creative', 'Spectator'], mpW.mode); mpW.cheats = mpW.mode === 'Creative'; paintMpWorld(); });
   $('mpDifficulty').addEventListener('click', () => { mpW.difficulty = cyc(['Peaceful', 'Easy', 'Normal', 'Hard'], mpW.difficulty); paintMpWorld(); });
   $('mpCheats').addEventListener('click', () => { mpW.cheats = !mpW.cheats; paintMpWorld(); });
-  $('mpType').addEventListener('click', () => { mpW.type = cyc(['default', 'flat', 'amplified', 'large'], mpW.type); paintMpWorld(); });
+  $('mpType').addEventListener('click', () => { mpW.type = cyc(WR.WORLD_TYPES, mpW.type); paintMpWorld(); });
+  $('mpBiome').addEventListener('click', () => { mpW.biome = cyc(WR.SINGLE_BIOMES, mpW.biome); paintMpWorld(); });
+  $('mpRules').addEventListener('click', () => openRules(mpW.rules, 'mpScreen'));
   $('mpStructures').addEventListener('click', () => { mpW.structures = !mpW.structures; paintMpWorld(); });
   $('mpBonus').addEventListener('click', () => { mpW.bonus = !mpW.bonus; paintMpWorld(); });
-  $('mpPlay').addEventListener('click', () => { mpW.play = cyc(Modes.PLAY_IDS, mpW.play); paintMpWorld(); });
+  $('mpClassic').addEventListener('click', () => { mpW.classic = !mpW.classic; paintMpWorld(); });
+  $('mpRealSword').addEventListener('click', () => { mpW.rs = !mpW.rs; paintMpWorld(); });
+  $('mpJob').addEventListener('click', () => { mpOpts.job = JOBS_UI.next(mpOpts.job); paintMpWorld(); });
+  $('mpPlay').addEventListener('click', () => {
+    mpW.play = cyc(Modes.PLAY_IDS, mpW.play);
+    if (mpW.play === 'trust') mpW.difficulty = 'Peaceful';           // no monsters on the spaceship
+    if (mpW.play === 'team' && mpOpts.goal === 100) mpOpts.goal = 7;      // Team Battle: 7 days a round (about 28 minutes) is a good length
+    paintMpWorld();
+  });
   $('mpMins').addEventListener('click', () => { mpW.cm = cyc(Modes.CONTEST_MINUTES, mpW.cm); paintMpWorld(); });
   paintMpWorld();
 
   const mpJoin = async () => {
     if (!MP.available()) { $('mpStatus').textContent = 'Multiplayer needs the game open on claude.ai while signed in.'; return; }
-    const worldName = $('mpWorld').value.trim();
+    if (!PT.mpAllowed()) { $('mpStatus').textContent = 'Multiplayer is switched off in the grown-up settings.'; return; }
+    const typedWorld = $('mpWorld').value.trim();
+    const worldName = Friends.worldFor(typedWorld);          // the group code as the world name = the group's world
     if (!worldName) { $('mpStatus').textContent = 'Type a world name first.'; return; }
     $('mpStatus').textContent = 'Joining...';
     const c = characterById($('mpCharacter').value);
@@ -4321,7 +5872,8 @@ function setupMenu() {
     const seedText = $('mpSeed').value.trim();
     const mine = {
       mode: mpW.mode.toLowerCase(), difficulty: hardcore ? 'Hard' : mpW.difficulty, cheats: !hardcore && mpW.cheats,
-      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm,
+      type: mpW.type, structures: mpW.structures, play: mpW.play, cm: mpW.cm, gd: mpOpts.goal, pd: mpOpts.peace, hf: mpOpts.hf, bt: mpOpts.bt, tl: mpOpts.tl, cl: mpW.classic, rs: mpW.rs, biome: mpW.type === 'single' ? mpW.biome : undefined, rules: WR.changedRules(mpW.rules),
+      tn: trustSetup().n, tf: trustSetup().foes, tr: trustSetup().roles,
       seed: seedFrom(seedText || MP.roomName(worldName)),     // no seed typed: the world name is the seed
     };
     const hooks = {
@@ -4331,39 +5883,53 @@ function setupMenu() {
         if (!inBounds(x, y, z)) return;
         setBlockIn(dim, x, y, z, id);
         const det = data && typeof data === 'object' ? cleanData(id, data) : null;
-        if (det && (hasData(id) || det.g)) setData(x, y, z, det, dim);
+        if (WLm.isWirelessBlock(id) && data && typeof data === 'object') setData(x, y, z, WLm.cleanWl(data), dim);      // channel and range
+        else if (data && typeof data === 'object' && K1.cleanData(id, data)) setData(x, y, z, K1.cleanData(id, data), dim);      // statues, fans, wallpaper
+        else if (KT.isTrapBlock(id) && data && typeof data === 'object') setData(x, y, z, KT.cleanData(id, data), dim);      // K2: lock owners, codes, facing
+        else if (data && typeof data === 'object' && K10.cleanData(id, data)) setData(x, y, z, K10.cleanData(id, data), dim);    // shop shelves, guild halls
+        else if (id === B.ENDER_CHEST && data && typeof data.code === 'string') setData(x, y, z, { code: TL.cleanCode(data.code) }, dim);
+        else if (data && typeof data === 'object' && BLOCKS[id].shape && BLOCKS[id].shape !== 'box') setData(x, y, z, cleanShape(data), dim);
+        else if (det && (hasData(id) || det.g || det.ench)) setData(x, y, z, det, dim);
         else if (hasData(id)) setData(x, y, z, initData(id, [0, 0, 1]), dim);
         if (dim === dimension()) { meshDirty = true; redstoneDirty = true; }
       },
       chat: text => {
+        if (Modes.chatMuted() && /^<.+?> /.test(text)) return;           // Who Can You Trust?: no free-text chat during the round
         chatLines([text]);
         const m = /^<(.+?)> (.*)$/.exec(text);           // a password door close to the speaker may open
         const who = m && MP.players().find(o => o.name === m[1]);
         if (who) M.hear(m[2], { x: who.x, y: who.y, z: who.z });
       },
       notice: text => chatLines([text]),
-      game: (d, peer) => Modes.onGame(d, peer),
+      game: (d, peer) => { if (Overmon.onGame(d, peer, ovCtx) || JR.onGame(d, peer) || PT.onGame(d) || WL.onGame(d) || K10.onGame(d, peer)) return; if (!Friends.onGame(d, peer)) Modes.onGame(d, peer); },      // party time and remote presses first
+      allowChat: Friends.allowChat,
       // a player we hit was defeated: that is a catch (counts for hunter challenges)
-      onDied: by => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); },
+      onDied: (by, peer) => { if (by && manhunt && manhunt.role === 'hunter' && by === char.name) record('hunt:catch'); Modes.onDied(by, peer); },
+      tagPrefix: peer => Friends.tagPrefix(peer) + Modes.tagPrefix(peer),
+      peaceHides: peer => Modes.peaceHides(peer),
       onEmp: secs => { if (manhunt && manhunt.role === 'player') fx.empFor(secs); },
-      onHit: (dmg, from, name, peer) => {
+      spySees: () => JR.spySees(),
+      onHit: (dmg, from, name, peer, weapon, part) => {
         if (Modes.onPvpHit(dmg, from, name, peer)) return;     // Hide and Seek, Snowball Fight
         lastAttacker = name;
         const before = player.health;
-        const blocked = damage(dmg, 'pvp', from);
+        lastHitPart = '';
+        const blocked = damage(dmg, dmg > HIT_CAP ? 'legend' : 'pvp', from, part);       // a Legend's fist (over 9 damage) cuts through armour (Real Sword Fighting: the part comes with the hit)
+        if (player.health < before) showHitBy(name || 'A player', weapon, '', lastHitPart);
         if (player.health < before || blocked) knockPlayer(from, 8);
       },
       maxBlockId: BLOCKS.length - 1,
     };
     let joined = null;
     try { joined = await MP.join(worldName, hooks, mine); } catch (e) { joined = null; }
+    if (joined && !(await Friends.joinOk(joined.host))) { await MP.leave(); $('mpStatus').textContent = 'Safety: this world has no friends of yours in it, so you did not join. (Change it in Options.)'; return; }
     const o = joined ? joined.opts : mine;
     const meta = {
       id: `mp-${MP.roomName(worldName)}`, name: worldName.slice(0, 32), multiplayer: true,
       mode: o.mode, difficulty: o.difficulty, cheats: o.cheats, type: o.type, structures: o.structures,
-      bonus: mpW.bonus, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10,
-      charId: c.id, playerName: ($('mpName').value.trim() || c.name).slice(0, 16),
-      role: mpOpts.role, robot: mpOpts.robot, goalDays: mpOpts.goal,
+      bonus: mpW.bonus, tl: o.tl || 0, ptHost: joined ? joined.host : true, seed: o.seed, play: o.play || 'normal', cm: o.cm || 10, team: mpOpts.team, tgd: o.gd, tpd: o.pd, thf: o.hf, tbt: o.bt, tn: o.tn, tf: o.tf, tr: o.tr, cl: o.cl === true, rs: o.rs === true, job: mpW.play === 'team' ? mpOpts.job : '', biome: o.biome, rules: o.rules || {},
+      charId: c.id, playerName: o.play === 'trust' ? cleanName($('mpName').value.trim() || c.name) : ($('mpName').value.trim() || c.name).slice(0, 16),     // Who Can You Trust?: 10 letters and numbers
+      role: o.play === 'trust' ? 'player' : mpOpts.role, robot: o.play === 'trust' ? false : mpOpts.robot, goalDays: mpOpts.goal,
       created: Date.now(), lastPlayed: Date.now(),
     };
     $('mpStatus').textContent = '';
@@ -4424,14 +5990,69 @@ function setupMenu() {
     $('clickHint').style.display = 'none';
     showTrophies();
   });
+  // the Achievement Book
+  let bookInGame = false;
+  const showBook = () => {
+    const rows = Social.achievementRows(stats);
+    $('bookCount').textContent = `${rows.filter(r => r.done).length} of ${rows.length} achievements`;
+    const list = $('bookList');
+    list.innerHTML = '';
+    for (const r of rows) {
+      const d = document.createElement('div');
+      d.className = 'trophy' + (r.done ? ' got' : '');
+      d.innerHTML = '<b></b><span></span>';
+      d.children[0].textContent = `${r.done ? r.icon : '🔒'} ${r.name}`;
+      d.children[1].textContent = r.done ? 'Done!' : `${r.desc}: ${Math.floor(r.n)}/${r.goal}`;
+      list.appendChild(d);
+    }
+    showMenu('bookScreen');
+  };
+  $('toBook').addEventListener('click', showBook);
+  $('bookDone').addEventListener('click', () => {
+    if (!bookInGame) { showMenu('challengesScreen'); return; }
+    bookInGame = false;
+    $('menu').style.display = 'none';
+    $('clickHint').style.display = 'flex';
+    showMenu('titleScreen');
+  });
+  $('pauseBook').addEventListener('click', e => { e.stopPropagation(); bookInGame = true; $('menu').style.display = 'block'; $('clickHint').style.display = 'none'; showBook(); });
   $('pauseShop').addEventListener('click', e => { e.stopPropagation(); Modes.openShop(); });
   $('shopDone').addEventListener('click', () => Modes.closeShop());
+  $('pauseUp').addEventListener('click', e => { e.stopPropagation(); Modes.openUpgrades(); });
+  $('upDone').addEventListener('click', () => Modes.closeUpgrades());
+  $('pauseLoad').addEventListener('click', e => { e.stopPropagation(); Modes.openLoadout(); });
+  $('loadDone').addEventListener('click', () => Modes.closeLoadout());
+  // Team Battle: pick another character during peace time
+  let pickPicker = null;
+  $('pausePick').addEventListener('click', e => {
+    e.stopPropagation();
+    const role = manhunt ? manhunt.role : 'player';
+    if (!pickPicker) {
+      pickPicker = makePicker($('pickBox'), $('pickId'), role, { powerPool: () => Object.keys(POWERS).filter(k => unlocked.has(k) || gamemode === 'creative' || (world && world.cheats)), mixLimit: () => MX.memberLimit(Modes.isCaptain()), mixBox: $('pickMix') });
+      $('pickId').addEventListener('change', () => {
+        if (!Modes.canRepick()) { toast('🎭 Too late', 'You can only change character in peace time.'); return; }
+        const name = commandCtx.setCharacter($('pickId').value);
+        if (name) toast('🎭 New character', `You are ${name} now.`);
+      });
+    }
+    $('pickId').value = world.charId;
+    pickPicker.setRole(role);
+    pickPicker.refresh();
+    $('pickPanel').hidden = false;
+  });
+  $('pickDone').addEventListener('click', () => { $('pickPanel').hidden = true; });
   $('pauseRound').addEventListener('click', e => { e.stopPropagation(); Modes.startRound(); resume(); });
   $('openSettings').addEventListener('click', openSettings);
   $('pauseSettings').addEventListener('click', e => { e.stopPropagation(); openSettings(); });
+  $('pauseSend').addEventListener('click', e => {
+    e.stopPropagation();
+    try { window.parent.postMessage({ type: 'blocklab-send' }, location.origin); } catch (err) { /* no parent to tell */ }
+    toast('📨 Sending your code to Claude…', '');
+  });
   $('pauseQuit').addEventListener('click', e => { e.stopPropagation(); quitToTitle(); });
   $('deadQuit').addEventListener('click', quitToTitle);
   $('settingsDone').addEventListener('click', () => { $('settingsPanel').hidden = true; });
+  $('grownUps').addEventListener('click', () => PT.openGrownUps());
   $('toHelp').addEventListener('click', () => { $('helpPanel').hidden = false; });
   $('pauseHelp').addEventListener('click', e => { e.stopPropagation(); $('helpPanel').hidden = false; });
   $('helpDone').addEventListener('click', () => { $('helpPanel').hidden = true; });
@@ -4461,8 +6082,11 @@ function setupMenu() {
     $('cwCheats').disabled = cw.mode === 'Hardcore';
     $('cwType').textContent = TYPE_NAMES[cw.type];
     $('cwTypeDesc').textContent = TYPE_DESC[cw.type];
+    $('cwBiomeRow').hidden = cw.type !== 'single';
+    $('cwBiome').textContent = cw.biome;
     $('cwStructures').textContent = cw.structures ? 'ON' : 'OFF';
     $('cwBonus').textContent = cw.bonus ? 'ON' : 'OFF';
+    $('cwRealSword').textContent = cw.rs ? 'ON' : 'OFF';
     $('cwRobot').textContent = cw.robot ? 'ON' : 'OFF';
     $('cwGoal').textContent = `Survive ${cw.goal} day${cw.goal === 1 ? '' : 's'}`;
     $('cwGoal').disabled = !cw.robot;
@@ -4474,7 +6098,7 @@ function setupMenu() {
   };
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   function resetCreate() {
-    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', structures: true, bonus: false, robot: false, goal: 100, play: 'normal', cm: 10 });
+    Object.assign(cw, { mode: 'Survival', difficulty: 'Normal', cheats: false, type: 'default', biome: 'Plains', rules: WR.defaultRules(), structures: true, bonus: false, rs: false, robot: false, goal: 100, play: 'normal', cm: 10 });
     const n = listWorlds().length;
     $('worldName').value = n ? `New World (${n})` : 'New World';
     $('seed').value = '';
@@ -4486,21 +6110,31 @@ function setupMenu() {
     for (const t of document.querySelectorAll('.tab')) t.hidden = t.dataset.tab !== name;
   };
   for (const b of document.querySelectorAll('.tab-btn')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  // the Multiplayer screen's tabs (Me, Game, World), like Minecraft's world settings
+  const showMpTab = name => {
+    for (const b of document.querySelectorAll('.mptab-btn')) b.classList.toggle('on', b.dataset.mptab === name);
+    for (const t of document.querySelectorAll('.mptab')) t.hidden = t.dataset.mptab !== name;
+  };
+  for (const b of document.querySelectorAll('.mptab-btn')) b.addEventListener('click', () => showMpTab(b.dataset.mptab));
   $('cwMode').addEventListener('click', () => {
-    cw.mode = cycle(['Survival', 'Hardcore', 'Creative'], cw.mode);
+    cw.mode = cycle(['Survival', 'Hardcore', 'Creative', 'Spectator'], cw.mode);
     if (cw.mode === 'Creative') cw.cheats = true;      // Minecraft turns cheats on for Creative worlds
     if (cw.mode === 'Survival') cw.cheats = false;
     paint();
   });
   $('cwDifficulty').addEventListener('click', () => { cw.difficulty = cycle(['Peaceful', 'Easy', 'Normal', 'Hard'], cw.difficulty); paint(); });
   $('cwCheats').addEventListener('click', () => { cw.cheats = !cw.cheats; paint(); });
-  $('cwType').addEventListener('click', () => { cw.type = cycle(['default', 'flat', 'amplified', 'large'], cw.type); paint(); });
+  $('cwType').addEventListener('click', () => { cw.type = cycle(WR.WORLD_TYPES, cw.type); paint(); });
+  $('cwBiome').addEventListener('click', () => { cw.biome = cycle(WR.SINGLE_BIOMES, cw.biome); paint(); });
+  $('cwRules').addEventListener('click', () => openRules(cw.rules, 'createScreen'));
+  $('rulesDone').addEventListener('click', () => showMenu(rulesBack));
   $('cwStructures').addEventListener('click', () => { cw.structures = !cw.structures; paint(); });
   $('cwBonus').addEventListener('click', () => { cw.bonus = !cw.bonus; paint(); });
+  $('cwRealSword').addEventListener('click', () => { cw.rs = !cw.rs; paint(); });
   $('cwRobot').addEventListener('click', () => { cw.robot = !cw.robot; paint(); });
   $('cwPlay').addEventListener('click', () => { cw.play = cycle(Modes.playsFor(false).map(x => x.id), cw.play); paint(); });
   $('cwMins').addEventListener('click', () => { cw.cm = cycle(Modes.CONTEST_MINUTES, cw.cm); paint(); });
-  $('cwGoal').addEventListener('click', () => { const G = [1, 3, 10, 100]; cw.goal = G[(G.indexOf(cw.goal) + 1) % G.length]; paint(); });
+  $('cwGoal').addEventListener('click', () => { const G = [1, 3, 5, 7, 10, 15, 20, 100]; cw.goal = G[(G.indexOf(cw.goal) + 1) % G.length]; paint(); });
   $('cwCancel').addEventListener('click', () => showMenu('worldsScreen'));
 
   const create = () => {
@@ -4514,8 +6148,10 @@ function setupMenu() {
       difficulty: hardcore ? 'Hard' : cw.difficulty,
       cheats: hardcore ? false : cw.cheats,
       type: cw.type,
+      biome: cw.type === 'single' ? cw.biome : undefined,
+      rules: WR.changedRules(cw.rules),
       structures: cw.structures,
-      bonus: cw.bonus,
+      bonus: cw.bonus, rs: cw.rs,
       robot: cw.robot, goalDays: cw.goal, role: 'player', play: cw.play, cm: cw.cm,
       seed: seedFrom(seedText),
       charId: c.id,
@@ -4547,11 +6183,14 @@ function setupMenu() {
 // What a defeated monster drops (straight into your inventory): Ender Pearls from endermen, Blaze Rods from blazes.
 const MOB_DROPS = { enderman: I.ENDER_PEARL, blaze: I.BLAZE_ROD };
 
+// mobs2.js drops are item names: look them up in the item lists. [[id, count]]
+const m2Id = name => I[name] ?? CRI[name] ?? PET_I[name];
+function m2Drops(key) { return M2.rollDrops2(key).map(([n, c]) => [m2Id(n), c]).filter(([id]) => id !== undefined); }
 // A farm animal you defeated drops food (and wool, leather or feathers) straight into your inventory.
 function animalDrops(key) {
   addXp(1);
   const got = [];
-  for (const [id, n] of S.rollDrops(key)) {
+  for (const [id, n] of [...S.rollDrops(key), ...(MOBS[key] && MOBS[key].m2 ? m2Drops(key) : [])]) {
     let given = 0;
     for (let i = 0; i < n; i++) if (addItem(id)) given++;
     if (given) got.push(`${given} ${itemName(id)}`);
@@ -4563,15 +6202,23 @@ setKillListener((key, mob) => {
   fire('kill', key); fire('kill', '*'); addXp(XP_FOR[key] || 5);
   Modes.onKill(key);
   for (const id of Pets.dropsFor(key)) if (addItem(id)) toast(`✨ ${itemName(id)}`, 'The monster dropped something.');
+  if (MOBS[key] && MOBS[key].m2 && !MOBS[key].animal) for (const [id, n] of m2Drops(key)) for (let i = 0; i < n; i++) addItem(id);
   if (MOB_DROPS[key] && addItem(MOB_DROPS[key])) toast(`✨ ${itemName(MOB_DROPS[key])}`, 'The monster dropped something.');
+  if (MOB_DROPS[key]) for (let i = EX.lootingCopies(F.enchLevel(inv[slot], 'looting'), Math.random()); i > 0; i--) addItem(MOB_DROPS[key]);       // Looting
   if (BOSS_LOOT[key]) bossDefeated(key);
   if (key === 'shulker') { addItem(I.SHULKER_SHELL); if (Math.random() < 0.5) addItem(I.SHULKER_SHELL); toast('🟣 Shulker Shell', '2 Shulker Shells and a chest make a Shulker Box.'); }
   Legends.onKill(key);
+  BG.onKill(key);                            // Bedrock Golem: Bedrock Shards
   if (key === 'spider') for (let i = Math.floor(Math.random() * 3); i > 0; i--) addItem(I.STRING);   // spiders drop 0 to 2 string
   if (key === 'ender_dragon' && dimension() === 'end') endVictory = true;
 });
 setupMenu();
 MP.connect();
+Friends.init({
+  players: MP.players, send: MP.sendGame, active: MP.active, dimension, toast, chat: t => chatLines([t]), name: () => (char ? char.name : 'Player'),
+  safety: () => PT.safety(),               // behind the grown-up PIN (playtimeui.js)
+  lookedAt: () => { const h = MP.raycastPlayers(eyePos(), lookDir(), 12); return h ? h.peer : null; },
+});
 initThree();
 Modes.init({
   get scene() { return scene; },
@@ -4581,7 +6228,13 @@ Modes.init({
   tp: (x, y, z) => commandCtx.tp(x, y, z),
   setView: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   setFlying: v => { player.flying = !!v && gamemode === 'creative'; },
-  gamemode: () => gamemode, setMode: m => commandCtx.setMode(m),
+  keyOf: canon => { const a = KM.ACTIONS.find(x => x.canon === canon); return a ? KM.keyName(kmap()[a.id]) : canon; },     // the key's name for an action (Who Can You Trust? role card)
+  lookColor: peer => {                                     // a player's look colour for the Captain vote buttons
+    if (peer === MP.myPeer()) { const l = XF.lookWithSkin(lookId, lookFor(lookId)); return l && Number.isFinite(l.shirt) ? `#${l.shirt.toString(16).padStart(6, '0')}` : '#3cb4c8'; }
+    return MP.lookColor(peer) || '#3cb4c8';
+  },
+  rightHeld: () => mouseRight, setSelfLook: look => { forcedLook = look ? parseLook(look) : null; if (char) rebuildPlayerModel(); },
+  gamemode: () => gamemode, setMode: m => commandCtx.setMode(m), cheats: () => !!(world && world.cheats),
   softHit: from => {                              // a snowball: one heart and a push, but never the last heart
     if (player.dead || gamemode === 'creative') return;
     player.health = Math.max(2, player.health - 2);
@@ -4591,10 +6244,38 @@ Modes.init({
   heal, changeBlock, rebuild: rebuildMesh, active,
   mobRay: (o, d, len) => raycastMobs(o, d, len), hitMob: (m, dmg, from) => hitMob(m, dmg, from),
   sendHit: MP.sendHit, send: MP.sendGame, players: MP.players, myPeer: MP.myPeer,
+  pvpDamage: () => (superHunter() ? 8 : Math.min(HIT_CAP, meleeBase() * fx.strMul() * strengthMul())),
+  roleSetup: () => { if (manhunt) manhunt.kit = true; },      // Team Battle hunters pick their gear in the Hunter Loadout instead
+  heldId: () => (inv[slot] ? inv[slot].id : 0),
+  pvpMul: crit => fx.strMul() * strengthMul() * (crit ? BAL.critMul(player.body.onGround, player.body.vel.y, !player.flying) : 1),
+  smashBonus: () => (!player.body.onGround ? TL.maceBonus(player.fallPeak - player.body.pos.y) : 0),
+  knock: (peer, f) => { const o = MP.players().find(x => x.peer === peer); if (o && Number.isFinite(o.x)) knockPlayer({ x: o.x, z: o.z }, f); },
+  ids: () => ({ ...I, TNT: B.TNT, PLATE: B.PLATE }),
+  giveKit: k => {
+    k.armor.forEach((st, i) => { loadout.armor[i] = st; });
+    for (const [id, n, extra] of k.items) for (let i = 0; i < n; i++) if (!addItem(id, extra)) { toast('🎒 Bag full', 'Some loadout items did not fit.'); break; }
+  },
+  clearItems: () => { clearAllItems(); toast('🎒 Everything gone', 'You lost everything you carried.'); },
+  eliminate: why => spectate(why),
+  spawnMob: (key, x, y, z) => spawnMob(scene, key, { x, y, z }), mobCount: key => mobsOfKey(key).length, dead: () => player.dead,
+  setRole: role => teamRole(role), resetMe: () => newRound(), teamChat: text => MP.sendChat(text, true),
   name: () => (char ? char.name : 'Player'), spawn: findSpawn,
 });
 // The Legends update (legendgame.js): Ice Dragon, pirates, goblin shop, ghosts, slime arena, the Moon.
 Object.assign(S.FOODS, LEGEND_FOODS);                 // Moon Cheese can be eaten
+// Food and cooking (k6game.js): what it needs from the game.
+const K6 = createK6({
+  inv: () => inv, slot: () => slot, toast, changed: () => renderHotbar(), itemName, getBlock: (x, y, z) => getBlock(x, y, z),
+  pos: () => player.body.pos, dimension: () => dimension(), tp: (x, y, z) => commandCtx.tp(x, y, z), puff: (x, y, z) => burst(x, y, z),
+  heal: n => heal(n), coins: (n, why) => Modes.giveCoins(n, why), stat: s => Modes.onStat(s, 1), furniture: id => isFurniture(id),
+  closeKey: code => code === 'Escape' || KM.canon(kmap(), code) === 'KeyI',      // Esc or the Inventory key (it follows the key preset)
+  openContainer, pause: on => {
+    if (on) { chatOpen = true; for (const k of Object.keys(keys)) keys[k] = false; mouseLeft = false; document.exitPointerLock(); $('clickHint').style.display = 'none'; }
+    else { chatOpen = false; resume(); }
+  },
+});
+Object.assign(S.FOODS, K6.foods());                 // Food and cooking: the 20 new dishes
+Object.assign(S.FOODS, storeFoods());                 // Cooking Plus dishes (they can only be crafted while the mod is on)
 Legends.init({
   get scene() { return scene; }, player, playerModel: () => playerModel,
   toast, addItem: id => addItem(id), takeItem: petCtx.takeItem,
@@ -4609,6 +6290,7 @@ SX.init({
   count: id => inv.reduce((n, s) => n + (s && s.id === id ? s.count : 0), 0),
   take: (id, n) => { for (let i = 0; i < inv.length && n > 0; i++) { const s = inv[i]; if (s && s.id === id) { const t = Math.min(n, s.count); s.count -= t; n -= t; if (s.count <= 0) inv[i] = null; } } },
   hasRoom: id => inv.some(s => !s) || inv.some(s => s && s.id === id && s.count < STACK && !s.mid),
+  treasureFound: () => Modes.onTreasure(),               // Team Battle: treasure is an upgrade point source
   lootMul: () => mods.lootMul, difficulty: () => settings.difficulty, peaceful: () => settings.difficulty === 'Peaceful',
   dead: () => player.dead, dimension: () => dimension(), addXp: n => addXp(n),
   hurt: n => {                              // trap and arrow damage: scaled by the difficulty, never takes the last heart
@@ -4617,10 +6299,138 @@ SX.init({
   },
   shake: v => { shake = Math.max(shake, v); },
 });
+// The fun extras (extrasfx.js, extrasrides.js): seasons, party, eggs, fireworks, photo mode, skins, karts, rockets...
+XF.init({
+  get scene() { return scene; }, get camera() { return camera; }, player, keys,
+  toast, addItem: id => addItem(id), takeItem: petCtx.takeItem, changed: () => renderHotbar(),
+  gamemode: () => gamemode, dimension: () => dimension(), look: lookDir, itemName,
+  coins: (n, why) => Modes.giveCoins(n, why), trophy: key => awardTrophy('wins', key),
+  shake: v => { shake = Math.max(shake, v); },
+  playerModel: () => playerModel, refreshModel: () => { if (char) rebuildPlayerModel(); },
+  snapshot: () => { rendererRef.render(scene, camera); try { return rendererRef.domElement.toDataURL('image/png'); } catch (e) { return null; } },
+  travel: dim => { rocketTrip = true; try { travel(dim); } finally { rocketTrip = false; } },
+  pause: on => {                                  // the same as the redstone password prompt: stop the game while a screen is open
+    if (on) {
+      chatOpen = true;
+      for (const k of Object.keys(keys)) keys[k] = false;
+      mouseLeft = false;
+      document.exitPointerLock();
+      $('clickHint').style.display = 'none';
+    } else { chatOpen = false; resume(); }
+  },
+});
+
+K9.init({
+  get scene() { return scene; }, player, toast, rebuild: () => rebuildMesh(),
+  held: () => (inv[slot] ? inv[slot].id : 0), consume: consumeSelected, addItem: id => addItem(id),
+  eye: eyePos, look: lookDir, mouseLeft: () => mouseLeft, day: () => dayCount, dimension: () => dimension(), dead: () => player.dead,
+  send: m => Modes.sendGm(m), keyLabel: () => keyLabel('k9cycle'),
+});
+
+K10.init({
+  toast, chat: t => chatLines([t]), record: (s, n) => record(s, n),
+  name: () => (char ? char.name : 'Player'), pos: () => player.body.pos, seed: () => builtSeed || 1,
+  day: () => dayCount, dayTime: () => dayTime, bed: () => !!player.spawn, pause: () => gadgetCtx.pauseFor(),
+  coins: () => Modes.coins(), giveCoins: (n, why) => Modes.giveCoins(n, why), spendCoins: n => Modes.spendCoins(n),
+  battle: () => !!Modes.teamBattle(), pets: () => Pets.allPets(), burst: (x, y, z, n, color, speed, life) => fxBurst(x, y, z, n, color, speed, life),
+  players: MP.players, send: MP.sendGame, mpActive: MP.active, safety: () => PT.safety(),
+  setData: (x, y, z, d) => setDecor(x, y, z, d),
+  held: () => inv[slot] || null,
+  takeHeld: n => { const s = inv[slot]; if (!s) return; s.count -= n; if (s.count <= 0) inv[slot] = null; },
+  count: id => inv.reduce((n, s) => n + (s && s.id === id ? s.count : 0), 0),
+  take: (id, n) => { for (let i = 0; i < inv.length && n > 0; i++) { const s = inv[i]; if (s && s.id === id) { const t = Math.min(n, s.count); s.count -= t; n -= t; if (s.count <= 0) inv[i] = null; } } },
+  giveItem: (id, n, extra) => { for (let k = 0; k < n; k++) if (!addItem(id, extra)) { const p = player.body.pos; M.spawnItem(id, n - k, p.x, p.y + 1, p.z, 0, 2, 0); break; } },
+});
+K1.init({
+  get scene() { return scene; }, player, keys, toast,
+  set: (x, y, z, id, data) => changeBlock(x, y, z, id, data),
+  setData: (x, y, z, d) => setDecor(x, y, z, d),
+  burst: (x, y, z, n, color, speed, life) => fxBurst(x, y, z, n, color, speed, life),
+  smoke: (x, y, z) => M.smoke(x, y, z), heal: n => heal(n), rebuild: () => rebuildMesh(),
+  look: () => lookDir(), useBed: (x, y, z) => useBed(x, y, z),
+});
+
+// The Coin Store update (storegame.js): furniture, content packs and silly mods.
+Store.init({
+  get scene() { return scene; }, get camera() { return camera; }, canvas: $('game'), player,
+  toast, addItem: id => addItem(id), consume: consumeSelected, creative: () => gamemode === 'creative',
+  breakHeld: () => { inv[slot] = null; }, heldStack: () => inv[slot], openContainer, changeBlock, rebuild: rebuildMesh,
+  setDecor: (x, y, z, d) => setDecor(x, y, z, d), tp: (x, y, z) => commandCtx.tp(x, y, z),
+  mobRay: (o, d, len) => raycastMobs(o, d, len), hitMob: (m, dmg, from) => hitMob(m, dmg, from),
+  eye: eyePos, look: lookDir, isDay: () => lastLight >= 0.4 && dimension() === 'overworld', dimension: () => dimension(),
+});
 setupSlots();
 setupInput();
 if (TOUCH) setupTouch();
+// ---------- mods from Block Lab (modrun.js) ----------
+// Mod coordinates are relative to where the player stood when the mod started.
+let modGravity = true;                  // a mod can switch gravity off (setGravity)
+const modHost = {
+  whitelist: () => ModRun.makeWhitelist(modNames()),
+  origin: () => { const p = player.body.pos; return { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }; },
+  inBounds: (x, y, z) => inBounds(x, y, z),
+  setBlock: (name, x, y, z) => { const id = modNames().idOf(name); return id !== undefined && id < ITEM_BASE && commandCtx.setBlock(x, y, z, id); },
+  give: (name, n) => commandCtx.give(modNames().idOf(name), n),
+  summon: name => commandCtx.summon(name, ''),
+  setTime: t => { dayTime = t === 'night' ? 0.55 : 0.1; },
+  chat: text => chatLines([`🧩 mod: ${text}`]),
+  tp: (x, y, z) => commandCtx.tp(x, y, z),
+  setGravity: on => { modGravity = on; player.fallPeak = player.body.pos.y; },
+  jump: power => { player.body.vel.y = Math.min(30, power * 1.8); player.fallPeak = player.body.pos.y; },       // power 5 is a normal jump
+  move: (n, dir) => {
+    const f = forwardFlat(), yaw = player.yaw;
+    const v = { forward: [f.x, f.z], back: [-f.x, -f.z], right: [Math.cos(yaw), -Math.sin(yaw)], left: [-Math.cos(yaw), Math.sin(yaw)] }[dir];
+    const pos = player.body.pos, sign = Math.sign(n);
+    for (let i = 0; i < Math.abs(Math.round(n)) && v; i++) {                   // one block at a time, stop at a wall
+      const nx = pos.x + v[0] * sign, nz = pos.z + v[1] * sign, bx = Math.floor(nx), bz = Math.floor(nz), by = Math.floor(pos.y);
+      if (isSolid(bx, by, bz) || isSolid(bx, by + 1, bz)) break;
+      pos.x = nx; pos.z = nz;
+    }
+  },
+};
+const modMgr = ModRun.createModManager(modHost);
+function modTick(dt) {
+  modMgr.tick(dt);
+  if (!modGravity) player.fallPeak = player.body.pos.y;           // floating is not falling
+}
+// Run a mod code. Returns chat lines.
+function runModCode(code) {
+  const r = modMgr.start(code);
+  return [r.ok ? `🧩 Mod running (${r.actions} actions). /mod stop stops it.` : `🧩 Mod not started: ${r.error}`];
+}
+function modCommand(code) {
+  if (code === 'stop') return [modMgr.stop() ? '🧩 Mod stopped.' : '🧩 No mod is running.'];
+  if (!code) return ['Usage: /mod <MC1:code>   or   /mod stop'];
+  return runModCode(code);
+}
+document.addEventListener('keydown', e => {
+  if (!char || e.repeat || chatOpen || screen || MUI.typing() || player.dead || spectating()) return;
+  if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
+  modMgr.onKey(e.code);
+});
+// Block Lab test launch: index.html#blocklab with the code in sessionStorage skips the menus and plays a temporary world.
+function blocklabTestLaunch() {
+  const code = ModRun.testLaunchCode(location.hash, (() => { try { return sessionStorage; } catch (e) { return null; } })());
+  if (!code) return;
+  settings.controlPreset = 'Mythcraft';                          // in memory only, nothing is saved
+  startWorld(ModRun.testWorldMeta(), null);
+  Overmon.skipStarterOffer();
+  const bar = document.createElement('div');
+  bar.id = 'modBanner';
+  bar.textContent = '🧩 Testing your code. Press Esc for the menu';
+  bar.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;background:rgba(0,0,0,.65);color:#fff;font:600 13px sans-serif;padding:4px 12px;border-radius:12px;pointer-events:none';
+  document.body.appendChild(bar);
+  paintPauseButtons();
+  chatLines(runModCode(code));
+  window.addEventListener('message', e => {
+    const m = ModRun.parseParentMessage(e, location.origin);
+    if (!m || !world || !world.temp) return;
+    chatLines(m.type === 'stop' ? modCommand('stop') : runModCode(m.code));
+  });
+}
+setCowTalkListener(t => { chatLines([t]); try { moo(); } catch (e) { /* no sound */ } speakFlorence(window); });      // Florence the cow
+blocklabTestLaunch();                  // (needs everything above to be set up, so it runs last)
 // Test hook: with ?debug in the address, a script can drive the game (used by the browser checks).
 if (location.search.includes('debug')) {
-  window.mythcraftDebug = { player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
+  window.mythcraftDebug = { tm: TM, rs: { hitMob: (m, d, f, at) => hitMob(m, d, f, at), mobs: () => mobList(), RSR, JR, damage: (n, src, from, part) => damage(n, src, from, part) }, openForge, player, inv, keys, getBlock, getData, changeBlock, useBlock, editSign, setSlot: i => { slot = i; }, rebuildMesh, update, decorCount, scene: () => scene, camera: () => camera };
 }

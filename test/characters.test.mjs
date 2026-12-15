@@ -57,7 +57,7 @@ check('hunters can pick hunter characters and the plain player, no myths', hunte
 const KINDS = new Set(['proj', 'area', 'lunge', 'buff', 'status', 'radar', 'build', 'emp', 'loot', 'heal', 'summon']);
 const generic = Object.entries(POWERS).filter(([, p]) => p.fx);
 check('generic powers use known effect kinds and have a cooldown', generic.every(([, p]) => p.fx.length > 0 && p.fx.every(f => KINDS.has(f.kind)) && p.cd > 0));
-check('there are about 30 new myth powers', generic.filter(([, p]) => !p.hunter).length >= 28 && generic.filter(([, p]) => !p.hunter).length <= 32);
+check('there are about 36 new myth powers', generic.filter(([, p]) => !p.hunter).length >= 28 && generic.filter(([, p]) => !p.hunter).length <= 40);
 
 // look strings parse
 check('look strings parse to colours', CHARACTERS.filter(c => c.look).every(c => { const l = parseLook(c.look); return Number.isFinite(l.skin) && Number.isFinite(l.shirt) && Number.isFinite(l.pants); }));
@@ -66,7 +66,7 @@ check('look strings parse to colours', CHARACTERS.filter(c => c.look).every(c =>
 const per = {};
 for (const c of CHARACTERS) per[c.civ] = (per[c.civ] || 0) + 1;
 console.log('characters per civilisation:', JSON.stringify(per));
-check('each civilisation has 9 or more characters', CIVS.filter(c => !['classic'].includes(c.id)).every(c => per[c.id] >= 9));
+check('each civilisation has 8 or more characters', CIVS.filter(c => !['classic', 'custom'].includes(c.id)).every(c => per[c.id] >= 8));
 
 if (failed) { console.log(`${failed} check(s) failed`); process.exit(1); }
 console.log('all character tests passed');

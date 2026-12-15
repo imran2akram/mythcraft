@@ -1,3 +1,5 @@
+import { STORE_MODS } from './modlist.js';
+
 // Mods change the rules of the game. Turn them on in the menu. Each mod sets one or more modifiers.
 // Modifiers are combined: numbers multiply, booleans turn things on.
 
@@ -13,9 +15,14 @@ export const DEFAULTS = {
   takeMul: 1, hitMul: 1, oneHit: false, friendlyMobs: false,
   alwaysDay: false, alwaysNight: false, dayMul: 1, rainbow: false, itemRain: false,
   oreMul: 1, lootMul: 1, noHunger: false, bouncy: false, slippery: false, fireImmune: false, waterWalker: false,
+  // added by the store mods (modlist.js); the Mod Maker has no sliders for these
+  mobSpeed: 1, fovMul: 1, hungerMul: 1, xpMul: 1,
+  bigHeads: false, upsideDown: false, mirror: false, dizzy: false, chickenRain: false, rainbowTrail: false, floatyItems: false,
+  filterGrey: false, filterSepia: false, filterNeon: false, filterInvert: false, filterBlur: false,
+  weatherRain: false, weatherSnow: false, weatherStorm: false,
 };
 
-export const CATEGORIES = ['Player', 'Monsters', 'World', 'Cheats'];
+export const CATEGORIES = ['Player', 'Monsters', 'World', 'Cheats', 'Packs', 'Silly'];
 
 export const MODS = [
   // Player
@@ -57,6 +64,10 @@ export const MODS = [
   { id: 'double_ores',  cat: 'Cheats', name: 'Double Ores',   desc: 'Ore blocks drop twice as much.',             mods: { oreMul: 2 } },
   { id: 'treasure_luck',cat: 'Cheats', name: 'Treasure Luck', desc: 'Chests hold twice the loot.',                mods: { lootMul: 2 } },
 ];
+// These 34 are free (price 0). The rest are in the coin shop (modlist.js): 100 mods in all.
+for (const m of MODS) m.price = 0;
+MODS.push(...STORE_MODS);
+export const TOTAL_MODS = 100;
 
 // Controls for the Mod Maker: a slider for each number, a switch for each boolean.
 export const MOD_CONTROLS = [

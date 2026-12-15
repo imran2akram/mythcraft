@@ -71,6 +71,10 @@ export function drawPetItem(g, it) {
       rect('#b8c0c8', 8, 10, 16, 14); rect('#ff3b2f', 11, 14, 4, 4); rect('#ff3b2f', 17, 14, 4, 4);
       rect('#6d767d', 10, 6, 2, 4); rect('#6d767d', 20, 6, 2, 4); rect('#6d767d', 9, 24, 5, 4); rect('#6d767d', 18, 24, 5, 4);
       break;
+    case 'robotdog':
+      rect('#b8c0c8', 6, 14, 18, 8); rect('#b8c0c8', 20, 8, 8, 8); rect('#4fd6ff', 24, 10, 2, 2); rect('#e03030', 18, 13, 3, 2);
+      rect('#6d767d', 7, 22, 3, 5); rect('#6d767d', 19, 22, 3, 5); rect('#6d767d', 3, 12, 4, 2);
+      break;
     default:
       disc('#cccccc', 16, 16, 8);
   }

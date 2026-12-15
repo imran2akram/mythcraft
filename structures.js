@@ -1,4 +1,5 @@
 import { B } from './blocks.js';
+import { MCP_STRUCT_IDS, MCP_STRUCT_NAMES, MCP_LOCATE_NAMES, MCP_KINDS, MCP_BUILDERS, mcpFinders } from './mcplacesstructs.js';
 
 // Minecraft-style structures: villages, pillager outposts, ocean monuments, shipwrecks, buried treasure, desert and
 // jungle temples, woodland mansions and mineshafts. All of them come from the seed alone, so every chunk agrees.
@@ -9,19 +10,21 @@ import { B } from './blocks.js';
 
 const AIR = B.AIR;
 const SEA = 20, TOP = 47;
-export const STRUCT_IDS = ['village', 'mansion', 'monument', 'desert_temple', 'jungle_temple', 'outpost', 'mineshaft', 'shipwreck', 'treasure'];
+export const STRUCT_IDS = ['village', 'mansion', 'monument', 'desert_temple', 'jungle_temple', 'outpost', 'mineshaft', 'shipwreck', 'treasure', ...MCP_STRUCT_IDS];
 export const STRUCT_NAMES = {
   village: 'Village', mansion: 'Woodland Mansion', monument: 'Ocean Monument', desert_temple: 'Desert Temple',
-  jungle_temple: 'Jungle Temple', outpost: 'Pillager Outpost', mineshaft: 'Mineshaft', shipwreck: 'Shipwreck', treasure: 'Buried Treasure',
+  jungle_temple: 'Jungle Temple', outpost: 'Pillager Outpost', mineshaft: 'Mineshaft', shipwreck: 'Shipwreck', treasure: 'Buried Treasure', ...MCP_STRUCT_NAMES,
 };
 // What you can type after /locate, and the kind it means.
 export const LOCATE_NAMES = {
   village: 'village', outpost: 'outpost', pillager_outpost: 'outpost', monument: 'monument', ocean_monument: 'monument',
   shipwreck: 'shipwreck', desert_temple: 'desert_temple', jungle_temple: 'jungle_temple', mansion: 'mansion',
-  woodland_mansion: 'mansion', mineshaft: 'mineshaft', buried_treasure: 'treasure', treasure: 'treasure',
+  woodland_mansion: 'mansion', mineshaft: 'mineshaft', buried_treasure: 'treasure', treasure: 'treasure', ...MCP_LOCATE_NAMES,
 };
 // Biome numbers (see BIOME in world.js; kept here so this file needs no imports from it).
-const PLAINS = 0, FOREST = 1, DESERT = 2, SNOW = 3, JUNGLE = 4, OCEAN = 6;
+const PLAINS = 0, FOREST = 1, DESERT = 2, SNOW = 3, JUNGLE = 4, OCEAN = 6, MEADOW = 14, DARK_FOREST = 16, SAVANNA = 19;
+const SEAS = [OCEAN, 20, 21];              // ocean, frozen ocean, coral reef
+const isSea = b => SEAS.includes(b);
 
 // region: size of the square each site is picked in. R: how far the structure reaches from its middle.
 // prob: chance that a region has a site at all. tries: spots tried in a region.
@@ -35,6 +38,7 @@ const KINDS = {
   mineshaft:     { region: 320, R: 56, prob: 0.8, tries: 4 },
   shipwreck:     { region: 288, R: 12, prob: 0.8, tries: 20 },
   treasure:      { region: 160, R: 2, prob: 1, tries: 20 },
+  ...MCP_KINDS,                                   // ocean ruins, igloos, trail ruins, desert wells (mcplacesstructs.js)
 };
 // How close two structures may be (sum of reaches plus this).
 const GAP = 8;
@@ -105,23 +109,23 @@ export function createStructures(env) {
   const FINDERS = {
     village(p) {
       const centre = col(p.x, p.z);
-      if (centre.biome !== PLAINS && centre.biome !== DESERT && centre.biome !== SNOW) return null;
-      const s = sample(p.x, p.z, 25, 5, { hmin: SEA + 2, hmax: 34, biomes: [PLAINS, DESERT, SNOW, FOREST], frac: 0.7 });
+      if (centre.biome !== PLAINS && centre.biome !== DESERT && centre.biome !== SNOW && centre.biome !== MEADOW && centre.biome !== SAVANNA) return null;
+      const s = sample(p.x, p.z, 25, 5, { hmin: SEA + 2, hmax: 34, biomes: [PLAINS, DESERT, SNOW, FOREST, MEADOW, SAVANNA], frac: 0.7 });
       if (!s || s.spread > 11) return null;
       const roll = env.hash(p.x, p.z, seed() + 340);
-      const style = centre.biome === DESERT ? 'desert' : centre.biome === SNOW ? 'snow' : roll < 0.3 ? 'savanna' : 'plains';
+      const style = centre.biome === DESERT ? 'desert' : centre.biome === SNOW ? 'snow' : roll < 0.3 || centre.biome === SAVANNA ? 'savanna' : 'plains';
       return { y: median(s.hs), style, flat: { r: 28, blend: 8, to: 12 } };
     },
     mansion(p) {
-      if (col(p.x, p.z).biome !== FOREST) return null;
-      const s = sample(p.x, p.z, 18, 6, { hmin: SEA + 2, hmax: 34, biomes: [FOREST, PLAINS], frac: 0.6 });
+      if (col(p.x, p.z).biome !== FOREST && col(p.x, p.z).biome !== DARK_FOREST) return null;
+      const s = sample(p.x, p.z, 18, 6, { hmin: SEA + 2, hmax: 34, biomes: [FOREST, PLAINS, DARK_FOREST], frac: 0.6 });
       if (!s || s.spread > 10 || median(s.hs) > 27) return null;
       return { y: median(s.hs), flat: { r: 19, blend: 6, to: 20 } };
     },
     monument(p) {
-      if (col(p.x, p.z).biome !== OCEAN) return null;
+      if (!isSea(col(p.x, p.z).biome)) return null;
       if (env.nearKingdom && env.nearKingdom(p.x, p.z, 48)) return null;       // keep clear of the Mermaid Kingdom
-      const s = sample(p.x, p.z, 14, 4, { hmin: 4, hmax: SEA + 4, biomes: [OCEAN], frac: 0.6 });
+      const s = sample(p.x, p.z, 14, 4, { hmin: 4, hmax: SEA + 4, biomes: SEAS, frac: 0.6 });
       const wet = s && s.hs.filter(h => h <= SEA - 2);
       if (!s || wet.length < 8) return null;
       const y = Math.min(SEA - 2, Math.max(...wet));
@@ -153,9 +157,9 @@ export function createStructures(env) {
     },
     shipwreck(p) {
       const c = col(p.x, p.z);
-      const beach = (c.biome !== OCEAN && c.h >= SEA - 1 && c.h <= SEA + 1);
-      if (c.biome !== OCEAN && !beach) return null;
-      const s = sample(p.x, p.z, 7, 3, beach ? { hmin: SEA - 2, hmax: SEA + 2, biomes: [PLAINS, FOREST, DESERT, SNOW, JUNGLE, OCEAN], frac: 0.5 } : { hmin: 6, hmax: SEA - 2, biomes: [OCEAN], frac: 0.9 });
+      const beach = (!isSea(c.biome) && c.h >= SEA - 1 && c.h <= SEA + 1);
+      if (!isSea(c.biome) && !beach) return null;
+      const s = sample(p.x, p.z, 7, 3, beach ? { hmin: SEA - 2, hmax: SEA + 2, biomes: [PLAINS, FOREST, DESERT, SNOW, JUNGLE, OCEAN], frac: 0.5 } : { hmin: 6, hmax: SEA - 2, biomes: SEAS, frac: 0.9 });
       if (!s || s.spread > 3) return null;
       return { y: Math.max(...s.hs), beach };
     },
@@ -165,6 +169,8 @@ export function createStructures(env) {
       return { y: c.h - 2 };
     },
   };
+
+  Object.assign(FINDERS, mcpFinders({ col, sample, nearKingdom: env.nearKingdom }));
 
   function conflicts(kind, p) {
     const R = KINDS[kind].R;
@@ -293,7 +299,7 @@ export function createStructures(env) {
   // The structure whose middle is within `r` of x, z (for "you found a village!" messages), or null.
   function around(x, z, r = 40) {
     let best = null, bd = Infinity;
-    for (const p of near(x, z, 0, ['village', 'outpost', 'monument', 'desert_temple', 'jungle_temple', 'mansion', 'mineshaft', 'shipwreck'])) {
+    for (const p of near(x, z, 0, ['village', 'outpost', 'monument', 'desert_temple', 'jungle_temple', 'mansion', 'mineshaft', 'shipwreck', ...MCP_STRUCT_IDS])) {
       const d = Math.hypot(p.x - x, p.z - z);
       const lim = p.kind === 'village' ? 44 : p.kind === 'mineshaft' ? 30 : Math.min(r, KINDS[p.kind].R + 6);
       if (d <= lim && d < bd) { bd = d; best = p; }
@@ -373,6 +379,11 @@ function drawHouse(t, Y, W, D, kind, pal) {
       t.set(hw - 1, Y + 1, back, B.CARTOGRAPHY);
       t.set(-hw + 1, Y + 1, back, B.BED);
       break;
+    case 'lab':                                                         // the Overmon Lab: a quartz counter, a Sea Lantern and a red stripe over the door
+      t.fill(-hw + 1, Y + 1, back, hw - 1, Y + 1, back, B.QUARTZ_BLOCK);
+      t.set(0, Y + 2, back, B.SEA_LANTERN);
+      t.set(0, Y + 3, 0, B.RED_BLOCK);
+      break;
     default:
       t.set(-hw + 1, Y + 1, back, B.BED);
       t.set(hw - 1, Y + 1, back, B.CRAFTING);
@@ -436,6 +447,14 @@ function buildVillage(p, b) {
       break;
     }
   }
+  // the Overmon Lab (an Overmon Keeper stands inside): the first free house spot that is left (no random numbers used)
+  let lab = null;
+  for (let n = 0; n < slots.length && !lab; n++) {
+    const pa = placeAt(slots[n], 5, 5);
+    if (overlaps(...pa.box)) continue;
+    boxes.push(pa.box);
+    lab = pa;
+  }
   // farm plots: wider, one or two, in the same way
   const farmSlots = slots.filter(s => Math.abs(s.pos) >= 15);
   for (let n = 0, made = 0; n < farmSlots.length && made < 2; n++) {
@@ -483,6 +502,14 @@ function buildVillage(p, b) {
     p.info.villagers.push({ id: `${p.x},${p.z},${i}`, job, home: [hx, Y + 1, hz], work: [wx, Y + 1, wz] });
     if (h.kind === 'smithy') { const [cx, cz] = t.w(0, h.D - 2); p.info.chests.push([cx, Y + 1, cz]); }
   });
+  if (lab) {
+    const t = turned(b, p.x + lab.ox, p.z + lab.oz, lab.d);
+    drawHouse(t, Y, 5, 5, 'lab', pal);
+    t.set(0, Y, -1, pal.path);
+    t.fill(0, Y + 1, -1, 0, Y + 3, -1, AIR);
+    const [kx, kz] = t.w(0, 2);
+    p.info.keeper = [kx, Y + 1, kz];                                    // where the Overmon Keeper stands
+  }
   farms.forEach(f => drawFarm(turned(b, p.x + f.ox, p.z + f.oz, f.d), Y, rnd));
   p.info.golems = [[o.x + 3, Y + 1, o.z - 3]];
   if (houses.length >= 8) p.info.golems.push([o.x - 3, Y + 1, o.z + 3]);
@@ -596,6 +623,7 @@ function buildShipwreck(p, b) {
   for (let u = -2; u <= 2; u++) for (let y = Y + 2; y <= Y + 4; y++) if (!(u === 0 && y <= Y + 3)) t.set(u, y, 3, B.PLANKS);
   for (let u = -2; u <= 2; u++) for (let v = 3; v <= 7; v++) if (Math.abs(u) <= half(v) + 1 && !(rnd() < 0.15)) t.set(u, Y + 5, v, B.PLANKS);
   for (let u = -1; u <= 1; u++) for (let y = Y + 2; y <= Y + 4; y++) if (!broken()) t.set(u, y, 7, B.PLANKS);
+  for (const v of [-3, 2]) for (const side of [-1, 1]) t.set(side * (half(v) + 1), Y, v, B.SUSPICIOUS_GRAVEL);    // buried finds for the Brush (tools.js)
   // the mast
   const mast = 3 + Math.floor(rnd() * 5);
   t.fill(0, Y + 2, -1, 0, Y + 1 + mast, -1, B.WOOD);
@@ -632,6 +660,7 @@ function buildDesertTemple(p, b) {
   for (const [u, v] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) t.fill(u, Y + 1, v, u, Y + 5, v, HG);
   for (const v of [-4, 4]) for (const u of [-2, 0, 2]) t.set(u, Y + 3, v, HG);
   t.set(0, Y + 5, 0, B.GLOWSTONE);
+  for (const [u, v] of [[-2, -2], [2, 2], [-2, 2], [2, -2]]) t.set(u, Y, v, B.SUSPICIOUS_SAND);       // hidden treasure for the Brush (tools.js)
   for (const u of [-4, 4]) for (const v of [-1, 1]) t.set(u, Y + 2, v, B.GOLD_BLOCK);
   // the secret room below: floor, walls, air; 3 x 3 TNT under the middle; a pressure plate on top
   t.fill(-5, Y - 6, -5, 5, Y - 5, 5, S);
@@ -859,4 +888,5 @@ const BUILDERS = {
   village: buildVillage, outpost: buildOutpost, monument: buildMonument, shipwreck: buildShipwreck, treasure: buildTreasure,
   desert_temple: buildDesertTemple, jungle_temple: buildJungleTemple, mansion: buildMansion,
   mineshaft: (p, b) => buildMineshaft(p, b, p.colFn),
+  ...Object.fromEntries(Object.entries(MCP_BUILDERS).map(([kind, fn]) => [kind, (p, b) => fn(p, b, turned(b, p.x, p.z, p.dir), rng(p.seed))])),
 };

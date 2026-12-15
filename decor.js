@@ -7,6 +7,9 @@ import * as THREE from 'three';
 import { B, BLOCKS } from './blocks.js';
 import { getBlock, dataEntries } from './world.js';
 import { itemIcon } from './items.js';
+import { isFurniture } from './storeblocks.js';
+import { EXTRA_ENCHANTS as ENCHANTS } from './enchantx.js';
+import { buildFurniture, CHANNELS } from './furniture.js';
 
 export const BANNER_COLORS = ['#c83a3a', '#3a5ac8', '#3a9a4a', '#e8c030', '#f2f2f2', '#2a2a2a', '#8a3ac8', '#e87a20'];
 export const COLOR_NAMES = ['Red', 'Blue', 'Green', 'Yellow', 'White', 'Black', 'Purple', 'Orange'];
@@ -29,6 +32,7 @@ export function initData(id, n, yaw = 0) {
   if (id === B.ITEM_FRAME) d.i = 0;
   if (id === B.PAINTING) d.k = Math.floor(Math.random() * PAINTINGS.length);
   if (id === B.BIRTHDAY_CAKE) d.s = CAKE_SLICES;
+  if (id === B.TV) d.c = 0;                       // TV channel
   return d;
 }
 
@@ -41,7 +45,9 @@ export function cleanData(id, d) {
   if (id === B.ITEM_FRAME) out.i = num(d.i, 5000);       // a block or item id (items start at 1000)
   if (id === B.PAINTING) out.k = num(d.k, PAINTINGS.length);
   if (id === B.BIRTHDAY_CAKE) out.s = Math.max(1, Math.min(CAKE_SLICES, Number(d.s) | 0 || CAKE_SLICES));
+  if (id === B.TV) out.c = num(d.c, CHANNELS);
   if (d.g === 1) out.g = 1;
+  if (d.ench && typeof d.ench === 'object') { const e = {}; for (const [k, l] of Object.entries(d.ench)) if (ENCHANTS[k] && Number.isInteger(l) && l > 0 && l <= ENCHANTS[k].max) e[k] = l; if (Object.keys(e).length) out.ench = e; }      // an enchanted block (enchantx.js)
   return out;
 }
 
@@ -185,6 +191,7 @@ const texBox = (w, h, d, x, y, z, tex, back = true) => {
 };
 
 function buildDeco(id, d) {
+  if (isFurniture(id)) return buildFurniture(id, d);        // furniture: furniture.js
   const g = new THREE.Group();
   const wall = d.f !== 2;
   if (id === B.BANNER) {

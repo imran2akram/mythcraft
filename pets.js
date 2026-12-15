@@ -9,6 +9,15 @@ import { I, itemName } from './items.js';
 import { hitMob, hostilesWithin, nearestHostile } from './mobs.js';
 import * as L from './petlogic.js';
 import { MEAT } from './petitems.js';
+import { mythPetParts } from './mythpets.js';
+import { animalPetParts } from './animalmodels.js';
+import { spray as animalSpray } from './animals.js';
+import { VEHICLE_PARTS, VEHICLE_OF_ITEM } from './vehicles.js';
+import * as K7 from './k7fx.js';
+import { K7_BOAT_OF_ITEM, hopSpeed } from './k7data.js';
+import { STORE_I } from './storeblocks.js';
+import { modOn } from './modgate.js';
+import { PACK } from './modlist.js';
 
 const { KINDS } = L;
 export const PET_KEYS = L.PET_KEYS;
@@ -82,6 +91,22 @@ const wolfParts = (tamed) => {
     [0.5, 0.1, 0.3, 0, 0.74, 0.45, 0xc4ccd2, 'armor'],
   ];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([0.15, 0.4, 0.15, sx * 0.17, 0.2, sz * 0.3, g, 'leg']);
+  return parts;
+};
+const foxParts = () => {
+  const o = 0xe07a2a, w = 0xf4ecdc, parts = [
+    [0.4, 0.35, 0.8, 0, 0.45, 0, o], [0.38, 0.32, 0.36, 0, 0.55, 0.55, o], [0.2, 0.15, 0.25, 0, 0.5, 0.8, w], [0.08, 0.14, 0.06, -0.12, 0.8, 0.55, o],
+    [0.08, 0.14, 0.06, 0.12, 0.8, 0.55, o], [0.06, 0.06, 0.03, 0, 0.56, 0.95, 0x222222], [0.2, 0.22, 0.6, 0, 0.5, -0.65, o, 'tail'], [0.18, 0.2, 0.15, 0, 0.5, -0.98, w, 'tail'],
+  ];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([0.1, 0.3, 0.1, sx * 0.12, 0.15, sz * 0.25, 0x3a2a22, 'leg']);
+  return parts;
+};
+const striderParts = () => {
+  const r = 0xa02a2a, d = 0x6a1a1a, parts = [
+    [0.9, 0.9, 0.9, 0, 1.1, 0, r], [0.7, 0.5, 0.15, 0, 1.0, 0.5, d], [0.12, 0.5, 0.5, -0.5, 1.2, 0, d], [0.12, 0.5, 0.5, 0.5, 1.2, 0, d],
+    [0.2, 0.2, 0.05, -0.2, 1.4, 0.47, 0xf0e0a0], [0.2, 0.2, 0.05, 0.2, 1.4, 0.47, 0xf0e0a0], [0.8, 0.12, 0.7, 0, 1.58, 0, 0x7a4a24, 'saddle'],
+  ];
+  for (const sx of [-1, 1]) parts.push([0.2, 0.85, 0.2, sx * 0.28, 0.42, 0, 0x8a2020, 'leg']);
   return parts;
 };
 const catParts = (coat) => {
@@ -173,6 +198,9 @@ function partsFor(rec) {
     case 'camel': return camelParts();
     case 'llama': return llamaParts([0xe8dcc0, 0xc8a878, 0x8a6a4a, 0xf4f0e8][rec.coat % 4]);
     case 'wolf': return wolfParts();
+    case 'fox': return foxParts();
+    case 'ocelot': return catParts(0xe8c050);
+    case 'strider': return striderParts();
     case 'cat': return catParts(CAT_COATS[rec.coat % CAT_COATS.length]);
     case 'armadillo': return armadilloParts();
     case 'pet_slime': return slimeParts();
@@ -182,7 +210,8 @@ function partsFor(rec) {
     case 'pet_dragon': return dragonParts();
     case 'boat': return boatParts();
     case 'magic_carpet': return carpetParts();
-    default: return robotParts();
+    case 'robot_miner': return robotParts();
+    default: return VEHICLE_PARTS[rec.kind] ? VEHICLE_PARTS[rec.kind]() : (mythPetParts(rec) || animalPetParts(rec) || robotParts());      // vehicles (vehicles.js), Mythcraft pets (mythpets.js)
   }
 }
 
@@ -218,7 +247,7 @@ function buildModel(rec) {
 }
 
 // A name above a tamed pet.
-function nameSprite(text) {
+export function nameSprite(text) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 256; c.height = 48;
@@ -262,7 +291,7 @@ function syncLook(p) {
   show('collar', rec.tamed);
   show('nrm', !p.rollT);
   show('ball', p.rollT > 0);
-  const named = rec.tamed && def.group !== 'vehicle';
+  const named = (rec.tamed || rec.named) && def.group !== 'vehicle';
   if (named && !p.tag) { p.tag = nameSprite(rec.name); if (p.tag) p.group.add(p.tag); }
   if (p.tag) p.tag.position.y = (def.h + 0.6) ;     // (the group is scaled, so this scales too)
   const eyes = tg.eyes || [];
@@ -357,8 +386,12 @@ function groundStep(p, dt, wx, wz, speed) {
   p.vel.y = Math.max(p.vel.y - GRAVITY * dt, -30);
   if (waterAt(p.pos.x, p.pos.y + p.height * 0.5, p.pos.z)) p.vel.y = Math.max(p.vel.y, 2.2);   // swim at the top
   moveBody(p, dt);
+  if (def.lava) {                                // striders stand on top of lava
+    const bx = Math.floor(p.pos.x), bz = Math.floor(p.pos.z), fy = Math.floor(p.pos.y - 0.05);
+    if (getBlock(bx, fy, bz) === B.LAVA && getBlock(bx, fy + 1, bz) !== B.LAVA && p.vel.y <= 0) { p.pos.y = fy + 1; p.vel.y = 0; p.onGround = true; }
+  }
   if (p.onGround && p.vel.y < 0) p.vel.y = 0;
-  if (p.onGround && (p.bumpX || p.bumpZ) && (wx || wz) && !def.hop) p.vel.y = Math.min(8.5, def.jump || 8);   // hop up steps
+  if (p.onGround && (p.bumpX || p.bumpZ) && (wx || wz) && !def.hop) p.vel.y = hopSpeed(def);   // hop up steps (a monster truck hops higher: k7data.js)
   p.speedNow = Math.hypot(p.vel.x, p.vel.z);
 }
 
@@ -379,6 +412,23 @@ function waterTop(x, y, z) {
     if (getBlock(bx, by, bz) === B.WATER && getBlock(bx, by + 1, bz) !== B.WATER) return by + 0.9;
   }
   return null;
+}
+
+// Trains: they only move along rails (any rail block, also powered ones), and stop where the rails end.
+const isRailId = id => id >= B.RAIL_NS && id <= B.POWERED_RAIL_EW_ON;
+function railStep(p, dt, wx, wz, speed) {
+  p.speedNow = 0;
+  p.vel.set(0, 0, 0);
+  const dx = Math.abs(wx) >= Math.abs(wz) ? Math.sign(wx) : 0, dz = dx ? 0 : Math.sign(wz);
+  if (!dx && !dz) return;
+  const nx = p.pos.x + dx * speed * dt, nz = p.pos.z + dz * speed * dt;
+  const y = Math.floor(p.pos.y + 0.2);
+  for (const dy of [0, -1, 1]) {
+    if (!isRailId(getBlock(Math.floor(nx), y + dy, Math.floor(nz)))) continue;
+    p.pos.set(dz ? Math.floor(nx) + 0.5 : nx, y + dy + 0.1, dx ? Math.floor(nz) + 0.5 : nz);
+    p.speedNow = speed;
+    return;
+  }
 }
 
 // Boats: fast on water, and they stop at the shore.
@@ -547,18 +597,25 @@ function dismount(ctx, thrown) {
 }
 
 // A ridden mount moves with the player's keys. input: { wx, wz, jump, sneak, sprint }.
+let boatMulFn = () => 1;
+export const setBoatMul = f => { boatMulFn = f; };
 function rideStep(p, dt, input, ctx) {
   const def = p.def;
   p.atkCd = Math.max(0, p.atkCd - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   p.dashT = Math.max(0, p.dashT - dt);
   if (def.dash && input.sprint && (input.wx || input.wz) && p.dashCd <= 0 && p.dashT <= 0) { p.dashT = 1.5; p.dashCd = 6; }
-  const speed = def.speed * (p.dashT > 0 ? 2.4 : 1);
+  const speed = def.speed * (p.dashT > 0 ? 2.4 : 1) * (def.ride === 'boat' ? boatMulFn() : 1) * (def.k7 ? K7.speedMul(p) : 1);      // (the Pirate Hat: faster boats)
   if (def.ride === 'ground') {
     if (input.jump && p.onGround) p.vel.y = def.jump;
     groundStep(p, dt, input.wx, input.wz, speed);
   } else if (def.ride === 'fly') {
     flyStep(p, dt, input.wx, input.wz, (input.jump ? 1 : 0) - (input.sneak ? 1 : 0), speed, def.vspeed);
+  } else if (def.ride === 'rail') {
+    railStep(p, dt, input.wx, input.wz, speed);
+  } else if (def.ride === 'hover') {                 // hovercraft: over water and over land
+    if (waterTop(p.pos.x + input.wx * speed * dt, p.pos.y, p.pos.z + input.wz * speed * dt) !== null) boatStep(p, dt, input.wx, input.wz, speed);
+    else groundStep(p, dt, input.wx, input.wz, speed);
   } else {
     boatStep(p, dt, input.wx, input.wz, speed);
   }
@@ -587,6 +644,7 @@ export function update(dt, input, ctx) {
   sceneRef = ctx.scene;
   updateParticles(dt);
   updateBalls(dt);
+  K7.update(dt, ctx);
   updateEggs(dt, ctx);
   const dim = ctx.dim();
   const pl = ctx.player;
@@ -597,7 +655,7 @@ export function update(dt, input, ctx) {
   prevSneak = snk;
   for (let i = pets.length - 1; i >= 0; i--) {
     const p = pets[i];
-    if (!p.rec.tamed && dim !== 'overworld' && p.def.group !== 'vehicle') { removePet(p); continue; }
+    if (!p.rec.tamed && dim !== 'overworld' && p.def.group !== 'vehicle' && !p.def.lava) { removePet(p); continue; }
     if (!p.rec.tamed && p.def.group !== 'vehicle' && dist2(p.pos, pl.body.pos) > 90) { removePet(p); continue; }
     p.group.visible = p.def.group !== 'vehicle' || dim === 'overworld';     // boats and carpets stay in the Overworld
     updateOne(p, dt, input, ctx);
@@ -628,14 +686,18 @@ function updateOne(p, dt, input, ctx) {
     rideStep(p, dt, input, ctx);
   } else if (def.group === 'vehicle') {
     if (def.ride === 'boat') boatStep(p, dt, 0, 0, 0);   // (carpets just hover)
-  } else if (rec.tamed && def.follows) {
+    else if (def.rest) groundStep(p, dt, 0, 0, 0);       // cars, planes...: settle on the ground when nobody drives
+  } else if ((rec.tamed && def.follows) || rec.led) {
     if (rec.kind === 'pet_dragon') updateDragonAge(p, dt, ctx);
+    if (def.growsInto && rec.tamed && L.growDragon(rec, dt)) growInto(p, ctx);
+    if (def.hunts && rec.tamed && !rec.sit) lionHunt(p, dt, ctx);
     followAI(p, dt, player);
     if (def.scaresCreepers) catAura(p, dt);
     if (def.miner) robotAI(p, dt, player, ctx);
   } else {
     wildAI(p, dt, player);
   }
+  if (def.k7) K7.tick(p, dt, input, ctx);                // sirens, ambulance heal, glider, UFO beam (k7fx.js)
   p.scuteT = Math.max(0, p.scuteT - dt);
   if (p.pos.y < -20) teleportNear(p, player.body.pos);   // fell out of the world
   animate(p, dt);
@@ -644,6 +706,28 @@ function updateOne(p, dt, input, ctx) {
 function updateDragonAge(p, dt, ctx) {
   if (L.growDragon(p.rec, dt)) grewUp(p, ctx);
   else if (Math.abs(p.scale - L.dragonScale(p.rec)) > 0.02) syncLook(p);
+}
+// A tamed cub becomes its grown-up kind (lion cub -> lion): same name, health topped up, new model.
+function growInto(p, ctx) {
+  const to = p.def.growsInto, nd = KINDS[to];
+  if (!nd) return;
+  const keepName = p.rec.name && p.rec.name !== p.def.name ? p.rec.name : nd.name;
+  sceneRef.remove(p.group);
+  p.rec.kind = to; p.rec.name = keepName; p.rec.hp = nd.hp;
+  p.def = nd;
+  p.group = buildModel(p.rec);
+  sceneRef.add(p.group);
+  syncLook(p);
+  puff(p.pos, 0xffd24a, 14, 1.2, 2, 0.2, 1);
+  ctx.toast(`🦁 ${keepName} grew up!`, 'Your lion now fights monsters for you, guards you and sometimes brings you meat. Right-click to make it sit or follow.');
+}
+// A grown lion now and then catches you a meal (raw meat into your bag), every 4 minutes or so.
+function lionHunt(p, dt, ctx) {
+  p.huntT = (p.huntT ?? 240) - dt;
+  if (p.huntT > 0) return;
+  p.huntT = 200 + rnd() * 80;
+  const meatId = MEAT[0];
+  if (meatId && ctx.addItem(meatId)) said(ctx, `🦁 ${p.rec.name || 'Your lion'} brought you food!`, 'It caught you some raw meat.');
 }
 function grewUp(p, ctx) {
   syncLook(p);
@@ -681,6 +765,7 @@ function spawnTick(dt, ppos, ctx) {
   spawnT -= dt;
   if (spawnT > 0) return;
   spawnT = 2;
+  if (ctx.dim() === 'nether') { spawnStrider(ctx, ppos); return; }
   if (ctx.dim() !== 'overworld') return;
   if (pets.filter(p => !p.rec.tamed && p.def.group !== 'vehicle').length >= WILD_CAP) return;
   const a = rnd() * 6.28, d = 24 + rnd() * 14;
@@ -695,6 +780,15 @@ function spawnTick(dt, ppos, ctx) {
   const p = spawnPet(ctx.scene, kind, { x: x + 0.5, y, z: z + 0.5 });
   if (kind === 'horse' || kind === 'unicorn') p.rec.coat = kind === 'horse' ? Math.floor(rnd() * L.COATS.length) : 0;
   syncLook(rebuild(p));
+}
+// Striders live on the Nether's lava: find a lava top a little way off and put one there (never more than 3).
+function spawnStrider(ctx, ppos) {
+  if (pets.filter(p => p.rec.kind === 'strider' && !p.rec.tamed).length >= 3 || rnd() > 0.4) return;
+  const a = rnd() * 6.28, d = 14 + rnd() * 16;
+  const x = Math.floor(ppos.x + Math.cos(a) * d), z = Math.floor(ppos.z + Math.sin(a) * d);
+  for (let y = 40; y >= 4; y--) {
+    if (getBlock(x, y, z) === B.LAVA && getBlock(x, y + 1, z) === B.AIR) { syncLook(spawnPet(ctx.scene, 'strider', { x: x + 0.5, y: y + 1, z: z + 0.5 })); return; }
+  }
 }
 // Rebuild the model after the coat changed.
 function rebuild(p) {
@@ -802,6 +896,16 @@ function interact(p, ctx) {
     said(ctx, 'Saddled!', `Right-click ${rec.name} again to ride.`);
     return true;
   }
+  if (id === STORE_I.PET_TREAT && modOn(PACK.PET_PACK) && def.group !== 'vehicle' && def.tame !== 'none') {   // Pet Pack: a treat
+    ctx.consume();
+    const wasTame = rec.tamed;
+    if (!rec.tamed) { rec.tameP = Math.min(1, rec.tameP + 0.5); if (rec.tameP >= 1) rec.tamed = true; }
+    rec.hp = def.hp;
+    syncLook(p);
+    puff({ x: p.pos.x, y: p.pos.y + p.height, z: p.pos.z }, 0xff7be8, 6, 0.8, 1.5);
+    said(ctx, wasTame ? `🦴 ${rec.name} feels great!` : rec.tamed ? `💖 ${rec.name} is tame!` : `🦴 ${def.name} likes the treat`, wasTame ? 'Full health.' : rec.tamed ? 'A treat does it!' : 'One more treat and it is yours.');
+    return true;
+  }
   if (id && def.tameItems[id] !== undefined) {
     if (!rec.tamed) {
       const r = L.feedTame(rec, id);
@@ -812,6 +916,11 @@ function interact(p, ctx) {
         said(ctx, r.tamed ? `💖 ${rec.name} is tame!` : def.name, r.msg);
         return true;
       }
+    } else if (def.growsInto && rec.tamed && MEAT.includes(id)) {         // feed a tamed cub to help it grow up
+      ctx.consume();
+      puff({ x: p.pos.x, y: p.pos.y + p.height, z: p.pos.z }, 0xff7be8, 4, 0.8, 1.5);
+      if (L.feedDragon(rec)) growInto(p, ctx); else said(ctx, `🦁 ${rec.name || def.name} loved that!`, `Meat eaten: ${rec.meat} of ${L.MEAT_TO_GROW}. It grows up after 10 minutes with you, or 20 meat.`);
+      return true;
     } else if (rec.kind === 'pet_dragon' && MEAT.includes(id)) {
       ctx.consume();
       const grew = L.feedDragon(rec);
@@ -844,7 +953,7 @@ function interact(p, ctx) {
 // info: { eye, dir, blockT (distance to the block you look at, or Infinity), hit (that block or null) }.
 export function use(info, ctx) {
   sceneRef = ctx.scene;
-  if (riding) return false;
+  if (riding) return riding.def.k7 ? K7.rideUse(riding, info, ctx) : false;     // fire hose, UFO beam, ice cream (k7fx.js)
   const hit = raycastPets(info.eye, info.dir, REACH);
   if (hit && hit.t <= info.blockT && interact(hit.pet, ctx)) return true;
   const held = ctx.held(), id = held ? held.id : 0;
@@ -855,18 +964,58 @@ export function use(info, ctx) {
     ctx.toast('🥚 The egg wobbles!', `Stay close. It hatches in ${L.HATCH_TIME} seconds.`);
     return true;
   }
-  if (id === I.BOAT) {
+  if (K7.useItem(id, ctx)) return true;                 // Space Shuttle blasts off
+  if (id === I.BOAT || K7_BOAT_OF_ITEM[id]) {            // sailing ship, speedboat and jet ski go on water too
     const w = waterAlong(info.eye, info.dir, 6);
     if (!w) { ctx.toast('Boat', 'Aim at water to place the boat.'); return true; }
-    ctx.consume(); spawnPet(ctx.scene, 'boat', w, { tamed: true });
+    ctx.consume(); spawnPet(ctx.scene, K7_BOAT_OF_ITEM[id] || 'boat', w, { tamed: true });
     return true;
   }
-  if ((id === I.MAGIC_CARPET || id === I.ROBOT_MINER) && info.hit) {
-    const kind = id === I.MAGIC_CARPET ? 'magic_carpet' : 'robot_miner';
+  if (VEHICLE_OF_ITEM[id] && info.hit) {                // cars, bus, truck, tractor, motorbike, train, plane, helicopter
+    const kind = VEHICLE_OF_ITEM[id];
+    const hx = info.hit.x, hy = info.hit.y, hz = info.hit.z;
+    if (KINDS[kind].ride === 'rail' && !isRailId(getBlock(hx, hy, hz)) && !isRailId(getBlock(hx + info.hit.nx, hy + info.hit.ny, hz + info.hit.nz))) {
+      ctx.toast('🚂 Train', 'Put the train on a rail. Lay rails first (see Redstone machines).');
+      return true;
+    }
+    const onRail = isRailId(getBlock(hx, hy, hz));
+    ctx.consume();
+    spawnPet(ctx.scene, kind, { x: hx + (onRail ? 0 : info.hit.nx) + 0.5, y: hy + (onRail ? 0.1 : info.hit.ny + (info.hit.ny > 0 ? 0 : 0.01)), z: hz + (onRail ? 0 : info.hit.nz) + 0.5 }, { tamed: true });
+    ctx.toast(`🚗 ${KINDS[kind].name}`, KINDS[kind].ride === 'fly' ? 'Right-click it to get in. Space = up, Shift = down.' : KINDS[kind].ride === 'rail' ? 'Right-click to get in. WASD drives along the rails.' : 'Right-click it to get in. WASD drives, Shift gets out.');
+    return true;
+  }
+  if ((id === I.MAGIC_CARPET || id === I.ROBOT_MINER || id === I.ROBOT_DOG) && info.hit) {
+    const kind = id === I.MAGIC_CARPET ? 'magic_carpet' : id === I.ROBOT_DOG ? 'robot_dog' : 'robot_miner';
     ctx.consume();
     const p = spawnPet(ctx.scene, kind, { x: info.hit.x + info.hit.nx + 0.5, y: info.hit.y + info.hit.ny + (info.hit.ny > 0 ? 0 : 0.01), z: info.hit.z + info.hit.nz + 0.5 }, { tamed: true });
     if (kind === 'robot_miner') ctx.toast('🤖 Robot Miner ready', 'Right-click it to say Mine! It follows you.');
+    else if (kind === 'robot_dog') ctx.toast('🐕 Robot Dog ready', 'It follows you and fights monsters. Right-click to sit.');
     else ctx.toast('✨ Magic Carpet', 'Right-click it to hop on. It flies slowly.');
+    return true;
+  }
+  return false;
+}
+
+// Right-click with a Name Tag (`text` is the new name) or a Lead on the animal you look at. Returns true when it did.
+// A tagged animal keeps its name and shows it; an animal on a Lead follows you (right-click again to let go).
+export function useTool(info, kind, text, ctx) {
+  sceneRef = ctx.scene;
+  const hit = raycastPets(info.eye, info.dir, REACH);
+  if (!hit || hit.t > info.blockT || hit.pet.def.group === 'vehicle') return false;
+  const p = hit.pet, rec = p.rec;
+  if (kind === 'nametag') {
+    rec.name = String(text || '').slice(0, 16) || rec.name;
+    rec.named = true;
+    if (p.tag) { p.group.remove(p.tag); p.tag = null; }
+    syncLook(p);
+    ctx.consume();
+    said(ctx, '🏷️ Named!', `It is called ${rec.name} now.`);
+    return true;
+  }
+  if (kind === 'lead') {
+    rec.led = !rec.led;
+    if (rec.led) rec.sit = false;
+    said(ctx, rec.led ? '🪢 On a lead' : '🪢 Let go', rec.led ? `${rec.name} follows you now. Right-click again to let go.` : `${rec.name} can wander again.`);
     return true;
   }
   return false;
@@ -876,6 +1025,11 @@ export function use(info, ctx) {
 export function leftClick(info, ctx) {
   if (riding) return false;
   const hit = raycastPets(info.eye, info.dir, REACH);
+  if (hit && hit.t <= info.blockT && hit.pet.def.spray) {            // an elephant sprays water from its trunk when you hit it
+    const q = hit.pet;
+    animalSpray({ x: q.pos.x, y: q.pos.y + 1.2, z: q.pos.z }, { x: Math.sin(q.yaw || 0), z: Math.cos(q.yaw || 0) });
+    return true;
+  }
   if (!hit || hit.t > info.blockT || !hit.pet.def.item) return false;
   ctx.addItem(hit.pet.def.item);
   removePet(hit.pet);
@@ -893,6 +1047,7 @@ export function playerHurt(pos) {
 
 // The ridden dragon shoots a fireball on the attack key. Returns true when it did.
 export function fire(eye, dir) {
+  if (riding && riding.def.shoots) return K7.fire(riding, eye, dir);     // tank snowballs (k7fx.js)
   if (!riding || !riding.def.fireball) return false;
   if (riding.atkCd > 0) return true;
   riding.atkCd = 0.6;
@@ -971,6 +1126,20 @@ export function petCommand(sub, ctx) {
 }
 
 // The pets of one kind (for the Wandering Trader's llamas): their records and positions, and a way to remove one.
+// The Pet Whistle: every tamed pet (not vehicles) hops to a spot near `pos`. Returns how many came.
+export function callTamed(pos) {
+  let n = 0;
+  for (const p of pets) {
+    if (!p.rec.tamed || p.def.group === 'vehicle' || p.ridden) continue;
+    const a = n * 2.4;
+    p.pos.set(pos.x + Math.cos(a) * 2, pos.y + 0.2, pos.z + Math.sin(a) * 2);
+    p.vel.set(0, 0, 0);
+    p.group.position.copy(p.pos);
+    n++;
+  }
+  return n;
+}
+export const allPets = () => pets;
 export const petsOfKind = kind => pets.filter(p => p.rec.kind === kind);
 export const removePetNow = p => removePet(p);
 export const isRiding = () => !!riding;
