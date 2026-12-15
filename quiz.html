@@ -13,6 +13,8 @@
     color: #fff;
     display: flex;
     align-items: center;
+    padding: 16px 0;
+    box-sizing: border-box;
     justify-content: center;
   }
   #card {
@@ -60,172 +62,133 @@
 
 <script>
 // ---------------------------------------------------------------
-// THE FIVE KINDS OF PERSON
-// The quiz works out which one of these you are most like.
-// ---------------------------------------------------------------
-var kinds = {
-  explorer: { name: "Brave Explorer", emoji: "🗺️", about: "You love adventures and far away places." },
-  joker:    { name: "Giggle Machine", emoji: "🤣", about: "You love anything that makes you laugh." },
-  animal:   { name: "Animal Friend",  emoji: "🐾", about: "You love creatures, big and small." },
-  maker:    { name: "Clever Maker",   emoji: "🔧", about: "You love to build and invent things." },
-  detective:{ name: "Super Detective",emoji: "🔍", about: "You love puzzles and secrets." }
-};
-
-// ---------------------------------------------------------------
 // THE QUESTIONS
-// Each answer gives one point to one kind of person.
+// Each question is about you and your life.
+// Every answer comes with three ideas:
+//   a book, a film, and a thing to do.
 // ---------------------------------------------------------------
 var questions = [
   {
-    ask: "It is Saturday! What do you do first?",
+    ask: "What is your favourite animal?",
     answers: [
-      { say: "🌳 Explore outside",        kind: "explorer" },
-      { say: "🤪 Tell silly jokes",        kind: "joker" },
-      { say: "🐶 Play with a pet",         kind: "animal" },
-      { say: "🧱 Build something",         kind: "maker" },
-      { say: "🧩 Do a tricky puzzle",      kind: "detective" }
+      { say: "🐶 Dogs",
+        book: ["Dog Man", "by Dav Pilkey"],
+        film: ["Bolt", "a dog who thinks he is a superhero"],
+        fun:  ["Draw a comic", "about a super dog"] },
+      { say: "🐱 Cats",
+        book: ["Bad Kitty", "by Nick Bruel"],
+        film: ["The Aristocats", "cats on a big adventure"],
+        fun:  ["Build a box castle", "for a cat or a toy cat"] },
+      { say: "🐉 Dragons",
+        book: ["How to Train Your Dragon", "by Cressida Cowell"],
+        film: ["How to Train Your Dragon", "a boy and his dragon"],
+        fun:  ["Draw your own dragon", "and give it a name"] },
+      { say: "🦈 Sea creatures",
+        book: ["Dolphins at Daybreak", "a Magic Tree House book by Mary Pope Osborne"],
+        film: ["Finding Nemo", "a trip across the whole ocean"],
+        fun:  ["Make a paper plate shark", "with big pointy teeth"] }
     ]
   },
   {
-    ask: "Pick a super power.",
+    ask: "What do you like doing the most?",
     answers: [
-      { say: "🦜 Talk to animals",         kind: "animal" },
-      { say: "🕵️ See hidden clues",        kind: "detective" },
-      { say: "🚀 Fly anywhere",            kind: "explorer" },
-      { say: "🤖 Make any machine",        kind: "maker" },
-      { say: "😂 Make everybody laugh",    kind: "joker" }
+      { say: "⚽ Playing sport",
+        book: ["Football School", "by Alex Bellos and Ben Lyttleton"],
+        film: ["Cars", "a racing car learns to slow down"],
+        fun:  ["Make an obstacle course", "and time yourself"] },
+      { say: "🎨 Drawing",
+        book: ["The Day the Crayons Quit", "by Drew Daywalt"],
+        film: ["The Lego Movie", "make anything you can think of"],
+        fun:  ["Draw a made-up animal", "half cat, half shark?"] },
+      { say: "🧱 Building things",
+        book: ["Rosie Revere, Engineer", "by Andrea Beaty"],
+        film: ["Big Hero 6", "a boy builds a robot friend"],
+        fun:  ["Build a marble run", "from cardboard tubes"] },
+      { say: "🎮 Video games",
+        book: ["Minecraft: The Island", "by Max Brooks"],
+        film: ["Wreck-It Ralph", "a trip inside video games"],
+        fun:  ["Design a game level", "on a big piece of paper"] }
     ]
   },
   {
-    ask: "You find a strange door. What now?",
+    ask: "What is your favourite food?",
     answers: [
-      { say: "🔦 Look for clues first",    kind: "detective" },
-      { say: "🚪 Run straight through!",   kind: "explorer" },
-      { say: "🔑 Make a key to open it",   kind: "maker" },
-      { say: "✊ Knock knock... who's there?", kind: "joker" },
-      { say: "🐭 Ask the mouse who lives there", kind: "animal" }
+      { say: "🍕 Pizza",
+        book: ["Pizza and Taco: Who's the Best?", "by Stephen Shaskan"],
+        film: ["Luca", "a summer by the sea in Italy"],
+        fun:  ["Make a mini pizza", "with a grown-up to help"] },
+      { say: "🍫 Chocolate",
+        book: ["Charlie and the Chocolate Factory", "by Roald Dahl"],
+        film: ["Willy Wonka and the Chocolate Factory", "the best sweet factory ever"],
+        fun:  ["Invent a new sweet", "and draw its wrapper"] },
+      { say: "🍝 Pasta",
+        book: ["Cloudy with a Chance of Meatballs", "by Judi Barrett"],
+        film: ["Cloudy with a Chance of Meatballs", "it rains food!"],
+        fun:  ["Write a crazy menu", "for your own restaurant"] },
+      { say: "🍓 Fruit",
+        book: ["James and the Giant Peach", "by Roald Dahl"],
+        film: ["James and the Giant Peach", "a boy sails away in a peach"],
+        fun:  ["Make a fruit face", "on a plate, then eat it"] }
     ]
   },
   {
-    ask: "Which pet would you pick?",
+    ask: "What do you want to be when you grow up?",
     answers: [
-      { say: "🐉 A dragon to ride",        kind: "explorer" },
-      { say: "🐒 A cheeky monkey",         kind: "joker" },
-      { say: "🐕 Every dog in the world",  kind: "animal" },
-      { say: "🤖 A robot dog I built",     kind: "maker" },
-      { say: "🦉 A wise owl",              kind: "detective" }
+      { say: "🚀 An astronaut",
+        book: ["The Darkest Dark", "by Chris Hadfield"],
+        film: ["WALL-E", "a little robot goes to space"],
+        fun:  ["Build a cardboard rocket", "big enough to sit in"] },
+      { say: "🔬 A scientist",
+        book: ["Ada Twist, Scientist", "by Andrea Beaty"],
+        film: ["Meet the Robinsons", "a boy inventor visits the future"],
+        fun:  ["Float or sink?", "test ten things in a bowl of water"] },
+      { say: "🦸 A superhero",
+        book: ["Captain Underpants", "by Dav Pilkey"],
+        film: ["The Incredibles", "a whole family of heroes"],
+        fun:  ["Make a cape", "and pick your hero name"] },
+      { say: "🕵️ A detective",
+        book: ["Nate the Great", "by Marjorie Weinman Sharmat"],
+        film: ["The Great Mouse Detective", "a mouse solves a crime"],
+        fun:  ["Write a secret code", "and send a message"] }
     ]
   },
   {
-    ask: "What is the best kind of story?",
+    ask: "What makes you laugh the most?",
     answers: [
-      { say: "🤣 A really funny one",      kind: "joker" },
-      { say: "🛠️ One about inventors",     kind: "maker" },
-      { say: "❓ A mystery to solve",       kind: "detective" },
-      { say: "🦁 One about animals",       kind: "animal" },
-      { say: "⚔️ A big adventure",         kind: "explorer" }
+      { say: "💨 Silly noises",
+        book: ["The Bad Guys", "by Aaron Blabey"],
+        film: ["Shaun the Sheep Movie", "sheep on the loose"],
+        fun:  ["Invent a silly dance", "and teach it to someone"] },
+      { say: "🃏 Jokes",
+        book: ["The 13-Storey Treehouse", "by Andy Griffiths"],
+        film: ["Paddington", "a bear who makes a big mess"],
+        fun:  ["Write a joke book", "with ten jokes of your own"] },
+      { say: "🐒 Funny animals",
+        book: ["Fantastic Mr Fox", "by Roald Dahl"],
+        film: ["Madagascar", "zoo animals get lost"],
+        fun:  ["Put on a puppet show", "socks make great puppets"] },
+      { say: "🤪 Tricks and pranks",
+        book: ["The Twits", "by Roald Dahl"],
+        film: ["Despicable Me", "a baddie with a lot of minions"],
+        fun:  ["Learn a magic trick", "and show your family"] }
     ]
   }
 ];
 
-// ---------------------------------------------------------------
-// THE THINGS YOU CAN ASK FOR
-// For each thing, every kind of person gets three ideas.
-// ---------------------------------------------------------------
+// The three things you can ask for.
 var things = {
-  books: {
-    label: "📚 Books",
-    explorer: [
-      ["How to Train Your Dragon", "by Cressida Cowell"],
-      ["Magic Tree House", "by Mary Pope Osborne"],
-      ["Beast Quest", "by Adam Blade"]
-    ],
-    joker: [
-      ["Dog Man", "by Dav Pilkey"],
-      ["The Bad Guys", "by Aaron Blabey"],
-      ["The 13-Storey Treehouse", "by Andy Griffiths"]
-    ],
-    animal: [
-      ["Fantastic Mr Fox", "by Roald Dahl"],
-      ["Charlotte's Web", "by E. B. White"],
-      ["The Owl Who Was Afraid of the Dark", "by Jill Tomlinson"]
-    ],
-    maker: [
-      ["Rosie Revere, Engineer", "by Andrea Beaty"],
-      ["The Most Magnificent Thing", "by Ashley Spires"],
-      ["Iggy Peck, Architect", "by Andrea Beaty"]
-    ],
-    detective: [
-      ["Nate the Great", "by Marjorie Weinman Sharmat"],
-      ["A to Z Mysteries", "by Ron Roy"],
-      ["The Secret Seven", "by Enid Blyton"]
-    ]
-  },
-  films: {
-    label: "🎬 Films",
-    explorer: [
-      ["Moana", "sail across the sea"],
-      ["Finding Nemo", "a trip across the whole ocean"],
-      ["How to Train Your Dragon", "fly on a dragon"]
-    ],
-    joker: [
-      ["Paddington", "a bear who makes a big mess"],
-      ["Shaun the Sheep Movie", "sheep on the loose"],
-      ["The Lego Movie", "everything is awesome"]
-    ],
-    animal: [
-      ["Zootopia", "a city full of animals"],
-      ["The Lion King", "a lion cub grows up"],
-      ["Babe", "a pig who herds sheep"]
-    ],
-    maker: [
-      ["Big Hero 6", "a boy builds a robot friend"],
-      ["WALL-E", "a little robot cleans the world"],
-      ["Robots", "a robot inventor in the big city"]
-    ],
-    detective: [
-      ["The Great Mouse Detective", "a mouse solves a crime"],
-      ["Zootopia", "a bunny cracks the case"],
-      ["Scooby-Doo", "who is under the mask?"]
-    ]
-  },
-  fun: {
-    label: "🎈 Things to do",
-    explorer: [
-      ["Draw a treasure map", "then hide some treasure"],
-      ["Build a den", "with blankets and chairs"],
-      ["Go on a bug hunt", "how many can you spot?"]
-    ],
-    joker: [
-      ["Write a joke book", "ten jokes of your own"],
-      ["Put on a puppet show", "socks make great puppets"],
-      ["Invent a silly dance", "and teach it to someone"]
-    ],
-    animal: [
-      ["Make a bird feeder", "and watch who visits"],
-      ["Draw a made-up animal", "half cat, half shark?"],
-      ["Count the birds", "outside your window"]
-    ],
-    maker: [
-      ["Build a marble run", "from cardboard tubes"],
-      ["Make a paper plane", "and test how far it goes"],
-      ["Build the tallest tower", "out of anything you find"]
-    ],
-    detective: [
-      ["Write a secret code", "and send a message"],
-      ["Set up a treasure hunt", "with clues to follow"],
-      ["Make invisible ink", "lemon juice works"]
-    ]
-  }
+  book: "📚 Books",
+  film: "🎬 Films",
+  fun:  "🎈 Things to do"
 };
 
 // ---------------------------------------------------------------
 // HOW THE QUIZ RUNS
 // ---------------------------------------------------------------
 var card = document.getElementById("card");
-var chosenThing = "";   // books, films or fun
+var chosenThing = "";   // book, film or fun
 var questionNumber = 0; // which question we are on
-var points = {};        // how many points each kind has
+var myAnswers = [];     // a list of every answer you picked
 
 // A little helper that makes one button.
 function addButton(text, whenClicked) {
@@ -247,13 +210,13 @@ function addWords(tag, text, className) {
 // Step 1: choose what you want ideas for.
 function showStart() {
   card.innerHTML = "";
-  points = { explorer: 0, joker: 0, animal: 0, maker: 0, detective: 0 };
+  myAnswers = [];
   questionNumber = 0;
   addWords("h1", "✨ The All About You Quiz ✨");
-  addWords("p", "Answer 5 questions and I will find things you will love!");
+  addWords("p", "Tell me 5 things about you and I will find things you will love!");
   addWords("p", "What do you want ideas for?");
   Object.keys(things).forEach(function (key) {
-    addButton(things[key].label, function () {
+    addButton(things[key], function () {
       chosenThing = key;
       showQuestion();
     });
@@ -269,7 +232,7 @@ function showQuestion() {
   addWords("h1", question.ask);
   question.answers.forEach(function (answer) {
     addButton(answer.say, function () {
-      points[answer.kind] = points[answer.kind] + 1;
+      myAnswers.push(answer);
       questionNumber = questionNumber + 1;
       if (questionNumber < questions.length) {
         showQuestion();
@@ -280,25 +243,14 @@ function showQuestion() {
   });
 }
 
-// Work out which kind has the most points.
-function findWinner() {
-  var winner = "explorer";
-  Object.keys(points).forEach(function (kind) {
-    if (points[kind] > points[winner]) winner = kind;
-  });
-  return winner;
-}
-
-// Step 3: show who you are and what you might like.
+// Step 3: show one idea for every answer you gave.
 function showResult() {
-  var winner = findWinner();
-  var kind = kinds[winner];
   card.innerHTML = "";
-  addWords("p", "You are a...", "small");
-  addWords("h1", kind.emoji + " " + kind.name + " " + kind.emoji);
-  addWords("p", kind.about);
-  addWords("p", "Try these " + things[chosenThing].label + ":");
-  things[chosenThing][winner].forEach(function (idea) {
+  addWords("h1", "🎁 Just for you! 🎁");
+  addWords("p", "Here are your " + things[chosenThing] + ":");
+  myAnswers.forEach(function (answer) {
+    var idea = answer[chosenThing];
+    addWords("p", "You said " + answer.say + " so try...", "small");
     var box = addWords("div", idea[0], "rec");
     var extra = document.createElement("span");
     extra.textContent = idea[1];
