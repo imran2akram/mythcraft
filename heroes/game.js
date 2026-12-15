@@ -38,11 +38,11 @@ var MYTHS = {
     big: { name: 'Cyclops', color: '#c9853f', oneEye: true },
     boss: { name: 'The Minotaur', color: '#8a3b2a', horns: true },
     levels: [
-      { title: 'Playground Panic', ground: '#6fbf5f', story: 'It is a normal school day. Then... SCREECH! Harpies dive at the playground. A voice booms in your head: "You are my child. Fight!"' },
-      { title: 'The Dark Forest', ground: '#3f8f4f', story: 'A wise old owl tells you to run to a hidden temple. But the forest is full of skeleton warriors!' },
-      { title: 'Cyclops Cave', ground: '#8a7f72', story: 'The path goes through a cave. Something BIG with one eye lives here...' },
-      { title: 'The Stormy Mountain', ground: '#9fb0c0', story: 'You climb the mountain of the gods. Every monster wants to stop you.' },
-      { title: 'The Maze', ground: '#c9b27a', story: 'At the top is a maze. Inside waits the Minotaur. Beat him and you are a true hero!' }
+      { title: "My Lunch Gets Stolen by a Bird Lady", ground: '#6fbf5f', story: "I was just eating my sandwich at school. Then a bird lady stole it! A voice boomed in my head: \"You are my child. Fight!\" Worst lunch break ever." },
+      { title: "I Get Chased Through a Forest by Bones", ground: '#3f8f4f', story: "A talking owl told me to run to a hidden temple. It forgot to mention the skeleton warriors. Thanks a lot, owl." },
+      { title: "A One-Eyed Giant Wants Me for Dinner", ground: '#8a7f72', story: "The path goes through a cave. Something BIG with one eye lives here. I really hope it only eats vegetables." },
+      { title: "I Climb a Mountain in a Storm (Bad Idea)", ground: '#9fb0c0', story: "The gods live at the top of this mountain. Every monster in the world is in my way. No pressure." },
+      { title: "The Bull Man Is Not Happy to See Me", ground: '#c9b27a', story: "At the top is a maze. Inside waits the Minotaur. If I beat him, I am a true hero. If not... let us not think about that." }
     ]
   },
   norse: {
@@ -63,11 +63,11 @@ var MYTHS = {
     big: { name: 'Frost Giant', color: '#8fd3f4' },
     boss: { name: 'The Frost Giant King', color: '#4a7fd0', horns: true },
     levels: [
-      { title: 'Snow Day Surprise', ground: '#dfe9f2', story: 'Snow is falling on your street. Then wolves with glowing eyes jump out! A voice says: "You are my child. Fight!"' },
-      { title: 'The Pine Woods', ground: '#5f8f6f', story: 'A raven tells you to find the rainbow bridge. Spooky draugr block the way!' },
-      { title: 'The Frozen Lake', ground: '#bfe0ee', story: 'The ice creaks. A frost giant stomps across the lake!' },
-      { title: 'The Rainbow Bridge', ground: '#c9a0dc', story: 'The bridge to the land of the gods is near. Monsters come from every side.' },
-      { title: 'The Hall of Ice', ground: '#a9c9e9', story: 'The Frost Giant King sits on his frozen throne. Beat him and you are a true hero!' }
+      { title: "My Snowman Gets Eaten by Wolves", ground: '#dfe9f2', story: "It was a snow day. No school! Then wolves with glowing eyes ate my snowman. A voice said: \"You are my child. Fight!\" So much for a day off." },
+      { title: "A Bossy Raven Gives Me Directions", ground: '#5f8f6f', story: "A raven told me to find the rainbow bridge. It did not tell me about the spooky draugr. Ravens are terrible at directions." },
+      { title: "I Go Ice Skating With a Giant", ground: '#bfe0ee', story: "The ice on the lake creaks. A frost giant is stomping across it. He does not look like he wants to play." },
+      { title: "I Cross a Rainbow and Nobody Gives Me Gold", ground: '#c9a0dc', story: "The bridge to the land of the gods is right here. So are monsters, on every side. Typical." },
+      { title: "The King of Cold Needs to Chill Out", ground: '#a9c9e9', story: "The Frost Giant King sits on his frozen throne. If I beat him, I am a true hero. I should have worn a warmer coat." }
     ]
   },
   egypt: {
@@ -88,11 +88,11 @@ var MYTHS = {
     big: { name: 'Crocodile Guard', color: '#4f8f3f' },
     boss: { name: 'Apep the Giant Snake', color: '#7a2f8f', tail: true },
     levels: [
-      { title: 'Sandcastle Surprise', ground: '#ead9a0', story: 'You are building a sandcastle at the beach. Then the sand shakes and scarab beetles pour out! A voice says: "You are my child. Fight!"' },
-      { title: 'The Hot Desert', ground: '#e6c77a', story: 'A clever cat leads you into the desert. Mummies climb out of the sand!' },
-      { title: 'The Great River', ground: '#7fbf9f', story: 'You must cross the great river. Crocodile guards snap their jaws!' },
-      { title: 'Inside the Pyramid', ground: '#b79a5a', story: 'Deep in the pyramid, monsters hide in every dark corner.' },
-      { title: 'The Snake\'s Lair', ground: '#8f7aa0', story: 'Apep the giant snake wants to swallow the sun. Beat him and you are a true hero!' }
+      { title: "Beetles Wreck My Sandcastle", ground: '#ead9a0', story: "I built the best sandcastle ever. Then beetles burst out of it! A voice said: \"You are my child. Fight!\" I wanted an ice cream, not a battle." },
+      { title: "A Cat Takes Me for a Walk", ground: '#e6c77a', story: "A clever cat led me into the desert. Then mummies climbed out of the sand. I think the cat did that on purpose." },
+      { title: "I Go Swimming With Crocodiles (Not My Idea)", ground: '#7fbf9f', story: "I have to cross the great river. The crocodile guards are snapping their jaws. And I forgot my swimming costume." },
+      { title: "I Get Lost in a Very Pointy Building", ground: '#b79a5a', story: "It is very dark inside the pyramid. Monsters hide in every corner. Who turned off the lights?" },
+      { title: "A Very Big Snake Wants to Eat the Sun", ground: '#8f7aa0', story: "Apep the giant snake wants to swallow the sun. If I beat him, I am a true hero. Also, we get to keep daytime." }
     ]
   }
 };
