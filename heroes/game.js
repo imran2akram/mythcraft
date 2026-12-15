@@ -25,6 +25,7 @@ var MYTHS = {
     people: ['Farmer Nikos', 'Old Sailor Theo', 'Shield Maker Daphne', 'Temple Keeper Iris'],
     item: 'golden apples',
     camp: 'Olive Grove Camp',
+    maze: 'The Labyrinth', treasure: 'golden thread',
     friends: ['Kora', 'Dion', 'Pip', 'Thea', 'Milo'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
@@ -62,6 +63,7 @@ var MYTHS = {
     people: ['Fisher Olaf', 'Storyteller Ingrid', 'Smith Bjorn', 'Bridge Keeper Astrid'],
     item: 'rune stones',
     camp: 'Pine Hall Camp',
+    maze: 'The Ice Caves', treasure: 'frozen crown',
     friends: ['Sigrid', 'Erik', 'Tove', 'Bo', 'Liv'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
@@ -99,6 +101,7 @@ var MYTHS = {
     people: ['Baker Nefer', 'Boatman Paneb', 'Scribe Amon', 'Painter Merit'],
     item: 'lost scrolls',
     camp: 'Palm Oasis Camp',
+    maze: 'The Lost Tomb', treasure: 'sun jewel',
     friends: ['Mina', 'Omar', 'Zed', 'Nour', 'Sami'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
@@ -171,7 +174,7 @@ var FRIEND_LOOKS = [
   { skin: '#c68642', hair: '#d9482b', shirt: '#3f8fe0', style: 'Long' },
   { skin: '#5a3a1e', hair: '#f2f2f2', shirt: '#333333', style: 'Short' }
 ];
-var FRIEND_SPOTS = [[290, 225], [680, 110], [90, 400], [60, 215], [720, 405]];
+var FRIEND_SPOTS = [[290, 225], [680, 110], [135, 420], [560, 385], [720, 405]];
 // What they say on each visit to camp. The spy says the sneaky line.
 var FRIEND_LINES = [
   { good: ['I have lived at camp since I was six.', 'Nice fighting out there!', 'I can juggle three apples. Watch!', 'Do you like my hat? I am not wearing one.', 'Welcome! The soup is nearly ready.'],
@@ -183,11 +186,17 @@ var FRIEND_LINES = [
   { good: ['Is somebody telling the boss our plans?', 'It was not me. I promise!', 'I trust everyone here. I think.', 'Be careful in the last fight!', 'I am too sleepy to be a spy.'],
     spy: 'A spy? Here? Ha ha... how silly.' }
 ];
+// The three huts at camp. Which hut you live in depends on your first power.
+var HUTS = [
+  { name: 'Storm Hut', powers: ['bolt', 'wave'], roof: '#3f8fe0', x: 150, y: 120 },
+  { name: 'Guardian Hut', powers: ['shield', 'heal'], roof: '#f2c230', x: 335, y: 95 },
+  { name: 'Trickster Hut', powers: ['dash', 'freeze'], roof: '#8f5fe0', x: 520, y: 115 }
+];
 // Jobs your friends sometimes ask you to do at camp.
 var CAMP_QUESTS = [
-  { type: 'fetch', count: 4, thing: 'lost socks', prize: 'heart' },
-  { type: 'bash', count: 10, prize: 'weapon' },
-  { type: 'fetch', count: 5, thing: 'bits of firewood', prize: 'star' }
+  { type: 'fetch', count: 8, thing: 'lost socks', prize: 'heart' },
+  { type: 'bash', count: 25, prize: 'weapon' },
+  { type: 'fetch', count: 10, thing: 'bits of firewood', prize: 'star' }
 ];
 var TIPS = [
   'Bash the dummy to practise!',
@@ -234,6 +243,8 @@ var clearTimer = 0;
 var quest = null;    // the quest for this level
 var items = [];      // things to find for a quest
 var badShots = [];   // things the bosses shoot at you
+var inMaze = false;  // true when you are inside the dark maze
+var maze = null;     // the walls, the treasure and the way out
 var inCamp = false;  // true when you are resting at camp
 var pet = null;      // an animal friend, when you call one
 
@@ -547,6 +558,105 @@ function nextLevel() {
   else startCamp();
 }
 
+// ---------- the maze: the crazy hard quest ----------
+
+// Builds a new maze every time. true means wall, false means floor.
+function makeMaze() {
+  var cols = 15, rows = 9, size = 50, grid = [];
+  for (var r = 0; r < rows; r++) {
+    grid.push([]);
+    for (var c = 0; c < cols; c++) grid[r].push(true);
+  }
+  function carve(c, r) {
+    grid[r][c] = false;
+    shuffle([[2, 0], [-2, 0], [0, 2], [0, -2]]).forEach(function (d) {
+      var nc = c + d[0], nr = r + d[1];
+      if (nc > 0 && nc < cols - 1 && nr > 0 && nr < rows - 1 && grid[nr][nc]) {
+        grid[r + d[1] / 2][c + d[0] / 2] = false;
+        carve(nc, nr);
+      }
+    });
+  }
+  carve(1, 1);
+  // knock a few holes so there is more than one way round
+  for (var i = 0; i < 10; i++) {
+    var hc = 1 + Math.floor(Math.random() * (cols - 2)), hr = 1 + Math.floor(Math.random() * (rows - 2));
+    if ((hc + hr) % 2 === 1) grid[hr][hc] = false;
+  }
+  // the treasure goes in the spot that is the longest walk from the door
+  var far = { c: 1, r: 1, steps: 0 }, seen = { '1,1': true }, todo = [far];
+  while (todo.length) {
+    var at = todo.shift();
+    if (at.steps > far.steps) far = at;
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+      var c2 = at.c + d[0], r2 = at.r + d[1];
+      if (!grid[r2][c2] && !seen[c2 + ',' + r2]) {
+        seen[c2 + ',' + r2] = true;
+        todo.push({ c: c2, r: r2, steps: at.steps + 1 });
+      }
+    });
+  }
+  function middle(c, r) { return { x: 25 + (c + 0.5) * size, y: 25 + (r + 0.5) * size }; }
+  return { grid: grid, cols: cols, rows: rows, size: size, door: middle(1, 1), treasure: middle(far.c, far.r), got: false, timer: 3, middle: middle };
+}
+
+// Is there a wall at this spot?
+function wallAt(x, y) {
+  var c = Math.floor((x - 25) / maze.size), r = Math.floor((y - 25) / maze.size);
+  return c < 0 || r < 0 || c >= maze.cols || r >= maze.rows || maze.grid[r][c];
+}
+
+function heroInWall(x, y) {
+  return wallAt(x - 11, y - 6) || wallAt(x + 11, y - 6) || wallAt(x - 11, y + 18) || wallAt(x + 11, y + 18);
+}
+
+function mazeIntroScreen() {
+  show([
+    el('h2', myth.maze + ' (CRAZY HARD quest!)'),
+    el('p', 'It is very dark in there. The monsters never stop coming, and they can walk through walls! Find the ' + myth.treasure + ', then run back to the door.'),
+    el('p', 'Prize: one more heart AND a power upgrade.'),
+    row([
+      button('Go in!', 'big', startMaze),
+      button('Not yet', '', function () { p.x = 140; hideScreen(); playing = true; })
+    ])
+  ]);
+}
+
+function startMaze() {
+  inCamp = false;
+  inMaze = true;
+  maze = makeMaze();
+  p.x = maze.door.x; p.y = maze.door.y;
+  p.hp = p.maxHp;
+  monsters = []; shots = []; badShots = []; effects = []; pickups = []; items = []; queue = []; decor = [];
+  pet = null;
+  quest = null;
+  hideScreen();
+  playing = true;
+}
+
+function mazeWinScreen() {
+  p.questsDone['maze' + level] = true;
+  p.maxHp += 1;
+  var canGrow = shuffle(p.powers.filter(function (id) { return powerLevel(id) < 3; }));
+  if (canGrow.length) p.stars[canGrow[0]] = (p.stars[canGrow[0]] || 0) + 1;
+  else p.sword += 1;
+  show([
+    el('h2', 'You escaped ' + myth.maze + '!'),
+    el('p', 'I found the ' + myth.treasure + ' and got out alive. I am never going in there again. Probably.'),
+    el('p', 'Prize: one more heart, and ' + (canGrow.length ? myth.powerNames[canGrow[0]] + ' is now level ' + powerLevel(canGrow[0]) + '!' : 'a stronger weapon!')),
+    button('Back to camp', 'big', startCamp)
+  ]);
+}
+
+function mazeLostScreen() {
+  show([
+    el('h2', myth.maze + ' beat you this time!'),
+    el('p', 'My friends dragged me back to camp by my feet. I can try again when I am ready.'),
+    button('Back to camp', 'big', startCamp)
+  ]);
+}
+
 // Camp is a safe place between levels. Walk through the gate to carry on.
 function startCamp() {
   p.x = 140; p.y = H / 2;
@@ -557,8 +667,9 @@ function startCamp() {
   pet = null;
   quest = null;
   inCamp = true;
+  inMaze = false;
   // sometimes a friend who is not the spy has a job for you
-  if (Math.random() < 0.6) {
+  if (!p.questsDone['camp' + level] && Math.random() < 0.6) {
     var asker = Math.floor(Math.random() * 5);
     if (asker === p.spy) asker = (asker + 1) % 5;
     var job = CAMP_QUESTS[Math.floor(Math.random() * CAMP_QUESTS.length)];
@@ -577,6 +688,7 @@ function startCamp() {
 
 function startLevel() {
   inCamp = false;
+  inMaze = false;
   badShots = [];
   p.x = W / 2; p.y = H / 2;
   p.hp = p.maxHp;
@@ -749,7 +861,10 @@ function hurtHero(amount) {
   if (p.hurt > 0 || p.shield > 0 || p.dash > 0) return;
   p.hp -= amount;
   p.hurt = 1;
-  if (p.hp <= 0) deadScreen();
+  if (p.hp <= 0) {
+    if (inMaze) mazeLostScreen();
+    else deadScreen();
+  }
 }
 
 // ---------- the game loop ----------
@@ -770,6 +885,7 @@ function update(dt) {
   } else {
     dx = 0; dy = 0;
   }
+  var oldX = p.x, oldY = p.y;
   if (p.dash > 0) {
     p.x += Math.cos(p.facing) * 900 * dt;
     p.y += Math.sin(p.facing) * 900 * dt;
@@ -784,6 +900,11 @@ function update(dt) {
   }
   p.x = Math.max(16, Math.min(W - 16, p.x));
   p.y = Math.max(30, Math.min(H - 30, p.y));
+  if (inMaze) {
+    // you can not walk through walls (but the monsters can!)
+    if (heroInWall(p.x, oldY)) p.x = oldX;
+    if (heroInWall(p.x, p.y)) p.y = oldY;
+  }
 
   p.swing = Math.max(0, p.swing - dt);
   p.swingCool = Math.max(0, p.swingCool - dt);
@@ -921,7 +1042,22 @@ function update(dt) {
   });
   if (quest) quest.cheer = Math.max(0, quest.cheer - dt);
 
+  if (inMaze) {
+    maze.timer -= dt;
+    if (maze.timer <= 0 && monsters.length < 5) {
+      maze.timer = 3.5;
+      var spot;
+      do {
+        spot = maze.middle(1 + Math.floor(Math.random() * (maze.cols - 2)), 1 + Math.floor(Math.random() * (maze.rows - 2)));
+      } while (dist(spot, p) < 220);
+      spawn(Math.random() < 0.6 ? 'small' : 'mid', spot.x, spot.y);
+    }
+    if (!maze.got && dist(maze.treasure, p) < 26) maze.got = true;
+    if (maze.got && dist(maze.door, p) < 22) mazeWinScreen();
+    return;
+  }
   if (inCamp) {
+    if (p.x < 45 && Math.abs(p.y - 310) < 50 && !p.questsDone['maze' + level]) { mazeIntroScreen(); return; }
     monsters.forEach(function (m) { m.hp = m.maxHp; });
     if (p.x > W - 60 && Math.abs(p.y - H / 2) < 60) {
       if (level === WAVES.length - 1 && !p.spyDone) spyScreen();
@@ -1090,6 +1226,46 @@ function drawMonster(m) {
   }
 }
 
+function drawMaze() {
+  var c = ctx;
+  c.fillStyle = '#2f2b3a';
+  for (var r = 0; r < maze.rows; r++) {
+    for (var col = 0; col < maze.cols; col++) {
+      if (maze.grid[r][col]) c.fillRect(25 + col * maze.size, 25 + r * maze.size, maze.size + 1, maze.size + 1);
+    }
+  }
+  c.fillRect(0, 0, W, 25); c.fillRect(0, H - 25, W, 25); c.fillRect(0, 0, 25, H); c.fillRect(W - 25, 0, 25, H);
+  // the door you came in by
+  c.strokeStyle = maze.got ? '#7fff9f' : '#c9a36a'; c.lineWidth = 5;
+  c.beginPath(); c.arc(maze.door.x, maze.door.y, 18, 0, 7); c.stroke();
+  // the treasure
+  if (!maze.got) {
+    var bob = Math.sin(clock * 4) * 3;
+    c.fillStyle = '#ffd84a';
+    c.beginPath(); c.arc(maze.treasure.x, maze.treasure.y + bob, 12, 0, 7); c.fill();
+    c.fillStyle = '#fff8c0';
+    c.beginPath(); c.arc(maze.treasure.x - 4, maze.treasure.y + bob - 4, 5, 0, 7); c.fill();
+  }
+}
+
+// In the maze you can only see a little way around you.
+var fog = document.createElement('canvas');
+fog.width = W; fog.height = H;
+var fogCtx = fog.getContext('2d');
+function drawFog() {
+  fogCtx.globalCompositeOperation = 'source-over';
+  fogCtx.clearRect(0, 0, W, H);
+  fogCtx.fillStyle = 'rgba(10, 8, 20, 0.94)';
+  fogCtx.fillRect(0, 0, W, H);
+  fogCtx.globalCompositeOperation = 'destination-out';
+  var glow = fogCtx.createRadialGradient(p.x, p.y, 50, p.x, p.y, 160);
+  glow.addColorStop(0, 'rgba(0,0,0,1)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  fogCtx.fillStyle = glow;
+  fogCtx.beginPath(); fogCtx.arc(p.x, p.y, 160, 0, 7); fogCtx.fill();
+  ctx.drawImage(fog, 0, 0);
+}
+
 function drawBubble(c, text, x, y) {
   c.font = 'bold 13px Trebuchet MS, sans-serif';
   c.textAlign = 'center';
@@ -1114,6 +1290,8 @@ function drawFriends() {
     c.textAlign = 'center';
     c.fillStyle = 'rgba(0,0,0,0.6)';
     c.fillText(name, x, y + 44);
+    c.font = '12px Trebuchet MS, sans-serif';
+    c.fillText('child of ' + myth.gods[i].name, x, y + 58);
     // walk up to a friend to hear what they say
     if (asking && quest.cheer > 0) drawBubble(c, 'Thank you!', x, y - 45);
     else if (asking && !quest.done) drawBubble(c, 'Quest! ' + questText(quest.info), x, y - 45);
@@ -1124,12 +1302,27 @@ function drawFriends() {
 
 function drawCamp() {
   var c = ctx;
-  // tents
-  [[150, 120, '#e2572b'], [320, 95, '#3f8fe0'], [520, 115, '#f2c230']].forEach(function (t) {
-    c.fillStyle = t[2];
-    c.beginPath(); c.moveTo(t[0] - 50, t[1] + 40); c.lineTo(t[0], t[1] - 40); c.lineTo(t[0] + 50, t[1] + 40); c.fill();
-    c.fillStyle = 'rgba(0,0,0,0.35)';
-    c.beginPath(); c.moveTo(t[0] - 12, t[1] + 40); c.lineTo(t[0], t[1] + 2); c.lineTo(t[0] + 12, t[1] + 40); c.fill();
+  // the huts, with a flag on the one you live in
+  HUTS.forEach(function (hut) {
+    var mine = hut.powers.indexOf(god.power) >= 0;
+    c.fillStyle = '#9a6a3a';
+    c.fillRect(hut.x - 42, hut.y - 10, 84, 50);
+    c.fillStyle = hut.roof;
+    c.beginPath(); c.moveTo(hut.x - 54, hut.y - 10); c.lineTo(hut.x, hut.y - 48); c.lineTo(hut.x + 54, hut.y - 10); c.fill();
+    c.fillStyle = '#4a2f1a';
+    c.fillRect(hut.x - 9, hut.y + 12, 18, 28);
+    c.fillStyle = '#dff1ff';
+    c.fillRect(hut.x + 18, hut.y + 2, 14, 14);
+    if (mine) {
+      c.strokeStyle = '#4a2f1a'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(hut.x, hut.y - 48); c.lineTo(hut.x, hut.y - 74); c.stroke();
+      c.fillStyle = hero.shirt;
+      c.beginPath(); c.moveTo(hut.x, hut.y - 74); c.lineTo(hut.x + 20, hut.y - 67); c.lineTo(hut.x, hut.y - 60); c.fill();
+    }
+    c.fillStyle = 'rgba(0,0,0,0.6)';
+    c.font = 'bold 13px Trebuchet MS, sans-serif';
+    c.textAlign = 'center';
+    c.fillText(hut.name + (mine ? ' (yours!)' : ''), hut.x, hut.y + 56);
   });
   // camp fire
   c.fillStyle = '#6b4a2b'; c.fillRect(196, 396, 48, 8);
@@ -1151,6 +1344,15 @@ function drawCamp() {
   c.fillText('Trainer', 560, 294);
   c.fillText('Training Dummy', 400, 384);
   drawFriends();
+  // the dark door to the maze
+  c.fillStyle = '#2f2b3a';
+  roundBox(c, -20, 260, 56, 100, 18); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.6)';
+  c.font = 'bold 13px Trebuchet MS, sans-serif';
+  c.textAlign = 'left';
+  c.fillText(p.questsDone['maze' + level] ? myth.maze + ': done!' : '<< ' + myth.maze, 42, 306);
+  if (!p.questsDone['maze' + level]) c.fillText('CRAZY HARD quest', 42, 324);
+  c.textAlign = 'center';
   // the gate to the next level
   c.fillStyle = '#6b4a2b';
   c.fillRect(W - 62, H / 2 - 70, 12, 140);
@@ -1160,10 +1362,9 @@ function drawCamp() {
   c.font = 'bold 15px Trebuchet MS, sans-serif';
   c.fillText('Level ' + (level + 1), W - 100, H / 2 - 6);
   c.fillText('this way >>', W - 100, H / 2 + 14);
-  c.font = 'bold 20px Trebuchet MS, sans-serif';
-  c.fillText('Welcome to ' + myth.camp + '!', W / 2, 440);
-  c.font = 'bold 15px Trebuchet MS, sans-serif';
-  c.fillText('Walk up to your friends to talk. Go through the gate when you are ready.', W / 2, 466);
+  c.font = 'bold 14px Trebuchet MS, sans-serif';
+  c.fillText('Walk up to friends to talk.', 340, 470);
+  c.fillText('The gate goes to the next level.', 340, 488);
   c.textAlign = 'left';
 }
 
@@ -1180,7 +1381,7 @@ function drawHeart(x, y, full) {
 function draw() {
   var c = ctx;
   var info = myth ? myth.levels[level] : null;
-  c.fillStyle = !info ? '#333' : inCamp ? '#8fcf7f' : info.ground;
+  c.fillStyle = !info ? '#333' : inMaze ? '#7d7788' : inCamp ? '#8fcf7f' : info.ground;
   c.fillRect(0, 0, W, H);
   if (!p || !info) return;
 
@@ -1213,6 +1414,7 @@ function draw() {
     c.textAlign = 'left';
   }
   if (inCamp) drawCamp();
+  if (inMaze) drawMaze();
   pickups.forEach(function (h) { drawHeart(h.x, h.y + Math.sin(clock * 5) * 2, true); });
   monsters.forEach(drawMonster);
 
@@ -1260,12 +1462,21 @@ function draw() {
     }
   });
 
+  if (inMaze) {
+    drawFog();
+    c.fillStyle = '#fff';
+    c.font = 'bold 16px Trebuchet MS, sans-serif';
+    c.textAlign = 'center';
+    c.fillText(maze.got ? 'You have the ' + myth.treasure + '! Run back to the door!' : 'Find the ' + myth.treasure + '!', W / 2, H - 8);
+    c.textAlign = 'left';
+  }
+
   // hearts, level name and boss health
   for (var i = 0; i < p.maxHp; i++) drawHeart(22 + i * 26, 22, i < p.hp);
-  c.fillStyle = 'rgba(0,0,0,0.6)';
+  c.fillStyle = inMaze ? '#fff' : 'rgba(0,0,0,0.6)';
   c.font = 'bold 16px Trebuchet MS, sans-serif';
   c.textAlign = 'right';
-  c.fillText(inCamp ? myth.camp : 'Level ' + (level + 1) + ': ' + info.title, W - 12, 24);
+  c.fillText(inMaze ? myth.maze : inCamp ? myth.camp : 'Level ' + (level + 1) + ': ' + info.title, W - 12, 24);
   c.textAlign = 'left';
   c.fillText(hero.name + ', child of ' + god.name, 12, 50);
   if (quest) {
