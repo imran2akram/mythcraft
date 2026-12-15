@@ -349,7 +349,7 @@ else {
   const ship = S.getShip(), st0 = ship.stations[0];
   check('the spaceship is built near spawn: floor, a station pillar, the table', getBlock(org.ox + st0.tx * 2, org.y0 + 1, org.oz + st0.ty * 2) === BL.IRON_BLOCK && getBlock(Math.round(org.ox + ship.button.x) - 1, org.y0 + 2, Math.round(org.oz + ship.button.y) - 1) === BL.RED_BLOCK && getBlock(org.ox + ship.button.x - 3, org.y0, org.oz + ship.button.y) !== 0);
   check('everyone looks like a lightbulb robot (their own model too, and in the presence others read)', wins.every(w => (w.looks.at(-1) || '').includes('bulb:')) && /^[0-9a-f]{6}$/.test(B.MP.players().find(p => p.name === 'Anna').rb || (hub.clients[0].presence.rb || '')));
-  check('the keys belong to the mode, chat is off, and the controls box would list them', B.Modes.trustKey('KeyH') && B.Modes.trustKey('KeyT') && B.Modes.chatMuted() && B.Modes.controlLines().length === 7);
+  check('the keys belong to the mode, chat is off, and the controls box would list them', B.Modes.trustKey('KeyH') && B.Modes.trustKey('KeyT') && B.Modes.chatMuted() && B.Modes.controlLines().length === 8);
   check('each player hears only their own role; the public state has none', wins.every(w => w.T().priv && ['ally', 'foe', 'deafling', 'deathstalker'].includes(w.T().priv.role)) && !JSON.stringify(B.T().pub).includes('foe"'));
 
   // fix the roles so the rest is the same every time: Anna is the Foe, Ben and Cleo are Allies
@@ -376,7 +376,7 @@ else {
   await stepAll(wins, 2);
   A.Modes.trustKey('KeyQ');
   await stepAll(wins, 3);
-  check('the Foe kills the nearest robot: Cleo is a ghost, in the public state, and was told', !S.byId(sim, CLEO).alive && C.T().pub.al[C.T().roster.findIndex(r => r.id === CLEO)] === 0 && C.T().priv.alive === 0 && C.toasts.some(t => t.includes('You got got')));
+  check('the Foe kills the nearest robot: Cleo is a ghost, in the public state, and was told', !S.byId(sim, CLEO).alive && C.T().pub.al[C.T().roster.findIndex(r => r.id === CLEO)] === 0 && C.T().priv.alive === 0 && C.toasts.some(t => /got you/.test(t)));
   check('a ghost flies through walls; the living see no ghost, the ghost sees the living', C.Modes.trustFlies() && C.Modes.noclip() && !A.Modes.trustFlies() && B.Modes.peaceHides(CLEO) && !C.Modes.peaceHides('Anna'));
   check('there is a body, drawn in every window', A.T().pub.bodies.length === 1 && B.T().pub.bodies.length === 1 && C.T().bodies.size === 1);
   // report: Ben walks to the body and presses R

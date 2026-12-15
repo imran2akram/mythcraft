@@ -8,6 +8,7 @@ import { B, BLOCKS } from './blocks.js';
 import { getBlock, dataEntries } from './world.js';
 import { itemIcon } from './items.js';
 import { isFurniture } from './storeblocks.js';
+import { EXTRA_ENCHANTS as ENCHANTS } from './enchantx.js';
 import { buildFurniture, CHANNELS } from './furniture.js';
 
 export const BANNER_COLORS = ['#c83a3a', '#3a5ac8', '#3a9a4a', '#e8c030', '#f2f2f2', '#2a2a2a', '#8a3ac8', '#e87a20'];
@@ -46,6 +47,7 @@ export function cleanData(id, d) {
   if (id === B.BIRTHDAY_CAKE) out.s = Math.max(1, Math.min(CAKE_SLICES, Number(d.s) | 0 || CAKE_SLICES));
   if (id === B.TV) out.c = num(d.c, CHANNELS);
   if (d.g === 1) out.g = 1;
+  if (d.ench && typeof d.ench === 'object') { const e = {}; for (const [k, l] of Object.entries(d.ench)) if (ENCHANTS[k] && Number.isInteger(l) && l > 0 && l <= ENCHANTS[k].max) e[k] = l; if (Object.keys(e).length) out.ench = e; }      // an enchanted block (enchantx.js)
   return out;
 }
 

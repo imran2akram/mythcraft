@@ -52,7 +52,7 @@ export const trainerLevel = txp => 1 + Math.floor(Math.sqrt(Math.max(0, txp) / 4
 
 // ---------- the player's state (the part that is saved) ----------
 export function newState() {
-  return { started: false, shards: 0, txp: 0, team: [], squad: [], powers: { spark: 1, mend: 1 }, wins: 0, uid: 1, stops: {} };
+  return { started: false, shards: 0, txp: 0, team: [], squad: [], powers: { spark: 1, mend: 1 }, wins: 0, uid: 1, stops: {}, trainer: null, gifts: 0, keepers: {} };
 }
 export const monOf = (st, uid) => st.team.find(m => m.uid === uid) || null;
 export const squadMons = st => st.squad.map(u => monOf(st, u)).filter(Boolean);
@@ -128,7 +128,7 @@ export const ringAt = t => RING_MAX - ((Math.max(0, t) * RING_SPEED) % (RING_MAX
 export const ringQuality = ring => Math.max(0, Math.min(1, 1 - (ring - RING_MIN) / (RING_MAX - RING_MIN)));   // 1 = smallest ring
 const BASE_CATCH = [0.5, 0.32, 0.18];
 // The chance an orb holds: from the rarity, how small the ring was (0..1) and the wild level.
-export const catchChance = (rar, q, lvl) => Math.max(0.08, Math.min(0.96, BASE_CATCH[Math.max(1, Math.min(3, rar)) - 1] + 0.4 * q - 0.015 * lvl));
+export const catchChance = (rar, q, lvl, bonus = 0) => Math.max(0.08, Math.min(0.96, BASE_CATCH[Math.max(1, Math.min(3, rar)) - 1] + 0.4 * q - 0.015 * lvl + bonus));
 export const RUN_AWAY_CHANCE = 0.3;          // after a break-out the Overmon may run off
 // One throw: 'caught', 'ran' (broke out and ran away) or 'again' (broke out, try again). r1 and r2 are random numbers 0..1.
 export function throwResult(chance, r1, r2) {
@@ -142,7 +142,7 @@ export const HIT_CAP = 10;
 export const worldHit = atk => Math.max(1, Math.min(HIT_CAP, Math.round(atk * 0.4)));
 export const MOB_HIT_PER_SECOND = 3;         // what a monster next to an Overmon does to it each second
 export const FAINT_SECONDS = 25, RECOVER_FRACTION = 0.5, REST_HEAL_PER_SECOND = 0.02;
-export const FOLLOW_DIST = 3, TELEPORT_DIST = 28, AGGRO_RANGE = 12;
+export const FOLLOW_DIST = 3, TELEPORT_DIST = 24, AGGRO_RANGE = 12;
 // An Overmon in the world: { hp, max, faint } from a box entry.
 export function newFighter(m) { const max = statOf(m, 'hp'); return { hp: max, max, faint: 0 }; }
 // Hurt one (never below 0); it faints at 0. Returns true when it just fainted.
@@ -359,7 +359,7 @@ export function unpackSquad(s) {
 const int = (v, lo, hi, d = 0) => (Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Math.floor(Number(v)))) : d);
 export function exportState(st) {
   return { started: st.started, shards: st.shards, txp: st.txp, wins: st.wins, uid: st.uid, powers: { ...st.powers }, squad: [...st.squad],
-    team: st.team.map(m => ({ uid: m.uid, sp: m.sp, lvl: m.lvl, xp: Math.floor(m.xp) })), stops: { ...st.stops } };
+    team: st.team.map(m => ({ uid: m.uid, sp: m.sp, lvl: m.lvl, xp: Math.floor(m.xp), ...(m.orb === 0 || m.orb === 1 ? { orb: m.orb } : {}) })), stops: { ...st.stops } };
 }
 // Read a save (anything may be wrong in it). Always returns a good state.
 export function importState(raw) {
@@ -372,7 +372,7 @@ export function importState(raw) {
     if (!m || !isSpecies(m.sp) || seen.has(m.uid) || !Number.isInteger(m.uid) || m.uid < 1) continue;
     seen.add(m.uid);
     const lvl = int(m.lvl, 1, MAX_LEVEL, 1);
-    st.team.push({ uid: m.uid, sp: m.sp, lvl, xp: lvl >= MAX_LEVEL ? 0 : int(m.xp, 0, xpToNext(lvl) - 1) });
+    st.team.push({ uid: m.uid, sp: m.sp, lvl, xp: lvl >= MAX_LEVEL ? 0 : int(m.xp, 0, xpToNext(lvl) - 1), ...(m.orb === 0 || m.orb === 1 ? { orb: m.orb } : {}) });       // orb: 1 carried as an item, 0 in the box, missing = not decided yet (old saves, new catches)
   }
   st.uid = Math.max(int(raw.uid, 1, 1e9, 1), ...st.team.map(m => m.uid + 1), 1);
   for (const u of Array.isArray(raw.squad) ? raw.squad : []) if (seen.has(u) && !st.squad.includes(u) && st.squad.length < SQUAD_MAX) st.squad.push(u);

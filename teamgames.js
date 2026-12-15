@@ -232,7 +232,7 @@ export function createCtf(env, ctl) {
     hud() {
       if (!c.st) return [];
       const t = ctl.team();
-      if (c.t0 === null) return ['🚩 Capture the Flag · press R to start'];
+      if (c.t0 === null) return ['🚩 Capture the Flag · press Q to start'];
       const left = mmss(ctl.limitMs() - (env.now() - c.t0));
       const word = tt => { const f = c.st.flags[tt]; return f.home ? 'home' : f.by ? `carried by ${nameOf(f.by)}` : 'dropped'; };
       const lines = [`🚩 ${TEAM_NAME.r} ${c.st.caps.r} - ${c.st.caps.b} ${TEAM_NAME.b} · first to ${CTF_CAPTURES} · ⏱️ ${left}`];
@@ -357,7 +357,7 @@ export function createTeamSeek(env, ctl) {
     },
     hud() {
       const st = stageNow();
-      if (c.t0 === null) return ['🙈 Hide and Seek · press R to start'];
+      if (c.t0 === null) return ['🙈 Hide and Seek · press Q to start'];
       const role = mine() === c.seekT ? '🔍 Seekers' : '🙈 Hiders';
       const head = `🙈 Round ${c.round}/2 · ${TEAM_NAME[c.seekT]} seeks · you: ${role}`;
       const tags = `Tags: 🔴 ${c.total.r + c.tags.r}  🔵 ${c.total.b + c.tags.b} · hiders left ${alive()}`;

@@ -530,6 +530,7 @@ const CLASSIC_LOOKS = {
   kitsune: 'e8a050 e8e0c8 c88830 ears:e8a050 snout:e8a050 tail:f4f0e0',
   wendigo: 'a8a090 4a3a2a 2a1a11 antlers:6a4a2a scale:1.3',
   necromancer: 'b8c0b8 3a2a4a 1a1a2a cape:3a2a4a hair:1a1a1a',
+  manipulator: 'c8b0d8 6a2a8a 2a1a3a cape:4a1a6a hair:2a1a3a halo:c070ff',
   lich: 'd8e0d8 2a4a6a 1a2a4a crown:3a8aa8 cape:2a4a6a',
 };
 const LOOKS = new Map([...MYTHS, ...HUNTER_CHARACTERS].map(c => [c.id, c.parsedLook]));

@@ -73,18 +73,18 @@ export function updateArrows(scene, dt, ctx) {
       } else if (a.mob) {
         const p = ctx.player;
         if (Math.abs(a.pos.x - p.x) < 0.5 && Math.abs(a.pos.z - p.z) < 0.5 && a.pos.y > p.y && a.pos.y < p.y + 1.9) {
-          ctx.hurtPlayer(a.dmg, { x: a.pos.x - a.vel.x * 0.1, z: a.pos.z - a.vel.z * 0.1 });
+          ctx.hurtPlayer(a.dmg, { x: a.pos.x - a.vel.x * 0.1, z: a.pos.z - a.vel.z * 0.1 }, a.pos);
           a.remove = true; done = true;
         }
       } else {
         const m = mobsWithin(a.pos, 1).find(o => hitsBox(a.pos, o));
         if (m) {
-          hitMob(m, a.dmg, { x: a.pos.x - a.vel.x * 0.2, z: a.pos.z - a.vel.z * 0.2 });
+          hitMob(m, a.dmg, { x: a.pos.x - a.vel.x * 0.2, z: a.pos.z - a.vel.z * 0.2 }, a.pos);      // a.pos: where it hit (Real Sword Fighting picks a body part)
           if (a.fire > 0) igniteMob(m, a.fire);
           a.remove = true; done = true;
         } else {
           const e = (ctx.enemies ? ctx.enemies() : []).find(o => Math.abs(a.pos.x - o.x) < 0.45 && Math.abs(a.pos.z - o.z) < 0.45 && a.pos.y > o.y && a.pos.y < o.y + 1.9);
-          if (e) { ctx.hitPeer(e.peer, a.dmg); a.remove = true; done = true; }
+          if (e) { ctx.hitPeer(e.peer, a.dmg, a.pos, e); a.remove = true; done = true; }
         }
       }
     }

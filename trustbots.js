@@ -200,6 +200,7 @@ function meetingThink(state, bots, p, b) {
     b.voteAt = m.startedAt + 5 + rng() * 5;
     b.said = false; b.susIndex = 0; b.goal = null; b.path = [];
     if (m.callerId === p.id) for (const id of m.nearBody) b.sus[id] = (b.sus[id] ?? 0) + 30;
+    else if (!p.foeTeam) for (const id of m.nearBody) if (id !== p.id) b.sus[id] = (b.sus[id] ?? 0) + 12;       // everybody is wary of whoever was near the body
   }
   while (b.susIndex < m.susCalls.length) {           // listen to real players pressing the SUS button
     const call = m.susCalls[b.susIndex++];
@@ -263,12 +264,16 @@ function chooseVote(state, p, b) {
     const innocents = state.players.filter(t => t.alive && !t.foeTeam);
     const blamed = innocents.filter(t => (m.accuse[t.id] ?? 0) >= 30).sort((x, y) => m.accuse[y.id] - m.accuse[x.id])[0];
     if (blamed) return blamed.id;
-    if (innocents.length && rng() < 0.35) return pick(innocents, rng).id;
+    if (innocents.length && rng() < 0.5) return pick(innocents, rng).id;
     return 'skip';
   }
   const { suspect, level } = topSuspect(state, p, b);
-  if (suspect && level >= 40) return suspect.id;
-  if (rng() < 0.2) {
+  if (suspect && (level >= 25 || (level >= 10 && rng() < 0.6))) return suspect.id;                          // somebody looks suspicious: vote for them
+  if (state.meeting.kind === 'body' && rng() < 0.5) {                      // a body: guess among the robots that were near it
+    const near = m.nearBody.map(id => byId(state, id)).filter(t => t && t.alive && t.id !== p.id);
+    if (near.length) return pick(near, rng).id;
+  }
+  if (rng() < 0.35) {                                                      // sometimes a hunch; the rest skip
     const others = state.players.filter(t => t.alive && t.id !== p.id);
     if (others.length) return pick(others, rng).id;
   }

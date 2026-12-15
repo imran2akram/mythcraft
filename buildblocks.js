@@ -169,12 +169,18 @@ export function shapeBoxes(def, d, conn = [false, false, false, false], collide 
       for (let dir = 0; dir < 4; dir++) if (none || conn[dir]) out.push(rot([0.4375, 0, 0, 0.5625, 1, 0.4375], dir));
       return out;
     }
-    case 'door': return [rot(open ? [0, 0, 0, 0.1875, 1, 1] : [0, 0, 0, 1, 1, 0.1875], f)];
+    case 'door':
+      if (def.slide) return [rot(open ? [0, 0, 0, 0.25, 1, 0.1875] : [0, 0, 0, 1, 1, 0.1875], f)];      // a sliding door (k1blocks.js) slides to the side
+      return [rot(open ? [0, 0, 0, 0.1875, 1, 1] : [0, 0, 0, 1, 1, 0.1875], f)];
     case 'trapdoor': {
       if (open) return [rot([0, 0, 0, 1, 1, 0.1875], f)];
       return [top ? [0, 0.8125, 0, 1, 1, 1] : [0, 0, 0, 1, 0.1875, 1]];
     }
     case 'box': return def.box || [];
+    case 'fbox': {            // a box shape that turns with the block (k1blocks.js); `rotTiles` picks a tile (an arrow) by facing
+      const tile = def.rotTiles ? def.rotTiles[f] : null;
+      return (def.box || []).map(b => { const r = rot(b, f); return tile && b.length <= 6 ? [...r.slice(0, 6), tile] : r; });
+    }
     default: return [[0, 0, 0, 1, 1, 1]];
   }
 }

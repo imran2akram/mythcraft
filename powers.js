@@ -25,6 +25,7 @@ export const POWERS = {
   raiseDead:   { name: 'Raise the Dead', type: 'active', desc: 'Raise two undead allies that fight monsters for you.' },
   healingLight:{ name: 'Healing Light', type: 'active',  desc: 'Heal yourself.' },
   invisibility:{ name: 'Invisibility',  type: 'active',  desc: 'Monsters lose track of you for a while.' },
+  banish:      { name: 'Banish',        type: 'active',  desc: 'Destroy the monster you look at (or the nearest one), even a boss. Every 20 seconds.' },
   // passive
   fastMine:    { name: 'Fast Mine',     type: 'passive', desc: 'Breaking blocks takes a quarter of the time.' },
   speed:       { name: 'Swift',         type: 'passive', desc: 'Walk 50% faster.' },

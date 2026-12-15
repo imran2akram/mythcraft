@@ -124,7 +124,8 @@ for (const dim of D.MYTH_DIMS) {
   check(`${dim} dimension is in DIMENSIONS`, W.DIMENSIONS.includes(dim));
   let solid = 0, top = 0;
   for (let x = -24; x < 24; x++) for (let z = -24; z < 24; z++) for (let y = 1; y < W.H; y++) if (W.getBlock(x, y, z) !== 0) { solid++; top = Math.max(top, y); }
-  check(`${dim} dimension has ground and stays under the ceiling`, solid > 500 && top < W.H, `(${solid} blocks, top ${top})`);
+  check(`${dim} dimension has ground and stays under the ceiling`, (dim === 'platform' ? solid > 100 : solid > 500) && top < W.H,   // (the Platform World is floating platforms only: test/platform.test.mjs)
+     `(${solid} blocks, top ${top})`);
 }
 {
   // upside-down: the land hangs from the ceiling and there is a cloud sea below; gravity is normal
@@ -152,8 +153,8 @@ for (const dim of D.MYTH_DIMS) {
 {
   W.generateWorld(9);
   const kits = Object.entries(W.DIM_KITS);
-  check('four portal kits (Moon, Upside-down, Dream, Crystal)', kits.length === 4 && W.FRAME_DIMS.size === 4 && W.PORTAL_DIMS.size === 4);
-  check('each kit has its own blocks', new Set(kits.flatMap(([, k]) => [k.frame, k.portal])).size === 8);
+  check('seven portal kits (Moon, Upside-down, Dream, Crystal, Long Ago, Bedrock, Platform)', kits.length === 7 && W.FRAME_DIMS.size === 7 && W.PORTAL_DIMS.size === 7);
+  check('each kit has its own blocks', new Set(kits.flatMap(([, k]) => [k.frame, k.portal])).size === 14);
   for (const dim of D.MYTH_DIMS) {
     const kit = W.DIM_KITS[dim];
     const changes = W.buildPortalAt(200, 30, 200, 'x', kit);

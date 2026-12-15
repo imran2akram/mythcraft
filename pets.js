@@ -10,7 +10,11 @@ import { hitMob, hostilesWithin, nearestHostile } from './mobs.js';
 import * as L from './petlogic.js';
 import { MEAT } from './petitems.js';
 import { mythPetParts } from './mythpets.js';
+import { animalPetParts } from './animalmodels.js';
+import { spray as animalSpray } from './animals.js';
 import { VEHICLE_PARTS, VEHICLE_OF_ITEM } from './vehicles.js';
+import * as K7 from './k7fx.js';
+import { K7_BOAT_OF_ITEM, hopSpeed } from './k7data.js';
 import { STORE_I } from './storeblocks.js';
 import { modOn } from './modgate.js';
 import { PACK } from './modlist.js';
@@ -207,7 +211,7 @@ function partsFor(rec) {
     case 'boat': return boatParts();
     case 'magic_carpet': return carpetParts();
     case 'robot_miner': return robotParts();
-    default: return VEHICLE_PARTS[rec.kind] ? VEHICLE_PARTS[rec.kind]() : (mythPetParts(rec) || robotParts());      // vehicles (vehicles.js), Mythcraft pets (mythpets.js)
+    default: return VEHICLE_PARTS[rec.kind] ? VEHICLE_PARTS[rec.kind]() : (mythPetParts(rec) || animalPetParts(rec) || robotParts());      // vehicles (vehicles.js), Mythcraft pets (mythpets.js)
   }
 }
 
@@ -387,7 +391,7 @@ function groundStep(p, dt, wx, wz, speed) {
     if (getBlock(bx, fy, bz) === B.LAVA && getBlock(bx, fy + 1, bz) !== B.LAVA && p.vel.y <= 0) { p.pos.y = fy + 1; p.vel.y = 0; p.onGround = true; }
   }
   if (p.onGround && p.vel.y < 0) p.vel.y = 0;
-  if (p.onGround && (p.bumpX || p.bumpZ) && (wx || wz) && !def.hop) p.vel.y = Math.min(8.5, def.jump || 8);   // hop up steps
+  if (p.onGround && (p.bumpX || p.bumpZ) && (wx || wz) && !def.hop) p.vel.y = hopSpeed(def);   // hop up steps (a monster truck hops higher: k7data.js)
   p.speedNow = Math.hypot(p.vel.x, p.vel.z);
 }
 
@@ -593,13 +597,15 @@ function dismount(ctx, thrown) {
 }
 
 // A ridden mount moves with the player's keys. input: { wx, wz, jump, sneak, sprint }.
+let boatMulFn = () => 1;
+export const setBoatMul = f => { boatMulFn = f; };
 function rideStep(p, dt, input, ctx) {
   const def = p.def;
   p.atkCd = Math.max(0, p.atkCd - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   p.dashT = Math.max(0, p.dashT - dt);
   if (def.dash && input.sprint && (input.wx || input.wz) && p.dashCd <= 0 && p.dashT <= 0) { p.dashT = 1.5; p.dashCd = 6; }
-  const speed = def.speed * (p.dashT > 0 ? 2.4 : 1);
+  const speed = def.speed * (p.dashT > 0 ? 2.4 : 1) * (def.ride === 'boat' ? boatMulFn() : 1) * (def.k7 ? K7.speedMul(p) : 1);      // (the Pirate Hat: faster boats)
   if (def.ride === 'ground') {
     if (input.jump && p.onGround) p.vel.y = def.jump;
     groundStep(p, dt, input.wx, input.wz, speed);
@@ -607,6 +613,9 @@ function rideStep(p, dt, input, ctx) {
     flyStep(p, dt, input.wx, input.wz, (input.jump ? 1 : 0) - (input.sneak ? 1 : 0), speed, def.vspeed);
   } else if (def.ride === 'rail') {
     railStep(p, dt, input.wx, input.wz, speed);
+  } else if (def.ride === 'hover') {                 // hovercraft: over water and over land
+    if (waterTop(p.pos.x + input.wx * speed * dt, p.pos.y, p.pos.z + input.wz * speed * dt) !== null) boatStep(p, dt, input.wx, input.wz, speed);
+    else groundStep(p, dt, input.wx, input.wz, speed);
   } else {
     boatStep(p, dt, input.wx, input.wz, speed);
   }
@@ -635,6 +644,7 @@ export function update(dt, input, ctx) {
   sceneRef = ctx.scene;
   updateParticles(dt);
   updateBalls(dt);
+  K7.update(dt, ctx);
   updateEggs(dt, ctx);
   const dim = ctx.dim();
   const pl = ctx.player;
@@ -679,12 +689,15 @@ function updateOne(p, dt, input, ctx) {
     else if (def.rest) groundStep(p, dt, 0, 0, 0);       // cars, planes...: settle on the ground when nobody drives
   } else if ((rec.tamed && def.follows) || rec.led) {
     if (rec.kind === 'pet_dragon') updateDragonAge(p, dt, ctx);
+    if (def.growsInto && rec.tamed && L.growDragon(rec, dt)) growInto(p, ctx);
+    if (def.hunts && rec.tamed && !rec.sit) lionHunt(p, dt, ctx);
     followAI(p, dt, player);
     if (def.scaresCreepers) catAura(p, dt);
     if (def.miner) robotAI(p, dt, player, ctx);
   } else {
     wildAI(p, dt, player);
   }
+  if (def.k7) K7.tick(p, dt, input, ctx);                // sirens, ambulance heal, glider, UFO beam (k7fx.js)
   p.scuteT = Math.max(0, p.scuteT - dt);
   if (p.pos.y < -20) teleportNear(p, player.body.pos);   // fell out of the world
   animate(p, dt);
@@ -693,6 +706,28 @@ function updateOne(p, dt, input, ctx) {
 function updateDragonAge(p, dt, ctx) {
   if (L.growDragon(p.rec, dt)) grewUp(p, ctx);
   else if (Math.abs(p.scale - L.dragonScale(p.rec)) > 0.02) syncLook(p);
+}
+// A tamed cub becomes its grown-up kind (lion cub -> lion): same name, health topped up, new model.
+function growInto(p, ctx) {
+  const to = p.def.growsInto, nd = KINDS[to];
+  if (!nd) return;
+  const keepName = p.rec.name && p.rec.name !== p.def.name ? p.rec.name : nd.name;
+  sceneRef.remove(p.group);
+  p.rec.kind = to; p.rec.name = keepName; p.rec.hp = nd.hp;
+  p.def = nd;
+  p.group = buildModel(p.rec);
+  sceneRef.add(p.group);
+  syncLook(p);
+  puff(p.pos, 0xffd24a, 14, 1.2, 2, 0.2, 1);
+  ctx.toast(`🦁 ${keepName} grew up!`, 'Your lion now fights monsters for you, guards you and sometimes brings you meat. Right-click to make it sit or follow.');
+}
+// A grown lion now and then catches you a meal (raw meat into your bag), every 4 minutes or so.
+function lionHunt(p, dt, ctx) {
+  p.huntT = (p.huntT ?? 240) - dt;
+  if (p.huntT > 0) return;
+  p.huntT = 200 + rnd() * 80;
+  const meatId = MEAT[0];
+  if (meatId && ctx.addItem(meatId)) said(ctx, `🦁 ${p.rec.name || 'Your lion'} brought you food!`, 'It caught you some raw meat.');
 }
 function grewUp(p, ctx) {
   syncLook(p);
@@ -881,6 +916,11 @@ function interact(p, ctx) {
         said(ctx, r.tamed ? `💖 ${rec.name} is tame!` : def.name, r.msg);
         return true;
       }
+    } else if (def.growsInto && rec.tamed && MEAT.includes(id)) {         // feed a tamed cub to help it grow up
+      ctx.consume();
+      puff({ x: p.pos.x, y: p.pos.y + p.height, z: p.pos.z }, 0xff7be8, 4, 0.8, 1.5);
+      if (L.feedDragon(rec)) growInto(p, ctx); else said(ctx, `🦁 ${rec.name || def.name} loved that!`, `Meat eaten: ${rec.meat} of ${L.MEAT_TO_GROW}. It grows up after 10 minutes with you, or 20 meat.`);
+      return true;
     } else if (rec.kind === 'pet_dragon' && MEAT.includes(id)) {
       ctx.consume();
       const grew = L.feedDragon(rec);
@@ -913,7 +953,7 @@ function interact(p, ctx) {
 // info: { eye, dir, blockT (distance to the block you look at, or Infinity), hit (that block or null) }.
 export function use(info, ctx) {
   sceneRef = ctx.scene;
-  if (riding) return false;
+  if (riding) return riding.def.k7 ? K7.rideUse(riding, info, ctx) : false;     // fire hose, UFO beam, ice cream (k7fx.js)
   const hit = raycastPets(info.eye, info.dir, REACH);
   if (hit && hit.t <= info.blockT && interact(hit.pet, ctx)) return true;
   const held = ctx.held(), id = held ? held.id : 0;
@@ -924,10 +964,11 @@ export function use(info, ctx) {
     ctx.toast('🥚 The egg wobbles!', `Stay close. It hatches in ${L.HATCH_TIME} seconds.`);
     return true;
   }
-  if (id === I.BOAT) {
+  if (K7.useItem(id, ctx)) return true;                 // Space Shuttle blasts off
+  if (id === I.BOAT || K7_BOAT_OF_ITEM[id]) {            // sailing ship, speedboat and jet ski go on water too
     const w = waterAlong(info.eye, info.dir, 6);
     if (!w) { ctx.toast('Boat', 'Aim at water to place the boat.'); return true; }
-    ctx.consume(); spawnPet(ctx.scene, 'boat', w, { tamed: true });
+    ctx.consume(); spawnPet(ctx.scene, K7_BOAT_OF_ITEM[id] || 'boat', w, { tamed: true });
     return true;
   }
   if (VEHICLE_OF_ITEM[id] && info.hit) {                // cars, bus, truck, tractor, motorbike, train, plane, helicopter
@@ -984,6 +1025,11 @@ export function useTool(info, kind, text, ctx) {
 export function leftClick(info, ctx) {
   if (riding) return false;
   const hit = raycastPets(info.eye, info.dir, REACH);
+  if (hit && hit.t <= info.blockT && hit.pet.def.spray) {            // an elephant sprays water from its trunk when you hit it
+    const q = hit.pet;
+    animalSpray({ x: q.pos.x, y: q.pos.y + 1.2, z: q.pos.z }, { x: Math.sin(q.yaw || 0), z: Math.cos(q.yaw || 0) });
+    return true;
+  }
   if (!hit || hit.t > info.blockT || !hit.pet.def.item) return false;
   ctx.addItem(hit.pet.def.item);
   removePet(hit.pet);
@@ -1001,6 +1047,7 @@ export function playerHurt(pos) {
 
 // The ridden dragon shoots a fireball on the attack key. Returns true when it did.
 export function fire(eye, dir) {
+  if (riding && riding.def.shoots) return K7.fire(riding, eye, dir);     // tank snowballs (k7fx.js)
   if (!riding || !riding.def.fireball) return false;
   if (riding.atkCd > 0) return true;
   riding.atkCd = 0.6;
@@ -1092,6 +1139,7 @@ export function callTamed(pos) {
   }
   return n;
 }
+export const allPets = () => pets;
 export const petsOfKind = kind => pets.filter(p => p.rec.kind === kind);
 export const removePetNow = p => removePet(p);
 export const isRiding = () => !!riding;

@@ -113,8 +113,15 @@ export function buildPlayer(look = null) {
   ];
   const setArmor = colors => {
     armor.forEach((parts, i) => {
-      const c = colors && colors[i];
-      for (const p of parts) { p.visible = typeof c === 'number'; if (p.visible) p.material.color.setHex(c); }
+      const e = colors && colors[i];
+      const c = e && typeof e === 'object' ? e.c : e;             // a number, or { c, see, glow } (glass is see-through, glowstone glows)
+      for (const p of parts) {
+        p.visible = typeof c === 'number';
+        if (!p.visible) continue;
+        p.material.color.setHex(c);
+        p.material.transparent = !!(e && e.see); p.material.opacity = e && e.see ? 0.35 : 1;
+        p.material.emissive.setHex(e && e.glow ? c : 0x000000);
+      }
     });
   };
 
@@ -123,6 +130,13 @@ export function buildPlayer(look = null) {
   return {
     group,
     setArmor,
+    // Real Sword Fighting (realsword.js): hide the limbs that came off. `lost` is a list of 'la', 'ra', 'll', 'rl'.
+    setLost(lost) {
+      const l = lost || [];
+      armL.visible = !l.includes('la'); armR.visible = !l.includes('ra');
+      legL.visible = !l.includes('ll'); legR.visible = !l.includes('rl');
+    },
+    limbColors: { la: shirt.color.getHex(), ra: shirt.color.getHex(), ll: pants.color.getHex(), rl: pants.color.getHex() },
     // Start or stop an emote animation (null stops it).
     setEmote(kind) {
       if (kind === emote) return;

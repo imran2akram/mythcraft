@@ -3,7 +3,9 @@
 // `blockRealms.modes.<world id>`. Trophies are for every world: `blockRealms.trophies`.
 import { B } from './blocks.js';
 import { I } from './items.js';
+import { SHOP as K6_SHOP } from './k6logic.js';
 import { addGold, goldForTrophy } from './storelogic.js';
+import { K9_TROPHIES } from './k9modes.js';
 
 const WORLD_KEY = id => `blockRealms.modes.${id}`;
 export const TROPHY_KEY = 'blockRealms.trophies';
@@ -30,7 +32,7 @@ export function loadState(worldId) {
   if (!s.dc || typeof s.dc !== 'object') s.dc = { day: s.day, n: 0, done: false };
   return s;
 }
-export const saveState = (worldId, st) => writeJson(WORLD_KEY(worldId), st);
+export const saveState = (worldId, st) => { if (worldId !== 'blocklab-test') writeJson(WORLD_KEY(worldId), st); };      // the Block Lab test world is never saved (modrun.js)
 
 // ---------- coins ----------
 // Coins for defeating a monster: 1 to 5.
@@ -61,6 +63,8 @@ export const SHOP_ITEMS = [
   { id: I.DIAMOND, n: 1, price: 40 },
   { id: I.DIAMOND_SWORD, n: 1, price: 60 },
 ];
+
+SHOP_ITEMS.push(...K6_SHOP);      // Food and cooking: ingredients, Pizza Oven, Shop Counter, Picnic Blanket
 
 // Try to buy shop item `index` with `coins`. Returns { ok, coins, reason }: `coins` is what is left.
 export function buy(coins, index) {
@@ -135,7 +139,10 @@ export const TROPHY_WINS = [
   ['parkour', 'Parkour: finished'], ['tntrun', 'TNT Run: 1 minute'], ['spleef', 'Spleef: last one standing'], ['koth', 'King of the Hill: won'],
   ['waves', 'Zombie Waves: 5 waves'], ['bossrush', 'Boss Rush: all five'], ['scavenger', 'Scavenger Hunt: found all'], ['story', 'Story Mode: finished'],
   ['easter', 'Easter Egg Hunt: found all 10 golden eggs'],
+  ['cook', 'Cooking Competition'],
+  ['carpetrace', 'Magic Carpet Race: finished'], ['wizardduel', 'Wizard Duel: won'],
 ];
+TROPHY_WINS.push(...K9_TROPHIES);       // K9 games (k9modes.js)
 
 export const loadTrophies = () => {
   const t = readJson(TROPHY_KEY, {});
@@ -147,6 +154,7 @@ export const saveTrophies = t => writeJson(TROPHY_KEY, t);
 // the Gold that came with the last one is in lastGold().
 let goldNow = 0;
 export const lastGold = () => goldNow;
+export const trophyHooks = [];                // K10 newspaper: functions called with (kind, key) after a trophy
 export function awardTrophy(kind, key) {
   const t = loadTrophies();
   const bag = kind === 'boss' ? t.boss : t.wins;
@@ -154,6 +162,7 @@ export function awardTrophy(kind, key) {
   saveTrophies(t);
   goldNow = goldForTrophy(kind, bag[key]);
   if (goldNow) addGold(goldNow);
+  for (const h of trophyHooks) { try { h(kind, key); } catch (e) { /* a hook must never break trophies */ } }
   return bag[key];
 }
 export function recordRaceTime(ms) {

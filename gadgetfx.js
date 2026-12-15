@@ -164,6 +164,8 @@ function zap(dir) {
   ctx.toast(dir < 0 ? '🔬 Shrink Ray' : '🔭 Grow Ray', lvl === 1 ? 'You are your normal size again.' : lvl === 0 ? `You are Tiny for ${G.SCALE_SECONDS} seconds!` : `You are Giant for ${G.SCALE_SECONDS} seconds!`);
 }
 export const playerScale = () => G.SCALE_LEVELS[state.scaleLvl];
+// Shrink and Growth potions (k8.js): set the size level (0 tiny, 1 normal, 2 giant) for some seconds.
+export function setScale(lvl, secs) { state.scaleLvl = lvl; state.scaleT = lvl === 1 ? 0 : secs; ctx.refreshSize(); }
 
 // ---------- time-stop clock, whistle, mirror ----------
 function timeStop() {

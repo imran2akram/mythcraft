@@ -3,6 +3,7 @@
 // Go-karts, submarines and hot-air balloons are made by the Section J feature, not here.
 // Pure data, no Three.js: petlogic.js adds VEHICLE_KINDS to its list, pets.js draws VEHICLE_PARTS.
 import { STORE_I } from './storeblocks.js';
+import { K7_KINDS, K7_PARTS } from './k7data.js';          // 19 more rides (K7 Vehicles)
 
 // ride: 'ground' (drives on land), 'rail' (only moves along rails), 'fly' (Space up, Shift down).
 // speed is blocks per second (a horse is 9). rest: the vehicle settles on the ground when nobody drives it.
@@ -21,6 +22,7 @@ export const VEHICLE_KINDS = {
   train: V('Train', 1.4, 1.5, 'rail', 12, 0.5, STORE_I.TRAIN),
   plane: V('Plane', 2.2, 1, 'fly', 20, 0.6, STORE_I.PLANE, { vspeed: 7, noFall: true }),
   helicopter: V('Helicopter', 1.6, 1.4, 'fly', 11, 0.6, STORE_I.HELICOPTER, { vspeed: 9, noFall: true }),
+  ...K7_KINDS,
 };
 export const VEHICLE_KEYS = Object.keys(VEHICLE_KINDS);
 
@@ -68,4 +70,5 @@ export const VEHICLE_PARTS = {
     [3.0, 0.06, 0.2, 0, 1.55, 0, 0x555555], [0.2, 0.06, 3.0, 0, 1.55, 0, 0x555555], [0.06, 0.2, 0.06, 0, 1.4, 0, 0x333333],
     [0.1, 0.1, 1.5, -0.4, 0.25, 0, 0x333333], [0.1, 0.1, 1.5, 0.4, 0.25, 0, 0x333333], [0.1, 0.4, 0.1, -0.4, 0.45, 0.4, 0x333333], [0.1, 0.4, 0.1, 0.4, 0.45, 0.4, 0x333333],
   ],
+  ...K7_PARTS,
 };

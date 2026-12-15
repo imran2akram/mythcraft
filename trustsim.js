@@ -282,7 +282,8 @@ function emit(state, to, ev) {
   if (to === 'all') for (const q of state.outbox.values()) q.push(ev);
   else state.outbox.get(to)?.push(ev);
 }
-const toast = (state, to, text, sfx) => emit(state, to, { type: 'toast', text, sfx });
+// `big` toasts are shown as a big message in the middle of the screen (being attacked, being voted out).
+const toast = (state, to, text, sfx, big) => emit(state, to, big ? { type: 'toast', text, sfx, big: 1 } : { type: 'toast', text, sfx });
 const fx = (state, kind, x, y) => emit(state, 'all', { type: 'fx', kind, x, y });
 export const announce = (state, text) => toast(state, 'all', text);
 /** Take (and clear) the events waiting for one human player. */
@@ -356,12 +357,16 @@ function closeKill(state, p) {
 
 function kill(state, killer, victim, remote) {
   state.witnessLog.push({ killer: killer.id, victim: victim.id, x: victim.x, y: victim.y, remote });
-  if (state.time < victim.shieldUntil) { toast(state, killer.id, `😲 ${victim.name} did not go down!`); return; }
+  if (state.time < victim.shieldUntil) {
+    toast(state, killer.id, `😲 ${victim.name} did not go down!`);
+    toast(state, victim.id, `😮 ${killer.name} tried to get you, but you were shielded! You are still alive.`, 'save', true);
+    return;
+  }
   if (victim.role === 'deathstalker' && victim.saveLeft > 0) {
     victim.saveLeft = 0;
     victim.shieldUntil = state.time + CFG.SHIELD_TIME;
     fx(state, 'shield', victim.x, victim.y);
-    toast(state, victim.id, '💀❤️ Somebody tried to get you, but your Death Stalker power SAVED you! (That was your one save.)', 'save');
+    toast(state, victim.id, `💀❤️ ${killer.name} tried to get you, but your Death Stalker power SAVED you! You are still alive. (That was your one save.)`, 'save', true);
     toast(state, killer.id, `😲 ${victim.name} did not go down!`);
     return;
   }
@@ -370,8 +375,8 @@ function kill(state, killer, victim, remote) {
   state.bodies.push({ id: state.nextBodyId++, playerId: victim.id, name: victim.name, color: victim.color, x: victim.x, y: victim.y, killerId: killer.id });
   fx(state, remote ? 'bolt' : 'zap', victim.x, victim.y);
   toast(state, victim.id, remote
-    ? '⚡ A Death Stalker typed your name! Your lightbulb went out. You are a ghost now 👻'
-    : '💥 You got got! Your lightbulb went out. You are a ghost now 👻 (you can still do jobs!)', 'die');
+    ? `⚡ ${killer.name} the Death Stalker typed your name! Your lightbulb went out. You are a ghost now 👻`
+    : `💥 ${killer.name} got you! Your lightbulb went out. You are a ghost now 👻 (you can still do jobs!)`, 'die', true);
   toast(state, killer.id, `💥 You got ${victim.name}!`, 'kill');
   checkWin(state);
 }
@@ -381,12 +386,13 @@ function recruit(state, deafling, target) {
   if (target.role === 'deathstalker' || state.time < target.shieldUntil) {
     fx(state, 'shield', target.x, target.y);
     toast(state, deafling.id, `🦻 It bounced right off ${target.name}! Weird...`);
+    toast(state, target.id, `🦻 ${deafling.name} the Deafling tried to turn you into a Foe, but it bounced right off you! You are still on your team.`, 'save', true);
     return;
   }
   target.foeTeam = true; target.recruited = true; target.role = 'foe'; target.jobs = [];
   target.killReadyAt = state.time + CFG.KILL_COOLDOWN;
   fx(state, 'recruit', target.x, target.y);
-  toast(state, target.id, `🦻 ${deafling.name} the Deafling got you! You are a FOE now 😈 Go get the Allies!`, 'recruit');
+  toast(state, target.id, `🦻 ${deafling.name} the Deafling got you! You are a FOE now 😈 Go get the Allies!`, 'recruit', true);
   toast(state, deafling.id, `🦻 ${target.name} is on your team now! 😈`, 'recruit');
   checkWin(state);
 }
@@ -558,7 +564,8 @@ function tally(state) {
   if (top && !tied && top[1].length > skipVotes) {
     const out = byId(state, top[0]);
     out.alive = false;
-    m.ejected = { id: out.id, name: out.name, color: out.color, wasFoe: out.foeTeam, role: out.role };
+    m.ejected = { id: out.id, name: out.name, color: out.color, wasFoe: !!(out.foeTeam || (out.role === 'deathstalker' && out.form === 'foe')), role: out.role };
+    toast(state, out.id, '🗳️ You were voted out! Your lightbulb goes out. You are a ghost now 👻', 'die', true);
   }
   m.phase = 'result';
   m.resultAt = state.time + CFG.RESULT_TIME;
@@ -656,7 +663,7 @@ export function publicState(state) {
       chat: m.chat.slice(-6).map(c => [c.name, c.text]),
       voted: state.players.map(p => (m.votes[p.id] !== undefined ? 1 : 0)),
       tally: m.phase === 'result' ? m.tally : null,
-      ejected: m.phase === 'result' && m.ejected ? { name: m.ejected.name, color: m.ejected.color, role: m.ejected.role, wasFoe: m.ejected.wasFoe } : null,
+      ejected: m.phase === 'result' && m.ejected ? { id: m.ejected.id, name: m.ejected.name, color: m.ejected.color, role: m.ejected.role, wasFoe: m.ejected.wasFoe } : null,
     } : null,
     winner: state.winner ? { team: state.winner.team, reason: state.winner.reason, roster: state.winner.roster.map(r => [r.name, r.color, r.role, r.recruited ? 1 : 0, r.won ? 1 : 0, r.alive ? 1 : 0]) } : null,
   };

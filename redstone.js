@@ -74,7 +74,7 @@ const DOOR_OPEN_TIME = 5;
 
 // ---------- block kinds ----------
 export const isWire = id => id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON;
-export const isSource = id => id === B.LEVER_ON || id === B.BUTTON_ON || id === B.REDSTONE_BLOCK;
+export const isSource = id => id === B.LEVER_ON || id === B.BUTTON_ON || id === B.REDSTONE_BLOCK || id === B.WIRELESS_RX_ON;   // a lit Wireless Receiver powers what touches it
 const RAILS_PLAIN = [B.RAIL_NS, B.RAIL_EW, B.RAIL_NE, B.RAIL_SE, B.RAIL_SW, B.RAIL_NW];
 const RAILS_POWERED = [B.POWERED_RAIL_NS, B.POWERED_RAIL_NS_ON, B.POWERED_RAIL_EW, B.POWERED_RAIL_EW_ON];
 export const isRail = id => (id >= B.RAIL_NS && id <= B.POWERED_RAIL_EW_ON);

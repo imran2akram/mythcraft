@@ -16,7 +16,7 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
 // ---- shop, coins, daily challenges (no Three.js) ----
 const S = await import('../shop.js');
 const { B } = await import('../blocks.js');
-check('15 shop items, all with a price', S.SHOP_ITEMS.length === 15 && S.SHOP_ITEMS.every(i => i.price > 0 && i.n > 0));
+check('at least 15 shop items, all with a price', S.SHOP_ITEMS.length >= 15 && S.SHOP_ITEMS.every(i => i.price > 0 && i.n > 0));
 const cheap = S.SHOP_ITEMS.findIndex(i => i.price === 3);
 let r = S.buy(10, cheap);
 check('buying takes the price', r.ok && r.coins === 7, JSON.stringify(r));
