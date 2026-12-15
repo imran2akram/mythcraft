@@ -1,0 +1,809 @@
+// Numbers you can change. Each one is a box with a label.
+var START_HEARTS = 5;
+var HERO_SPEED = 220;
+var SWORD_DAMAGE = 2;
+
+var W = 800, H = 500;
+
+// What each power does. The names come from the myth you pick.
+var POWERS = {
+  bolt:   { cooldown: 2,  help: 'Zaps the nearest monster.' },
+  wave:   { cooldown: 5,  help: 'Pushes back and hurts monsters near you.' },
+  shield: { cooldown: 10, help: 'Nothing can hurt you for a few seconds.' },
+  heal:   { cooldown: 14, help: 'Gives you back 2 hearts.' },
+  dash:   { cooldown: 4,  help: 'Zoom forward and bash monsters.' },
+  freeze: { cooldown: 12, help: 'Freezes every monster for a bit.' }
+};
+
+var MYTHS = {
+  greek: {
+    name: 'Greek',
+    gods: [
+      { name: 'Zeus', title: 'god of the sky', power: 'bolt' },
+      { name: 'Poseidon', title: 'god of the sea', power: 'wave' },
+      { name: 'Athena', title: 'goddess of wisdom', power: 'shield' }
+    ],
+    powerNames: { bolt: 'Lightning Bolt', wave: 'Tidal Wave', shield: 'Wise Shield', heal: 'Golden Apple', dash: 'Winged Dash', freeze: 'Stone Stare' },
+    small: { name: 'Harpy', color: '#b565c9', wings: true },
+    mid: { name: 'Skeleton', color: '#e8e4d0' },
+    big: { name: 'Cyclops', color: '#c9853f', oneEye: true },
+    boss: { name: 'The Minotaur', color: '#8a3b2a', horns: true },
+    levels: [
+      { title: 'Playground Panic', ground: '#6fbf5f', story: 'It is a normal school day. Then... SCREECH! Harpies dive at the playground. A voice booms in your head: "You are my child. Fight!"' },
+      { title: 'The Dark Forest', ground: '#3f8f4f', story: 'A wise old owl tells you to run to a hidden temple. But the forest is full of skeleton warriors!' },
+      { title: 'Cyclops Cave', ground: '#8a7f72', story: 'The path goes through a cave. Something BIG with one eye lives here...' },
+      { title: 'The Stormy Mountain', ground: '#9fb0c0', story: 'You climb the mountain of the gods. Every monster wants to stop you.' },
+      { title: 'The Maze', ground: '#c9b27a', story: 'At the top is a maze. Inside waits the Minotaur. Beat him and you are a true hero!' }
+    ]
+  },
+  norse: {
+    name: 'Norse',
+    gods: [
+      { name: 'Thor', title: 'god of thunder', power: 'bolt' },
+      { name: 'Freya', title: 'goddess of magic', power: 'heal' },
+      { name: 'Skadi', title: 'goddess of winter', power: 'freeze' }
+    ],
+    powerNames: { bolt: 'Thunder Hammer', wave: 'Giant Stomp', shield: 'Rune Shield', heal: 'Healing Light', dash: 'Wolf Dash', freeze: 'Ice Freeze' },
+    small: { name: 'Wolf', color: '#7d8597' },
+    mid: { name: 'Draugr', color: '#5fa38a' },
+    big: { name: 'Frost Giant', color: '#8fd3f4' },
+    boss: { name: 'The Frost Giant King', color: '#4a7fd0', horns: true },
+    levels: [
+      { title: 'Snow Day Surprise', ground: '#dfe9f2', story: 'Snow is falling on your street. Then wolves with glowing eyes jump out! A voice says: "You are my child. Fight!"' },
+      { title: 'The Pine Woods', ground: '#5f8f6f', story: 'A raven tells you to find the rainbow bridge. Spooky draugr block the way!' },
+      { title: 'The Frozen Lake', ground: '#bfe0ee', story: 'The ice creaks. A frost giant stomps across the lake!' },
+      { title: 'The Rainbow Bridge', ground: '#c9a0dc', story: 'The bridge to the land of the gods is near. Monsters come from every side.' },
+      { title: 'The Hall of Ice', ground: '#a9c9e9', story: 'The Frost Giant King sits on his frozen throne. Beat him and you are a true hero!' }
+    ]
+  },
+  egypt: {
+    name: 'Egyptian',
+    gods: [
+      { name: 'Ra', title: 'god of the sun', power: 'bolt' },
+      { name: 'Isis', title: 'goddess of magic', power: 'heal' },
+      { name: 'Sobek', title: 'the crocodile god', power: 'dash' }
+    ],
+    powerNames: { bolt: 'Sun Beam', wave: 'Sand Storm', shield: 'Scarab Shield', heal: 'Healing Magic', dash: 'Crocodile Charge', freeze: 'Mummy Wrap' },
+    small: { name: 'Scarab', color: '#2f7f8f' },
+    mid: { name: 'Mummy', color: '#e6dcb8' },
+    big: { name: 'Crocodile Guard', color: '#4f8f3f' },
+    boss: { name: 'Apep the Giant Snake', color: '#7a2f8f', tail: true },
+    levels: [
+      { title: 'Sandcastle Surprise', ground: '#ead9a0', story: 'You are building a sandcastle at the beach. Then the sand shakes and scarab beetles pour out! A voice says: "You are my child. Fight!"' },
+      { title: 'The Hot Desert', ground: '#e6c77a', story: 'A clever cat leads you into the desert. Mummies climb out of the sand!' },
+      { title: 'The Great River', ground: '#7fbf9f', story: 'You must cross the great river. Crocodile guards snap their jaws!' },
+      { title: 'Inside the Pyramid', ground: '#b79a5a', story: 'Deep in the pyramid, monsters hide in every dark corner.' },
+      { title: 'The Snake\'s Lair', ground: '#8f7aa0', story: 'Apep the giant snake wants to swallow the sun. Beat him and you are a true hero!' }
+    ]
+  }
+};
+
+// How many of each monster come in each level.
+var WAVES = [
+  { small: 6, mid: 0, big: 0, boss: 0 },
+  { small: 6, mid: 4, big: 0, boss: 0 },
+  { small: 5, mid: 5, big: 1, boss: 0 },
+  { small: 6, mid: 6, big: 3, boss: 0 },
+  { small: 0, mid: 0, big: 0, boss: 1 }
+];
+
+var KINDS = {
+  small: { r: 12, hp: 2, speed: 110, dmg: 1 },
+  mid:   { r: 16, hp: 5, speed: 75, dmg: 1 },
+  big:   { r: 26, hp: 12, speed: 50, dmg: 2 },
+  boss:  { r: 46, hp: 60, speed: 60, dmg: 2 }
+};
+
+var SKINS = ['#ffe0c4', '#f1c27d', '#c68642', '#8d5524', '#5a3a1e', '#7fd6ff'];
+var HAIRS = ['#2b1b10', '#7a4a1e', '#e8c15a', '#d9482b', '#f2f2f2', '#3f6fe0', '#e05fb5'];
+var SHIRTS = ['#e2572b', '#3f8fe0', '#3fae5f', '#8f5fe0', '#f2c230', '#333333'];
+var STYLES = ['Short', 'Spiky', 'Long'];
+
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var screenEl = document.getElementById('screen');
+var powersEl = document.getElementById('powers');
+
+var hero = { name: 'Hero', skin: SKINS[1], hair: HAIRS[0], shirt: SHIRTS[1], style: 'Short' };
+var myth = null;
+var god = null;
+var level = 0;
+var playing = false;
+var clock = 0;
+
+var p = null;          // the player
+var monsters = [];
+var shots = [];
+var effects = [];
+var pickups = [];
+var decor = [];
+var queue = [];
+var spawnTimer = 0;
+var clearTimer = 0;
+
+var keys = {};
+var stick = { x: 0, y: 0 };
+var swordHeld = false;
+
+// ---------- small helpers ----------
+
+function el(tag, text, cls) {
+  var e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+function show(parts) {
+  playing = false;
+  screenEl.innerHTML = '';
+  for (var i = 0; i < parts.length; i++) screenEl.appendChild(parts[i]);
+  screenEl.className = '';
+}
+
+function hideScreen() {
+  screenEl.className = 'hidden';
+}
+
+function button(text, cls, onClick) {
+  var b = el('button', text, cls);
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function row(items) {
+  var r = el('div', '', 'row');
+  for (var i = 0; i < items.length; i++) r.appendChild(items[i]);
+  return r;
+}
+
+function shuffle(list) {
+  for (var i = list.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = list[i]; list[i] = list[j]; list[j] = t;
+  }
+  return list;
+}
+
+function dist(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+// ---------- menu screens ----------
+
+function titleScreen() {
+  show([
+    el('h1', 'Myth Hero'),
+    el('p', 'Make your own hero. Find out your mum or dad is a god. Fight monsters level by level!'),
+    button('Start', 'big', mythScreen)
+  ]);
+}
+
+function mythScreen() {
+  var cards = [];
+  ['greek', 'norse', 'egypt'].forEach(function (id) {
+    var m = MYTHS[id];
+    var b = button(m.name + ' myths', 'card', function () { myth = m; heroScreen(); });
+    b.appendChild(el('small', 'Fight the ' + m.small.name + ', the ' + m.big.name + ' and ' + m.boss.name + '.'));
+    cards.push(b);
+  });
+  show([el('h2', 'Pick your myth world'), row(cards)]);
+}
+
+function heroScreen() {
+  var preview = document.createElement('canvas');
+  preview.width = 120; preview.height = 150;
+  var pc = preview.getContext('2d');
+
+  function redraw() {
+    pc.clearRect(0, 0, 120, 150);
+    drawHero(pc, 50, 92, hero, -0.6, 0, 2.6);
+  }
+
+  function swatches(list, field) {
+    var buttons = list.map(function (color) {
+      var b = el('button', '', 'swatch' + (hero[field] === color ? ' on' : ''));
+      b.style.background = color;
+      b.addEventListener('click', function () {
+        hero[field] = color;
+        buttons.forEach(function (x) { x.className = 'swatch'; });
+        b.className = 'swatch on';
+        redraw();
+      });
+      return b;
+    });
+    return buttons;
+  }
+
+  var nameBox = document.createElement('input');
+  nameBox.type = 'text';
+  nameBox.maxLength = 12;
+  nameBox.value = hero.name;
+
+  var styleButtons = STYLES.map(function (s) {
+    var b = button(s, 'pick' + (hero.style === s ? ' on' : ''), function () {
+      hero.style = s;
+      styleButtons.forEach(function (x) { x.className = 'pick'; });
+      b.className = 'pick on';
+      redraw();
+    });
+    return b;
+  });
+
+  show([
+    el('h2', 'Make your hero'),
+    row([preview, row([el('label', 'Name'), nameBox])]),
+    row([el('label', 'Skin')].concat(swatches(SKINS, 'skin'))),
+    row([el('label', 'Hair')].concat(swatches(HAIRS, 'hair'))),
+    row([el('label', 'Style')].concat(styleButtons)),
+    row([el('label', 'Shirt')].concat(swatches(SHIRTS, 'shirt'))),
+    button('Next', 'big', function () {
+      hero.name = nameBox.value.trim() || 'Hero';
+      godScreen();
+    })
+  ]);
+  redraw();
+}
+
+function godScreen() {
+  var cards = myth.gods.map(function (g) {
+    var b = button(g.name + ', ' + g.title, 'card', function () { god = g; newGame(); });
+    b.appendChild(el('small', 'Power: ' + myth.powerNames[g.power] + '. ' + POWERS[g.power].help));
+    return b;
+  });
+  show([el('h2', 'Who is your god parent?'), el('p', 'They give you your first power.'), row(cards)]);
+}
+
+function storyScreen() {
+  var info = myth.levels[level];
+  show([
+    el('h2', 'Level ' + (level + 1) + ': ' + info.title),
+    el('p', info.story),
+    button('Fight!', 'big', startLevel)
+  ]);
+}
+
+function rewardScreen() {
+  var cards = [];
+  var left = shuffle(Object.keys(POWERS).filter(function (id) { return p.powers.indexOf(id) < 0; }));
+  left.slice(0, 2).forEach(function (id) {
+    var b = button('New power: ' + myth.powerNames[id], 'card', function () {
+      p.powers.push(id);
+      nextLevel();
+    });
+    b.appendChild(el('small', POWERS[id].help));
+    cards.push(b);
+  });
+  var heart = button('One more heart', 'card', function () { p.maxHp += 1; nextLevel(); });
+  heart.appendChild(el('small', 'You can take one more hit.'));
+  cards.push(heart);
+  if (cards.length < 3) {
+    var sword = button('Stronger sword', 'card', function () { p.sword += 1; nextLevel(); });
+    sword.appendChild(el('small', 'Your sword hits harder.'));
+    cards.push(sword);
+  }
+  show([el('h2', 'Level ' + (level + 1) + ' clear!'), el('p', 'Pick a prize, ' + hero.name + '.'), row(cards)]);
+}
+
+function deadScreen() {
+  show([
+    el('h2', 'Ouch! The monsters got you.'),
+    el('p', 'Heroes never give up. Have another go!'),
+    button('Try level ' + (level + 1) + ' again', 'big', startLevel)
+  ]);
+}
+
+function winScreen() {
+  show([
+    el('h1', 'You win!'),
+    el('p', hero.name + ', child of ' + god.name + ', beat ' + myth.boss.name + '. You are a true hero!'),
+    button('Play again', 'big', titleScreen)
+  ]);
+}
+
+// ---------- starting games and levels ----------
+
+function newGame() {
+  level = 0;
+  p = {
+    x: W / 2, y: H / 2, facing: 0,
+    hp: START_HEARTS, maxHp: START_HEARTS,
+    sword: SWORD_DAMAGE,
+    powers: [god.power],
+    cool: {},
+    swing: 0, swingCool: 0, hurt: 0, shield: 0, dash: 0
+  };
+  storyScreen();
+}
+
+function nextLevel() {
+  level += 1;
+  storyScreen();
+}
+
+function startLevel() {
+  p.x = W / 2; p.y = H / 2;
+  p.hp = p.maxHp;
+  p.cool = {};
+  p.swing = 0; p.swingCool = 0; p.hurt = 0; p.shield = 0; p.dash = 0;
+  monsters = []; shots = []; effects = []; pickups = [];
+  queue = [];
+  var wave = WAVES[level];
+  ['small', 'mid', 'big', 'boss'].forEach(function (kind) {
+    for (var i = 0; i < wave[kind]; i++) queue.push(kind);
+  });
+  shuffle(queue);
+  spawnTimer = 1;
+  clearTimer = 0;
+  decor = [];
+  for (var i = 0; i < 26; i++) {
+    decor.push({ x: Math.random() * W, y: Math.random() * H, r: 6 + Math.random() * 18 });
+  }
+  buildPowerBar();
+  hideScreen();
+  playing = true;
+}
+
+function spawn(kind, x, y) {
+  var k = KINDS[kind];
+  var look = myth[kind];
+  if (x === undefined) {
+    var side = Math.floor(Math.random() * 4);
+    x = side === 0 ? -30 : side === 1 ? W + 30 : Math.random() * W;
+    y = side === 2 ? -30 : side === 3 ? H + 30 : Math.random() * H;
+  }
+  monsters.push({
+    kind: kind, look: look, x: x, y: y, r: k.r, hp: k.hp, maxHp: k.hp,
+    speed: k.speed, dmg: k.dmg, frozen: 0, flash: 0, kx: 0, ky: 0,
+    timer: 3, charge: 0, cx: 0, cy: 0, helpers: 5, dashed: false
+  });
+}
+
+// ---------- powers ----------
+
+function buildPowerBar() {
+  powersEl.innerHTML = '';
+  p.powers.forEach(function (id, i) {
+    var b = el('button', '', 'power');
+    var cool = el('div', '', 'cool');
+    b.appendChild(cool);
+    b.appendChild(el('span', (i + 1) + '  ' + myth.powerNames[id]));
+    b.addEventListener('click', function () { usePower(i); });
+    b.coolEl = cool;
+    powersEl.appendChild(b);
+  });
+}
+
+function usePower(i) {
+  if (!playing) return;
+  var id = p.powers[i];
+  if (!id || p.cool[id] > 0) return;
+
+  if (id === 'bolt') {
+    var target = null;
+    monsters.forEach(function (m) {
+      if (!target || dist(m, p) < dist(target, p)) target = m;
+    });
+    var a = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.facing;
+    shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 9 });
+  }
+  if (id === 'wave') {
+    effects.push({ type: 'ring', x: p.x, y: p.y, r: 20, max: 150, life: 0.35, color: '#7fd6ff' });
+    monsters.slice().forEach(function (m) {
+      if (dist(m, p) < 150 + m.r) hurtMonster(m, 3, 520);
+    });
+  }
+  if (id === 'shield') p.shield = 4;
+  if (id === 'heal') {
+    p.hp = Math.min(p.maxHp, p.hp + 2);
+    effects.push({ type: 'ring', x: p.x, y: p.y, r: 10, max: 50, life: 0.4, color: '#7fff9f' });
+  }
+  if (id === 'dash') {
+    p.dash = 0.22;
+    monsters.forEach(function (m) { m.dashed = false; });
+  }
+  if (id === 'freeze') {
+    monsters.forEach(function (m) { m.frozen = 3.5; });
+    effects.push({ type: 'ring', x: p.x, y: p.y, r: 20, max: 600, life: 0.5, color: '#dff6ff' });
+  }
+  p.cool[id] = POWERS[id].cooldown;
+}
+
+function swingSword() {
+  if (p.swingCool > 0) return;
+  p.swing = 0.2;
+  p.swingCool = 0.35;
+  monsters.slice().forEach(function (m) {
+    var d = dist(m, p);
+    if (d > 62 + m.r) return;
+    var a = Math.atan2(m.y - p.y, m.x - p.x);
+    var diff = Math.abs(Math.atan2(Math.sin(a - p.facing), Math.cos(a - p.facing)));
+    if (diff < 1.2 || d < m.r + 18) hurtMonster(m, p.sword, 260);
+  });
+}
+
+function hurtMonster(m, amount, push) {
+  m.hp -= amount;
+  m.flash = 0.12;
+  var a = Math.atan2(m.y - p.y, m.x - p.x);
+  var weight = m.kind === 'boss' ? 0.15 : m.kind === 'big' ? 0.5 : 1;
+  m.kx += Math.cos(a) * push * weight;
+  m.ky += Math.sin(a) * push * weight;
+  if (m.hp <= 0) {
+    monsters.splice(monsters.indexOf(m), 1);
+    for (var i = 0; i < 8; i++) {
+      var s = Math.random() * 6.3;
+      effects.push({ type: 'bit', x: m.x, y: m.y, vx: Math.cos(s) * 140, vy: Math.sin(s) * 140, life: 0.4, color: m.look.color });
+    }
+    if (Math.random() < 0.18) pickups.push({ x: m.x, y: m.y });
+  }
+}
+
+function hurtHero(amount) {
+  if (p.hurt > 0 || p.shield > 0 || p.dash > 0) return;
+  p.hp -= amount;
+  p.hurt = 1;
+  if (p.hp <= 0) deadScreen();
+}
+
+// ---------- the game loop ----------
+
+function update(dt) {
+  clock += dt;
+
+  // move the hero
+  var dx = stick.x, dy = stick.y;
+  if (keys.ArrowLeft || keys.KeyA) dx -= 1;
+  if (keys.ArrowRight || keys.KeyD) dx += 1;
+  if (keys.ArrowUp || keys.KeyW) dy -= 1;
+  if (keys.ArrowDown || keys.KeyS) dy += 1;
+  var len = Math.hypot(dx, dy);
+  if (len > 0.15) {
+    if (len > 1) { dx /= len; dy /= len; }
+    p.facing = Math.atan2(dy, dx);
+  } else {
+    dx = 0; dy = 0;
+  }
+  if (p.dash > 0) {
+    p.x += Math.cos(p.facing) * 900 * dt;
+    p.y += Math.sin(p.facing) * 900 * dt;
+    monsters.slice().forEach(function (m) {
+      if (!m.dashed && dist(m, p) < m.r + 26) { m.dashed = true; hurtMonster(m, 4, 300); }
+    });
+  } else {
+    p.x += dx * HERO_SPEED * dt;
+    p.y += dy * HERO_SPEED * dt;
+  }
+  p.x = Math.max(16, Math.min(W - 16, p.x));
+  p.y = Math.max(30, Math.min(H - 20, p.y));
+
+  p.swing = Math.max(0, p.swing - dt);
+  p.swingCool = Math.max(0, p.swingCool - dt);
+  p.hurt = Math.max(0, p.hurt - dt);
+  p.shield = Math.max(0, p.shield - dt);
+  p.dash = Math.max(0, p.dash - dt);
+  for (var id in p.cool) p.cool[id] = Math.max(0, p.cool[id] - dt);
+
+  if (keys.Space || swordHeld) swingSword();
+
+  // bring in new monsters
+  spawnTimer -= dt;
+  if (queue.length && spawnTimer <= 0 && monsters.length < 8) {
+    spawn(queue.pop());
+    spawnTimer = 0.9;
+  }
+
+  // move the monsters
+  monsters.forEach(function (m) {
+    m.flash = Math.max(0, m.flash - dt);
+    m.x += m.kx * dt; m.y += m.ky * dt;
+    m.kx *= Math.pow(0.02, dt); m.ky *= Math.pow(0.02, dt);
+    if (m.frozen > 0) { m.frozen -= dt; return; }
+
+    var a = Math.atan2(p.y - m.y, p.x - m.x);
+    var speed = m.speed;
+    if (m.kind === 'boss') {
+      m.timer -= dt;
+      if (m.charge > 0) {
+        m.charge -= dt;
+        m.x += m.cx * 280 * dt; m.y += m.cy * 280 * dt;
+        speed = 0;
+      } else if (m.timer <= 0) {
+        m.timer = 4;
+        m.charge = 0.9;
+        m.cx = Math.cos(a); m.cy = Math.sin(a);
+        if (m.helpers > 0 && monsters.length < 7) {
+          m.helpers -= 1;
+          spawn('small'); spawn(m.hp < m.maxHp / 2 ? 'mid' : 'small');
+        }
+      }
+    }
+    m.x += Math.cos(a) * speed * dt;
+    m.y += Math.sin(a) * speed * dt;
+    if (m.x > 0 && m.x < W && m.y > 0 && m.y < H) {
+      m.x = Math.max(m.r, Math.min(W - m.r, m.x));
+      m.y = Math.max(m.r, Math.min(H - m.r, m.y));
+    }
+    if (dist(m, p) < m.r + 13) hurtHero(m.dmg);
+  });
+  if (!playing) return;
+
+  // stop monsters standing on top of each other
+  for (var i = 0; i < monsters.length; i++) {
+    for (var j = i + 1; j < monsters.length; j++) {
+      var a1 = monsters[i], b1 = monsters[j];
+      var d = dist(a1, b1), want = a1.r + b1.r;
+      if (d > 0 && d < want) {
+        var push = (want - d) / 2;
+        var ux = (a1.x - b1.x) / d, uy = (a1.y - b1.y) / d;
+        a1.x += ux * push; a1.y += uy * push;
+        b1.x -= ux * push; b1.y -= uy * push;
+      }
+    }
+  }
+
+  // magic shots
+  shots = shots.filter(function (s) {
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    for (var i = 0; i < monsters.length; i++) {
+      if (dist(s, monsters[i]) < monsters[i].r + s.r) {
+        hurtMonster(monsters[i], 4, 200);
+        return false;
+      }
+    }
+    return s.x > -20 && s.x < W + 20 && s.y > -20 && s.y < H + 20;
+  });
+
+  effects = effects.filter(function (e) {
+    e.life -= dt;
+    if (e.type === 'bit') { e.x += e.vx * dt; e.y += e.vy * dt; }
+    if (e.type === 'ring') e.r += (e.max - e.r) * Math.min(1, dt * 12);
+    return e.life > 0;
+  });
+
+  pickups = pickups.filter(function (h) {
+    if (dist(h, p) < 26 && p.hp < p.maxHp) { p.hp += 1; return false; }
+    return true;
+  });
+
+  // is the level finished?
+  if (!queue.length && !monsters.length) {
+    clearTimer += dt;
+    if (clearTimer > 0.9) {
+      if (level === WAVES.length - 1) winScreen();
+      else rewardScreen();
+    }
+  }
+}
+
+// ---------- drawing ----------
+
+function roundBox(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function drawHero(c, x, y, look, facing, swing, scale) {
+  c.save();
+  c.translate(x, y);
+  c.scale(scale || 1, scale || 1);
+  c.fillStyle = 'rgba(0,0,0,0.2)';
+  c.beginPath(); c.ellipse(0, 17, 13, 5, 0, 0, 7); c.fill();
+  c.fillStyle = look.shirt;
+  roundBox(c, -10, -3, 20, 20, 6); c.fill();
+  if (look.style === 'Long') {
+    c.fillStyle = look.hair;
+    roundBox(c, -12, -18, 24, 22, 8); c.fill();
+  }
+  c.fillStyle = look.skin;
+  c.beginPath(); c.arc(0, -12, 10, 0, 7); c.fill();
+  c.fillStyle = look.hair;
+  if (look.style === 'Spiky') {
+    for (var i = -2; i <= 2; i++) {
+      c.beginPath();
+      c.moveTo(i * 4.5 - 4, -17); c.lineTo(i * 4.5, -29); c.lineTo(i * 4.5 + 4, -17);
+      c.fill();
+    }
+  }
+  c.beginPath(); c.arc(0, -14, 10, Math.PI, 0); c.fill();
+  c.fillStyle = '#222';
+  c.fillRect(-5, -12, 3, 3); c.fillRect(2, -12, 3, 3);
+  // the sword
+  var a = facing + (swing > 0 ? (swing / 0.2 - 0.5) * 2.2 : 0);
+  c.strokeStyle = '#d9dde6'; c.lineWidth = 4; c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(Math.cos(a) * 12, 4 + Math.sin(a) * 12);
+  c.lineTo(Math.cos(a) * 40, 4 + Math.sin(a) * 40);
+  c.stroke();
+  c.strokeStyle = '#8a5a2b'; c.lineWidth = 5;
+  c.beginPath();
+  c.moveTo(Math.cos(a) * 8, 4 + Math.sin(a) * 8);
+  c.lineTo(Math.cos(a) * 14, 4 + Math.sin(a) * 14);
+  c.stroke();
+  c.restore();
+}
+
+function drawMonster(m) {
+  var c = ctx, look = m.look, r = m.r;
+  c.save();
+  c.translate(m.x, m.y);
+  c.fillStyle = 'rgba(0,0,0,0.2)';
+  c.beginPath(); c.ellipse(0, r * 0.9, r * 0.9, r * 0.3, 0, 0, 7); c.fill();
+  var body = m.flash > 0 ? '#ffffff' : m.frozen > 0 ? '#bfeaff' : look.color;
+  c.fillStyle = body;
+  if (look.tail) {
+    var back = Math.atan2(m.y - p.y, m.x - p.x);
+    for (var i = 5; i >= 1; i--) {
+      var wig = Math.sin(clock * 6 + i) * 10;
+      c.beginPath();
+      c.arc(Math.cos(back) * i * r * 0.6 - Math.sin(back) * wig, Math.sin(back) * i * r * 0.6 + Math.cos(back) * wig, r * (1 - i * 0.13), 0, 7);
+      c.fill();
+    }
+  }
+  if (look.wings) {
+    var flap = Math.sin(clock * 14) * 6;
+    c.beginPath(); c.moveTo(-r, 0); c.lineTo(-r - 14, -8 + flap); c.lineTo(-r - 4, 8); c.fill();
+    c.beginPath(); c.moveTo(r, 0); c.lineTo(r + 14, -8 + flap); c.lineTo(r + 4, 8); c.fill();
+  }
+  if (look.horns) {
+    c.fillStyle = '#f2ead0';
+    c.beginPath(); c.moveTo(-r * 0.8, -r * 0.5); c.lineTo(-r * 1.1, -r * 1.4); c.lineTo(-r * 0.3, -r * 0.9); c.fill();
+    c.beginPath(); c.moveTo(r * 0.8, -r * 0.5); c.lineTo(r * 1.1, -r * 1.4); c.lineTo(r * 0.3, -r * 0.9); c.fill();
+    c.fillStyle = body;
+  }
+  c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
+  c.fillStyle = '#fff';
+  if (look.oneEye) {
+    c.beginPath(); c.arc(0, -r * 0.2, r * 0.38, 0, 7); c.fill();
+    c.fillStyle = '#222';
+    c.beginPath(); c.arc(0, -r * 0.2, r * 0.17, 0, 7); c.fill();
+  } else {
+    c.beginPath(); c.arc(-r * 0.35, -r * 0.2, r * 0.24, 0, 7); c.arc(r * 0.35, -r * 0.2, r * 0.24, 0, 7); c.fill();
+    c.fillStyle = '#222';
+    c.beginPath(); c.arc(-r * 0.35, -r * 0.2, r * 0.11, 0, 7); c.arc(r * 0.35, -r * 0.2, r * 0.11, 0, 7); c.fill();
+  }
+  c.strokeStyle = '#222'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(-r * 0.3, r * 0.45); c.lineTo(r * 0.3, r * 0.45); c.stroke();
+  c.restore();
+  if (m.kind !== 'boss' && m.hp < m.maxHp) {
+    c.fillStyle = '#400'; c.fillRect(m.x - r, m.y - r - 10, r * 2, 4);
+    c.fillStyle = '#f44'; c.fillRect(m.x - r, m.y - r - 10, r * 2 * m.hp / m.maxHp, 4);
+  }
+}
+
+function drawHeart(x, y, full) {
+  var c = ctx;
+  c.fillStyle = full ? '#f23a4a' : 'rgba(0,0,0,0.35)';
+  c.beginPath();
+  c.moveTo(x, y + 6);
+  c.bezierCurveTo(x - 14, y - 4, x - 6, y - 14, x, y - 5);
+  c.bezierCurveTo(x + 6, y - 14, x + 14, y - 4, x, y + 6);
+  c.fill();
+}
+
+function draw() {
+  var c = ctx;
+  var info = myth ? myth.levels[level] : null;
+  c.fillStyle = info ? info.ground : '#333';
+  c.fillRect(0, 0, W, H);
+  if (!p || !info) return;
+
+  c.fillStyle = 'rgba(0,0,0,0.08)';
+  decor.forEach(function (d) {
+    c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill();
+  });
+
+  pickups.forEach(function (h) { drawHeart(h.x, h.y + Math.sin(clock * 5) * 2, true); });
+  monsters.forEach(drawMonster);
+
+  if (p.shield > 0) {
+    c.strokeStyle = '#ffe680'; c.lineWidth = 4;
+    c.beginPath(); c.arc(p.x, p.y, 28, 0, 7); c.stroke();
+  }
+  if (!(p.hurt > 0 && Math.floor(clock * 12) % 2 === 0)) {
+    drawHero(c, p.x, p.y, hero, p.facing, p.swing, 1);
+  }
+
+  c.fillStyle = '#fff36a';
+  shots.forEach(function (s) {
+    c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill();
+  });
+  effects.forEach(function (e) {
+    if (e.type === 'ring') {
+      c.strokeStyle = e.color; c.lineWidth = 5;
+      c.beginPath(); c.arc(e.x, e.y, e.r, 0, 7); c.stroke();
+    } else {
+      c.fillStyle = e.color; c.fillRect(e.x - 3, e.y - 3, 6, 6);
+    }
+  });
+
+  // hearts, level name and boss health
+  for (var i = 0; i < p.maxHp; i++) drawHeart(22 + i * 26, 22, i < p.hp);
+  c.fillStyle = 'rgba(0,0,0,0.6)';
+  c.font = 'bold 16px Trebuchet MS, sans-serif';
+  c.textAlign = 'right';
+  c.fillText('Level ' + (level + 1) + ': ' + info.title, W - 12, 24);
+  c.textAlign = 'left';
+  c.fillText(hero.name + ', child of ' + god.name, 12, 50);
+  monsters.forEach(function (m) {
+    if (m.kind !== 'boss') return;
+    c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(200, H - 26, 400, 14);
+    c.fillStyle = '#f23a4a'; c.fillRect(200, H - 26, 400 * Math.max(0, m.hp) / m.maxHp, 14);
+    c.fillStyle = '#fff'; c.textAlign = 'center';
+    c.fillText(m.look.name, W / 2, H - 32);
+    c.textAlign = 'left';
+  });
+}
+
+function updatePowerBar() {
+  var buttons = powersEl.children;
+  for (var i = 0; i < buttons.length; i++) {
+    var id = p.powers[i];
+    var left = (p.cool[id] || 0) / POWERS[id].cooldown;
+    buttons[i].coolEl.style.width = (left * 100) + '%';
+  }
+}
+
+var last = 0;
+function frame(time) {
+  var dt = Math.min(0.05, (time - last) / 1000 || 0);
+  last = time;
+  if (playing) {
+    update(dt);
+    updatePowerBar();
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------- keys and touch ----------
+
+window.addEventListener('keydown', function (e) {
+  if (e.target.tagName === 'INPUT') return;
+  keys[e.code] = true;
+  if (playing) {
+    if (e.code.indexOf('Digit') === 0) usePower(Number(e.code.slice(5)) - 1);
+    if (e.code === 'Space' || e.code.indexOf('Arrow') === 0) e.preventDefault();
+  }
+});
+window.addEventListener('keyup', function (e) { keys[e.code] = false; });
+window.addEventListener('blur', function () { keys = {}; });
+
+var stickEl = document.getElementById('stick');
+var knobEl = document.getElementById('knob');
+var hitEl = document.getElementById('hit');
+
+function moveStick(e) {
+  var box = stickEl.getBoundingClientRect();
+  var x = (e.clientX - box.left - box.width / 2) / (box.width / 2);
+  var y = (e.clientY - box.top - box.height / 2) / (box.height / 2);
+  var len = Math.hypot(x, y);
+  if (len > 1) { x /= len; y /= len; }
+  stick.x = x; stick.y = y;
+  knobEl.style.left = (38 + x * 38) + 'px';
+  knobEl.style.top = (38 + y * 38) + 'px';
+}
+function dropStick() {
+  stick.x = 0; stick.y = 0;
+  knobEl.style.left = '38px'; knobEl.style.top = '38px';
+}
+stickEl.addEventListener('pointerdown', function (e) { stickEl.setPointerCapture(e.pointerId); moveStick(e); });
+stickEl.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'touch') moveStick(e); });
+stickEl.addEventListener('pointerup', dropStick);
+stickEl.addEventListener('pointercancel', dropStick);
+hitEl.addEventListener('pointerdown', function () { swordHeld = true; });
+hitEl.addEventListener('pointerup', function () { swordHeld = false; });
+hitEl.addEventListener('pointercancel', function () { swordHeld = false; });
+hitEl.addEventListener('pointerleave', function () { swordHeld = false; });
+
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+  document.getElementById('touch').className = 'on';
+}
+
+titleScreen();
+requestAnimationFrame(frame);
