@@ -12,7 +12,11 @@ var POWERS = {
   shield: { cooldown: 10, help: 'Nothing can hurt you for a few seconds.' },
   heal:   { cooldown: 14, help: 'Gives you back 2 hearts.' },
   dash:   { cooldown: 4,  help: 'Zoom forward and bash monsters.' },
-  freeze: { cooldown: 12, help: 'Freezes every monster for a bit.' }
+  freeze: { cooldown: 12, help: 'Freezes every monster for a bit.' },
+  storm:  { cooldown: 8,  help: 'Zaps five monsters at once from the sky.' },
+  fire:   { cooldown: 6,  help: 'Shoots fireballs out in a ring all around you.' },
+  speed:  { cooldown: 10, help: 'You run super fast for a few seconds.' },
+  pet:    { cooldown: 15, help: 'Calls an animal friend to fight with you.' }
 };
 
 var MYTHS = {
@@ -21,9 +25,12 @@ var MYTHS = {
     gods: [
       { name: 'Zeus', title: 'god of the sky', power: 'bolt' },
       { name: 'Poseidon', title: 'god of the sea', power: 'wave' },
-      { name: 'Athena', title: 'goddess of wisdom', power: 'shield' }
+      { name: 'Athena', title: 'goddess of wisdom', power: 'shield' },
+      { name: 'Apollo', title: 'god of healing', power: 'heal' },
+      { name: 'Hermes', title: 'the speedy god', power: 'dash' },
+      { name: 'Hecate', title: 'goddess of magic', power: 'freeze' }
     ],
-    powerNames: { bolt: 'Lightning Bolt', wave: 'Tidal Wave', shield: 'Wise Shield', heal: 'Golden Apple', dash: 'Winged Dash', freeze: 'Stone Stare' },
+    powerNames: { bolt: 'Lightning Bolt', wave: 'Tidal Wave', shield: 'Wise Shield', heal: 'Golden Apple', dash: 'Winged Dash', freeze: 'Stone Stare', storm: 'Sky Storm', fire: 'Ring of Fire', speed: 'Super Speed', pet: 'Owl Friend' },
     small: { name: 'Harpy', color: '#b565c9', wings: true },
     mid: { name: 'Skeleton', color: '#e8e4d0' },
     big: { name: 'Cyclops', color: '#c9853f', oneEye: true },
@@ -41,9 +48,12 @@ var MYTHS = {
     gods: [
       { name: 'Thor', title: 'god of thunder', power: 'bolt' },
       { name: 'Freya', title: 'goddess of magic', power: 'heal' },
-      { name: 'Skadi', title: 'goddess of winter', power: 'freeze' }
+      { name: 'Skadi', title: 'goddess of winter', power: 'freeze' },
+      { name: 'Odin', title: 'king of the gods', power: 'shield' },
+      { name: 'Tyr', title: 'god of bravery', power: 'dash' },
+      { name: 'Vidar', title: 'god with the mighty boot', power: 'wave' }
     ],
-    powerNames: { bolt: 'Thunder Hammer', wave: 'Giant Stomp', shield: 'Rune Shield', heal: 'Healing Light', dash: 'Wolf Dash', freeze: 'Ice Freeze' },
+    powerNames: { bolt: 'Thunder Hammer', wave: 'Giant Stomp', shield: 'Rune Shield', heal: 'Healing Light', dash: 'Wolf Dash', freeze: 'Ice Freeze', storm: 'Thunder Storm', fire: 'Flame Ring', speed: 'Horse Gallop', pet: 'Raven Friend' },
     small: { name: 'Wolf', color: '#7d8597' },
     mid: { name: 'Draugr', color: '#5fa38a' },
     big: { name: 'Frost Giant', color: '#8fd3f4' },
@@ -61,9 +71,12 @@ var MYTHS = {
     gods: [
       { name: 'Ra', title: 'god of the sun', power: 'bolt' },
       { name: 'Isis', title: 'goddess of magic', power: 'heal' },
-      { name: 'Sobek', title: 'the crocodile god', power: 'dash' }
+      { name: 'Sobek', title: 'the crocodile god', power: 'dash' },
+      { name: 'Set', title: 'god of desert storms', power: 'wave' },
+      { name: 'Khepri', title: 'the scarab god', power: 'shield' },
+      { name: 'Anubis', title: 'god of mummies', power: 'freeze' }
     ],
-    powerNames: { bolt: 'Sun Beam', wave: 'Sand Storm', shield: 'Scarab Shield', heal: 'Healing Magic', dash: 'Crocodile Charge', freeze: 'Mummy Wrap' },
+    powerNames: { bolt: 'Sun Beam', wave: 'Sand Storm', shield: 'Scarab Shield', heal: 'Healing Magic', dash: 'Crocodile Charge', freeze: 'Mummy Wrap', storm: 'Star Shower', fire: 'Sun Fire', speed: 'Desert Wind', pet: 'Cat Guardian' },
     small: { name: 'Scarab', color: '#2f7f8f' },
     mid: { name: 'Mummy', color: '#e6dcb8' },
     big: { name: 'Crocodile Guard', color: '#4f8f3f' },
@@ -94,6 +107,14 @@ var KINDS = {
   boss:  { r: 46, hp: 60, speed: 60, dmg: 2 }
 };
 
+// The weapons you can be handed after level 2.
+var WEAPONS = {
+  sword:  { name: 'Sword',  help: 'Quick and easy to use.', reach: 62, arc: 1.2, bonus: 0, wait: 0.35, push: 260 },
+  spear:  { name: 'Spear',  help: 'Pokes monsters from far away.', reach: 100, arc: 0.5, bonus: 1, wait: 0.4, push: 260 },
+  hammer: { name: 'Hammer', help: 'Slow, but a giant BONK.', reach: 60, arc: 1.7, bonus: 3, wait: 0.7, push: 520 },
+  bow:    { name: 'Bow',    help: 'Shoots arrows across the screen.', reach: 0, arc: 0, bonus: 0, wait: 0.45, push: 150 }
+};
+
 var SKINS = ['#ffe0c4', '#f1c27d', '#c68642', '#8d5524', '#5a3a1e', '#7fd6ff'];
 var HAIRS = ['#2b1b10', '#7a4a1e', '#e8c15a', '#d9482b', '#f2f2f2', '#3f6fe0', '#e05fb5'];
 var SHIRTS = ['#e2572b', '#3f8fe0', '#3fae5f', '#8f5fe0', '#f2c230', '#333333'];
@@ -120,6 +141,7 @@ var decor = [];
 var queue = [];
 var spawnTimer = 0;
 var clearTimer = 0;
+var pet = null;      // an animal friend, when you call one
 
 var keys = {};
 var stick = { x: 0, y: 0 };
@@ -192,12 +214,12 @@ function mythScreen() {
 
 function heroScreen() {
   var preview = document.createElement('canvas');
-  preview.width = 120; preview.height = 150;
+  preview.width = 120; preview.height = 170;
   var pc = preview.getContext('2d');
 
   function redraw() {
-    pc.clearRect(0, 0, 120, 150);
-    drawHero(pc, 50, 92, hero, -0.6, 0, 2.6);
+    pc.clearRect(0, 0, 120, 170);
+    drawHero(pc, 50, 92, hero, -0.6, 0, 2.6, 0, 'sword');
   }
 
   function swatches(list, field) {
@@ -266,7 +288,7 @@ function storyScreen() {
 function rewardScreen() {
   var cards = [];
   var left = shuffle(Object.keys(POWERS).filter(function (id) { return p.powers.indexOf(id) < 0; }));
-  left.slice(0, 2).forEach(function (id) {
+  left.slice(0, 1).forEach(function (id) {
     var b = button('New power: ' + myth.powerNames[id], 'card', function () {
       p.powers.push(id);
       nextLevel();
@@ -274,15 +296,40 @@ function rewardScreen() {
     b.appendChild(el('small', POWERS[id].help));
     cards.push(b);
   });
+  var canGrow = shuffle(p.powers.filter(function (id) { return powerLevel(id) < 3; }));
+  canGrow.slice(0, 1).forEach(function (id) {
+    var b = button('Upgrade: ' + myth.powerNames[id], 'card', function () {
+      p.stars[id] = (p.stars[id] || 0) + 1;
+      nextLevel();
+    });
+    b.appendChild(el('small', 'Goes up to level ' + (powerLevel(id) + 1) + '. Stronger, and ready sooner.'));
+    cards.push(b);
+  });
   var heart = button('One more heart', 'card', function () { p.maxHp += 1; nextLevel(); });
   heart.appendChild(el('small', 'You can take one more hit.'));
   cards.push(heart);
-  if (cards.length < 3) {
-    var sword = button('Stronger sword', 'card', function () { p.sword += 1; nextLevel(); });
-    sword.appendChild(el('small', 'Your sword hits harder.'));
-    cards.push(sword);
-  }
+  var sword = button('Stronger weapon', 'card', function () { p.sword += 1; nextLevel(); });
+  sword.appendChild(el('small', 'Your weapon hits harder.'));
+  cards.push(sword);
   show([el('h2', 'Level ' + (level + 1) + ' clear!'), el('p', 'Pick a prize, ' + hero.name + '.'), row(cards)]);
+}
+
+function weaponScreen() {
+  var cards = Object.keys(WEAPONS).map(function (id) {
+    var w = WEAPONS[id];
+    var b = button(w.name, 'card', function () {
+      p.weapon = id;
+      p.pickedWeapon = true;
+      storyScreen();
+    });
+    b.appendChild(el('small', w.help));
+    return b;
+  });
+  show([
+    el('h2', 'A gift from ' + god.name + '!'),
+    el('p', 'You have been so brave that ' + god.name + ' hands you a magic weapon. Which one do you take?'),
+    row(cards)
+  ]);
 }
 
 function deadScreen() {
@@ -309,7 +356,9 @@ function newGame() {
     x: W / 2, y: H / 2, facing: 0,
     hp: START_HEARTS, maxHp: START_HEARTS,
     sword: SWORD_DAMAGE,
+    weapon: 'sword', pickedWeapon: false, walk: 0,
     powers: [god.power],
+    stars: {},        // how many times each power has been upgraded
     cool: {},
     swing: 0, swingCool: 0, hurt: 0, shield: 0, dash: 0
   };
@@ -318,7 +367,8 @@ function newGame() {
 
 function nextLevel() {
   level += 1;
-  storyScreen();
+  if (level === 2 && !p.pickedWeapon) weaponScreen();
+  else storyScreen();
 }
 
 function startLevel() {
@@ -327,6 +377,8 @@ function startLevel() {
   p.cool = {};
   p.swing = 0; p.swingCool = 0; p.hurt = 0; p.shield = 0; p.dash = 0;
   monsters = []; shots = []; effects = []; pickups = [];
+  pet = null;
+  p.fast = 0;
   queue = [];
   var wave = WAVES[level];
   ['small', 'mid', 'big', 'boss'].forEach(function (kind) {
@@ -367,17 +419,23 @@ function buildPowerBar() {
     var b = el('button', '', 'power');
     var cool = el('div', '', 'cool');
     b.appendChild(cool);
-    b.appendChild(el('span', (i + 1) + '  ' + myth.powerNames[id]));
+    b.appendChild(el('span', (i + 1) + '  ' + myth.powerNames[id] + (powerLevel(id) > 1 ? '  Lv ' + powerLevel(id) : '')));
     b.addEventListener('click', function () { usePower(i); });
     b.coolEl = cool;
     powersEl.appendChild(b);
   });
 }
 
+// A power starts at level 1. Each upgrade adds one level, up to 3.
+function powerLevel(id) {
+  return 1 + (p.stars[id] || 0);
+}
+
 function usePower(i) {
   if (!playing) return;
   var id = p.powers[i];
   if (!id || p.cool[id] > 0) return;
+  var lv = powerLevel(id);
 
   if (id === 'bolt') {
     var target = null;
@@ -385,40 +443,60 @@ function usePower(i) {
       if (!target || dist(m, p) < dist(target, p)) target = m;
     });
     var a = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.facing;
-    shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 9 });
+    shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 7 + lv * 2, dmg: 2 + lv * 2 });
   }
   if (id === 'wave') {
-    effects.push({ type: 'ring', x: p.x, y: p.y, r: 20, max: 150, life: 0.35, color: '#7fd6ff' });
+    effects.push({ type: 'ring', x: p.x, y: p.y, r: 20, max: 120 + lv * 30, life: 0.35, color: '#7fd6ff' });
     monsters.slice().forEach(function (m) {
-      if (dist(m, p) < 150 + m.r) hurtMonster(m, 3, 520);
+      if (dist(m, p) < 120 + lv * 30 + m.r) hurtMonster(m, 2 + lv, 520);
     });
   }
-  if (id === 'shield') p.shield = 4;
+  if (id === 'shield') p.shield = 2 + lv * 2;
   if (id === 'heal') {
-    p.hp = Math.min(p.maxHp, p.hp + 2);
+    p.hp = Math.min(p.maxHp, p.hp + 1 + lv);
     effects.push({ type: 'ring', x: p.x, y: p.y, r: 10, max: 50, life: 0.4, color: '#7fff9f' });
   }
   if (id === 'dash') {
     p.dash = 0.22;
+    p.dashDmg = 2 + lv * 2;
     monsters.forEach(function (m) { m.dashed = false; });
   }
   if (id === 'freeze') {
-    monsters.forEach(function (m) { m.frozen = 3.5; });
+    monsters.forEach(function (m) { m.frozen = 2 + lv * 1.5; });
     effects.push({ type: 'ring', x: p.x, y: p.y, r: 20, max: 600, life: 0.5, color: '#dff6ff' });
   }
-  p.cool[id] = POWERS[id].cooldown;
+  if (id === 'storm') {
+    monsters.slice().sort(function (a, b) { return dist(a, p) - dist(b, p); }).slice(0, 3 + lv * 2).forEach(function (m) {
+      effects.push({ type: 'zap', x: m.x, y: m.y, life: 0.25 });
+      hurtMonster(m, 2 + lv, 100);
+    });
+  }
+  if (id === 'fire') {
+    for (var k = 0; k < 8; k++) {
+      var fa = k * Math.PI / 4;
+      shots.push({ x: p.x, y: p.y, vx: Math.cos(fa) * 380, vy: Math.sin(fa) * 380, r: 8, dmg: 1 + lv, fire: true });
+    }
+  }
+  if (id === 'speed') p.fast = 3 + lv * 2;
+  if (id === 'pet') pet = { x: p.x, y: p.y - 30, life: 6 + lv * 3, bite: 0, dmg: 1 + lv };
+  p.cool[id] = POWERS[id].cooldown * (1.15 - lv * 0.15);
 }
 
 function swingSword() {
   if (p.swingCool > 0) return;
+  var w = WEAPONS[p.weapon];
   p.swing = 0.2;
-  p.swingCool = 0.35;
+  p.swingCool = w.wait;
+  if (p.weapon === 'bow') {
+    shots.push({ x: p.x, y: p.y, vx: Math.cos(p.facing) * 560, vy: Math.sin(p.facing) * 560, r: 6, dmg: p.sword, arrow: true });
+    return;
+  }
   monsters.slice().forEach(function (m) {
     var d = dist(m, p);
-    if (d > 62 + m.r) return;
+    if (d > w.reach + m.r) return;
     var a = Math.atan2(m.y - p.y, m.x - p.x);
     var diff = Math.abs(Math.atan2(Math.sin(a - p.facing), Math.cos(a - p.facing)));
-    if (diff < 1.2 || d < m.r + 18) hurtMonster(m, p.sword, 260);
+    if (diff < w.arc || d < m.r + 18) hurtMonster(m, p.sword + w.bonus, w.push);
   });
 }
 
@@ -468,20 +546,23 @@ function update(dt) {
     p.x += Math.cos(p.facing) * 900 * dt;
     p.y += Math.sin(p.facing) * 900 * dt;
     monsters.slice().forEach(function (m) {
-      if (!m.dashed && dist(m, p) < m.r + 26) { m.dashed = true; hurtMonster(m, 4, 300); }
+      if (!m.dashed && dist(m, p) < m.r + 26) { m.dashed = true; hurtMonster(m, p.dashDmg, 300); }
     });
   } else {
-    p.x += dx * HERO_SPEED * dt;
-    p.y += dy * HERO_SPEED * dt;
+    var run = p.fast > 0 ? 1.8 : 1;
+    p.x += dx * HERO_SPEED * run * dt;
+    p.y += dy * HERO_SPEED * run * dt;
+    if (len > 0.15) p.walk += dt * 14;
   }
   p.x = Math.max(16, Math.min(W - 16, p.x));
-  p.y = Math.max(30, Math.min(H - 20, p.y));
+  p.y = Math.max(30, Math.min(H - 30, p.y));
 
   p.swing = Math.max(0, p.swing - dt);
   p.swingCool = Math.max(0, p.swingCool - dt);
   p.hurt = Math.max(0, p.hurt - dt);
   p.shield = Math.max(0, p.shield - dt);
   p.dash = Math.max(0, p.dash - dt);
+  p.fast = Math.max(0, p.fast - dt);
   for (var id in p.cool) p.cool[id] = Math.max(0, p.cool[id] - dt);
 
   if (keys.Space || swordHeld) swingSword();
@@ -542,12 +623,33 @@ function update(dt) {
     }
   }
 
+  // the animal friend chases the nearest monster and bites it
+  if (pet) {
+    pet.life -= dt;
+    pet.bite -= dt;
+    var prey = null;
+    monsters.forEach(function (m) {
+      if (!prey || dist(m, pet) < dist(prey, pet)) prey = m;
+    });
+    var goal = prey || { x: p.x - 30, y: p.y - 20 };
+    var gap = dist(goal, pet);
+    if (gap > 8) {
+      pet.x += (goal.x - pet.x) / gap * 260 * dt;
+      pet.y += (goal.y - pet.y) / gap * 260 * dt;
+    }
+    if (prey && gap < prey.r + 14 && pet.bite <= 0) {
+      pet.bite = 0.45;
+      hurtMonster(prey, pet.dmg, 120);
+    }
+    if (pet.life <= 0) pet = null;
+  }
+
   // magic shots
   shots = shots.filter(function (s) {
     s.x += s.vx * dt; s.y += s.vy * dt;
     for (var i = 0; i < monsters.length; i++) {
       if (dist(s, monsters[i]) < monsters[i].r + s.r) {
-        hurtMonster(monsters[i], 4, 200);
+        hurtMonster(monsters[i], s.dmg, 200);
         return false;
       }
     }
@@ -588,12 +690,56 @@ function roundBox(c, x, y, w, h, r) {
   c.closePath();
 }
 
-function drawHero(c, x, y, look, facing, swing, scale) {
+function drawWeapon(c, weapon, a, swing) {
+  var hx = Math.cos(a), hy = Math.sin(a);
+  function line(from, to, color, width) {
+    c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(hx * from, 6 + hy * from); c.lineTo(hx * to, 6 + hy * to); c.stroke();
+  }
+  if (weapon === 'spear') {
+    line(6, 50, '#8a5a2b', 3);
+    line(50, 60, '#d9dde6', 5);
+  } else if (weapon === 'hammer') {
+    line(10, 34, '#8a5a2b', 4);
+    c.save();
+    c.translate(hx * 38, 6 + hy * 38); c.rotate(a);
+    c.fillStyle = '#8f98a8'; c.fillRect(-7, -12, 14, 24);
+    c.restore();
+  } else if (weapon === 'bow') {
+    c.save();
+    c.translate(hx * 14, 6 + hy * 14); c.rotate(a);
+    c.strokeStyle = '#8a5a2b'; c.lineWidth = 3;
+    c.beginPath(); c.arc(-4, 0, 16, -1.2, 1.2); c.stroke();
+    c.strokeStyle = '#eee'; c.lineWidth = 1;
+    var pull = swing > 0 ? 2 : -6;
+    c.beginPath(); c.moveTo(2, -15); c.lineTo(pull, 0); c.lineTo(2, 15); c.stroke();
+    c.restore();
+  } else {
+    line(18, 42, '#d9dde6', 4);
+    line(11, 17, '#8a5a2b', 5);
+  }
+}
+
+function drawHero(c, x, y, look, facing, swing, scale, walk, weapon) {
+  var step = Math.sin(walk || 0) * 5;
   c.save();
   c.translate(x, y);
   c.scale(scale || 1, scale || 1);
   c.fillStyle = 'rgba(0,0,0,0.2)';
-  c.beginPath(); c.ellipse(0, 17, 13, 5, 0, 0, 7); c.fill();
+  c.beginPath(); c.ellipse(0, 27, 13, 4, 0, 0, 7); c.fill();
+  // legs and shoes
+  c.strokeStyle = '#3a3a55'; c.lineWidth = 6; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-5, 14); c.lineTo(-5 + step, 24); c.stroke();
+  c.beginPath(); c.moveTo(5, 14); c.lineTo(5 - step, 24); c.stroke();
+  c.strokeStyle = '#222'; c.lineWidth = 6;
+  c.beginPath(); c.moveTo(-5 + step, 25); c.lineTo(-4 + step, 25); c.stroke();
+  c.beginPath(); c.moveTo(5 - step, 25); c.lineTo(6 - step, 25); c.stroke();
+  // the arm that is not holding the weapon
+  var a = facing + (swing > 0 && weapon !== 'bow' ? (swing / 0.2 - 0.5) * 2.2 : 0);
+  var side = Math.cos(a) >= 0 ? -1 : 1;
+  c.strokeStyle = look.skin; c.lineWidth = 5;
+  c.beginPath(); c.moveTo(side * 9, 1); c.lineTo(side * 13, 11 - step * 0.6); c.stroke();
+  // body
   c.fillStyle = look.shirt;
   roundBox(c, -10, -3, 20, 20, 6); c.fill();
   if (look.style === 'Long') {
@@ -613,18 +759,10 @@ function drawHero(c, x, y, look, facing, swing, scale) {
   c.beginPath(); c.arc(0, -14, 10, Math.PI, 0); c.fill();
   c.fillStyle = '#222';
   c.fillRect(-5, -12, 3, 3); c.fillRect(2, -12, 3, 3);
-  // the sword
-  var a = facing + (swing > 0 ? (swing / 0.2 - 0.5) * 2.2 : 0);
-  c.strokeStyle = '#d9dde6'; c.lineWidth = 4; c.lineCap = 'round';
-  c.beginPath();
-  c.moveTo(Math.cos(a) * 12, 4 + Math.sin(a) * 12);
-  c.lineTo(Math.cos(a) * 40, 4 + Math.sin(a) * 40);
-  c.stroke();
-  c.strokeStyle = '#8a5a2b'; c.lineWidth = 5;
-  c.beginPath();
-  c.moveTo(Math.cos(a) * 8, 4 + Math.sin(a) * 8);
-  c.lineTo(Math.cos(a) * 14, 4 + Math.sin(a) * 14);
-  c.stroke();
+  // the weapon, then the arm and hand holding it
+  drawWeapon(c, weapon || 'sword', a, swing);
+  c.strokeStyle = look.skin; c.lineWidth = 5; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-side * 8, 2); c.lineTo(Math.cos(a) * 13, 6 + Math.sin(a) * 13); c.stroke();
   c.restore();
 }
 
@@ -701,22 +839,40 @@ function draw() {
   pickups.forEach(function (h) { drawHeart(h.x, h.y + Math.sin(clock * 5) * 2, true); });
   monsters.forEach(drawMonster);
 
+  if (pet) {
+    c.fillStyle = '#f2c230';
+    c.beginPath(); c.arc(pet.x, pet.y, 10, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(pet.x - 9, pet.y - 4); c.lineTo(pet.x - 7, pet.y - 15); c.lineTo(pet.x - 1, pet.y - 8); c.fill();
+    c.beginPath(); c.moveTo(pet.x + 9, pet.y - 4); c.lineTo(pet.x + 7, pet.y - 15); c.lineTo(pet.x + 1, pet.y - 8); c.fill();
+    c.fillStyle = '#222';
+    c.fillRect(pet.x - 5, pet.y - 3, 3, 3); c.fillRect(pet.x + 2, pet.y - 3, 3, 3);
+  }
   if (p.shield > 0) {
     c.strokeStyle = '#ffe680'; c.lineWidth = 4;
     c.beginPath(); c.arc(p.x, p.y, 28, 0, 7); c.stroke();
   }
   if (!(p.hurt > 0 && Math.floor(clock * 12) % 2 === 0)) {
-    drawHero(c, p.x, p.y, hero, p.facing, p.swing, 1);
+    drawHero(c, p.x, p.y, hero, p.facing, p.swing, 1, p.walk, p.weapon);
   }
 
-  c.fillStyle = '#fff36a';
   shots.forEach(function (s) {
-    c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill();
+    if (s.arrow) {
+      var len = Math.hypot(s.vx, s.vy);
+      c.strokeStyle = '#5a3a1e'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(s.x - s.vx / len * 18, s.y - s.vy / len * 18); c.lineTo(s.x, s.y); c.stroke();
+      c.fillStyle = '#d9dde6';
+    } else {
+      c.fillStyle = s.fire ? '#ff8a2b' : '#fff36a';
+    }
+    c.beginPath(); c.arc(s.x, s.y, s.arrow ? 3 : s.r, 0, 7); c.fill();
   });
   effects.forEach(function (e) {
     if (e.type === 'ring') {
       c.strokeStyle = e.color; c.lineWidth = 5;
       c.beginPath(); c.arc(e.x, e.y, e.r, 0, 7); c.stroke();
+    } else if (e.type === 'zap') {
+      c.strokeStyle = '#fff36a'; c.lineWidth = 5;
+      c.beginPath(); c.moveTo(e.x - 30, e.y - 300); c.lineTo(e.x + 12, e.y - 150); c.lineTo(e.x - 12, e.y - 120); c.lineTo(e.x, e.y); c.stroke();
     } else {
       c.fillStyle = e.color; c.fillRect(e.x - 3, e.y - 3, 6, 6);
     }
@@ -744,7 +900,7 @@ function updatePowerBar() {
   var buttons = powersEl.children;
   for (var i = 0; i < buttons.length; i++) {
     var id = p.powers[i];
-    var left = (p.cool[id] || 0) / POWERS[id].cooldown;
+    var left = Math.min(1, (p.cool[id] || 0) / POWERS[id].cooldown);
     buttons[i].coolEl.style.width = (left * 100) + '%';
   }
 }
