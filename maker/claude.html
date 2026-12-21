@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magic Maker</title>
+<meta name="claude:search" content="A colourful kids app. Type a topic such as polar bears, pick slideshow, poster or fact cards, and press Make it to get simple fun facts with a big picture, or a quiz, comic with panels, story, poem, jokes or anything else, short or long. Like a topic-based presentation maker for children.">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", sans-serif;
+    background: #1d2b53;
+    color: #fff;
+    text-align: center;
+  }
+  h1 { font-size: 48px; margin: 24px 0 4px; color: #ffec27; }
+  .hint { margin: 0 0 20px; font-size: 20px; color: #c2c3c7; }
+  .step { font-size: 24px; margin: 18px 0 8px; }
+  #topic {
+    font: inherit; font-size: 28px; padding: 10px 16px; width: min(90vw, 480px);
+    border: 4px solid #ffec27; border-radius: 16px; text-align: center;
+  }
+  .choices { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  button {
+    font: inherit; font-size: 22px; padding: 10px 20px; cursor: pointer;
+    border: 4px solid #fff; border-radius: 16px; background: #29adff; color: #fff;
+  }
+  .choices button.picked { background: #ff77a8; transform: scale(1.1); }
+  #other { font: inherit; font-size: 22px; padding: 8px 14px; margin-top: 14px; width: min(90vw, 420px); border: 4px solid #ff77a8; border-radius: 16px; text-align: center; }
+  .writing { background: #fff1e8; color: #1d2b53; border-radius: 24px; border: 8px solid #29adff; padding: 24px; font-size: 24px; line-height: 1.5; text-align: left; white-space: pre-wrap; }
+  .writing h2 { margin: 0 0 12px; color: #ff004d; text-align: center; }
+  .quiz { display: grid; gap: 18px; }
+  .question { border-radius: 20px; border: 4px solid #fff; padding: 18px; font-size: 22px; }
+  .question .answers { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+  .question .answers button { background: #1d2b53; }
+  .question .answers button.right { background: #00a651; }
+  .question .answers button.wrong { background: #7e2553; }
+.comic { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; background: #fff; padding: 14px; border-radius: 12px; }
+  .panel { position: relative; background: #fff1e8; color: #111; border: 5px solid #111; border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 260px; }
+  .panel .number { position: absolute; top: 6px; left: 10px; font-size: 16px; font-weight: bold; }
+  .panel .scene { font-size: 64px; text-align: center; line-height: 1.1; margin-top: 14px; }
+  .panel .speech { position: relative; background: #fff; border: 3px solid #111; border-radius: 20px; padding: 8px 12px; font-size: 19px; }
+  .panel .speech::after { content: ""; position: absolute; bottom: -14px; left: 30px; border: 7px solid transparent; border-top-color: #111; }
+  .panel .caption { background: #ffec27; border: 3px solid #111; padding: 6px 10px; font-size: 17px; margin-top: auto; text-align: left; }
+  .comic-title { font-size: 40px; color: #ffec27; margin: 0 0 12px; }
+  #make { font-size: 30px; margin-top: 24px; background: #00a651; }
+  #message { font-size: 24px; min-height: 32px; margin: 20px 12px; color: #ffec27; }
+  #result { margin: 0 auto 40px; width: min(94vw, 860px); }
+  .credit { font-size: 14px; color: #c2c3c7; margin-top: 12px; }
+
+  /* Slideshow */
+  .slide {
+    aspect-ratio: 16 / 9; border-radius: 20px; border: 6px solid #fff; padding: 5%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; overflow: hidden;
+  }
+  .slide h2 { font-size: clamp(28px, 6vw, 60px); margin: 0; }
+  .slide p { font-size: clamp(20px, 3.6vw, 36px); margin: 0; line-height: 1.3; }
+  .emoji { font-size: clamp(80px, 18vw, 180px); line-height: 1; }
+  .slide img { max-height: 60%; max-width: 80%; border-radius: 16px; border: 4px solid #fff; }
+  .slide-buttons { display: flex; gap: 16px; justify-content: center; align-items: center; margin-top: 14px; font-size: 22px; }
+
+  /* Poster */
+  .poster {
+    background: #fff1e8; color: #1d2b53; border: 12px dashed #ff004d; border-radius: 24px; padding: 24px;
+  }
+  .poster h2 { font-size: clamp(36px, 8vw, 72px); margin: 0 0 16px; color: #ff004d; text-transform: uppercase; }
+  .poster img { max-width: 80%; max-height: 360px; border-radius: 16px; }
+  .poster p { font-size: 24px; margin: 16px 0 0; }
+
+  /* Fact cards */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { border-radius: 20px; border: 4px solid #fff; padding: 18px; font-size: 20px; text-align: left; }
+  .card b { display: block; font-size: 24px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+  <h1>Magic Maker</h1>
+  <p class="hint">Pick a topic. Pick a thing. Press Make!</p>
+
+  <div class="step">1. What is it about?</div>
+  <input id="topic" placeholder="polar bears" autocomplete="off">
+
+  <div class="step">2. What shall I make?</div>
+  <div class="choices" id="choices"></div>
+
+  <div id="other-box" hidden>
+    <input id="other" placeholder="a song, a recipe, a comic..." autocomplete="off">
+  </div>
+
+  <div class="step">3. How long?</div>
+  <div class="choices" id="sizes"></div>
+
+  <button id="make">Make it!</button>
+
+  <div id="message"></div>
+  <div id="result"></div>
+
+  <script>
+// Magic Maker: type a topic, pick a thing, and it makes it.
+// The facts are written by Claude.
+
+// The list of things the app can make. Each one has a name and a recipe.
+const things = [
+  { name: 'Slideshow', recipe: makeSlideshow },
+  { name: 'Poster', recipe: makePoster },
+  { name: 'Fact cards', recipe: makeFactCards },
+  { name: 'Quiz', recipe: makeQuiz },
+  { name: 'Comic', shows: true },
+  { name: 'Story', writes: ['a short, happy story (about 80 words)', 'a happy story (about 200 words)', 'a long adventure story with a beginning, a middle and an end (about 450 words)'] },
+  { name: 'Poem', writes: ['a funny rhyming poem (4 lines)', 'a funny rhyming poem (8 lines)', 'a long funny rhyming poem (16 lines, in verses)'] },
+  { name: 'Jokes', writes: ['3 silly jokes, one per line', '6 silly jokes, one per line', '10 silly jokes, one per line'] },
+  { name: 'Something else', shows: true },
+];
+
+// The sizes. "number" picks which one: 0 is short, 1 is medium, 2 is long.
+const sizes = [
+  { name: 'Short', number: 0 },
+  { name: 'Medium', number: 1 },
+  { name: 'Long', number: 2 },
+];
+let size = sizes[1];
+
+// The colours used for slides and cards, one after another.
+const colours = ['#ff004d', '#29adff', '#00a651', '#ff77a8', '#ab5236', '#7e2553'];
+
+// How many go in each thing, for short, medium and long.
+const factCount = [5, 9, 15];
+const posterFacts = [3, 4, 6];
+const quizQuestions = [3, 5, 8];
+const comicPanels = [4, 6, 9];
+const otherParts = [4, 7, 12];
+
+let picked = things[0];
+
+const topicBox = document.getElementById('topic');
+const choices = document.getElementById('choices');
+const message = document.getElementById('message');
+const result = document.getElementById('result');
+const sizeButtons = document.getElementById('sizes');
+
+// Make one button for every thing in the list.
+for (const thing of things) {
+  const button = document.createElement('button');
+  button.textContent = thing.name;
+  button.onclick = () => {
+    picked = thing;
+    showPicked();
+  };
+  choices.append(button);
+}
+for (const s of sizes) {
+  const button = document.createElement('button');
+  button.textContent = s.name;
+  button.onclick = () => {
+    size = s;
+    showPicked();
+  };
+  sizeButtons.append(button);
+}
+showPicked();
+
+function showPicked() {
+  document.getElementById('other-box').hidden = picked.name !== 'Something else';
+  for (const button of choices.children) {
+    button.classList.toggle('picked', button.textContent === picked.name);
+  }
+  for (const button of sizeButtons.children) {
+    button.classList.toggle('picked', button.textContent === size.name);
+  }
+}
+
+document.getElementById('make').onclick = make;
+topicBox.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') make();
+});
+
+async function make() {
+  const topic = topicBox.value.trim() || topicBox.placeholder;
+  result.replaceChildren();
+  message.textContent = 'Making your ' + picked.name.toLowerCase() + '...';
+  try {
+    if (picked.writes) {
+      await makeWriting(topic);
+      return;
+    }
+    if (picked.shows) {
+      await makeShow(topic);
+      return;
+    }
+    const page = await lookUp(topic);
+    if (!page || page.facts.length === 0) {
+      message.textContent = 'Hmm, I could not find anything about "' + topic + '". Try another topic!';
+      return;
+    }
+    message.textContent = '';
+    await picked.recipe(page);
+    result.append(el('div', 'credit', 'Facts written by Claude.'));
+  } catch (error) {
+    message.textContent = 'Oops, the fact helper is busy. Wait a bit and press Make it! again.';
+  }
+}
+
+// Ask Claude for facts about the topic, written for a 7-year-old.
+async function lookUp(topic) {
+  const ask = await claude.use('sample');
+  if (!ask) throw new Error('no claude');
+  const answer = await ask.json(
+    'You write facts for a 7-year-old child. Topic: "' + topic + '".\n' +
+    'Give ' + factCount[size.number] + ' true, simple, fun facts. Each fact is one short sentence with easy words.\n' +
+    'Also pick one emoji that shows the topic, and a short title.\n' +
+    'If the topic is not suitable for a young child, or makes no sense, set "facts" to an empty list.\n' +
+    'Answer only with JSON like {"title": "Polar Bears", "emoji": "...", "facts": ["...", "..."]}'
+  );
+  return {
+    title: String(answer.title || topic),
+    emoji: String(answer.emoji || ''),
+    facts: Array.isArray(answer.facts) ? answer.facts.map(String) : [],
+  };
+}
+
+// Ask Claude to write something about the topic: a story, a poem, jokes...
+async function makeWriting(topic) {
+  const ask = await claude.use('sample');
+  if (!ask) throw new Error('no claude');
+  const what = picked.writes[size.number];
+  const box = el('div', 'writing');
+  const words = el('div', '', '');
+  box.append(el('h2', '', topic), words);
+  result.append(box);
+  message.textContent = '';
+  const answer = await ask(
+    'You write for a 7-year-old child. Write ' + what + ' about "' + topic + '".\n' +
+    'Use easy words and short sentences. Keep it kind and suitable for a young child.\n' +
+    'If the topic or request is not suitable for a young child, write one friendly sentence asking for a different idea instead.\n' +
+    'Write plain text only, no markdown, no title.',
+    { onText: ({ text }) => { words.textContent = text; } }
+  );
+  words.textContent = answer.text;
+  result.append(el('div', 'credit', 'Written by Claude.'));
+}
+
+// Ask Claude for a comic, or for anything else, in parts we can show
+// as comic panels, slides or a page.
+async function makeShow(topic) {
+  const ask = await claude.use('sample');
+  if (!ask) throw new Error('no claude');
+  let what;
+  let style;
+  if (picked.name === 'Comic') {
+    what = 'a funny comic strip with ' + comicPanels[size.number] + ' panels';
+    style = 'Use style "panels".';
+  } else {
+    what = document.getElementById('other').value.trim() || 'a fun surprise';
+    what = what + ' (about ' + otherParts[size.number] + ' parts)';
+    style = 'Pick the style that fits best: "panels" for a comic or picture story, ' +
+      '"slides" for a presentation or something to show one at a time, ' +
+      '"page" for things like a recipe, a song, a letter or a list.';
+  }
+  const answer = await ask.json(
+    'You make things for a 7-year-old child. Make ' + what + ' about "' + topic + '".\n' +
+    'Use easy words and short sentences. Keep it kind and suitable for a young child.\n' +
+    style + '\n' +
+    'Split it into parts. Each part has: "emoji" (2 to 4 emojis that draw the scene), ' +
+    '"heading" (short, or empty), "text" (the words or caption), and "speech" (what a character says, or empty).\n' +
+    'If the topic or request is not suitable for a young child, use style "page" with one part asking kindly for a different idea.\n' +
+    'Answer only with JSON like {"style": "panels", "title": "...", "parts": [{"emoji": "...", "heading": "", "text": "...", "speech": "..."}]}'
+  );
+  const parts = Array.isArray(answer.parts) ? answer.parts : [];
+  const title = String(answer.title || topic);
+  message.textContent = '';
+  if (answer.style === 'panels') showPanels(title, parts);
+  else if (answer.style === 'slides') showPartsAsSlides(title, parts);
+  else showPage(title, parts);
+  result.append(el('div', 'credit', 'Made by Claude.'));
+}
+
+// A comic: one box for each part, with a picture, a speech bubble and a caption.
+function showPanels(title, parts) {
+  const comic = el('div', 'comic');
+  parts.forEach((part, i) => {
+    const panel = el('div', 'panel');
+    panel.append(el('div', 'number', String(i + 1)), el('div', 'scene', String(part.emoji || '')));
+    if (part.speech) panel.append(el('div', 'speech', String(part.speech)));
+    if (part.text) panel.append(el('div', 'caption', String(part.text)));
+    comic.append(panel);
+  });
+  result.append(el('h2', 'comic-title', title), comic);
+}
+
+function showPartsAsSlides(title, parts) {
+  const slides = [];
+  const first = el('div', 'slide');
+  first.append(el('h2', '', title));
+  slides.push(first);
+  for (const part of parts) {
+    const slide = el('div', 'slide');
+    if (part.heading) slide.append(el('h2', '', String(part.heading)));
+    slide.append(el('div', 'emoji', String(part.emoji || '')));
+    if (part.text) slide.append(el('p', '', String(part.text)));
+    if (part.speech) slide.append(el('p', '', '"' + String(part.speech) + '"'));
+    slides.push(slide);
+  }
+  showSlides(slides);
+}
+
+function showPage(title, parts) {
+  const box = el('div', 'writing');
+  box.append(el('h2', '', title));
+  for (const part of parts) {
+    const line = [part.emoji, part.heading].filter(Boolean).join(' ');
+    if (line) box.append(el('h3', '', String(line)));
+    if (part.text) box.append(el('p', '', String(part.text)));
+    if (part.speech) box.append(el('p', '', '"' + String(part.speech) + '"'));
+  }
+  result.append(box);
+}
+
+// Ask Claude for quiz questions, then let the player click the answers.
+async function makeQuiz(page) {
+  const ask = await claude.use('sample');
+  const answer = await ask.json(
+    'Make a quiz for a 7-year-old child about "' + page.title + '", using only these facts:\n' +
+    page.facts.join('\n') + '\n' +
+    'Make ' + quizQuestions[size.number] + ' questions. Each has 3 short choices, and only one is right.\n' +
+    'Answer only with JSON like {"questions": [{"q": "...", "choices": ["...", "...", "..."], "right": 0}]}'
+  );
+  const quiz = el('div', 'quiz');
+  let score = 0;
+  const scoreLine = el('div', 'step', '');
+  (answer.questions || []).forEach((item, i) => {
+    const box = el('div', 'question');
+    box.style.background = colours[i % colours.length];
+    box.append(el('div', '', (i + 1) + '. ' + String(item.q)));
+    const answers = el('div', 'answers');
+    (item.choices || []).forEach((choice, c) => {
+      const button = el('button', '', String(choice));
+      button.onclick = () => {
+        if (answers.dataset.done) return; // only one go per question
+        answers.dataset.done = 'yes';
+        if (c === item.right) {
+          button.classList.add('right');
+          score = score + 1;
+        } else {
+          button.classList.add('wrong');
+          answers.children[item.right]?.classList.add('right');
+        }
+        scoreLine.textContent = 'Score: ' + score;
+      };
+      answers.append(button);
+    });
+    box.append(answers);
+    quiz.append(box);
+  });
+  result.prepend(el('h2', '', page.title + ' quiz'), quiz, scoreLine);
+}
+
+// A little helper: make a page element with a class and some words in it.
+function el(tag, className, words) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (words) element.textContent = words;
+  return element;
+}
+
+// The picture is a big emoji that Claude picks for the topic.
+function picture(page) {
+  return el('div', 'emoji', page.emoji);
+}
+
+function makeSlideshow(page) {
+  // Build all the slides first: a title, some facts, then The End.
+  const slides = [];
+  const first = el('div', 'slide');
+  first.append(el('h2', '', page.title), picture(page));
+  slides.push(first);
+  for (const fact of page.facts) {
+    const slide = el('div', 'slide');
+    slide.append(el('p', '', fact));
+    slides.push(slide);
+  }
+  showSlides(slides);
+}
+
+// Flip through slides with Back and Next. It adds The End at the finish.
+function showSlides(slides) {
+  const last = el('div', 'slide');
+  last.append(el('h2', '', 'The End'), el('p', '', 'Thank you for watching!'));
+  slides.push(last);
+  slides.forEach((slide, i) => { slide.style.background = colours[i % colours.length]; });
+
+  let now = 0; // which slide we are on
+  const stage = el('div');
+  const back = el('button', '', 'Back');
+  const next = el('button', '', 'Next');
+  const counter = el('span');
+  const buttons = el('div', 'slide-buttons');
+  buttons.append(back, counter, next);
+
+  function show() {
+    stage.replaceChildren(slides[now]);
+    counter.textContent = (now + 1) + ' / ' + slides.length;
+    back.disabled = now === 0;
+    next.disabled = now === slides.length - 1;
+  }
+  back.onclick = () => { if (now > 0) { now = now - 1; show(); } };
+  next.onclick = () => { if (now < slides.length - 1) { now = now + 1; show(); } };
+  document.onkeydown = (event) => {
+    if (event.target === topicBox) return;
+    if (event.key === 'ArrowRight') next.onclick();
+    if (event.key === 'ArrowLeft') back.onclick();
+  };
+
+  show();
+  result.append(stage, buttons);
+}
+
+function makePoster(page) {
+  const poster = el('div', 'poster');
+  poster.append(el('h2', '', page.title), picture(page));
+  for (const fact of page.facts.slice(0, posterFacts[size.number])) {
+    poster.append(el('p', '', fact));
+  }
+  result.append(poster);
+}
+
+function makeFactCards(page) {
+  const cards = el('div', 'cards');
+  page.facts.forEach((fact, i) => {
+    const card = el('div', 'card');
+    card.style.background = colours[i % colours.length];
+    card.append(el('b', '', 'Did you know?'), fact);
+    cards.append(card);
+  });
+  result.append(cards);
+}
+
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
