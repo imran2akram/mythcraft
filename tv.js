@@ -81,6 +81,8 @@ const powerOf = (kind) => POWERS[kind] || POWERS.ghost;
 const ACT_LIST = ['', 'jump', 'kick', 'power', 'ko'];
 const actLabel = (act, kind) => (act === 'jump' ? 'Jump' : act === 'kick' ? 'Kick' : act === 'power' ? powerOf(kind).label : act === 'ko' ? 'Get knocked out' : 'Nothing');
 const TURNS = ['1st', '2nd', '3rd'];
+const nameOf = (kind) => (ACTORS[kind] || ACTORS.ghost).name;
+const aims = (a) => a.act === 'kick' || (a.act === 'power' && powerOf(a.kind).type !== 'fade');   // moves that hit someone
 const ACT_SECONDS = 1.2;  // how long a move takes
 
 const PLACES = { castle: 'Castle', forest: 'Forest', space: 'Space', sea: 'Under the sea' };
@@ -327,6 +329,10 @@ function drawBars() { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, 18); ctx.fil
 // The movie is a long list of pictures. For each panel the actors first walk to their
 // new spots. Then they take turns: 1st, 2nd, 3rd. On its turn an actor talks and does its move.
 const hasPart = (a) => !!(a.say || a.act);
+// Who a move is aimed at: the actor you picked, or else the nearest one.
+function targetOf(a, others) {
+  return others.find((o) => o.id === a.aim) || [...others].sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
+}
 function buildFrames(list) {
   const out = [];
   const pic = (place, actors) => ({ place, actors: actors.map((a) => {
@@ -361,8 +367,7 @@ function buildFrames(list) {
         out.push(pic(panel.place, here.filter((a) => !(mine(a) && a.act === 'ko' && t >= 1)).map((a) => {
           if (!mine(a)) return { ...a, act: '', say: '' };
           if (!a.act || t >= 1) return { ...a, act: '' };
-          const others = here.filter((o) => o.id !== a.id);
-          const target = others.sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
+          const target = targetOf(a, here.filter((o) => o.id !== a.id));
           return { ...a, t, dir: target ? (target.x >= a.x ? 1 : -1) : 1, tx: target ? target.x : undefined, ty: target ? target.y : undefined,
             h: a.act === 'jump' ? Math.abs(Math.sin(t * Math.PI * 2)) * jumpHeight : 0 };
         })));
@@ -443,10 +448,11 @@ function editPicture(now) {
   return {
     place: scene().place,
     actors: all.map((a) => {
-      const tag = hasPart(a) ? TURNS[(a.turn || 1) - 1] + (a.act ? ': ' + actLabel(a.act, a.kind) : '') : '';
+      const aimed = aims(a) && all.find((o) => o.id === a.aim && o.id !== a.id);
+      const tag = hasPart(a) ? TURNS[(a.turn || 1) - 1] + (a.act ? ': ' + actLabel(a.act, a.kind) : '') + (aimed ? ' at ' + nameOf(aimed.kind) : '') : '';
       const t = (now - (previews.get(a.id) || -1e9)) / 1000 / ACT_SECONDS;
       if (!a.act || t < 0 || t >= 1) return { ...a, act: '', h: 0, tag };
-      const target = all.filter((o) => o.id !== a.id).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
+      const target = targetOf(a, all.filter((o) => o.id !== a.id));
       return { ...a, t, tag, dir: target ? (target.x >= a.x ? 1 : -1) : 1, tx: target ? target.x : undefined, ty: target ? target.y : undefined,
         h: a.act === 'jump' ? Math.abs(Math.sin(t * Math.PI * 2)) * jumpHeight : 0 };
     }),
@@ -542,6 +548,14 @@ function refreshButtons() {
     b.textContent = actLabel(b.dataset.act, sel ? sel.kind : 'ghost');
     b.classList.toggle('on', !!sel && (sel.act || '') === b.dataset.act);
   }
+  const others = sel && aims(sel) && !play ? scene().actors.filter((o) => o.id !== sel.id) : [];
+  $('aimHint').hidden = $('aimChips').hidden = others.length === 0;
+  $('aimChips').replaceChildren(...others.map((o) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip' + (sel.aim === o.id ? ' on' : ''); b.textContent = nameOf(o.kind);
+    b.addEventListener('click', () => { sel.aim = o.id; previews.set(sel.id, performance.now()); refreshButtons(); });
+    return b;
+  }));
   for (const b of $('whenChips').children) {
     b.disabled = !sel || play;
     b.classList.toggle('on', !!sel && String(sel.turn || 1) === b.dataset.turn);
