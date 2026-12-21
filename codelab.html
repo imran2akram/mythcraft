@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dragon Code</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; background: #23304a; color: #fff;
+    font-family: 'Trebuchet MS', 'Comic Sans MS', sans-serif; font-size: 17px; }
+  h1 { margin: 0; font-size: 28px; }
+  h2 { margin: 0 0 8px; font-size: 18px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px; }
+  header a { color: #bcd3ff; font-size: 14px; }
+  #levels { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; color: #fff; }
+  .level { background: #3c4d70; padding: 8px 14px; min-width: 42px; }
+  .level.done { background: #2e8b57; }
+  .level.current { outline: 3px solid #ffd54a; }
+
+  main { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .card { background: #2f3f5f; border-radius: 14px; padding: 12px; }
+  #stageCard { flex: 0 1 536px; position: relative; }
+  #stage { display: block; width: 100%; border-radius: 10px; }
+  #message { min-height: 46px; margin: 10px 0; font-size: 18px; }
+  .buttons { display: flex; gap: 8px; }
+  .buttons button { padding: 12px 18px; font-size: 20px; font-weight: bold; }
+  #go { background: #2eb85c; flex: 1; }
+  #reset { background: #e0842c; }
+  #clear { background: #6b7a99; }
+  #hint { background: #8e5bd6; }
+  .buttons button { padding-left: 12px; padding-right: 12px; }
+  #win { position: absolute; left: 12px; right: 12px; top: 80px; text-align: center;
+    background: rgba(20, 28, 48, .92); border: 4px solid #ffd54a; border-radius: 14px; padding: 18px; }
+  #win p { font-size: 26px; margin: 0 0 12px; }
+  #next { background: #2eb85c; padding: 12px 22px; font-size: 20px; }
+
+  #paletteCard { flex: 0 0 170px; }
+  #paletteCard:has(.lots:not([hidden])), #paletteCard.wide { flex-basis: 310px; }
+  [hidden] { display: none !important; }
+  #modes { display: flex; gap: 6px; align-items: center; }
+  #modes button { background: #3c4d70; padding: 8px 14px; }
+  #modes button.current { background: #d6479b; outline: 3px solid #ffd54a; }
+  #drivePad { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  #drivePad button { padding: 14px 4px; font-weight: bold; background: #2f7de1; }
+  #drivePad button.turn { background: #8e5bd6; }
+  #drivePad button.pen { background: #d6479b; }
+  #drivePad button.looks { background: #c9891a; }
+  #drivePad p { grid-column: 1 / 4; margin: 4px 0 0; font-size: 14px; color: #cfe0ff; }
+  #typed { width: 100%; height: 230px; font-family: Consolas, Menlo, monospace; font-size: 16px;
+    background: #18213a; color: #c9f7c1; border: 0; border-radius: 10px; padding: 10px; resize: vertical; }
+  #makeBlocks { background: #2eb85c; padding: 12px 18px; font-size: 18px; font-weight: bold; margin-top: 8px; width: 100%; }
+  #typeBox p { margin: 8px 0 0; font-size: 13px; color: #cfe0ff; }
+  #palette { display: grid; grid-template-columns: 1fr; gap: 10px 8px; }
+  #palette.lots { grid-template-columns: 1fr 1fr; }
+  #palette.lots .block { font-size: 14px; padding: 9px 8px; }
+  #programCard { flex: 1 1 260px; min-width: 240px; }
+  #count { float: right; font-size: 15px; color: #cfe0ff; }
+  #count.over { color: #ff8a80; font-weight: bold; }
+
+  .list { display: flex; flex-direction: column; gap: 0; min-height: 48px; padding: 8px 8px 12px;
+    border-radius: 10px; border: 3px dashed transparent; }
+  #program { min-height: 220px; background: #26334f; }
+  .list.active { border-color: #ffd54a; }
+  .list.inner { margin-top: 8px; background: rgba(0, 0, 0, .22); flex-basis: 100%; }
+  /* Blocks have a bump underneath, so they look snapped together. */
+  .block { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left;
+    position: relative; padding: 10px 12px; border-radius: 8px; font-weight: bold; font-size: 17px;
+    cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .block::after { content: ''; position: absolute; left: 16px; bottom: -6px; width: 24px; height: 7px;
+    background: inherit; border-radius: 0 0 7px 7px; z-index: 2; }
+  .list > .block { margin-bottom: 2px; box-shadow: inset 0 -2px rgba(0, 0, 0, .18); }
+  .g-motion { background: #2f7de1; }
+  .g-turn { background: #8e5bd6; }
+  .g-zap { background: #e8622c; }
+  .g-pen { background: #d6479b; }
+  .g-looks { background: #c9891a; }
+  .g-control { background: #1f9d6b; }
+  .block.now { outline: 4px solid #fff; z-index: 3; }
+  .block.dragging { opacity: .3; }
+  .block.ghost { position: fixed; z-index: 50; pointer-events: none; opacity: .9; margin: 0;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .45); transform: rotate(-2deg); }
+  .marker { height: 10px; margin: 2px 0 6px; border-radius: 5px; background: #ffd54a; }
+  .mini { background: rgba(0, 0, 0, .3); width: 30px; height: 30px; padding: 0; font-weight: bold; }
+  .mini.wide { width: auto; padding: 0 10px; }
+  .mini.remove { margin-left: auto; }
+  .here { font-size: 13px; color: #ffd54a; padding: 10px 4px 2px; font-weight: normal; }
+  .here.quiet { color: #d5e3ff; cursor: pointer; }
+
+  #codeCard { flex: 1 1 100%; }
+  #welcome { position: fixed; inset: 0; z-index: 60; background: rgba(15, 22, 40, .88);
+    display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #welcome .card { max-width: 420px; text-align: center; border: 4px solid #ffd54a; padding: 22px; }
+  #welcome p { margin: 10px 0 18px; }
+  #welcome button { padding: 12px 18px; font-size: 19px; font-weight: bold; margin: 4px; }
+  #carryOn, #sureNo { background: #2eb85c; }
+  #startAgain, #sureYes { background: #6b7a99; }
+  #code { margin: 0; font-family: Consolas, Menlo, monospace; font-size: 15px; color: #c9f7c1;
+    background: #18213a; border-radius: 10px; padding: 10px; min-height: 40px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dragon Code</h1>
+  <div id="levels"></div>
+  <div id="modes" hidden>
+    <span>Mode:</span>
+    <button id="mode-blocks">Blocks</button>
+    <button id="mode-drive">Drive</button>
+    <button id="mode-type">Type code</button>
+  </div>
+  <a href="index.html">Back to Mythcraft</a>
+</header>
+<main>
+  <section class="card" id="stageCard">
+    <h2 id="title"></h2>
+    <canvas id="stage" width="512" height="384"></canvas>
+    <div id="message"></div>
+    <div class="buttons">
+      <button id="go">Go!</button>
+      <button id="reset">Reset</button>
+      <button id="clear">Clear</button>
+      <button id="hint">Hint</button>
+    </div>
+    <div id="win" hidden>
+      <p>You did it!</p>
+      <button id="next">Next level</button>
+    </div>
+  </section>
+  <section class="card" id="paletteCard">
+    <h2 id="paletteTitle">Blocks</h2>
+    <div id="palette"></div>
+    <div id="drivePad" hidden>
+      <button class="turn" data-block="left">Left</button>
+      <button data-block="move">Forward</button>
+      <button class="turn" data-block="right">Right</button>
+      <button data-block="jump">Jump</button>
+      <button data-block="back">Back</button>
+      <button class="turn" data-block="spin">Spin</button>
+      <button class="pen" data-block="color">Colour</button>
+      <button class="looks" data-block="stamp">Stamp</button>
+      <button class="looks" data-block="hero">Swap</button>
+      <p>Or use the arrow keys, and Space to jump.</p>
+    </div>
+    <div id="typeBox" hidden>
+      <textarea id="typed" spellcheck="false"></textarea>
+      <button id="makeBlocks">Make blocks</button>
+      <p>Words to try: move() turnLeft() turnRight() jump() spin() nextColour() stamp() repeat (4) { }</p>
+    </div>
+  </section>
+  <section class="card" id="programCard">
+    <h2>Your code <span id="count"></span></h2>
+    <div class="list" id="program"></div>
+  </section>
+  <section class="card" id="codeCard">
+    <h2>What the computer reads</h2>
+    <pre id="code"></pre>
+  </section>
+</main>
+<div id="welcome" hidden>
+  <div class="card">
+    <div id="welcomeAsk">
+      <h1>Welcome back!</h1>
+      <p id="welcomeText"></p>
+      <button id="carryOn">Carry on</button>
+      <button id="startAgain">Start again</button>
+    </div>
+    <div id="welcomeSure" hidden>
+      <h1>Are you sure?</h1>
+      <p>Starting again wipes your saved levels and blocks.</p>
+      <button id="sureNo">No, keep them</button>
+      <button id="sureYes">Yes, start again</button>
+    </div>
+  </div>
+</div>
+<script src="codelab.js"></script>
+</body>
+</html>
