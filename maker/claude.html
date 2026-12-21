@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Magic Maker</title>
-<meta name="claude:search" content="A colourful kids app. Type a topic such as polar bears, pick slideshow, poster or fact cards, and press Make it to get simple fun facts with a big picture, or a quiz, story, poem, jokes or anything else. Like a topic-based presentation maker for children.">
+<meta name="claude:search" content="A colourful kids app. Type a topic such as polar bears, pick slideshow, poster or fact cards, and press Make it to get simple fun facts with a big picture, or a quiz, comic with panels, story, poem, jokes or anything else, short or long. Like a topic-based presentation maker for children.">
 <style>
   * { box-sizing: border-box; }
   body {
@@ -36,6 +36,14 @@
   .question .answers button { background: #1d2b53; }
   .question .answers button.right { background: #00a651; }
   .question .answers button.wrong { background: #7e2553; }
+.comic { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; background: #fff; padding: 14px; border-radius: 12px; }
+  .panel { position: relative; background: #fff1e8; color: #111; border: 5px solid #111; border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 260px; }
+  .panel .number { position: absolute; top: 6px; left: 10px; font-size: 16px; font-weight: bold; }
+  .panel .scene { font-size: 64px; text-align: center; line-height: 1.1; margin-top: 14px; }
+  .panel .speech { position: relative; background: #fff; border: 3px solid #111; border-radius: 20px; padding: 8px 12px; font-size: 19px; }
+  .panel .speech::after { content: ""; position: absolute; bottom: -14px; left: 30px; border: 7px solid transparent; border-top-color: #111; }
+  .panel .caption { background: #ffec27; border: 3px solid #111; padding: 6px 10px; font-size: 17px; margin-top: auto; text-align: left; }
+  .comic-title { font-size: 40px; color: #ffec27; margin: 0 0 12px; }
   #make { font-size: 30px; margin-top: 24px; background: #00a651; }
   #message { font-size: 24px; min-height: 32px; margin: 20px 12px; color: #ffec27; }
   #result { margin: 0 auto 40px; width: min(94vw, 860px); }
@@ -81,6 +89,9 @@
     <input id="other" placeholder="a song, a recipe, a comic..." autocomplete="off">
   </div>
 
+  <div class="step">3. How long?</div>
+  <div class="choices" id="sizes"></div>
+
   <button id="make">Make it!</button>
 
   <div id="message"></div>
@@ -96,19 +107,30 @@ const things = [
   { name: 'Poster', recipe: makePoster },
   { name: 'Fact cards', recipe: makeFactCards },
   { name: 'Quiz', recipe: makeQuiz },
-  { name: 'Story', writes: 'a short, happy story (about 150 words)' },
-  { name: 'Poem', writes: 'a short, funny rhyming poem (8 lines)' },
-  { name: 'Jokes', writes: '5 silly jokes, one per line' },
-  { name: 'Something else', writes: null },
+  { name: 'Comic', shows: true },
+  { name: 'Story', writes: ['a short, happy story (about 80 words)', 'a happy story (about 200 words)', 'a long adventure story with a beginning, a middle and an end (about 450 words)'] },
+  { name: 'Poem', writes: ['a funny rhyming poem (4 lines)', 'a funny rhyming poem (8 lines)', 'a long funny rhyming poem (16 lines, in verses)'] },
+  { name: 'Jokes', writes: ['3 silly jokes, one per line', '6 silly jokes, one per line', '10 silly jokes, one per line'] },
+  { name: 'Something else', shows: true },
 ];
+
+// The sizes. "number" picks which one: 0 is short, 1 is medium, 2 is long.
+const sizes = [
+  { name: 'Short', number: 0 },
+  { name: 'Medium', number: 1 },
+  { name: 'Long', number: 2 },
+];
+let size = sizes[1];
 
 // The colours used for slides and cards, one after another.
 const colours = ['#ff004d', '#29adff', '#00a651', '#ff77a8', '#ab5236', '#7e2553'];
 
-// How many facts go in each thing.
-const slideshowFacts = 5;
-const posterFacts = 3;
-const cardFacts = 6;
+// How many go in each thing, for short, medium and long.
+const factCount = [5, 9, 15];
+const posterFacts = [3, 4, 6];
+const quizQuestions = [3, 5, 8];
+const comicPanels = [4, 6, 9];
+const otherParts = [4, 7, 12];
 
 let picked = things[0];
 
@@ -116,6 +138,7 @@ const topicBox = document.getElementById('topic');
 const choices = document.getElementById('choices');
 const message = document.getElementById('message');
 const result = document.getElementById('result');
+const sizeButtons = document.getElementById('sizes');
 
 // Make one button for every thing in the list.
 for (const thing of things) {
@@ -127,12 +150,24 @@ for (const thing of things) {
   };
   choices.append(button);
 }
+for (const s of sizes) {
+  const button = document.createElement('button');
+  button.textContent = s.name;
+  button.onclick = () => {
+    size = s;
+    showPicked();
+  };
+  sizeButtons.append(button);
+}
 showPicked();
 
 function showPicked() {
   document.getElementById('other-box').hidden = picked.name !== 'Something else';
   for (const button of choices.children) {
     button.classList.toggle('picked', button.textContent === picked.name);
+  }
+  for (const button of sizeButtons.children) {
+    button.classList.toggle('picked', button.textContent === size.name);
   }
 }
 
@@ -146,8 +181,12 @@ async function make() {
   result.replaceChildren();
   message.textContent = 'Making your ' + picked.name.toLowerCase() + '...';
   try {
-    if (picked.recipe === undefined) {
+    if (picked.writes) {
       await makeWriting(topic);
+      return;
+    }
+    if (picked.shows) {
+      await makeShow(topic);
       return;
     }
     const page = await lookUp(topic);
@@ -169,7 +208,7 @@ async function lookUp(topic) {
   if (!ask) throw new Error('no claude');
   const answer = await ask.json(
     'You write facts for a 7-year-old child. Topic: "' + topic + '".\n' +
-    'Give 8 true, simple, fun facts. Each fact is one short sentence with easy words.\n' +
+    'Give ' + factCount[size.number] + ' true, simple, fun facts. Each fact is one short sentence with easy words.\n' +
     'Also pick one emoji that shows the topic, and a short title.\n' +
     'If the topic is not suitable for a young child, or makes no sense, set "facts" to an empty list.\n' +
     'Answer only with JSON like {"title": "Polar Bears", "emoji": "...", "facts": ["...", "..."]}'
@@ -185,10 +224,7 @@ async function lookUp(topic) {
 async function makeWriting(topic) {
   const ask = await claude.use('sample');
   if (!ask) throw new Error('no claude');
-  let what = picked.writes;
-  if (what === null) {
-    what = document.getElementById('other').value.trim() || 'a fun surprise';
-  }
+  const what = picked.writes[size.number];
   const box = el('div', 'writing');
   const words = el('div', '', '');
   box.append(el('h2', '', topic), words);
@@ -205,13 +241,89 @@ async function makeWriting(topic) {
   result.append(el('div', 'credit', 'Written by Claude.'));
 }
 
+// Ask Claude for a comic, or for anything else, in parts we can show
+// as comic panels, slides or a page.
+async function makeShow(topic) {
+  const ask = await claude.use('sample');
+  if (!ask) throw new Error('no claude');
+  let what;
+  let style;
+  if (picked.name === 'Comic') {
+    what = 'a funny comic strip with ' + comicPanels[size.number] + ' panels';
+    style = 'Use style "panels".';
+  } else {
+    what = document.getElementById('other').value.trim() || 'a fun surprise';
+    what = what + ' (about ' + otherParts[size.number] + ' parts)';
+    style = 'Pick the style that fits best: "panels" for a comic or picture story, ' +
+      '"slides" for a presentation or something to show one at a time, ' +
+      '"page" for things like a recipe, a song, a letter or a list.';
+  }
+  const answer = await ask.json(
+    'You make things for a 7-year-old child. Make ' + what + ' about "' + topic + '".\n' +
+    'Use easy words and short sentences. Keep it kind and suitable for a young child.\n' +
+    style + '\n' +
+    'Split it into parts. Each part has: "emoji" (2 to 4 emojis that draw the scene), ' +
+    '"heading" (short, or empty), "text" (the words or caption), and "speech" (what a character says, or empty).\n' +
+    'If the topic or request is not suitable for a young child, use style "page" with one part asking kindly for a different idea.\n' +
+    'Answer only with JSON like {"style": "panels", "title": "...", "parts": [{"emoji": "...", "heading": "", "text": "...", "speech": "..."}]}'
+  );
+  const parts = Array.isArray(answer.parts) ? answer.parts : [];
+  const title = String(answer.title || topic);
+  message.textContent = '';
+  if (answer.style === 'panels') showPanels(title, parts);
+  else if (answer.style === 'slides') showPartsAsSlides(title, parts);
+  else showPage(title, parts);
+  result.append(el('div', 'credit', 'Made by Claude.'));
+}
+
+// A comic: one box for each part, with a picture, a speech bubble and a caption.
+function showPanels(title, parts) {
+  const comic = el('div', 'comic');
+  parts.forEach((part, i) => {
+    const panel = el('div', 'panel');
+    panel.append(el('div', 'number', String(i + 1)), el('div', 'scene', String(part.emoji || '')));
+    if (part.speech) panel.append(el('div', 'speech', String(part.speech)));
+    if (part.text) panel.append(el('div', 'caption', String(part.text)));
+    comic.append(panel);
+  });
+  result.append(el('h2', 'comic-title', title), comic);
+}
+
+function showPartsAsSlides(title, parts) {
+  const slides = [];
+  const first = el('div', 'slide');
+  first.append(el('h2', '', title));
+  slides.push(first);
+  for (const part of parts) {
+    const slide = el('div', 'slide');
+    if (part.heading) slide.append(el('h2', '', String(part.heading)));
+    slide.append(el('div', 'emoji', String(part.emoji || '')));
+    if (part.text) slide.append(el('p', '', String(part.text)));
+    if (part.speech) slide.append(el('p', '', '"' + String(part.speech) + '"'));
+    slides.push(slide);
+  }
+  showSlides(slides);
+}
+
+function showPage(title, parts) {
+  const box = el('div', 'writing');
+  box.append(el('h2', '', title));
+  for (const part of parts) {
+    const line = [part.emoji, part.heading].filter(Boolean).join(' ');
+    if (line) box.append(el('h3', '', String(line)));
+    if (part.text) box.append(el('p', '', String(part.text)));
+    if (part.speech) box.append(el('p', '', '"' + String(part.speech) + '"'));
+  }
+  result.append(box);
+}
+
 // Ask Claude for quiz questions, then let the player click the answers.
 async function makeQuiz(page) {
   const ask = await claude.use('sample');
   const answer = await ask.json(
     'Make a quiz for a 7-year-old child about "' + page.title + '", using only these facts:\n' +
     page.facts.join('\n') + '\n' +
-    'Make 4 questions. Each has 3 short choices, and only one is right.\n' +
+    'Make ' + quizQuestions[size.number] + ' questions. Each has 3 short choices, and only one is right.\n' +
     'Answer only with JSON like {"questions": [{"q": "...", "choices": ["...", "...", "..."], "right": 0}]}'
   );
   const quiz = el('div', 'quiz');
@@ -263,11 +375,16 @@ function makeSlideshow(page) {
   const first = el('div', 'slide');
   first.append(el('h2', '', page.title), picture(page));
   slides.push(first);
-  for (const fact of page.facts.slice(0, slideshowFacts)) {
+  for (const fact of page.facts) {
     const slide = el('div', 'slide');
     slide.append(el('p', '', fact));
     slides.push(slide);
   }
+  showSlides(slides);
+}
+
+// Flip through slides with Back and Next. It adds The End at the finish.
+function showSlides(slides) {
   const last = el('div', 'slide');
   last.append(el('h2', '', 'The End'), el('p', '', 'Thank you for watching!'));
   slides.push(last);
@@ -302,7 +419,7 @@ function makeSlideshow(page) {
 function makePoster(page) {
   const poster = el('div', 'poster');
   poster.append(el('h2', '', page.title), picture(page));
-  for (const fact of page.facts.slice(0, posterFacts)) {
+  for (const fact of page.facts.slice(0, posterFacts[size.number])) {
     poster.append(el('p', '', fact));
   }
   result.append(poster);
@@ -310,7 +427,7 @@ function makePoster(page) {
 
 function makeFactCards(page) {
   const cards = el('div', 'cards');
-  page.facts.slice(0, cardFacts).forEach((fact, i) => {
+  page.facts.forEach((fact, i) => {
     const card = el('div', 'card');
     card.style.background = colours[i % colours.length];
     card.append(el('b', '', 'Did you know?'), fact);
