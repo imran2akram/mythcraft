@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mythcraft TV studio</title>
-<meta name="claude:search" content="A movie maker for kids. Build a story as comic panels: pick a place, put blocky actors like a dragon, a pirate and a unicorn on the stage, and type what they say and pick moves like kick, breathe fire or shoot lasers. Press Action and the comic turns into a moving cartoon with a clapperboard countdown, a title card, music and rolling credits. A storyboard animation tool, saved in this browser.">
+<meta name="claude:search" content="A movie maker for kids. Build a story as comic panels: pick a place, put blocky actors like a dragon, a pirate and a unicorn on the stage, and type what they say, choose good guys and bad guys, write a plan for each panel, and pick moves like kick, breathe fire or shoot lasers. Press Action and the comic turns into a moving cartoon with a clapperboard countdown, a title card, music and rolling credits. A storyboard animation tool, saved in this browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -49,6 +49,7 @@
   .strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 4px 8px; }
   .panel-btn { flex: none; padding: 4px; background: #fff; border-radius: 6px; position: relative; }
   .panel-btn canvas { display: block; width: 128px; height: 72px; border-radius: 2px; }
+  .panel-btn .cap { display: block; width: 128px; min-height: 18px; padding: 3px 2px 0; color: #1b1b1b; font-size: 12px; line-height: 1.2; text-align: left; overflow-wrap: anywhere; }
   .panel-btn.on { outline: 4px solid var(--spot); outline-offset: 1px; }
   .panel-btn .n { position: absolute; top: 7px; left: 7px; background: var(--spot); color: #2b2200; width: 22px; height: 22px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center; font-size: 14px; }
@@ -105,6 +106,7 @@
         <div class="status" id="status"><span class="light"></span><span id="statusText">Getting ready</span></div>
       </div>
       <div class="bar" id="bar"><i id="barFill"></i></div>
+      <input type="text" id="planInput" maxlength="60" placeholder="Plan: what happens in this panel?" autocomplete="off">
       <div class="strip" id="strip" aria-label="Your comic panels"></div>
       <div class="big-row">
         <button class="big" id="addBtn" type="button"><span>+</span><span>Add panel</span></button>
@@ -131,6 +133,8 @@
         <input type="text" id="sayInput" maxlength="40" placeholder="Type what they say" autocomplete="off">
         <p class="hint">Do what?</p>
         <div class="chips" id="actChips"></div>
+        <p class="hint">Which team?</p>
+        <div class="chips three" id="teamChips"></div>
         <p class="hint" id="aimHint">Hit who?</p>
         <div class="chips" id="aimChips"></div>
         <p class="hint">When?</p>

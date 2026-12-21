@@ -12,7 +12,8 @@ flip some redstone, and try not to get eaten by a hydra.
 A separate page (`tv.html` and `tv.js`). You make a comic first: pick a place, add actors (13 to choose
 from), type what they say, and press Add panel for what happens next. Each actor can jump, kick, use its
 own power (the dragon breathes fire, the robot shoots lasers, the ghost turns invisible) or get knocked
-out, and can go 1st, 2nd or 3rd in a panel. Press Action! and the comic plays as a movie with a
+out, and can go 1st, 2nd or 3rd in a panel. You can choose who a move hits, put actors on the good
+or bad team, and write a one-line plan under each panel. Press Action! and the comic plays as a movie with a
 clapperboard countdown, title card, music and credits. Comics are saved in the browser. It does not use
 the camera or microphone.
 

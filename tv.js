@@ -81,6 +81,8 @@ const powerOf = (kind) => POWERS[kind] || POWERS.ghost;
 const ACT_LIST = ['', 'jump', 'kick', 'power', 'ko'];
 const actLabel = (act, kind) => (act === 'jump' ? 'Jump' : act === 'kick' ? 'Kick' : act === 'power' ? powerOf(kind).label : act === 'ko' ? 'Get knocked out' : 'Nothing');
 const TURNS = ['1st', '2nd', '3rd'];
+const TEAMS = { good: 'Good guy', bad: 'Bad guy', '': 'No team' };
+const TEAM_COLOURS = { good: 'rgba(30,136,229,.75)', bad: 'rgba(229,57,53,.75)' };
 const nameOf = (kind) => (ACTORS[kind] || ACTORS.ghost).name;
 const aims = (a) => a.act === 'kick' || (a.act === 'power' && powerOf(a.kind).type !== 'fade');   // moves that hit someone
 const ACT_SECONDS = 1.2;  // how long a move takes
@@ -280,8 +282,8 @@ function drawPicture(pic, showSelected) {
     const { ox, rot, alpha } = pose(a);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = 'rgba(0,0,0,.25)';
-    ctx.beginPath(); ctx.ellipse(a.x + ox, a.y, actorSize * 5, actorSize, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = TEAM_COLOURS[a.team] || 'rgba(0,0,0,.25)';   // blue under good guys, red under bad guys
+    ctx.beginPath(); ctx.ellipse(a.x + ox, a.y, actorSize * 5, actorSize * (a.team ? 1.4 : 1), 0, 0, 7); ctx.fill();
     ctx.translate(a.x + ox, a.y - a.h); ctx.rotate(rot);
     drawSprite(ctx, a.kind, 0, 0, actorSize);
     ctx.restore();
@@ -329,14 +331,17 @@ function drawBars() { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, 18); ctx.fil
 // The movie is a long list of pictures. For each panel the actors first walk to their
 // new spots. Then they take turns: 1st, 2nd, 3rd. On its turn an actor talks and does its move.
 const hasPart = (a) => !!(a.say || a.act);
-// Who a move is aimed at: the actor you picked, or else the nearest one.
+// Who a move is aimed at: the actor you picked, or else the nearest one on the other team, or else the nearest one.
 function targetOf(a, others) {
-  return others.find((o) => o.id === a.aim) || [...others].sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
+  const nearest = (list) => [...list].sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
+  const enemies = a.team ? others.filter((o) => o.team && o.team !== a.team) : [];
+  return others.find((o) => o.id === a.aim) || nearest(enemies) || nearest(others);
 }
 function buildFrames(list) {
   const out = [];
   const pic = (place, actors) => ({ place, actors: actors.map((a) => {
     const o = { id: a.id, kind: a.kind, x: Math.round(a.x), y: Math.round(a.y), h: Math.round(a.h || 0), say: a.say || '' };
+    if (a.team) o.team = a.team;
     if (a.act) Object.assign(o, { act: a.act, t: Math.round(a.t * 100) / 100, dir: a.dir, tx: a.tx, ty: a.ty });
     return o;
   }) });
@@ -416,10 +421,12 @@ const TITLE_TIME = 1800, CREDIT_SPEED = 110;
 function startPlaying(show) {
   const frames = show.panels ? buildFrames(show.panels) : show.frames;
   if (!frames || frames.length < 2) return;
-  const cast = [];
-  for (const f of frames) for (const a of f.actors) if (!cast.includes(a.kind)) cast.push(a.kind);
-  const credits = [{ text: 'The End', big: true }, { text: '' }, { text: 'Starring', big: true },
-    ...cast.map((k) => ({ text: (ACTORS[k] || ACTORS.ghost).name })), { text: '' }, { text: 'Directed by', big: true }, { text: 'YOU!' }];
+  const cast = { good: [], bad: [], '': [] };
+  for (const f of frames) for (const a of f.actors) { const team = cast[a.team || '']; if (!team.includes(nameOf(a.kind))) team.push(nameOf(a.kind)); }
+  const group = (title, names) => (names.length ? [{ text: title, big: true }, ...names.map((text) => ({ text })), { text: '' }] : []);
+  const teams = cast.good.length + cast.bad.length > 0;
+  const credits = [{ text: 'The End', big: true }, { text: '' }, ...group('The good guys', cast.good), ...group('The bad guys', cast.bad),
+    ...group(teams ? 'Also starring' : 'Starring', cast['']), { text: 'Directed by', big: true }, { text: 'YOU!' }];
   const countTime = countdownFrom * 1000;
   const showTime = (frames.length / FPS) * 1000;
   const creditTime = ((H + 60 + credits.length * 38) / CREDIT_SPEED) * 1000;
@@ -504,7 +511,8 @@ function renderStrip() {
     b.setAttribute('aria-label', 'Panel ' + (i + 1));
     const c = document.createElement('canvas'); c.width = 256; c.height = 144;
     const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1;
-    b.append(c, n);
+    const cap = document.createElement('span'); cap.className = 'cap'; cap.textContent = panels[i].plan || '';
+    b.append(c, n, cap);
     b.addEventListener('click', () => { if (mode === 'play') return; cur = i; renderStrip(); refreshButtons(); });
     $('strip').append(b);
     return c;
@@ -561,6 +569,12 @@ function refreshButtons() {
     b.classList.toggle('on', !!sel && String(sel.turn || 1) === b.dataset.turn);
   }
   if (document.activeElement !== $('sayInput')) $('sayInput').value = sel ? sel.say : '';
+  if (document.activeElement !== $('planInput')) $('planInput').value = scene().plan || '';
+  $('planInput').disabled = play;
+  for (const b of $('teamChips').children) {
+    b.disabled = !sel || play;
+    b.classList.toggle('on', !!sel && (sel.team || '') === b.dataset.team);
+  }
   for (const b of $('places').children) b.classList.toggle('on', b.dataset.place === scene().place);
   $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off');
 }
@@ -571,6 +585,7 @@ $('addBtn').addEventListener('click', () => {
   const copy = JSON.parse(JSON.stringify(scene()));
   copy.actors = copy.actors.filter((a) => a.act !== 'ko');   // knocked-out actors do not come back
   for (const a of copy.actors) { a.say = ''; a.act = ''; a.turn = 1; }
+  copy.plan = '';
   panels.splice(cur + 1, 0, copy);
   cur++;
   renderStrip(); refreshButtons();
@@ -600,6 +615,22 @@ for (const act of ACT_LIST) {
   });
   $('actChips').append(b);
 }
+for (const [team, label] of Object.entries(TEAMS)) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'chip'; b.dataset.team = team; b.textContent = label;
+  b.addEventListener('click', () => {
+    // An actor is on the same team in every panel of the comic.
+    for (const panel of panels) for (const a of panel.actors) if (a.id === selectedId) a.team = team;
+    panels.forEach((_, i) => drawThumb(i));
+    refreshButtons();
+  });
+  $('teamChips').append(b);
+}
+$('planInput').addEventListener('input', () => {
+  scene().plan = $('planInput').value;
+  const cap = $('strip').children[cur] && $('strip').children[cur].querySelector('.cap');
+  if (cap) cap.textContent = scene().plan;
+});
 TURNS.forEach((label, i) => {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'chip'; b.dataset.turn = String(i + 1); b.textContent = label;
