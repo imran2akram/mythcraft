@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mythcraft TV studio</title>
-<meta name="claude:search" content="A TV show maker for kids. Pick a place, put blocky actors like a dragon, a knight and a robot on the stage, press Record, then move them around and make them talk and jump. The show is saved in this browser and plays back like a cartoon with a title card. A puppet theatre or stop-motion style animation recorder.">
+<meta name="claude:search" content="A movie maker for kids. Build a story as comic panels: pick a place, put blocky actors like a dragon, a pirate and a unicorn on the stage, and type what they say and pick moves like kick, breathe fire or shoot lasers. Press Action and the comic turns into a moving cartoon with a clapperboard countdown, a title card, music and rolling credits. A storyboard animation tool, saved in this browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -46,6 +46,18 @@
   .bar i { display: block; height: 100%; width: 0; background: var(--rec); }
   .bar.play i { background: var(--go); }
 
+  .strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 4px 8px; }
+  .panel-btn { flex: none; padding: 4px; background: #fff; border-radius: 6px; position: relative; }
+  .panel-btn canvas { display: block; width: 128px; height: 72px; border-radius: 2px; }
+  .panel-btn.on { outline: 4px solid var(--spot); outline-offset: 1px; }
+  .panel-btn .n { position: absolute; top: 7px; left: 7px; background: var(--spot); color: #2b2200; width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .under { display: flex; gap: 10px; align-items: center; }
+  .under .hint { flex: 1; }
+  .small { flex: none; background: #0d0b1a; color: var(--ink-soft); font-size: 14px; }
+  .small.sure { background: var(--rec); color: #fff; }
+  .on-toggle { background: var(--spot); color: #2b2200; }
+  header .small { margin-left: auto; }
   .big-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   button, input { font: inherit; color: inherit; }
   button { cursor: pointer; border: 0; border-radius: 12px; padding: 10px 12px; background: var(--panel-edge); font-weight: 800; }
@@ -53,7 +65,7 @@
   button:disabled { opacity: .4; cursor: default; }
   button:focus-visible, input:focus-visible { outline: 3px solid var(--spot); outline-offset: 2px; }
   .big { font-family: var(--font-display); font-size: 24px; padding: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; }
-  #recBtn { background: var(--rec); color: #fff; }
+  #addBtn { background: var(--spot); color: #2b2200; }
   #playBtn { background: var(--go); color: #06301f; }
   .dot { width: 18px; height: 18px; border-radius: 50%; background: currentColor; }
   .sq { width: 16px; height: 16px; border-radius: 3px; background: currentColor; }
@@ -65,6 +77,8 @@
   .num { background: var(--spot); color: #2b2200; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex: none; }
   .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
   .chip.on { background: var(--spot); color: #2b2200; }
+  .chips.three { grid-template-columns: repeat(3, 1fr); }
+  .card > .small { align-self: flex-start; }
   .actor-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; font-size: 15px; }
   .actor-btn canvas { width: 48px; height: 48px; image-rendering: pixelated; }
   input[type=text] { width: 100%; background: #0d0b1a; border: 2px solid var(--panel-edge); border-radius: 10px; padding: 10px; }
@@ -74,15 +88,14 @@
   .shows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .shows li { display: flex; gap: 6px; align-items: center; }
   .shows .name { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
-  .shows .bin { flex: none; background: #0d0b1a; color: var(--ink-soft); font-size: 14px; }
-  .shows .bin.sure { background: var(--rec); color: #fff; }
-</style>
+  </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>Mythcraft TV studio</h1>
-    <p>Make your own TV show. You are the director.</p>
+    <p>Make a comic. Then shout Action! and watch it move.</p>
+    <button type="button" class="small" id="soundBtn">Sound: on</button>
   </header>
 
   <div class="studio">
@@ -92,11 +105,15 @@
         <div class="status" id="status"><span class="light"></span><span id="statusText">Getting ready</span></div>
       </div>
       <div class="bar" id="bar"><i id="barFill"></i></div>
+      <div class="strip" id="strip" aria-label="Your comic panels"></div>
       <div class="big-row">
-        <button class="big" id="recBtn" type="button"><span class="dot" id="recIcon"></span><span id="recLabel">Record</span></button>
-        <button class="big" id="playBtn" type="button" disabled><span class="tri" id="playIcon"></span><span id="playLabel">Play</span></button>
+        <button class="big" id="addBtn" type="button"><span>+</span><span>Add panel</span></button>
+        <button class="big" id="playBtn" type="button"><span class="tri" id="playIcon"></span><span id="playLabel">Action!</span></button>
       </div>
-      <p class="hint" id="tip">Press Record. Then drag your actors around. Everything they do goes in the show.</p>
+      <div class="under">
+        <p class="hint" id="tip"></p>
+        <button type="button" class="small" id="binPanelBtn">Bin panel</button>
+      </div>
     </div>
 
     <div class="props">
@@ -109,19 +126,21 @@
         <div class="chips" id="actors"></div>
       </section>
       <section class="card">
-        <h2><span class="num">3</span>Make them talk</h2>
+        <h2><span class="num">3</span>Talk and action</h2>
         <p class="hint" id="who">Tap an actor on the stage first.</p>
         <input type="text" id="sayInput" maxlength="40" placeholder="Type what they say" autocomplete="off">
-        <div class="row">
-          <button type="button" id="jumpBtn">Jump!</button>
-          <button type="button" id="offBtn">Off stage</button>
-        </div>
+        <p class="hint">Do what?</p>
+        <div class="chips" id="actChips"></div>
+        <p class="hint">When?</p>
+        <div class="chips three" id="whenChips"></div>
+        <button type="button" class="small" id="offBtn">Take off stage</button>
       </section>
       <section class="card">
-        <h2>My shows</h2>
-        <input type="text" id="nameInput" maxlength="24" placeholder="Name of your next show" autocomplete="off">
+        <h2>My movies</h2>
+        <input type="text" id="nameInput" maxlength="24" placeholder="Name of this movie" autocomplete="off">
         <ul class="shows" id="shows"></ul>
-        <p class="hint" id="noShows">No shows yet. Record one!</p>
+        <p class="hint" id="noShows">No movies yet. Press Action! to make one.</p>
+        <button type="button" class="small" id="newBtn">Start a new comic</button>
       </section>
     </div>
   </div>
