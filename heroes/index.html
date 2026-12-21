@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Myth Hero</title>
+<meta name="claude:search" content="Myth Hero is a top-down action game for kids. The story starts in a classroom, then you make your own hero, pick one of eight myth worlds and a god parent, and fight monsters with weapons and magic powers. After level 1 an animal guide leads you to camp. On the way to each level there is a dodge crossing or a riddle. At camp you meet friends, pets, a shop and mini-games, explore a world map, find the spy and choose how the story ends. It also has a level maker and a Help menu.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; background: #1d1b2e; color: #fff; font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #wrap { max-width: 800px; margin: 0 auto; padding: 8px; }
+  #stage { position: relative; width: 100%; }
+  #game { display: block; width: 100%; height: auto; border-radius: 12px; background: #333; touch-action: none; }
+  #screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    gap: 10px; padding: 12px; box-sizing: border-box; background: rgba(20, 18, 40, 0.92); border-radius: 12px; text-align: center; overflow: auto; }
+  #screen.hidden { display: none; }
+  #screen > :first-child { margin-top: auto; }
+  #screen > :last-child { margin-bottom: auto; }
+  #screen h1 { margin: 0; font-size: 34px; color: #ffd84a; }
+  #screen h2 { margin: 0; font-size: 24px; color: #ffd84a; }
+  #screen p { margin: 0; font-size: 17px; max-width: 520px; line-height: 1.4; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+  button { font: inherit; font-size: 17px; font-weight: bold; color: #fff; background: #5a4fcf; border: 0; border-radius: 12px;
+    padding: 10px 16px; cursor: pointer; }
+  button:hover { background: #7468e8; }
+  button.big { font-size: 22px; background: #e2572b; padding: 12px 28px; }
+  button.big:hover { background: #f47a4f; }
+  button.card { width: 180px; min-height: 92px; padding: 8px 10px; }
+  button.card small { display: block; font-weight: normal; font-size: 14px; margin-top: 6px; }
+  .col { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+  .col .pick { padding: 7px 12px; }
+  .swatch { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 3px solid transparent; }
+  .swatch.on { border-color: #fff; }
+  .pick.on { background: #e2572b; }
+  label { font-size: 16px; min-width: 60px; text-align: right; }
+  input[type=text] { font: inherit; font-size: 18px; padding: 6px 10px; border-radius: 10px; border: 0; width: 180px; }
+  #powers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 44px; }
+  .power { position: relative; overflow: hidden; background: #2f8f6f; }
+  .power .cool { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(0, 0, 0, 0.55); pointer-events: none; }
+  .power span { position: relative; }
+  #help { font-size: 14px; color: #bbb; margin-top: 6px; }
+  #touch { display: none; justify-content: space-between; align-items: center; margin-top: 8px; }
+  #touch.on { display: flex; }
+  #stick { width: 130px; height: 130px; border-radius: 50%; background: #34315a; position: relative; touch-action: none; }
+  #knob { width: 54px; height: 54px; border-radius: 50%; background: #8f86ff; position: absolute; left: 38px; top: 38px; pointer-events: none; }
+  #more { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 230px; }
+  #more button { font-size: 14px; padding: 8px 10px; }
+  .badges button.card { width: 168px; min-height: 56px; padding: 5px 8px; font-size: 15px; }
+  .badges button.card small { margin-top: 3px; font-size: 13px; }
+  #hit { width: 110px; height: 110px; border-radius: 50%; background: #e2572b; font-size: 20px; touch-action: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="800" height="500"></canvas>
+    <div id="screen"></div>
+  </div>
+  <div id="powers"></div>
+  <div id="touch">
+    <div id="stick"><div id="knob"></div></div>
+    <div id="more"><button data-k="ShiftLeft">Roll</button><button data-k="KeyX">Super</button><button data-k="KeyQ">Potion</button><button data-k="KeyE">Talk</button><button data-k="KeyR">Ride</button><button data-k="KeyT">Trick</button><button data-k="KeyB">Block</button><button id="chargeBtn">Charge</button><button data-k="KeyV">Team</button><button data-k="KeyG">God</button><button data-k="Semicolon">Hop</button><button data-k="Tab">Swap</button><button data-k="Slash">Throw</button><button data-k="KeyP">Pause</button></div>
+    <button id="hit">Hit</button>
+  </div>
+  <div id="help">Move: arrows or WASD. Hit: Space. Powers: number keys. Roll: Shift. Block: B. God help: G. Pause and help: P. All keys: F1.</div>
+</div>
+<script src="game.js"></script>
+<script src="myths2.js"></script>
+<script src="words.js"></script>
+<script src="stuff.js"></script>
+<script src="places.js"></script>
+<script src="round2b.js"></script>
+<script src="round2c.js"></script>
+<script src="round2d.js"></script>
+<script src="round3a.js"></script>
+<script src="round3b.js"></script>
+<script src="round3c.js"></script>
+<script src="round3d.js"></script>
+<script src="round4a.js"></script>
+<script src="round4b.js"></script>
+<script src="round4c.js"></script>
+<script src="round4d.js"></script>
+<script src="round5a.js"></script>
+<script src="round5b.js"></script>
+<script src="round5c.js"></script>
+<script src="round5d.js"></script>
+<script src="camp.js"></script>
+<script src="round6a.js"></script>
+<script src="round6b.js"></script>
+</body>
+</html>
