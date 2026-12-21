@@ -26,6 +26,7 @@ var MYTHS = {
     item: 'golden apples',
     camp: 'Olive Grove Camp',
     maze: 'The Labyrinth', treasure: 'golden thread',
+    hazard: 'rolling rocks', hazardColor: '#8a8f99', guardian: 'grumpy stone lion',
     friends: ['Kora', 'Dion', 'Pip', 'Thea', 'Milo'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
@@ -64,6 +65,7 @@ var MYTHS = {
     item: 'rune stones',
     camp: 'Pine Hall Camp',
     maze: 'The Ice Caves', treasure: 'frozen crown',
+    hazard: 'giant snowballs', hazardColor: '#ffffff', guardian: 'troll under the bridge',
     friends: ['Sigrid', 'Erik', 'Tove', 'Bo', 'Liv'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
@@ -89,7 +91,7 @@ var MYTHS = {
     mini: { name: 'Fenrir the Giant Wolf', color: '#555b6e', ears: true, style: 'pounce' },
     boss: { name: 'The Frost Giant King', color: '#4a7fd0', horns: true, style: 'shoot', shot: '#dff6ff' },
     levels: [
-      { title: "My Snowman Gets Eaten by Wolves", ground: '#dfe9f2', story: "It was a snow day. No school! Then wolves with glowing eyes ate my snowman. A voice said: \"You are my child. Fight!\" So much for a day off." },
+      { title: "My Snowman Gets Eaten by Wolves", ground: '#dfe9f2', story: "At playtime I built a snowman. Then wolves with glowing eyes ate it! A voice said: \"You are my child. Fight!\" So much for playtime." },
       { title: "A Bossy Raven Gives Me Directions", ground: '#5f8f6f', story: "A raven told me to find the rainbow bridge. It did not tell me about the spooky draugr. Ravens are terrible at directions." },
       { title: "I Go Ice Skating With a Giant", ground: '#bfe0ee', story: "The ice on the lake creaks. A frost giant is stomping across it. He does not look like he wants to play." },
       { title: "I Cross a Rainbow and Nobody Gives Me Gold", ground: '#c9a0dc', story: "The bridge to the land of the gods is right here. So are monsters, on every side. Typical." },
@@ -102,6 +104,7 @@ var MYTHS = {
     item: 'lost scrolls',
     camp: 'Palm Oasis Camp',
     maze: 'The Lost Tomb', treasure: 'sun jewel',
+    hazard: 'spinning sand balls', hazardColor: '#d9b45a', guardian: 'sleepy cat statue',
     friends: ['Mina', 'Omar', 'Zed', 'Nour', 'Sami'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
@@ -127,7 +130,7 @@ var MYTHS = {
     mini: { name: 'The Sphinx', color: '#d9b45a', ears: true, style: 'shoot', shot: '#f2d98a' },
     boss: { name: 'Apep the Giant Snake', color: '#7a2f8f', tail: true, style: 'pounce' },
     levels: [
-      { title: "Beetles Wreck My Sandcastle", ground: '#ead9a0', story: "I built the best sandcastle ever. Then beetles burst out of it! A voice said: \"You are my child. Fight!\" I wanted an ice cream, not a battle." },
+      { title: "Beetles Wreck My Sandcastle", ground: '#ead9a0', story: "I built the best sandcastle ever in the school sandpit. Then beetles burst out of it! A voice said: \"You are my child. Fight!\" I wanted an ice cream, not a battle." },
       { title: "A Cat Takes Me for a Walk", ground: '#e6c77a', story: "A clever cat led me into the desert. Then mummies climbed out of the sand. I think the cat did that on purpose." },
       { title: "I Go Swimming With Crocodiles (Not My Idea)", ground: '#7fbf9f', story: "I have to cross the great river. The crocodile guards are snapping their jaws. And I forgot my swimming costume." },
       { title: "I Get Lost in a Very Pointy Building", ground: '#b79a5a', story: "It is very dark inside the pyramid. Monsters hide in every corner. Who turned off the lights?" },
@@ -192,6 +195,24 @@ var HUTS = [
   { name: 'Guardian Hut', powers: ['shield', 'heal'], roof: '#f2c230', x: 335, y: 95 },
   { name: 'Trickster Hut', powers: ['dash', 'freeze'], roof: '#8f5fe0', x: 520, y: 115 }
 ];
+// Riddles a guardian asks on your journey. The first answer is the right one
+// here, but the game shuffles them before it shows you.
+var RIDDLES = [
+  { ask: 'I have hands but I can not clap. What am I?', answers: ['A clock', 'A crab', 'A glove'] },
+  { ask: 'What has to be broken before you can use it?', answers: ['An egg', 'A window', 'A promise'] },
+  { ask: 'What gets wetter the more it dries?', answers: ['A towel', 'A fish', 'The sun'] },
+  { ask: 'I have teeth but I can not bite. What am I?', answers: ['A comb', 'A shark', 'A baby'] },
+  { ask: 'What goes up but never comes down?', answers: ['Your age', 'A ball', 'A lift'] },
+  { ask: 'What has legs but can not walk?', answers: ['A table', 'A spider', 'A snake'] }
+];
+var CLASSMATES = [
+  { x: 180, y: 250, look: { skin: '#ffe0c4', hair: '#d9482b', shirt: '#3fae5f', style: 'Long' }, say: 'Psst. Want half my sandwich?' },
+  { x: 540, y: 360, look: { skin: '#8d5524', hair: '#2b1b10', shirt: '#f2c230', style: 'Short' }, say: 'I bet the teacher is secretly a wizard.' },
+  { x: 540, y: 250, look: { skin: '#f1c27d', hair: '#e8c15a', shirt: '#8f5fe0', style: 'Spiky' }, say: 'Did you do the homework? Me neither.' }
+];
+var DESKS = [[180, 250], [300, 250], [420, 250], [540, 250], [180, 360], [300, 360], [420, 360], [540, 360]];
+var MY_DESK = { x: 300, y: 360 };
+var TEACHER_LOOK = { skin: '#c68642', hair: '#555555', shirt: '#7a4a8f', style: 'Long' };
 // Jobs your friends sometimes ask you to do at camp.
 var CAMP_QUESTS = [
   { type: 'fetch', count: 8, thing: 'lost socks', prize: 'heart' },
@@ -243,6 +264,10 @@ var clearTimer = 0;
 var quest = null;    // the quest for this level
 var items = [];      // things to find for a quest
 var badShots = [];   // things the bosses shoot at you
+var inSchool = false; // true at the very start, before you know you are a hero
+var school = null;
+var inCross = false;  // true on a journey where you dodge things
+var cross = null;
 var inMaze = false;  // true when you are inside the dark maze
 var maze = null;     // the walls, the treasure and the way out
 var inCamp = false;  // true when you are resting at camp
@@ -511,7 +536,7 @@ function spyAnswer(guess) {
     parts.push(el('p', myth.friends[p.spy] + ' looks at the floor. "The boss promised I could be the leader of the camp. I wanted everyone to listen to me for once."'));
     parts.push(el('p', 'My own friend! Now the boss knows all my moves.'));
   }
-  parts.push(button('Go to the last fight', 'big', storyScreen));
+  parts.push(button('Carry on', 'big', startJourney));
   show(parts);
 }
 
@@ -547,9 +572,10 @@ function newGame() {
     spy: Math.random() < 0.3 ? -1 : Math.floor(Math.random() * 5), spyDone: false,   // -1 means nobody is a spy
     stars: {},        // how many times each power has been upgraded
     cool: {},
-    swing: 0, swingCool: 0, hurt: 0, shield: 0, dash: 0
+    swing: 0, swingCool: 0, hurt: 0, shield: 0, dash: 0,
+    riddles: shuffle(RIDDLES.slice())
   };
-  storyScreen();
+  startSchool();
 }
 
 function nextLevel() {
@@ -657,6 +683,84 @@ function mazeLostScreen() {
   ]);
 }
 
+// ---------- school: where the story starts ----------
+
+function startSchool() {
+  inSchool = true; inCamp = false; inMaze = false; inCross = false;
+  school = { step: 0, timer: 0 };
+  p.x = 60; p.y = 440;
+  monsters = []; shots = []; badShots = []; effects = []; pickups = []; items = []; queue = []; decor = [];
+  pet = null;
+  quest = null;
+  powersEl.innerHTML = '';
+  hideScreen();
+  playing = true;
+}
+
+// ---------- journeys: things to do on the way to the next level ----------
+
+function startJourney() {
+  if (level % 2 === 1) crossIntroScreen();
+  else riddleScreen();
+}
+
+function crossIntroScreen() {
+  show([
+    el('h2', 'On the way to level ' + (level + 1) + '...'),
+    el('p', 'Uh oh. The path is full of ' + myth.hazard + '! I have to dodge them and get to the other side. My powers might help.'),
+    button('Run for it!', 'big', startCrossing)
+  ]);
+}
+
+function startCrossing() {
+  inCross = true; inCamp = false;
+  cross = { timer: 0.5, gap: level > 2 ? 0.3 : 0.5 };
+  p.x = 40; p.y = H / 2;
+  p.hp = p.maxHp;
+  p.hurt = 0; p.shield = 0; p.dash = 0; p.fast = 0;
+  monsters = []; shots = []; badShots = []; effects = []; pickups = []; items = []; queue = []; decor = [];
+  pet = null;
+  quest = null;
+  hideScreen();
+  playing = true;
+}
+
+function crossLostScreen() {
+  show([
+    el('h2', 'Squashed!'),
+    el('p', 'I got flattened like a pancake. Good thing heroes bounce back.'),
+    button('Try again', 'big', startCrossing)
+  ]);
+}
+
+function riddleScreen() {
+  var riddle = p.riddles[level % p.riddles.length];
+  var right = riddle.answers[0];
+  var cards = shuffle(riddle.answers.slice()).map(function (answer) {
+    return button(answer, 'card', function () {
+      if (answer === right) {
+        show([
+          el('h2', 'Correct!'),
+          el('p', 'The ' + myth.guardian + ' grumbles and lets me past. Brains beat muscles this time.'),
+          button('Carry on', 'big', storyScreen)
+        ]);
+      } else {
+        show([
+          el('h2', 'WRONG!'),
+          el('p', 'The ' + myth.guardian + ' laughs so hard it gets the hiccups. I had better think again.'),
+          button('Try again', 'big', riddleScreen)
+        ]);
+      }
+    });
+  });
+  show([
+    el('h2', 'On the way to level ' + (level + 1) + '...'),
+    el('p', 'A ' + myth.guardian + ' blocks the path. "Nobody gets past unless they answer my riddle!"'),
+    el('p', riddle.ask),
+    row(cards)
+  ]);
+}
+
 // Camp is a safe place between levels. Walk through the gate to carry on.
 function startCamp() {
   p.x = 140; p.y = H / 2;
@@ -668,6 +772,7 @@ function startCamp() {
   quest = null;
   inCamp = true;
   inMaze = false;
+  inCross = false;
   // sometimes a friend who is not the spy has a job for you
   if (!p.questsDone['camp' + level] && Math.random() < 0.6) {
     var asker = Math.floor(Math.random() * 5);
@@ -689,6 +794,8 @@ function startCamp() {
 function startLevel() {
   inCamp = false;
   inMaze = false;
+  inSchool = false;
+  inCross = false;
   badShots = [];
   p.x = W / 2; p.y = H / 2;
   p.hp = p.maxHp;
@@ -762,7 +869,7 @@ function powerLevel(id) {
 }
 
 function usePower(i) {
-  if (!playing) return;
+  if (!playing || inSchool) return;
   var id = p.powers[i];
   if (!id || p.cool[id] > 0) return;
   var lv = powerLevel(id);
@@ -813,7 +920,7 @@ function usePower(i) {
 }
 
 function swingSword() {
-  if (p.swingCool > 0) return;
+  if (inSchool || p.swingCool > 0) return;
   var w = WEAPONS[p.weapon];
   p.swing = 0.2;
   p.swingCool = w.wait;
@@ -863,6 +970,7 @@ function hurtHero(amount) {
   p.hurt = 1;
   if (p.hp <= 0) {
     if (inMaze) mazeLostScreen();
+    else if (inCross) crossLostScreen();
     else deadScreen();
   }
 }
@@ -1042,6 +1150,26 @@ function update(dt) {
   });
   if (quest) quest.cheer = Math.max(0, quest.cheer - dt);
 
+  if (inSchool) {
+    // step 0: go to your desk. step 1: the teacher talks. step 2: run outside!
+    if (school.step === 0 && dist(MY_DESK, p) < 34) { school.step = 1; school.timer = 4; }
+    if (school.step === 1) {
+      school.timer -= dt;
+      if (school.timer <= 0) school.step = 2;
+    }
+    if (school.step === 2 && p.x > W - 50 && Math.abs(p.y - 300) < 70) storyScreen();
+    return;
+  }
+  if (inCross) {
+    cross.timer -= dt;
+    if (cross.timer <= 0) {
+      cross.timer = cross.gap;
+      var down = Math.random() < 0.5;
+      badShots.push({ x: 150 + Math.random() * (W - 270), y: down ? -15 : H + 15, vx: 0, vy: (down ? 1 : -1) * (170 + Math.random() * 150), r: 16, color: myth.hazardColor });
+    }
+    if (p.x > W - 50) storyScreen();
+    return;
+  }
   if (inMaze) {
     maze.timer -= dt;
     if (maze.timer <= 0 && monsters.length < 5) {
@@ -1061,7 +1189,7 @@ function update(dt) {
     monsters.forEach(function (m) { m.hp = m.maxHp; });
     if (p.x > W - 60 && Math.abs(p.y - H / 2) < 60) {
       if (level === WAVES.length - 1 && !p.spyDone) spyScreen();
-      else storyScreen();
+      else startJourney();
     }
     return;
   }
@@ -1266,6 +1394,60 @@ function drawFog() {
   ctx.drawImage(fog, 0, 0);
 }
 
+function drawSchool() {
+  var c = ctx;
+  // the wall and the board
+  c.fillStyle = '#c9b48a';
+  c.fillRect(0, 0, W, 150);
+  c.fillStyle = '#2f5f4a';
+  c.fillRect(250, 30, 300, 80);
+  c.fillStyle = '#e8f2e8';
+  c.font = 'bold 22px Trebuchet MS, sans-serif';
+  c.textAlign = 'center';
+  c.fillText('MYTHS', 400, 62);
+  c.font = '14px Trebuchet MS, sans-serif';
+  c.fillText('(just old stories... right?)', 400, 88);
+  // the desks. Yours is the yellow one.
+  DESKS.forEach(function (d) {
+    var mine = d[0] === MY_DESK.x && d[1] === MY_DESK.y;
+    c.fillStyle = mine ? '#f2c230' : '#a9753f';
+    roundBox(c, d[0] - 34, d[1] + 8, 68, 30, 5); c.fill();
+  });
+  // the door, on the right
+  c.fillStyle = school.step === 2 ? '#bfeaff' : '#7a4a2b';
+  c.fillRect(W - 22, 230, 22, 140);
+  // classmates and the teacher
+  CLASSMATES.forEach(function (kid) {
+    drawHero(c, kid.x, kid.y - 12, kid.look, 1.2, 0, 1, 0, 'none');
+    if (school.step === 2) drawBubble(c, 'AAAH!', kid.x, kid.y - 56);
+    else if (Math.hypot(p.x - kid.x, p.y - kid.y) < 80) drawBubble(c, kid.say, kid.x, kid.y - 56);
+  });
+  drawHero(c, 400, 160, TEACHER_LOOK, 1.2, 0, 1, 0, 'none');
+  var say = school.step === 0 ? 'Sit at your desk, please. The yellow one!'
+    : school.step === 1 ? 'Today we learn about myths. They are NOT real.'
+    : 'Everybody stay calm! ...What IS that?';
+  drawBubble(c, say, 400, 205);
+  c.fillStyle = 'rgba(0,0,0,0.65)';
+  c.font = 'bold 18px Trebuchet MS, sans-serif';
+  c.textAlign = 'center';
+  var hint = school.step === 0 ? 'Walk to the yellow desk.'
+    : school.step === 1 ? 'Shh. Listen to the teacher...'
+    : 'SCREECH! Something is outside! Run out of the door! >>';
+  c.fillText(hint, W / 2, H - 16);
+  c.textAlign = 'left';
+}
+
+function drawCross() {
+  var c = ctx;
+  c.fillStyle = 'rgba(255,255,255,0.35)';
+  c.fillRect(W - 50, 0, 50, H);
+  c.fillStyle = 'rgba(0,0,0,0.65)';
+  c.font = 'bold 18px Trebuchet MS, sans-serif';
+  c.textAlign = 'center';
+  c.fillText('Dodge the ' + myth.hazard + '! Get to the other side! >>', W / 2, H - 16);
+  c.textAlign = 'left';
+}
+
 function drawBubble(c, text, x, y) {
   c.font = 'bold 13px Trebuchet MS, sans-serif';
   c.textAlign = 'center';
@@ -1381,7 +1563,7 @@ function drawHeart(x, y, full) {
 function draw() {
   var c = ctx;
   var info = myth ? myth.levels[level] : null;
-  c.fillStyle = !info ? '#333' : inMaze ? '#7d7788' : inCamp ? '#8fcf7f' : info.ground;
+  c.fillStyle = !info ? '#333' : inSchool ? '#ead9b0' : inMaze ? '#7d7788' : inCamp ? '#8fcf7f' : info.ground;
   c.fillRect(0, 0, W, H);
   if (!p || !info) return;
 
@@ -1415,6 +1597,8 @@ function draw() {
   }
   if (inCamp) drawCamp();
   if (inMaze) drawMaze();
+  if (inSchool) drawSchool();
+  if (inCross) drawCross();
   pickups.forEach(function (h) { drawHeart(h.x, h.y + Math.sin(clock * 5) * 2, true); });
   monsters.forEach(drawMonster);
 
@@ -1431,7 +1615,7 @@ function draw() {
     c.beginPath(); c.arc(p.x, p.y, 28, 0, 7); c.stroke();
   }
   if (!(p.hurt > 0 && Math.floor(clock * 12) % 2 === 0)) {
-    drawHero(c, p.x, p.y, hero, p.facing, p.swing, 1, p.walk, p.weapon);
+    drawHero(c, p.x, p.y, hero, p.facing, p.swing, 1, p.walk, inSchool ? 'none' : p.weapon);
   }
 
   shots.forEach(function (s) {
@@ -1476,9 +1660,9 @@ function draw() {
   c.fillStyle = inMaze ? '#fff' : 'rgba(0,0,0,0.6)';
   c.font = 'bold 16px Trebuchet MS, sans-serif';
   c.textAlign = 'right';
-  c.fillText(inMaze ? myth.maze : inCamp ? myth.camp : 'Level ' + (level + 1) + ': ' + info.title, W - 12, 24);
+  c.fillText(inSchool ? 'School' : inCross ? 'On the way to level ' + (level + 1) : inMaze ? myth.maze : inCamp ? myth.camp : 'Level ' + (level + 1) + ': ' + info.title, W - 12, 24);
   c.textAlign = 'left';
-  c.fillText(hero.name + ', child of ' + god.name, 12, 50);
+  c.fillText(inSchool ? hero.name : hero.name + ', child of ' + god.name, 12, 50);
   if (quest) {
     c.fillText(quest.done ? 'Quest done! You got ' + PRIZES[quest.info.prize] + '.' : 'Quest: ' + quest.got + ' of ' + quest.info.count, 12, 72);
     if (quest.cheer > 0) {
