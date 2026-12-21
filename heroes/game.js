@@ -16,7 +16,25 @@ var POWERS = {
   storm:  { cooldown: 8,  help: 'Zaps five monsters at once from the sky.' },
   fire:   { cooldown: 6,  help: 'Shoots fireballs out in a ring all around you.' },
   speed:  { cooldown: 10, help: 'You run super fast for a few seconds.' },
-  pet:    { cooldown: 15, help: 'Calls an animal friend to fight with you.' }
+  pet:    { cooldown: 15, help: 'Calls an animal friend to fight with you.' },
+  invis:  { cooldown: 12, name: 'Invisible', help: 'Monsters can not see you for a bit.' },
+  shrink: { cooldown: 10, name: 'Shrink', help: 'You go tiny and quick. Hard to hit!' },
+  giant:  { cooldown: 14, name: 'Giant', help: 'You go HUGE and stomp on monsters.' },
+  slow:   { cooldown: 14, name: 'Slow Time', help: 'Everything but you goes in slow motion.' },
+  clone:  { cooldown: 15, name: 'Copy Me', help: 'A copy of you jumps out to help fight.' },
+  quake:  { cooldown: 9,  name: 'Earthquake', help: 'Stomp! Shakes and hurts every monster.' },
+  tornado: { cooldown: 8, name: 'Tornado', help: 'A spinning wind that rips through monsters.' },
+  mend:   { cooldown: 12, name: 'Mend', help: 'Heals you, your pet and your friends.' },
+  teleport: { cooldown: 5,  name: 'Blink', help: 'Pop! You jump forward in a flash.' },
+  magnet:   { cooldown: 12, name: 'Monster Magnet', help: 'Pulls every monster into one spot.' },
+  rainbow:  { cooldown: 7,  name: 'Rainbow Beam', help: 'A long beam that hits everything in a line.' },
+  stink:    { cooldown: 10, name: 'Stink Cloud', help: 'A smelly cloud that hurts monsters inside it.' },
+  wall:     { cooldown: 11, name: 'Stone Wall', help: 'A wall that monsters can not walk through.' },
+  chicken:  { cooldown: 12, name: 'Chicken Spell', help: 'Turns a monster into a harmless chicken.' },
+  meteor:   { cooldown: 10, name: 'Meteor', help: 'A big rock lands where you aim. Wait for it!' },
+  rewind:   { cooldown: 16, name: 'Rewind Time', help: 'Jump back to where you were 3 seconds ago.' },
+  charm:    { cooldown: 14, name: 'Charm', help: 'A monster fights on your side for a while.' },
+  ball:     { cooldown: 9,  name: 'Bouncy Light', help: 'A glowing ball that bounces and hits monsters.' }
 };
 
 var MYTHS = {
@@ -26,7 +44,6 @@ var MYTHS = {
     item: 'golden apples',
     camp: 'Olive Grove Camp',
     maze: 'The Labyrinth', treasure: 'golden thread',
-    hazard: 'rolling rocks', hazardColor: '#8a8f99', guardian: 'grumpy stone lion',
     friends: ['Kora', 'Dion', 'Pip', 'Thea', 'Milo'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
@@ -65,7 +82,6 @@ var MYTHS = {
     item: 'rune stones',
     camp: 'Pine Hall Camp',
     maze: 'The Ice Caves', treasure: 'frozen crown',
-    hazard: 'giant snowballs', hazardColor: '#ffffff', guardian: 'troll under the bridge',
     friends: ['Sigrid', 'Erik', 'Tove', 'Bo', 'Liv'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
@@ -91,7 +107,7 @@ var MYTHS = {
     mini: { name: 'Fenrir the Giant Wolf', color: '#555b6e', ears: true, style: 'pounce' },
     boss: { name: 'The Frost Giant King', color: '#4a7fd0', horns: true, style: 'shoot', shot: '#dff6ff' },
     levels: [
-      { title: "My Snowman Gets Eaten by Wolves", ground: '#dfe9f2', story: "At playtime I built a snowman. Then wolves with glowing eyes ate it! A voice said: \"You are my child. Fight!\" So much for playtime." },
+      { title: "My Snowman Gets Eaten by Wolves", ground: '#dfe9f2', story: "It was a snow day. No school! Then wolves with glowing eyes ate my snowman. A voice said: \"You are my child. Fight!\" So much for a day off." },
       { title: "A Bossy Raven Gives Me Directions", ground: '#5f8f6f', story: "A raven told me to find the rainbow bridge. It did not tell me about the spooky draugr. Ravens are terrible at directions." },
       { title: "I Go Ice Skating With a Giant", ground: '#bfe0ee', story: "The ice on the lake creaks. A frost giant is stomping across it. He does not look like he wants to play." },
       { title: "I Cross a Rainbow and Nobody Gives Me Gold", ground: '#c9a0dc', story: "The bridge to the land of the gods is right here. So are monsters, on every side. Typical." },
@@ -104,7 +120,6 @@ var MYTHS = {
     item: 'lost scrolls',
     camp: 'Palm Oasis Camp',
     maze: 'The Lost Tomb', treasure: 'sun jewel',
-    hazard: 'spinning sand balls', hazardColor: '#d9b45a', guardian: 'sleepy cat statue',
     friends: ['Mina', 'Omar', 'Zed', 'Nour', 'Sami'],
     // Why the boss is bad: clues you find, what he says, and how it ends.
     clues: [
@@ -130,7 +145,7 @@ var MYTHS = {
     mini: { name: 'The Sphinx', color: '#d9b45a', ears: true, style: 'shoot', shot: '#f2d98a' },
     boss: { name: 'Apep the Giant Snake', color: '#7a2f8f', tail: true, style: 'pounce' },
     levels: [
-      { title: "Beetles Wreck My Sandcastle", ground: '#ead9a0', story: "I built the best sandcastle ever in the school sandpit. Then beetles burst out of it! A voice said: \"You are my child. Fight!\" I wanted an ice cream, not a battle." },
+      { title: "Beetles Wreck My Sandcastle", ground: '#ead9a0', story: "I built the best sandcastle ever. Then beetles burst out of it! A voice said: \"You are my child. Fight!\" I wanted an ice cream, not a battle." },
       { title: "A Cat Takes Me for a Walk", ground: '#e6c77a', story: "A clever cat led me into the desert. Then mummies climbed out of the sand. I think the cat did that on purpose." },
       { title: "I Go Swimming With Crocodiles (Not My Idea)", ground: '#7fbf9f', story: "I have to cross the great river. The crocodile guards are snapping their jaws. And I forgot my swimming costume." },
       { title: "I Get Lost in a Very Pointy Building", ground: '#b79a5a', story: "It is very dark inside the pyramid. Monsters hide in every corner. Who turned off the lights?" },
@@ -181,38 +196,20 @@ var FRIEND_SPOTS = [[290, 225], [680, 110], [135, 420], [560, 385], [720, 405]];
 // What they say on each visit to camp. The spy says the sneaky line.
 var FRIEND_LINES = [
   { good: ['I have lived at camp since I was six.', 'Nice fighting out there!', 'I can juggle three apples. Watch!', 'Do you like my hat? I am not wearing one.', 'Welcome! The soup is nearly ready.'],
-    spy: 'So... what powers do you have? Just asking.' },
+    spy: 'So... what powers do you have? Just asking.', spy2: 'Me? I was just counting clouds. At night.' },
   { good: ['I made soup. Want some?', 'The boss scares me a LOT.', 'I am learning to whistle.', 'You are getting really strong!', 'I counted the stars. There are lots.'],
-    spy: 'Which way are you going next? No reason.' },
+    spy: 'Which way are you going next? No reason.', spy2: 'I only asked the boss for the time. I mean, nobody!' },
   { good: ['I fixed your shoes for you.', 'I will guard the camp tonight.', 'I drew a picture of you fighting.', 'My tent has a hole in it.', 'We believe in you!'],
-    spy: 'I was NOT out of camp last night. Who said that?' },
+    spy: 'I was NOT out of camp last night. Who said that?', spy2: 'These are NOT boss biscuits in my pocket.' },
   { good: ['Is somebody telling the boss our plans?', 'It was not me. I promise!', 'I trust everyone here. I think.', 'Be careful in the last fight!', 'I am too sleepy to be a spy.'],
-    spy: 'A spy? Here? Ha ha... how silly.' }
+    spy: 'A spy? Here? Ha ha... how silly.', spy2: 'Spies? More than one? I mean... what spies?' }
 ];
 // The three huts at camp. Which hut you live in depends on your first power.
 var HUTS = [
-  { name: 'Storm Hut', powers: ['bolt', 'wave'], roof: '#3f8fe0', x: 150, y: 120 },
-  { name: 'Guardian Hut', powers: ['shield', 'heal'], roof: '#f2c230', x: 335, y: 95 },
-  { name: 'Trickster Hut', powers: ['dash', 'freeze'], roof: '#8f5fe0', x: 520, y: 115 }
+  { name: 'Storm Hut', powers: ['bolt', 'wave', 'tornado'], roof: '#3f8fe0', x: 150, y: 120 },
+  { name: 'Guardian Hut', powers: ['shield', 'heal', 'slow'], roof: '#f2c230', x: 335, y: 95 },
+  { name: 'Trickster Hut', powers: ['dash', 'freeze', 'clone'], roof: '#8f5fe0', x: 520, y: 115 }
 ];
-// Riddles a guardian asks on your journey. The first answer is the right one
-// here, but the game shuffles them before it shows you.
-var RIDDLES = [
-  { ask: 'I have hands but I can not clap. What am I?', answers: ['A clock', 'A crab', 'A glove'] },
-  { ask: 'What has to be broken before you can use it?', answers: ['An egg', 'A window', 'A promise'] },
-  { ask: 'What gets wetter the more it dries?', answers: ['A towel', 'A fish', 'The sun'] },
-  { ask: 'I have teeth but I can not bite. What am I?', answers: ['A comb', 'A shark', 'A baby'] },
-  { ask: 'What goes up but never comes down?', answers: ['Your age', 'A ball', 'A lift'] },
-  { ask: 'What has legs but can not walk?', answers: ['A table', 'A spider', 'A snake'] }
-];
-var CLASSMATES = [
-  { x: 180, y: 250, look: { skin: '#ffe0c4', hair: '#d9482b', shirt: '#3fae5f', style: 'Long' }, say: 'Psst. Want half my sandwich?' },
-  { x: 540, y: 360, look: { skin: '#8d5524', hair: '#2b1b10', shirt: '#f2c230', style: 'Short' }, say: 'I bet the teacher is secretly a wizard.' },
-  { x: 540, y: 250, look: { skin: '#f1c27d', hair: '#e8c15a', shirt: '#8f5fe0', style: 'Spiky' }, say: 'Did you do the homework? Me neither.' }
-];
-var DESKS = [[180, 250], [300, 250], [420, 250], [540, 250], [180, 360], [300, 360], [420, 360], [540, 360]];
-var MY_DESK = { x: 300, y: 360 };
-var TEACHER_LOOK = { skin: '#c68642', hair: '#555555', shirt: '#7a4a8f', style: 'Long' };
 // Jobs your friends sometimes ask you to do at camp.
 var CAMP_QUESTS = [
   { type: 'fetch', count: 8, thing: 'lost socks', prize: 'heart' },
@@ -232,7 +229,21 @@ var WEAPONS = {
   sword:  { name: 'Sword',  help: 'Quick and easy to use.', reach: 62, arc: 1.2, bonus: 0, wait: 0.35, push: 260 },
   spear:  { name: 'Spear',  help: 'Pokes monsters from far away.', reach: 100, arc: 0.5, bonus: 1, wait: 0.4, push: 260 },
   hammer: { name: 'Hammer', help: 'Slow, but a giant BONK.', reach: 60, arc: 1.7, bonus: 3, wait: 0.7, push: 520 },
-  bow:    { name: 'Bow',    help: 'Shoots arrows across the screen.', reach: 0, arc: 0, bonus: 0, wait: 0.45, push: 150 }
+  bow:    { name: 'Bow',    help: 'Shoots arrows across the screen.', reach: 0, arc: 0, bonus: 0, wait: 0.45, push: 150, shoots: true },
+  boomerang: { name: 'Boomerang', help: 'Flies out, then comes back to you.', wait: 0.8, shoots: true },
+  staff:  { name: 'Magic Staff', help: 'Shoots magic balls that chase monsters.', wait: 0.5, shoots: true },
+  shield: { name: 'Throwing Shield', help: 'Bounces from monster to monster.', wait: 0.9, shoots: true },
+  whip:   { name: 'Lightning Whip', help: 'A long, zappy crack.', reach: 130, arc: 0.9, bonus: 0, wait: 0.55, push: 120 },
+  daggers: { name: 'Twin Daggers', help: 'Super quick little jabs.', reach: 48, arc: 1.0, bonus: -1, wait: 0.16, push: 120 },
+  trident: { name: 'Trident', help: 'Three points. Pokes far and wide.', reach: 88, arc: 1.0, bonus: 0, wait: 0.5, push: 300 },
+  axe:     { name: 'Spinning Axe', help: 'Spins round and hits everything near you.', reach: 72, arc: 3.3, bonus: 0, wait: 0.65, push: 300 },
+  slingshot: { name: 'Slingshot', help: 'Fires fast little stones.', wait: 0.28, shoots: true },
+  fish:    { name: 'Giant Fish', help: 'A silly SPLAT slap.', reach: 64, arc: 1.3, bonus: 0, wait: 0.45, push: 480 },
+  icewand: { name: 'Ice Wand', help: 'Freezes what it hits for a moment.', wait: 0.55, shoots: true },
+  firesword: { name: 'Fire Sword', help: 'Sets monsters alight.', reach: 62, arc: 1.2, bonus: 0, wait: 0.4, push: 240 },
+  bubble:  { name: 'Bubble Blower', help: 'Traps a monster in a bubble.', wait: 0.9, shoots: true },
+  bombs:   { name: 'Bomb Bag', help: 'Throw bombs. BOOM!', wait: 1.0, shoots: true },
+  fan:     { name: 'Giant Fan', help: 'Blows monsters far away.', reach: 170, arc: 0.8, bonus: -1, wait: 0.55, push: 900 }
 };
 
 var SKINS = ['#ffe0c4', '#f1c27d', '#c68642', '#8d5524', '#5a3a1e', '#7fd6ff'];
@@ -245,7 +256,7 @@ var ctx = canvas.getContext('2d');
 var screenEl = document.getElementById('screen');
 var powersEl = document.getElementById('powers');
 
-var hero = { name: 'Hero', skin: SKINS[1], hair: HAIRS[0], shirt: SHIRTS[1], style: 'Short' };
+var hero = { name: 'Hero', skin: SKINS[1], hair: HAIRS[0], shirt: SHIRTS[1], style: 'Short', hat: 'None', cape: '', dance: 'Spin' };
 var myth = null;
 var god = null;
 var level = 0;
@@ -264,10 +275,6 @@ var clearTimer = 0;
 var quest = null;    // the quest for this level
 var items = [];      // things to find for a quest
 var badShots = [];   // things the bosses shoot at you
-var inSchool = false; // true at the very start, before you know you are a hero
-var school = null;
-var inCross = false;  // true on a journey where you dodge things
-var cross = null;
 var inMaze = false;  // true when you are inside the dark maze
 var maze = null;     // the walls, the treasure and the way out
 var inCamp = false;  // true when you are resting at camp
@@ -291,6 +298,7 @@ function show(parts) {
   screenEl.innerHTML = '';
   for (var i = 0; i < parts.length; i++) screenEl.appendChild(parts[i]);
   screenEl.className = '';
+  screenEl.scrollTop = 0;
 }
 
 function hideScreen() {
@@ -324,16 +332,28 @@ function dist(a, b) {
 // ---------- menu screens ----------
 
 function titleScreen() {
-  show([
+  var parts = [
     el('h1', 'Myth Hero'),
     el('p', 'Make your own hero. Find out your mum or dad is a god. Fight monsters level by level!'),
     button('Start', 'big', mythScreen)
-  ]);
+  ];
+  if (hasSave()) parts.push(button('Carry on my saved game', '', loadGame));
+  var two = button(twoP ? 'Players: 2' : 'Players: 1', 'pick', function () { twoP = !twoP; titleScreen(); });
+  var hard = Object.keys(DIFFS).map(function (d) {
+    return button(DIFFS[d].name, 'pick' + (diff === d ? ' on' : ''), function () { diff = d; titleScreen(); });
+  });
+  parts.push(row([two].concat(hard)));
+  if (twoP) parts.push(el('p', 'Player 1: WASD and Space. Player 2: arrow keys and Enter.'));
+  parts.push(row([
+    button('Monster book', '', function () { bookScreen(titleScreen); }),
+    button('Badges', '', function () { badgeScreen(titleScreen); })
+  ]));
+  show(parts);
 }
 
 function mythScreen() {
   var cards = [];
-  ['greek', 'norse', 'egypt'].forEach(function (id) {
+  Object.keys(MYTHS).forEach(function (id) {
     var m = MYTHS[id];
     var b = button(m.name + ' myths', 'card', function () { myth = m; heroScreen(); });
     b.appendChild(el('small', 'Fight the ' + m.small.name + ', the ' + m.big.name + ' and ' + m.boss.name + '.'));
@@ -342,24 +362,46 @@ function mythScreen() {
   show([el('h2', 'Pick your myth world'), row(cards)]);
 }
 
-function heroScreen() {
+// Page 0 has the main looks. Page 1 ("More looks") has the extras.
+// atCamp is true when you come from the wardrobe at camp. Then Done goes back to camp.
+function heroScreen(page, atCamp) {
+  page = typeof page === 'number' ? page : 0;
+  atCamp = atCamp === true;
   var preview = document.createElement('canvas');
-  preview.width = 120; preview.height = 170;
+  preview.width = 160; preview.height = 200;
+  preview.style.display = 'block';
   var pc = preview.getContext('2d');
 
   function redraw() {
-    pc.clearRect(0, 0, 120, 170);
-    drawHero(pc, 50, 92, hero, -0.6, 0, 2.6, 0, 'sword');
+    syncHatPicker();    // keeps the hat buttons and the "More hats" picker in step (round3b.js)
+    pc.clearRect(0, 0, 160, 200);
+    drawHero(pc, 80, 125, hero, -0.6, 0, 2.6, 0, 'sword');
   }
 
   function swatches(list, field) {
     var buttons = list.map(function (color) {
-      var b = el('button', '', 'swatch' + (hero[field] === color ? ' on' : ''));
-      b.style.background = color;
+      var b = el('button', color ? '' : 'no', 'swatch' + ((hero[field] || '') === color ? ' on' : ''));
+      b.style.background = color || '#555';
+      if (color === 'rainbow') b.style.background = 'linear-gradient(90deg, #ff4a4a, #ffe84a, #4adf5a, #4a9fff, #b04aff)';
+      b.style.fontSize = '11px';
       b.addEventListener('click', function () {
         hero[field] = color;
         buttons.forEach(function (x) { x.className = 'swatch'; });
         b.className = 'swatch on';
+        redraw();
+      });
+      return b;
+    });
+    return buttons;
+  }
+
+  // a row of word buttons, like the hair styles or the hats
+  function picks(list, field, plain) {
+    var buttons = list.map(function (s) {
+      var b = button(s, 'pick' + ((hero[field] || list[0]) === s ? ' on' : ''), function () {
+        hero[field] = s;
+        buttons.forEach(function (x) { x.className = 'pick'; });
+        b.className = 'pick on';
         redraw();
       });
       return b;
@@ -372,38 +414,81 @@ function heroScreen() {
   nameBox.maxLength = 12;
   nameBox.value = hero.name;
 
-  var styleButtons = STYLES.map(function (s) {
-    var b = button(s, 'pick' + (hero.style === s ? ' on' : ''), function () {
-      hero.style = s;
-      styleButtons.forEach(function (x) { x.className = 'pick'; });
-      b.className = 'pick on';
-      redraw();
-    });
-    return b;
-  });
+  // the picture goes on the left and all the choices go on the right
+  var choices = el('div', '', 'col');
+  var rows;
+  if (page === 0) {
+    rows = [
+      row([el('label', 'Name'), nameBox]),
+      row([el('label', 'Skin')].concat(swatches(SKINS, 'skin'))),
+      row([el('label', 'Hair')].concat(swatches(HAIRS, 'hair'))),
+      row([el('label', 'Style')].concat(picks(STYLES, 'style'))),
+      row([el('label', 'Shirt')].concat(swatches(SHIRTS, 'shirt'))),
+      row([el('label', 'Hat')].concat(picks(HATS, 'hat'))),
+      row([el('label', 'More hats')].concat(stepper(MORE_HATS, 'hat', redraw))),    // a compact picker for the other twelve hats (round3b.js)
+      row([el('label', 'Cape')].concat(swatches(CAPES, 'cape'))),
+      row([el('label', 'Dance')].concat(picks(DANCES, 'dance')))
+    ];
+  } else if (page === 2) {
+    // cape patterns (round3b.js)
+    rows = [
+      row([el('label', 'Cape')].concat(swatches(CAPES, 'cape'))),
+      row([el('label', 'Pattern')].concat(picks(CAPE_PATTERNS, 'capePattern'))),
+      row([el('label', 'Pattern colour')].concat(swatches(CAPE_MARKS, 'capeMark')))
+    ];
+  } else {
+    rows = [
+      row([el('label', 'Face')].concat(picks(FACES, 'face'))),
+      row([el('label', 'Eyes')].concat(picks(EYEWEAR, 'eyewear'))),
+      row([el('label', 'Shoes')].concat(swatches(SHOE_COLOURS, 'shoes'))),
+      row([el('label', 'Badge')].concat(picks(BADGE_PICS, 'badge'))),
+      row([el('label', 'Size')].concat(picks(SIZES, 'size'))),
+      row([el('label', 'Wings')].concat(swatches(WING_COLOURS, 'wings'))),
+      row([el('label', 'Sparkles')].concat(swatches(TRAIL_COLOURS, 'trail'))),
+      row([el('label', 'Shout')].concat(picks(CRIES, 'cry')))
+    ];
+  }
+  rows.forEach(function (r) { choices.appendChild(r); });
+  var both = el('div', '', 'row');
+  both.appendChild(preview);
+  both.appendChild(choices);
 
+  function keepName() { if (page === 0) hero.name = nameBox.value.trim() || 'Hero'; }
+  var buttons = [
+    button('Surprise me!', '', function () { keepName(); surpriseHero(); heroScreen(page, atCamp); }),
+    page === 0 ? button('More looks', '', function () { keepName(); heroScreen(1, atCamp); }) : button('Back', '', function () { heroScreen(page - 1, atCamp); }),
+    page === 1 ? button('Capes', '', function () { heroScreen(2, atCamp); }) : null,
+    atCamp ? button('Done', 'big', function () { keepName(); saveGame(); backToPlay(); }) : button('Next', 'big', function () { keepName(); classScreen(); })
+  ].filter(function (b) { return b; });
   show([
-    el('h2', 'Make your hero'),
-    row([preview, row([el('label', 'Name'), nameBox])]),
-    row([el('label', 'Skin')].concat(swatches(SKINS, 'skin'))),
-    row([el('label', 'Hair')].concat(swatches(HAIRS, 'hair'))),
-    row([el('label', 'Style')].concat(styleButtons)),
-    row([el('label', 'Shirt')].concat(swatches(SHIRTS, 'shirt'))),
-    button('Next', 'big', function () {
-      hero.name = nameBox.value.trim() || 'Hero';
-      godScreen();
-    })
+    el('h2', atCamp ? 'The wardrobe' : page === 0 ? 'Make your hero' : page === 1 ? 'More looks for your hero' : 'Cape patterns'),
+    both,
+    row(buttons)
   ]);
   redraw();
 }
 
-function godScreen() {
-  var cards = myth.gods.map(function (g) {
-    var b = button(g.name + ', ' + g.title, 'card', function () { god = g; newGame(); });
-    b.appendChild(el('small', 'Power: ' + myth.powerNames[g.power] + '. ' + POWERS[g.power].help));
+// You pick one god parent, and then you can pick a second one if you like.
+function godScreen(first) {
+  var all = myth.gods.concat(EXTRA_GODS[myth.id] || []);
+  var cards = all.filter(function (g) { return g !== first; }).map(function (g) {
+    var b = button(g.name + ', ' + g.title, 'card', function () {
+      if (!first) { god = g; godScreen(g); }
+      else { god2 = g; prophecyScreen(); }
+    });
+    b.appendChild(el('small', 'Power: ' + powerName(g.power) + '. ' + POWERS[g.power].help));
     return b;
   });
-  show([el('h2', 'Who is your god parent?'), el('p', 'They give you your first power.'), row(cards)]);
+  if (first) {
+    show([
+      el('h2', 'A second god parent?'),
+      el('p', 'Some heroes have two! You get both powers.'),
+      button('Just ' + first.name + ' is fine', '', function () { god2 = null; prophecyScreen(); }),
+      row(cards)
+    ]);
+  } else {
+    show([el('h2', 'Who is your god parent?'), el('p', 'They give you your first power.'), row(cards)]);
+  }
 }
 
 function questText(q) {
@@ -424,7 +509,13 @@ function storyScreen() {
   if (q && !p.questsDone[level]) {
     parts.push(el('p', 'Quest! ' + myth.people[level] + ' says: "' + questText(q) + '" Prize: ' + PRIZES[q.prize] + '.'));
   }
+  // in level 4 the monsters grab one of your friends
+  if (level === 3 && p.taken === undefined) p.taken = pickTaken();
+  if (level === 3 && p.taken >= 0) {
+    parts.push(el('p', 'Oh no! The monsters grabbed ' + myth.friends[p.taken] + '! Beat them all, then open the cage.'));
+  }
   if (level === WAVES.length - 1) parts.push(el('p', myth.why));
+  parts.push(curseBox());
   parts.push(button('Fight!', 'big', startLevel));
   show(parts);
 }
@@ -453,18 +544,18 @@ function questStep() {
 
 function rewardScreen() {
   var cards = [];
-  var left = shuffle(Object.keys(POWERS).filter(function (id) { return p.powers.indexOf(id) < 0; }));
+  var left = shuffle(Object.keys(POWERS).filter(function (id) { return id !== 'mix' && p.powers.indexOf(id) < 0; }));
   left.slice(0, 1).forEach(function (id) {
-    var b = button('New power: ' + myth.powerNames[id], 'card', function () {
+    var b = button('New power: ' + powerName(id), 'card', function () {
       p.powers.push(id);
       nextLevel();
     });
     b.appendChild(el('small', POWERS[id].help));
     cards.push(b);
   });
-  var canGrow = shuffle(p.powers.filter(function (id) { return powerLevel(id) < 3; }));
+  var canGrow = shuffle(p.powers.filter(function (id) { return id !== 'mix' && powerLevel(id) < 3; }));
   canGrow.slice(0, 1).forEach(function (id) {
-    var b = button('Upgrade: ' + myth.powerNames[id], 'card', function () {
+    var b = button('Upgrade: ' + powerName(id), 'card', function () {
       p.stars[id] = (p.stars[id] || 0) + 1;
       nextLevel();
     });
@@ -477,66 +568,90 @@ function rewardScreen() {
   var sword = button('Stronger weapon', 'card', function () { p.sword += 1; nextLevel(); });
   sword.appendChild(el('small', 'Your weapon hits harder.'));
   cards.push(sword);
-  show([
-    el('h2', 'Level ' + (level + 1) + ' clear!'),
-    el('p', 'Clue! ' + myth.clues[level]),
-    el('p', 'Pick a prize, ' + hero.name + '.'),
-    row(cards)
-  ]);
+  var parts = [el('h2', 'Level ' + (level + 1) + ' clear!'), el('p', 'Clue! ' + myth.clues[level])];
+  if (curseWon) parts.push(el('p', curseWon));
+  parts.push(el('p', 'Pick a prize, ' + hero.name + '.'));
+  parts.push(row(cards));
+  show(parts);
 }
 
-function weaponScreen() {
-  var cards = Object.keys(WEAPONS).map(function (id) {
+// The weapon gift. There are many weapons, so they are shown a few at a time.
+function weaponScreen(page, typedName) {
+  page = page || 0;
+  var perPage = 6;
+  var nameBox = document.createElement('input');
+  nameBox.type = 'text';
+  nameBox.maxLength = 14;
+  nameBox.placeholder = 'Bonker';
+  nameBox.value = typedName || '';
+  var ids = Object.keys(WEAPONS);
+  var pages = Math.ceil(ids.length / perPage);
+  var cards = ids.slice(page * perPage, page * perPage + perPage).map(function (id) {
     var w = WEAPONS[id];
     var b = button(w.name, 'card', function () {
       p.weapon = id;
       p.pickedWeapon = true;
+      p.weaponName = nameBox.value.trim();
       startCamp();
     });
     b.appendChild(el('small', w.help));
     return b;
   });
+  var more = button(page + 1 < pages ? 'More weapons' : 'First weapons', '', function () {
+    weaponScreen((page + 1) % pages, nameBox.value);
+  });
   show([
     el('h2', 'A gift from ' + god.name + '!'),
-    el('p', 'You have been so brave that ' + god.name + ' hands you a magic weapon. Which one do you take?'),
-    row(cards)
+    el('p', 'You have been so brave that ' + god.name + ' hands you a magic weapon. Give it a name, then pick one.'),
+    row([el('label', 'Name'), nameBox]),
+    row(cards),
+    row([el('p', 'Page ' + (page + 1) + ' of ' + pages), more])
   ]);
 }
 
-// Before the last fight you have to work out who the spy is, if anyone.
+// Before the last fight you have to work out who the spies are, if any.
 function spyScreen() {
+  var guess = [];
   var cards = myth.friends.map(function (name, i) {
-    return button(name, '', function () { spyAnswer(i); });
+    var b = button(name, 'pick', function () {
+      if (guess.indexOf(i) < 0) guess.push(i);
+      else guess.splice(guess.indexOf(i), 1);
+      b.className = guess.indexOf(i) < 0 ? 'pick' : 'pick on';
+    });
+    return b;
   });
-  cards.push(button('Nobody is a spy', '', function () { spyAnswer(-1); }));
   show([
     el('h2', 'Is there a spy at camp?'),
-    el('p', 'The boss seems to know all my secrets. Is one of my friends telling him? Think about what they said to you.'),
-    row(cards)
+    el('p', 'The boss seems to know all my secrets. Is a friend telling him? There could be one spy, two spies, or none. Tap every friend you think is a spy.'),
+    row(cards),
+    button('That is my answer', 'big', function () { spyAnswer(guess); })
   ]);
 }
 
 function spyAnswer(guess) {
   var parts = [];
+  var none = p.spies.length === 0;
+  var names = p.spies.map(function (i) { return myth.friends[i]; }).join(' and ');
+  var right = guess.length === p.spies.length && guess.every(isSpy);
   p.spyDone = true;
-  if (guess === p.spy) {
+  if (right) {
     p.maxHp += 1;
-    parts.push(el('h2', p.spy < 0 ? 'You got it! Nobody is a spy!' : 'You got it! It was ' + myth.friends[p.spy] + '!'));
+    award('detective');
+    parts.push(el('h2', none ? 'You got it! Nobody is a spy!' : 'You got it! It was ' + names + '!'));
     parts.push(el('p', 'Great detective work. Prize: one more heart.'));
-  } else if (p.spy < 0) {
-    parts.push(el('h2', 'Oops! Nobody is a spy!'));
-    parts.push(el('p', 'Poor ' + myth.friends[guess] + ' did nothing wrong. Sorry, ' + myth.friends[guess] + '.'));
   } else {
-    parts.push(el('h2', 'Oh no! It was ' + myth.friends[p.spy] + '!'));
-    if (guess >= 0) parts.push(el('p', 'Poor ' + myth.friends[guess] + ' did nothing wrong. Sorry, ' + myth.friends[guess] + '.'));
+    parts.push(el('h2', none ? 'Oops! Nobody is a spy!' : 'Oh no! It was ' + names + '!'));
+    guess.forEach(function (i) {
+      if (!isSpy(i)) parts.push(el('p', 'Poor ' + myth.friends[i] + ' did nothing wrong. Sorry, ' + myth.friends[i] + '.'));
+    });
   }
-  if (p.spy < 0) {
+  if (none) {
     parts.push(el('p', 'All my friends are true friends. The boss just has very big ears.'));
   } else {
-    parts.push(el('p', myth.friends[p.spy] + ' looks at the floor. "The boss promised I could be the leader of the camp. I wanted everyone to listen to me for once."'));
-    parts.push(el('p', 'My own friend! Now the boss knows all my moves.'));
+    parts.push(el('p', names + (p.spies.length > 1 ? ' look' : ' looks') + ' at the floor. "The boss promised I could be the leader of the camp. I wanted everyone to listen to me for once."'));
+    parts.push(el('p', 'My own ' + (p.spies.length > 1 ? 'friends' : 'friend') + '! Now the boss knows all my moves.'));
   }
-  parts.push(button('Carry on', 'big', startJourney));
+  parts.push(button('Go to the last fight', 'big', storyScreen));
   show(parts);
 }
 
@@ -548,12 +663,16 @@ function deadScreen() {
   ]);
 }
 
-function winScreen() {
+// There are two endings. You choose what happens to the boss.
+function winScreen(kind) {
+  var names = p.spies.map(function (i) { return myth.friends[i]; }).join(' and ');
+  award('boss');
+  if (kind) award('kind');
   show([
     el('h1', 'You win!'),
-    el('p', hero.name + ', child of ' + god.name + ', beat ' + myth.boss.name + '. You are a true hero!'),
-    el('p', myth.ending),
-    el('p', p.spy < 0 ? 'And all five of my camp friends threw me a party. Best friends ever.' : myth.friends[p.spy] + ' said sorry for being a spy. Now ' + myth.friends[p.spy] + ' has to do the camp washing up for a whole year.'),
+    el('p', hero.name + ', child of ' + parents() + ', beat ' + myth.boss.name + '. You are a true hero!'),
+    el('p', kind ? myth.ending : myth.boss.name + ' ran far away and never came back. The camp is safe. But sometimes I wonder if he is still sad.'),
+    el('p', !p.spies.length ? 'And all five of my camp friends threw me a party. Best friends ever.' : names + ' said sorry for being a spy. Now ' + names + (p.spies.length > 1 ? ' have' : ' has') + ' to do the camp washing up for a whole year.'),
     button('Play again', 'big', titleScreen)
   ]);
 }
@@ -562,25 +681,29 @@ function winScreen() {
 
 function newGame() {
   level = 0;
+  var hearts = START_HEARTS + DIFFS[diff].hearts;
   p = {
     x: W / 2, y: H / 2, facing: 0,
-    hp: START_HEARTS, maxHp: START_HEARTS,
+    hp: hearts, maxHp: hearts,
     sword: SWORD_DAMAGE,
     weapon: 'sword', pickedWeapon: false, walk: 0,
-    powers: [god.power],
+    powers: god2 ? [god.power, god2.power] : [god.power],
     questsDone: {},
-    spy: Math.random() < 0.3 ? -1 : Math.floor(Math.random() * 5), spyDone: false,   // -1 means nobody is a spy
+    spies: pickSpies(), spyDone: false,   // an empty list means nobody is a spy
     stars: {},        // how many times each power has been upgraded
     cool: {},
-    swing: 0, swingCool: 0, hurt: 0, shield: 0, dash: 0,
-    riddles: shuffle(RIDDLES.slice())
+    swing: 0, swingCool: 0, hurt: 0, shield: 0, dash: 0
   };
-  startSchool();
+  moreHeroStuff(p);
+  p2 = twoP ? makeHeroTwo() : null;
+  storyScreen();
 }
 
 function nextLevel() {
   level += 1;
+  diary('Finished story level ' + level + '.');
   if (level === 2 && !p.pickedWeapon) weaponScreen();
+  else if (level === 4 && !p.gifted) giftScreen();
   else startCamp();
 }
 
@@ -643,20 +766,19 @@ function mazeIntroScreen() {
     el('p', 'Prize: one more heart AND a power upgrade.'),
     row([
       button('Go in!', 'big', startMaze),
-      button('Not yet', '', function () { p.x = 140; hideScreen(); playing = true; })
+      button('Not yet', '', function () { p.x = 140; backToPlay(); })
     ])
   ]);
 }
 
 function startMaze() {
+  clearArena();
   inCamp = false;
   inMaze = true;
   maze = makeMaze();
   p.x = maze.door.x; p.y = maze.door.y;
   p.hp = p.maxHp;
-  monsters = []; shots = []; badShots = []; effects = []; pickups = []; items = []; queue = []; decor = [];
-  pet = null;
-  quest = null;
+  p.fights += 1;
   hideScreen();
   playing = true;
 }
@@ -664,13 +786,14 @@ function startMaze() {
 function mazeWinScreen() {
   p.questsDone['maze' + level] = true;
   p.maxHp += 1;
-  var canGrow = shuffle(p.powers.filter(function (id) { return powerLevel(id) < 3; }));
+  award('maze');
+  var canGrow = shuffle(p.powers.filter(function (id) { return id !== 'mix' && powerLevel(id) < 3; }));
   if (canGrow.length) p.stars[canGrow[0]] = (p.stars[canGrow[0]] || 0) + 1;
   else p.sword += 1;
   show([
     el('h2', 'You escaped ' + myth.maze + '!'),
     el('p', 'I found the ' + myth.treasure + ' and got out alive. I am never going in there again. Probably.'),
-    el('p', 'Prize: one more heart, and ' + (canGrow.length ? myth.powerNames[canGrow[0]] + ' is now level ' + powerLevel(canGrow[0]) + '!' : 'a stronger weapon!')),
+    el('p', 'Prize: one more heart, and ' + (canGrow.length ? powerName(canGrow[0]) + ' is now level ' + powerLevel(canGrow[0]) + '!' : 'a stronger weapon!')),
     button('Back to camp', 'big', startCamp)
   ]);
 }
@@ -683,100 +806,15 @@ function mazeLostScreen() {
   ]);
 }
 
-// ---------- school: where the story starts ----------
-
-function startSchool() {
-  inSchool = true; inCamp = false; inMaze = false; inCross = false;
-  school = { step: 0, timer: 0 };
-  p.x = 60; p.y = 440;
-  monsters = []; shots = []; badShots = []; effects = []; pickups = []; items = []; queue = []; decor = [];
-  pet = null;
-  quest = null;
-  powersEl.innerHTML = '';
-  hideScreen();
-  playing = true;
-}
-
-// ---------- journeys: things to do on the way to the next level ----------
-
-function startJourney() {
-  if (level % 2 === 1) crossIntroScreen();
-  else riddleScreen();
-}
-
-function crossIntroScreen() {
-  show([
-    el('h2', 'On the way to level ' + (level + 1) + '...'),
-    el('p', 'Uh oh. The path is full of ' + myth.hazard + '! I have to dodge them and get to the other side. My powers might help.'),
-    button('Run for it!', 'big', startCrossing)
-  ]);
-}
-
-function startCrossing() {
-  inCross = true; inCamp = false;
-  cross = { timer: 0.5, gap: level > 2 ? 0.3 : 0.5 };
-  p.x = 40; p.y = H / 2;
-  p.hp = p.maxHp;
-  p.hurt = 0; p.shield = 0; p.dash = 0; p.fast = 0;
-  monsters = []; shots = []; badShots = []; effects = []; pickups = []; items = []; queue = []; decor = [];
-  pet = null;
-  quest = null;
-  hideScreen();
-  playing = true;
-}
-
-function crossLostScreen() {
-  show([
-    el('h2', 'Squashed!'),
-    el('p', 'I got flattened like a pancake. Good thing heroes bounce back.'),
-    button('Try again', 'big', startCrossing)
-  ]);
-}
-
-function riddleScreen() {
-  var riddle = p.riddles[level % p.riddles.length];
-  var right = riddle.answers[0];
-  var cards = shuffle(riddle.answers.slice()).map(function (answer) {
-    return button(answer, 'card', function () {
-      if (answer === right) {
-        show([
-          el('h2', 'Correct!'),
-          el('p', 'The ' + myth.guardian + ' grumbles and lets me past. Brains beat muscles this time.'),
-          button('Carry on', 'big', storyScreen)
-        ]);
-      } else {
-        show([
-          el('h2', 'WRONG!'),
-          el('p', 'The ' + myth.guardian + ' laughs so hard it gets the hiccups. I had better think again.'),
-          button('Try again', 'big', riddleScreen)
-        ]);
-      }
-    });
-  });
-  show([
-    el('h2', 'On the way to level ' + (level + 1) + '...'),
-    el('p', 'A ' + myth.guardian + ' blocks the path. "Nobody gets past unless they answer my riddle!"'),
-    el('p', riddle.ask),
-    row(cards)
-  ]);
-}
-
 // Camp is a safe place between levels. Walk through the gate to carry on.
 function startCamp() {
+  clearArena();
   p.x = 140; p.y = H / 2;
   p.hp = p.maxHp;
-  p.cool = {};
-  p.swing = 0; p.swingCool = 0; p.hurt = 0; p.shield = 0; p.dash = 0; p.fast = 0;
-  monsters = []; shots = []; badShots = []; effects = []; pickups = []; items = []; queue = []; decor = [];
-  pet = null;
-  quest = null;
   inCamp = true;
-  inMaze = false;
-  inCross = false;
-  // sometimes a friend who is not the spy has a job for you
+  // sometimes a friend who is not a spy has a job for you
   if (!p.questsDone['camp' + level] && Math.random() < 0.6) {
-    var asker = Math.floor(Math.random() * 5);
-    if (asker === p.spy) asker = (asker + 1) % 5;
+    var asker = honestFriend();
     var job = CAMP_QUESTS[Math.floor(Math.random() * CAMP_QUESTS.length)];
     quest = { info: job, key: 'camp' + level, who: myth.friends[asker], friend: asker, got: 0, done: false, cheer: 0 };
     if (job.type === 'fetch') {
@@ -785,27 +823,23 @@ function startCamp() {
       }
     }
   }
+  // one friend has a present for you on each visit
+  if (p.giftFrom[level] === undefined) p.giftFrom[level] = honestFriend();
   spawn('dummy', 400, 340);
   buildPowerBar();
+  saveGame();
+  saveMeta();
   hideScreen();
   playing = true;
+  campArrive();    // the party, hatching eggs and so on (round2c.js)
 }
 
 function startLevel() {
-  inCamp = false;
-  inMaze = false;
-  inSchool = false;
-  inCross = false;
-  badShots = [];
+  clearArena();
   p.x = W / 2; p.y = H / 2;
   p.hp = p.maxHp;
-  p.cool = {};
-  p.swing = 0; p.swingCool = 0; p.hurt = 0; p.shield = 0; p.dash = 0;
-  monsters = []; shots = []; effects = []; pickups = [];
-  pet = null;
-  p.fast = 0;
-  quest = null;
-  items = [];
+  p.fights += 1;
+  p.noHit = true;
   var q = QUESTS[level];
   if (q) {
     quest = { info: q, key: level, who: myth.people[level], got: 0, done: !!p.questsDone[level], cheer: 0, x: 80, y: 210 };
@@ -815,18 +849,23 @@ function startLevel() {
       }
     }
   }
-  queue = [];
   var wave = WAVES[level];
   ['small', 'mid', 'big', 'mini', 'boss'].forEach(function (kind) {
     for (var i = 0; i < wave[kind]; i++) queue.push(kind);
   });
+  // from level 2 a sneaky coin thief sometimes turns up
+  if (level >= 1 && level < WAVES.length - 1 && Math.random() < 0.5) queue.push('thief');
   shuffle(queue);
   spawnTimer = 1;
   clearTimer = 0;
-  decor = [];
   for (var i = 0; i < 26; i++) {
     decor.push({ x: Math.random() * W, y: Math.random() * H, r: 6 + Math.random() * 18 });
   }
+  weather = level === 0 ? 'sun' : pickWeather();
+  addTreasure();
+  levelExtras();    // new monsters and things on the floor (round2b.js)
+  if (level === 3 && p.taken >= 0) cage = { x: 690, y: 100, open: false, who: p.taken };
+  addHelpers();
   buildPowerBar();
   hideScreen();
   playing = true;
@@ -834,18 +873,26 @@ function startLevel() {
 
 function spawn(kind, x, y) {
   var k = KINDS[kind];
-  var look = kind === 'dummy' ? DUMMY_LOOK : myth[kind];
+  var look = kind === 'dummy' ? DUMMY_LOOK : SPECIAL_LOOKS[kind] || myth[kind];
   if (x === undefined) {
     var side = Math.floor(Math.random() * 4);
     x = side === 0 ? -30 : side === 1 ? W + 30 : Math.random() * W;
     y = side === 2 ? -30 : side === 3 ? H + 30 : Math.random() * H;
+    if (place && place.boat) { x = 180 + Math.random() * 440; y = Math.random() < 0.5 ? 140 : 360; }
   }
-  monsters.push({
-    kind: kind, look: look, x: x, y: y, r: k.r, hp: k.hp, maxHp: k.hp,
+  // easy monsters are weaker and hard ones are tougher
+  var hp = kind === 'dummy' || kind === 'tagger' ? k.hp : Math.ceil(k.hp * DIFFS[diff].tough);
+  var m = {
+    kind: kind, look: look, x: x, y: y, r: k.r, hp: hp, maxHp: hp,
     speed: k.speed, dmg: k.dmg, frozen: 0, flash: 0, kx: 0, ky: 0,
     timer: 3, charge: 0, cx: 0, cy: 0, helpers: 7, dashed: false,
-    style: look.style, rush: 280, child: false
-  });
+    style: look.style, rush: 280, child: false,
+    bar: !!k.bar, team: k.team, t: Math.random() * 4, heads: 1, wait: 0
+  };
+  monsters.push(m);
+  seeMonster(m);
+  afterSpawn(m);
+  return m;
 }
 
 // ---------- powers ----------
@@ -856,7 +903,7 @@ function buildPowerBar() {
     var b = el('button', '', 'power');
     var cool = el('div', '', 'cool');
     b.appendChild(cool);
-    b.appendChild(el('span', (i + 1) + '  ' + myth.powerNames[id] + (powerLevel(id) > 1 ? '  Lv ' + powerLevel(id) : '')));
+    b.appendChild(el('span', (i + 1) + '  ' + powerName(id) + (powerLevel(id) > 1 ? '  Lv ' + powerLevel(id) : '')));
     b.addEventListener('click', function () { usePower(i); });
     b.coolEl = cool;
     powersEl.appendChild(b);
@@ -869,11 +916,25 @@ function powerLevel(id) {
 }
 
 function usePower(i) {
-  if (!playing || inSchool) return;
+  if (!playing || p.stone > 0) return;
   var id = p.powers[i];
   if (!id || p.cool[id] > 0) return;
+  if (powerLocked(id)) { toast('A ghost locked that power!'); return; }
   var lv = powerLevel(id);
+  if (id === 'mix') {
+    // a mixed power does both of its powers at once
+    doPower(p.mix[0], powerLevel(p.mix[0]));
+    doPower(p.mix[1], powerLevel(p.mix[1]));
+  } else {
+    doPower(id, lv);
+  }
+  p.cool[id] = POWERS[id].cooldown * (1.15 - lv * 0.15);
+}
 
+// The newer powers live in stuff.js (newPower).
+var NEW_POWERS = ['teleport', 'magnet', 'rainbow', 'stink', 'wall', 'chicken', 'meteor', 'rewind', 'charm', 'ball'];
+
+function doPower(id, lv) {
   if (id === 'bolt') {
     var target = null;
     monsters.forEach(function (m) {
@@ -916,61 +977,122 @@ function usePower(i) {
   }
   if (id === 'speed') p.fast = 3 + lv * 2;
   if (id === 'pet') pet = { x: p.x, y: p.y - 30, life: 6 + lv * 3, bite: 0, dmg: 1 + lv };
-  p.cool[id] = POWERS[id].cooldown * (1.15 - lv * 0.15);
+  if (id === 'invis') p.invis = 3 + lv;
+  if (id === 'shrink') p.shrink = 4 + lv * 2;
+  if (id === 'giant') p.giant = 4 + lv * 2;
+  if (id === 'slow') p.slowT = 3 + lv;
+  if (id === 'clone') {
+    allies.push({ type: 'clone', look: hero, x: p.x + 30, y: p.y, cool: 0, life: 6 + lv * 3 });
+  }
+  if (id === 'quake') {
+    shake = 0.5;
+    effects.push({ type: 'ring', x: p.x, y: p.y, r: 20, max: 700, life: 0.6, color: '#c9a36a' });
+    monsters.slice().forEach(function (m) {
+      m.frozen = Math.max(m.frozen, 1);
+      hurtMonster(m, 2 + lv, 200);
+    });
+  }
+  if (id === 'tornado') {
+    shots.push({ x: p.x, y: p.y, vx: Math.cos(p.facing) * 170, vy: Math.sin(p.facing) * 170, r: 26, dmg: 1 + lv, spin: true, pierce: true, life: 3 + lv, tick: 0 });
+  }
+  if (NEW_POWERS.indexOf(id) >= 0) newPower(id, lv);
+  if (id === 'mend') {
+    p.hp = Math.min(p.maxHp, p.hp + 1);
+    allies.forEach(function (a) { a.life += 6; });
+    if (pet) pet.life += 6;
+    effects.push({ type: 'ring', x: p.x, y: p.y, r: 10, max: 90, life: 0.5, color: '#ffb0d0' });
+  }
 }
 
-function swingSword() {
-  if (inSchool || p.swingCool > 0) return;
+// h is the hero who is swinging: player 1 or player 2.
+function swingSword(h) {
+  if (h.swingCool > 0 || p.stone > 0) return;
   var w = WEAPONS[p.weapon];
-  p.swing = 0.2;
-  p.swingCool = w.wait;
-  if (p.weapon === 'bow') {
-    shots.push({ x: p.x, y: p.y, vx: Math.cos(p.facing) * 560, vy: Math.sin(p.facing) * 560, r: 6, dmg: p.sword, arrow: true });
+  h.swing = 0.2;
+  h.swingCool = w.wait;
+  useWeapon();
+  var dmg = p.sword + weaponBonus() + (p.giant > 0 ? p.sword : 0) + (p.bless === 'mighty' ? 1 : 0);
+  dmg = swingBoost(h, dmg);    // charged hits, lucky hits and magic (round3a.js)
+  // three quick hits in a row make a big COMBO hit
+  var big = h.combo >= 2 && h.comboT > 0;
+  if (big) {
+    dmg *= 2;
+    h.combo = 0;
+    shout(h, 'COMBO!');
+    effects.push({ type: 'ring', x: h.x, y: h.y, r: 10, max: 70, life: 0.3, color: '#ffd84a' });
+  }
+  // the axe spins all the way round, and the fan blows a gust
+  if (p.weapon === 'axe') effects.push({ type: 'ring', x: h.x, y: h.y, r: 10, max: 80, life: 0.25, color: '#d9dde6' });
+  if (p.weapon === 'fan') effects.push({ type: 'ring', x: h.x + Math.cos(h.facing) * 70, y: h.y + Math.sin(h.facing) * 70, r: 10, max: 60, life: 0.3, color: '#e8f6ff' });
+  if (w.shoots) {
+    shots.push(makeShot(h, p.weapon, dmg));
+    if (!big) { h.combo += 1; h.comboT = 1.2; }
     return;
   }
+  var hit = false;
+  var reach = w.reach * (p.giant > 0 ? 1.5 : 1);
   monsters.slice().forEach(function (m) {
-    var d = dist(m, p);
-    if (d > w.reach + m.r) return;
-    var a = Math.atan2(m.y - p.y, m.x - p.x);
-    var diff = Math.abs(Math.atan2(Math.sin(a - p.facing), Math.cos(a - p.facing)));
-    if (diff < w.arc || d < m.r + 18) hurtMonster(m, p.sword + w.bonus, w.push);
+    var d = dist(m, h);
+    if (d > reach + m.r) return;
+    var a = Math.atan2(m.y - h.y, m.x - h.x);
+    var diff = Math.abs(Math.atan2(Math.sin(a - h.facing), Math.cos(a - h.facing)));
+    if (diff < w.arc || d < m.r + 18) {
+      hurtMonster(m, dmg + w.bonus, w.push);
+      hit = true;
+      if (p.weapon === 'whip') effects.push({ type: 'zap', x: m.x, y: m.y, life: 0.15 });
+      if (p.weapon === 'firesword') m.burn = 3;
+    }
   });
+  if (hitThings(h, reach)) hit = true;
+  if (!hit) h.combo = 0;
+  else if (!big) { h.combo += 1; h.comboT = 1.2; }
+  if (hit && Math.random() < 0.25) shout(h, battleCry());
 }
 
 function hurtMonster(m, amount, push) {
-  m.hp -= amount;
-  m.flash = 0.12;
+  if (monsters.indexOf(m) < 0) return;
   var a = Math.atan2(m.y - p.y, m.x - p.x);
+  if (m.kind === 'tagger') { m.kx += Math.cos(a) * 200; m.ky += Math.sin(a) * 200; return; }
+  if (!beforeHurt(m, amount, push)) return;
+  m.hp -= Math.max(1, amount);
+  m.flash = 0.12;
+  p.superM = Math.min(100, p.superM + 4);
+  if (m.kind === 'dummy') bump('dummy');
   if (m.kind === 'dummy' && quest && quest.info.type === 'bash') questStep();
-  var weight = m.kind === 'dummy' ? 0 : m.kind === 'boss' ? 0.15 : m.kind === 'mini' ? 0.3 : m.kind === 'big' ? 0.5 : 1;
+  var weight = m.kind === 'dummy' || m.kind === 'kraken' || m.kind === 'nest' ? 0 : m.bar ? 0.2 : m.r > 24 ? 0.5 : 1;
   m.kx += Math.cos(a) * push * weight;
   m.ky += Math.sin(a) * push * weight;
-  if (m.hp <= 0) {
-    monsters.splice(monsters.indexOf(m), 1);
-    for (var i = 0; i < 8; i++) {
-      var s = Math.random() * 6.3;
-      effects.push({ type: 'bit', x: m.x, y: m.y, vx: Math.cos(s) * 140, vy: Math.sin(s) * 140, life: 0.4, color: m.look.color });
-    }
-    if (Math.random() < 0.18) pickups.push({ x: m.x, y: m.y });
-    if (m.style === 'split' && !m.child) {
-      // beat it once and two smaller ones jump out
-      for (var n = -1; n <= 1; n += 2) {
-        spawn('mini', m.x + n * 30, m.y);
-        var baby = monsters[monsters.length - 1];
-        baby.child = true; baby.r = 22; baby.hp = 10; baby.maxHp = 10; baby.style = 'pounce';
-      }
-    }
-    if (quest && quest.info.type === 'hunt' && m.kind === quest.info.kind) questStep();
+  if (m.hp > 0) { monsterHurtTricks(m); return; }
+  monsters.splice(monsters.indexOf(m), 1);
+  for (var i = 0; i < 8; i++) {
+    var s = Math.random() * 6.3;
+    effects.push({ type: 'bit', x: m.x, y: m.y, vx: Math.cos(s) * 140, vy: Math.sin(s) * 140, life: 0.4, color: m.look.color });
   }
+  if (Math.random() < 0.18) pickups.push({ x: m.x, y: m.y });
+  monsterDied(m);
+  if (m.style === 'split' && !m.child) {
+    // beat it once and two smaller ones jump out
+    for (var n = -1; n <= 1; n += 2) {
+      var baby = spawn('mini', m.x + n * 30, m.y);
+      baby.child = true; baby.bar = false; baby.r = 22; baby.hp = 10; baby.maxHp = 10; baby.style = 'pounce';
+    }
+  }
+  if (quest && quest.info.type === 'hunt' && m.kind === quest.info.kind) questStep();
+  beatMonster(m);
 }
 
 function hurtHero(amount) {
-  if (p.hurt > 0 || p.shield > 0 || p.dash > 0) return;
+  if (p.hurt > 0 || p.shield > 0 || p.dash > 0 || p.roll > 0) return;
+  if (place && place.mini) return;
+  if (wardBlocks()) return;
+  if (petBlocks()) return;    // a turtle pet can block a hit (round2c.js)
   p.hp -= amount;
   p.hurt = 1;
+  p.noHit = false;
+  shake = 0.2;
   if (p.hp <= 0) {
     if (inMaze) mazeLostScreen();
-    else if (inCross) crossLostScreen();
+    else if (place) placeLostScreen();
     else deadScreen();
   }
 }
@@ -979,19 +1101,20 @@ function hurtHero(amount) {
 
 function update(dt) {
   clock += dt;
+  tickHero(dt);
 
   // move the hero
   var dx = stick.x, dy = stick.y;
-  if (keys.ArrowLeft || keys.KeyA) dx -= 1;
-  if (keys.ArrowRight || keys.KeyD) dx += 1;
-  if (keys.ArrowUp || keys.KeyW) dy -= 1;
-  if (keys.ArrowDown || keys.KeyS) dy += 1;
+  if (keys.KeyA || (!twoP && keys.ArrowLeft)) dx -= 1;
+  if (keys.KeyD || (!twoP && keys.ArrowRight)) dx += 1;
+  if (keys.KeyW || (!twoP && keys.ArrowUp)) dy -= 1;
+  if (keys.KeyS || (!twoP && keys.ArrowDown)) dy += 1;
   var len = Math.hypot(dx, dy);
-  if (len > 0.15) {
+  if (len > 0.15 && p.stone <= 0) {
     if (len > 1) { dx /= len; dy /= len; }
     p.facing = Math.atan2(dy, dx);
   } else {
-    dx = 0; dy = 0;
+    dx = 0; dy = 0; len = 0;
   }
   var oldX = p.x, oldY = p.y;
   if (p.dash > 0) {
@@ -1000,19 +1123,32 @@ function update(dt) {
     monsters.slice().forEach(function (m) {
       if (!m.dashed && dist(m, p) < m.r + 26) { m.dashed = true; hurtMonster(m, p.dashDmg, 300); }
     });
+  } else if (p.roll > 0) {
+    // a dodge roll: nothing can hurt you while you roll
+    p.x += Math.cos(p.rollA) * 560 * dt;
+    p.y += Math.sin(p.rollA) * 560 * dt;
   } else {
-    var run = p.fast > 0 ? 1.8 : 1;
-    p.x += dx * HERO_SPEED * run * dt;
-    p.y += dy * HERO_SPEED * run * dt;
+    var run = heroSpeed();
+    var grip = slipperiness();    // 0 is normal ground. Ice and water are slippery.
+    if (grip > 0) {
+      p.vx += (dx * HERO_SPEED * run - p.vx) * Math.min(1, dt * grip);
+      p.vy += (dy * HERO_SPEED * run - p.vy) * Math.min(1, dt * grip);
+    } else {
+      p.vx = dx * HERO_SPEED * run;
+      p.vy = dy * HERO_SPEED * run;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
     if (len > 0.15) p.walk += dt * 14;
   }
-  p.x = Math.max(16, Math.min(W - 16, p.x));
-  p.y = Math.max(30, Math.min(H - 30, p.y));
+  pushHero(dt);
+  keepInside(p);
   if (inMaze) {
     // you can not walk through walls (but the monsters can!)
     if (heroInWall(p.x, oldY)) p.x = oldX;
     if (heroInWall(p.x, p.y)) p.y = oldY;
   }
+  if (p2) moveHeroTwo(dt);
 
   p.swing = Math.max(0, p.swing - dt);
   p.swingCool = Math.max(0, p.swingCool - dt);
@@ -1022,38 +1158,45 @@ function update(dt) {
   p.fast = Math.max(0, p.fast - dt);
   for (var id in p.cool) p.cool[id] = Math.max(0, p.cool[id] - dt);
 
-  if (keys.Space || swordHeld) swingSword();
+  if (keys.Space || swordHeld) swingSword(p);
+  if (p2 && keys.Enter) swingSword(p2);
 
   // bring in new monsters
   spawnTimer -= dt;
-  if (queue.length && spawnTimer <= 0 && monsters.length < 8) {
+  if (queue.length && spawnTimer <= 0 && monsters.length < (place && place.many ? 16 : 8)) {
     spawn(queue.pop());
-    spawnTimer = 0.9;
+    spawnTimer = place && place.many ? 0.3 : 0.9;
   }
 
-  // move the monsters
-  monsters.forEach(function (m) {
+  // move the monsters. mdt is their own time: it runs slow when you slow time down.
+  var mdt = p.slowT > 0 ? dt * 0.3 : dt;
+  monsters.slice().forEach(function (m) {
+    if (monsters.indexOf(m) < 0) return;
     m.flash = Math.max(0, m.flash - dt);
+    m.wait = Math.max(0, m.wait - dt);
     m.x += m.kx * dt; m.y += m.ky * dt;
     m.kx *= Math.pow(0.02, dt); m.ky *= Math.pow(0.02, dt);
+    if (monsterStatus(m, dt)) return;
     if (m.frozen > 0) { m.frozen -= dt; return; }
 
-    var a = Math.atan2(p.y - m.y, p.x - m.x);
+    var tgt = targetFor(m);
+    if (special(m, mdt, tgt)) return;
+    var a = Math.atan2(tgt.y - m.y, tgt.x - m.x);
     var speed = m.speed;
     if (m.style) {
       // bosses do a special trick each time their timer runs out
-      m.timer -= dt;
+      m.timer -= mdt;
       if (m.charge > 0) {
-        m.charge -= dt;
-        m.x += m.cx * m.rush * dt; m.y += m.cy * m.rush * dt;
+        m.charge -= mdt;
+        m.x += m.cx * m.rush * mdt; m.y += m.cy * m.rush * mdt;
         speed = 0;
       } else if (m.timer <= 0) {
         if (m.style === 'shoot') {
           m.timer = 2.4;
-          var count = m.kind === 'boss' ? 3 : 1;
+          var count = m.kind === 'boss' || m.kind === 'shadowking' ? 3 : 1;
           for (var k = 0; k < count; k++) {
             var sa = a + (k - (count - 1) / 2) * 0.35;
-            badShots.push({ x: m.x, y: m.y, vx: Math.cos(sa) * 230, vy: Math.sin(sa) * 230, r: 9, color: m.look.shot });
+            badShots.push({ x: m.x, y: m.y, vx: Math.cos(sa) * 230, vy: Math.sin(sa) * 230, r: 9, color: m.look.shot || '#ffb0ff' });
           }
         } else {
           var quick = m.style === 'pounce';
@@ -1068,15 +1211,17 @@ function update(dt) {
         }
       }
     }
-    m.x += Math.cos(a) * speed * dt;
-    m.y += Math.sin(a) * speed * dt;
+    m.x += Math.cos(a) * speed * mdt;
+    m.y += Math.sin(a) * speed * mdt;
     if (m.x > 0 && m.x < W && m.y > 0 && m.y < H) {
       m.x = Math.max(m.r, Math.min(W - m.r, m.x));
       m.y = Math.max(m.r, Math.min(H - m.r, m.y));
     }
-    if (m.dmg > 0 && dist(m, p) < m.r + 13) hurtHero(m.dmg);
+    touchHero(m, tgt);
   });
+  monsters = monsters.filter(function (m) { return !m.gone; });
   if (!playing) return;
+  updatePowerThings(dt);
 
   // stop monsters standing on top of each other
   for (var i = 0; i < monsters.length; i++) {
@@ -1086,8 +1231,8 @@ function update(dt) {
       if (d > 0 && d < want) {
         var push = (want - d) / 2;
         var ux = (a1.x - b1.x) / d, uy = (a1.y - b1.y) / d;
-        a1.x += ux * push; a1.y += uy * push;
-        b1.x -= ux * push; b1.y -= uy * push;
+        if (a1.speed > 0) { a1.x += ux * push; a1.y += uy * push; }
+        if (b1.speed > 0) { b1.x -= ux * push; b1.y -= uy * push; }
       }
     }
   }
@@ -1112,22 +1257,18 @@ function update(dt) {
     }
     if (pet.life <= 0) pet = null;
   }
+  updateAllies(dt);
 
-  // magic shots
-  shots = shots.filter(function (s) {
-    s.x += s.vx * dt; s.y += s.vy * dt;
-    for (var i = 0; i < monsters.length; i++) {
-      if (dist(s, monsters[i]) < monsters[i].r + s.r) {
-        hurtMonster(monsters[i], s.dmg, 200);
-        return false;
-      }
-    }
-    return s.x > -20 && s.x < W + 20 && s.y > -20 && s.y < H + 20;
-  });
+  // magic shots, arrows and thrown weapons
+  shots = shots.filter(function (s) { return moveShot(s, dt); });
 
   badShots = badShots.filter(function (s) {
-    s.x += s.vx * dt; s.y += s.vy * dt;
-    if (dist(s, p) < s.r + 13) { hurtHero(1); return false; }
+    s.x += s.vx * mdt; s.y += s.vy * mdt;
+    if (heroNear(s, s.r + heroSize())) {
+      hurtHero(1);
+      if (s.ice) p.stone = 1.2;
+      return false;
+    }
     return s.x > -20 && s.x < W + 20 && s.y > -20 && s.y < H + 20;
   });
   if (!playing) return;
@@ -1139,37 +1280,19 @@ function update(dt) {
     return e.life > 0;
   });
 
-  pickups = pickups.filter(function (h) {
-    if (dist(h, p) < 26 && p.hp < p.maxHp) { p.hp += 1; return false; }
-    return true;
-  });
+  updateHazards(dt);
+  if (!playing) return;
+  updateExtras(dt);
+
+  pickups = pickups.filter(grabPickup);
 
   items = items.filter(function (it) {
-    if (dist(it, p) < 26) { questStep(); return false; }
+    if (heroNear(it, 26)) { questStep(); return false; }
     return true;
   });
   if (quest) quest.cheer = Math.max(0, quest.cheer - dt);
+  updateThings(dt);
 
-  if (inSchool) {
-    // step 0: go to your desk. step 1: the teacher talks. step 2: run outside!
-    if (school.step === 0 && dist(MY_DESK, p) < 34) { school.step = 1; school.timer = 4; }
-    if (school.step === 1) {
-      school.timer -= dt;
-      if (school.timer <= 0) school.step = 2;
-    }
-    if (school.step === 2 && p.x > W - 50 && Math.abs(p.y - 300) < 70) storyScreen();
-    return;
-  }
-  if (inCross) {
-    cross.timer -= dt;
-    if (cross.timer <= 0) {
-      cross.timer = cross.gap;
-      var down = Math.random() < 0.5;
-      badShots.push({ x: 150 + Math.random() * (W - 270), y: down ? -15 : H + 15, vx: 0, vy: (down ? 1 : -1) * (170 + Math.random() * 150), r: 16, color: myth.hazardColor });
-    }
-    if (p.x > W - 50) storyScreen();
-    return;
-  }
   if (inMaze) {
     maze.timer -= dt;
     if (maze.timer <= 0 && monsters.length < 5) {
@@ -1184,21 +1307,26 @@ function update(dt) {
     if (maze.got && dist(maze.door, p) < 22) mazeWinScreen();
     return;
   }
+  if (inSecret) { secretTick(); return; }
   if (inCamp) {
-    if (p.x < 45 && Math.abs(p.y - 310) < 50 && !p.questsDone['maze' + level]) { mazeIntroScreen(); return; }
     monsters.forEach(function (m) { m.hp = m.maxHp; });
-    if (p.x > W - 60 && Math.abs(p.y - H / 2) < 60) {
-      if (level === WAVES.length - 1 && !p.spyDone) spyScreen();
-      else startJourney();
-    }
+    campTick();
     return;
   }
+  if (place) { placeTick(dt); return; }
+
+  if (rain) { rainTick(dt); return; }    // the coin rain after the last boss
 
   // is the level finished?
   if (!queue.length && !monsters.length) {
+    if (cage && !cage.open) return;     // free your friend first
     clearTimer += dt;
-    if (clearTimer > 0.9) {
-      if (level === WAVES.length - 1) winScreen();
+    p.dancing = true;                   // time for your victory dance
+    if (clearTimer > 1.6) {
+      p.dancing = false;
+      if (p.noHit) award('nohit');
+      payCurse();
+      if (level === WAVES.length - 1) startRain();
       else rewardScreen();
     }
   }
@@ -1217,48 +1345,131 @@ function roundBox(c, x, y, w, h, r) {
 }
 
 function drawWeapon(c, weapon, a, swing) {
+  // the axe spins round while you swing it
+  if (weapon === 'axe' && swing > 0) a += clock * 30;
   var hx = Math.cos(a), hy = Math.sin(a);
   function line(from, to, color, width) {
     c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round';
     c.beginPath(); c.moveTo(hx * from, 6 + hy * from); c.lineTo(hx * to, 6 + hy * to); c.stroke();
   }
   if (weapon === 'none') return;
+  c.save();
+  // the weapon glows when a monster is close
+  if (weaponGlow) { c.shadowColor = '#fff36a'; c.shadowBlur = 14; }
   if (weapon === 'spear') {
     line(6, 50, '#8a5a2b', 3);
-    line(50, 60, '#d9dde6', 5);
+    line(50, 60, bladeColour('#d9dde6'), 5);
   } else if (weapon === 'hammer') {
     line(10, 34, '#8a5a2b', 4);
-    c.save();
     c.translate(hx * 38, 6 + hy * 38); c.rotate(a);
-    c.fillStyle = '#8f98a8'; c.fillRect(-7, -12, 14, 24);
-    c.restore();
+    c.fillStyle = bladeColour('#8f98a8'); c.fillRect(-7, -12, 14, 24);
   } else if (weapon === 'bow') {
-    c.save();
     c.translate(hx * 14, 6 + hy * 14); c.rotate(a);
     c.strokeStyle = '#8a5a2b'; c.lineWidth = 3;
     c.beginPath(); c.arc(-4, 0, 16, -1.2, 1.2); c.stroke();
     c.strokeStyle = '#eee'; c.lineWidth = 1;
     var pull = swing > 0 ? 2 : -6;
     c.beginPath(); c.moveTo(2, -15); c.lineTo(pull, 0); c.lineTo(2, 15); c.stroke();
-    c.restore();
+  } else if (weapon === 'boomerang') {
+    c.translate(hx * 20, 6 + hy * 20); c.rotate(a);
+    c.strokeStyle = bladeColour('#c9853f'); c.lineWidth = 5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-8, -10); c.lineTo(6, 0); c.lineTo(-8, 10); c.stroke();
+  } else if (weapon === 'staff') {
+    line(4, 44, '#8a5a2b', 4);
+    c.fillStyle = bladeColour('#b98cff');
+    c.beginPath(); c.arc(hx * 48, 6 + hy * 48, 7, 0, 7); c.fill();
+  } else if (weapon === 'shield') {
+    c.fillStyle = '#d9482b';
+    c.beginPath(); c.arc(hx * 18, 6 + hy * 18, 12, 0, 7); c.fill();
+    c.fillStyle = '#f2f2f2';
+    c.beginPath(); c.arc(hx * 18, 6 + hy * 18, 5, 0, 7); c.fill();
+  } else if (weapon === 'whip') {
+    var long = swing > 0 ? 120 : 40;
+    c.strokeStyle = bladeColour('#fff36a'); c.lineWidth = 3; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(hx * 10, 6 + hy * 10);
+    for (var i = 1; i <= 6; i++) {
+      var far = 10 + long * i / 6, wob = Math.sin(clock * 20 + i) * 6;
+      c.lineTo(hx * far - hy * wob, 6 + hy * far + hx * wob);
+    }
+    c.stroke();
+  } else if (weapon === 'daggers') {
+    line(12, 28, bladeColour('#d9dde6'), 3);
+    c.strokeStyle = bladeColour('#d9dde6'); c.lineWidth = 3;
+    c.beginPath(); c.moveTo(Math.cos(a + 0.7) * 12, 6 + Math.sin(a + 0.7) * 12); c.lineTo(Math.cos(a + 0.7) * 28, 6 + Math.sin(a + 0.7) * 28); c.stroke();
+  } else if (weapon === 'trident') {
+    line(6, 48, '#3f8fe0', 3);
+    c.strokeStyle = bladeColour('#d9dde6'); c.lineWidth = 3;
+    for (var k = -1; k <= 1; k++) {
+      c.beginPath(); c.moveTo(hx * 46, 6 + hy * 46); c.lineTo(Math.cos(a + k * 0.25) * 62, 6 + Math.sin(a + k * 0.25) * 62); c.stroke();
+    }
+  } else if (weapon === 'axe') {
+    line(6, 40, '#8a5a2b', 4);
+    c.translate(hx * 40, 6 + hy * 40); c.rotate(a);
+    c.fillStyle = bladeColour('#9aa3b2');
+    c.beginPath(); c.moveTo(-3, -3); c.lineTo(8, -15); c.lineTo(8, 15); c.lineTo(-3, 3); c.fill();
+  } else if (weapon === 'slingshot') {
+    c.translate(hx * 16, 6 + hy * 16); c.rotate(a);
+    c.strokeStyle = bladeColour('#8a5a2b'); c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-6, 0); c.lineTo(4, 0); c.lineTo(10, -8); c.moveTo(4, 0); c.lineTo(10, 8); c.stroke();
+    c.strokeStyle = '#d9482b'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(10, -8); c.lineTo(swing > 0 ? 18 : 3, 0); c.lineTo(10, 8); c.stroke();
+  } else if (weapon === 'fish') {
+    c.translate(hx * 30, 6 + hy * 30); c.rotate(a);
+    c.fillStyle = bladeColour('#3fa0d0');
+    c.beginPath(); c.ellipse(0, 0, 18, 9, 0, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(-16, 0); c.lineTo(-27, -9); c.lineTo(-27, 9); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(10, -3, 3.5, 0, 7); c.fill();
+    c.fillStyle = '#222'; c.beginPath(); c.arc(11, -3, 1.6, 0, 7); c.fill();
+  } else if (weapon === 'icewand') {
+    line(4, 40, '#dff6ff', 4);
+    c.fillStyle = bladeColour('#8fd3f4');
+    c.beginPath(); c.arc(hx * 46, 6 + hy * 46, 8, 0, 7); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(hx * 46 - 8, 6 + hy * 46); c.lineTo(hx * 46 + 8, 6 + hy * 46); c.moveTo(hx * 46, 6 + hy * 46 - 8); c.lineTo(hx * 46, 6 + hy * 46 + 8); c.stroke();
+  } else if (weapon === 'firesword') {
+    line(18, 42, bladeColour('#ff6a2b'), 5);
+    line(11, 17, '#8a5a2b', 5);
+    c.fillStyle = '#ffd84a';
+    c.beginPath(); c.arc(hx * 46, 6 + hy * 46 - 4 + Math.sin(clock * 15) * 2, 5, 0, 7); c.fill();
+  } else if (weapon === 'bubble') {
+    line(4, 34, '#8a5a2b', 3);
+    c.strokeStyle = bladeColour('#a0dcff'); c.lineWidth = 3;
+    c.beginPath(); c.arc(hx * 42, 6 + hy * 42, 9, 0, 7); c.stroke();
+    c.fillStyle = 'rgba(160,220,255,0.35)'; c.fill();
+  } else if (weapon === 'bombs') {
+    c.fillStyle = bladeColour('#a9773a');
+    c.beginPath(); c.arc(hx * 18, 6 + hy * 18, 12, 0, 7); c.fill();
+    c.fillStyle = '#222';
+    c.beginPath(); c.arc(hx * 18, 6 + hy * 18 - 8, 6, 0, 7); c.fill();
+    c.strokeStyle = '#c9853f'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(hx * 18 + 3, 6 + hy * 18 - 12); c.lineTo(hx * 18 + 8, 6 + hy * 18 - 18); c.stroke();
+  } else if (weapon === 'fan') {
+    line(4, 22, '#8a5a2b', 4);
+    c.translate(hx * 24, 6 + hy * 24); c.rotate(a + (swing > 0 ? Math.sin(clock * 40) * 0.3 : 0));
+    c.fillStyle = bladeColour('#ff9ad5');
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 26, -0.8, 0.8); c.closePath(); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 1;
+    for (var f = -2; f <= 2; f++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(f * 0.35) * 26, Math.sin(f * 0.35) * 26); c.stroke(); }
   } else {
-    line(18, 42, '#d9dde6', 4);
+    line(18, 42, bladeColour('#d9dde6'), 4);
     line(11, 17, '#8a5a2b', 5);
   }
+  c.restore();
 }
 
 function drawHero(c, x, y, look, facing, swing, scale, walk, weapon) {
   var step = Math.sin(walk || 0) * 5;
   c.save();
   c.translate(x, y);
-  c.scale(scale || 1, scale || 1);
+  var big = (scale || 1) * sizeFactor(look);
+  c.scale(big, big);
   c.fillStyle = 'rgba(0,0,0,0.2)';
   c.beginPath(); c.ellipse(0, 27, 13, 4, 0, 0, 7); c.fill();
   // legs and shoes
   c.strokeStyle = '#3a3a55'; c.lineWidth = 6; c.lineCap = 'round';
   c.beginPath(); c.moveTo(-5, 14); c.lineTo(-5 + step, 24); c.stroke();
   c.beginPath(); c.moveTo(5, 14); c.lineTo(5 - step, 24); c.stroke();
-  c.strokeStyle = '#222'; c.lineWidth = 6;
+  c.strokeStyle = look.shoes || '#222'; c.lineWidth = 6;
   c.beginPath(); c.moveTo(-5 + step, 25); c.lineTo(-4 + step, 25); c.stroke();
   c.beginPath(); c.moveTo(5 - step, 25); c.lineTo(6 - step, 25); c.stroke();
   // the arm that is not holding the weapon
@@ -1266,9 +1477,17 @@ function drawHero(c, x, y, look, facing, swing, scale, walk, weapon) {
   var side = Math.cos(a) >= 0 ? -1 : 1;
   c.strokeStyle = look.skin; c.lineWidth = 5;
   c.beginPath(); c.moveTo(side * 9, 1); c.lineTo(side * 13, 11 - step * 0.6); c.stroke();
+  drawLookBit(c, look, 'wings');
+  // a cape, if you have one, goes behind the body
+  if (look.cape) {
+    c.fillStyle = look.cape;
+    c.beginPath(); c.moveTo(-9, -2); c.lineTo(9, -2); c.lineTo(14 + step * 0.5, 21); c.lineTo(-14 + step * 0.5, 21); c.fill();
+    drawCapePattern(c, look, step);    // stripes, dots and so on (round3b.js)
+  }
   // body
   c.fillStyle = look.shirt;
   roundBox(c, -10, -3, 20, 20, 6); c.fill();
+  drawLookBit(c, look, 'badge');
   if (look.style === 'Long') {
     c.fillStyle = look.hair;
     roundBox(c, -12, -18, 24, 22, 8); c.fill();
@@ -1286,6 +1505,8 @@ function drawHero(c, x, y, look, facing, swing, scale, walk, weapon) {
   c.beginPath(); c.arc(0, -14, 10, Math.PI, 0); c.fill();
   c.fillStyle = '#222';
   c.fillRect(-5, -12, 3, 3); c.fillRect(2, -12, 3, 3);
+  drawLookBit(c, look, 'face');
+  drawHat(c, look.hat);
   // the weapon, then the arm and hand holding it
   drawWeapon(c, weapon || 'sword', a, swing);
   c.strokeStyle = look.skin; c.lineWidth = 5; c.lineCap = 'round';
@@ -1295,7 +1516,9 @@ function drawHero(c, x, y, look, facing, swing, scale, walk, weapon) {
 
 function drawMonster(m) {
   var c = ctx, look = m.look, r = m.r;
+  if (drawSpecial(m)) return;
   c.save();
+  c.globalAlpha = monsterAlpha(m);
   c.translate(m.x, m.y);
   c.fillStyle = 'rgba(0,0,0,0.2)';
   c.beginPath(); c.ellipse(0, r * 0.9, r * 0.9, r * 0.3, 0, 0, 7); c.fill();
@@ -1347,8 +1570,9 @@ function drawMonster(m) {
   }
   c.strokeStyle = '#222'; c.lineWidth = 2;
   c.beginPath(); c.moveTo(-r * 0.3, r * 0.45); c.lineTo(r * 0.3, r * 0.45); c.stroke();
+  drawExtras(m, c);
   c.restore();
-  if ((!m.style || m.child) && m.hp < m.maxHp) {
+  if (!m.bar && m.hp < m.maxHp) {
     c.fillStyle = '#400'; c.fillRect(m.x - r, m.y - r - 10, r * 2, 4);
     c.fillStyle = '#f44'; c.fillRect(m.x - r, m.y - r - 10, r * 2 * m.hp / m.maxHp, 4);
   }
@@ -1394,60 +1618,6 @@ function drawFog() {
   ctx.drawImage(fog, 0, 0);
 }
 
-function drawSchool() {
-  var c = ctx;
-  // the wall and the board
-  c.fillStyle = '#c9b48a';
-  c.fillRect(0, 0, W, 150);
-  c.fillStyle = '#2f5f4a';
-  c.fillRect(250, 30, 300, 80);
-  c.fillStyle = '#e8f2e8';
-  c.font = 'bold 22px Trebuchet MS, sans-serif';
-  c.textAlign = 'center';
-  c.fillText('MYTHS', 400, 62);
-  c.font = '14px Trebuchet MS, sans-serif';
-  c.fillText('(just old stories... right?)', 400, 88);
-  // the desks. Yours is the yellow one.
-  DESKS.forEach(function (d) {
-    var mine = d[0] === MY_DESK.x && d[1] === MY_DESK.y;
-    c.fillStyle = mine ? '#f2c230' : '#a9753f';
-    roundBox(c, d[0] - 34, d[1] + 8, 68, 30, 5); c.fill();
-  });
-  // the door, on the right
-  c.fillStyle = school.step === 2 ? '#bfeaff' : '#7a4a2b';
-  c.fillRect(W - 22, 230, 22, 140);
-  // classmates and the teacher
-  CLASSMATES.forEach(function (kid) {
-    drawHero(c, kid.x, kid.y - 12, kid.look, 1.2, 0, 1, 0, 'none');
-    if (school.step === 2) drawBubble(c, 'AAAH!', kid.x, kid.y - 56);
-    else if (Math.hypot(p.x - kid.x, p.y - kid.y) < 80) drawBubble(c, kid.say, kid.x, kid.y - 56);
-  });
-  drawHero(c, 400, 160, TEACHER_LOOK, 1.2, 0, 1, 0, 'none');
-  var say = school.step === 0 ? 'Sit at your desk, please. The yellow one!'
-    : school.step === 1 ? 'Today we learn about myths. They are NOT real.'
-    : 'Everybody stay calm! ...What IS that?';
-  drawBubble(c, say, 400, 205);
-  c.fillStyle = 'rgba(0,0,0,0.65)';
-  c.font = 'bold 18px Trebuchet MS, sans-serif';
-  c.textAlign = 'center';
-  var hint = school.step === 0 ? 'Walk to the yellow desk.'
-    : school.step === 1 ? 'Shh. Listen to the teacher...'
-    : 'SCREECH! Something is outside! Run out of the door! >>';
-  c.fillText(hint, W / 2, H - 16);
-  c.textAlign = 'left';
-}
-
-function drawCross() {
-  var c = ctx;
-  c.fillStyle = 'rgba(255,255,255,0.35)';
-  c.fillRect(W - 50, 0, 50, H);
-  c.fillStyle = 'rgba(0,0,0,0.65)';
-  c.font = 'bold 18px Trebuchet MS, sans-serif';
-  c.textAlign = 'center';
-  c.fillText('Dodge the ' + myth.hazard + '! Get to the other side! >>', W / 2, H - 16);
-  c.textAlign = 'left';
-}
-
 function drawBubble(c, text, x, y) {
   c.font = 'bold 13px Trebuchet MS, sans-serif';
   c.textAlign = 'center';
@@ -1465,7 +1635,7 @@ function drawFriends() {
   var goodOnes = 0;
   myth.friends.forEach(function (name, i) {
     var x = FRIEND_SPOTS[i][0], y = FRIEND_SPOTS[i][1];
-    var line = i === p.spy ? lines.spy : lines.good[goodOnes++];
+    var line = !isSpy(i) ? lines.good[goodOnes++] : p.spies[0] === i ? lines.spy : lines.spy2;
     var asking = quest && quest.friend === i;
     drawHero(c, x, y, FRIEND_LOOKS[i], 1.2, 0, 1, 0, 'none');
     c.font = 'bold 13px Trebuchet MS, sans-serif';
@@ -1473,11 +1643,11 @@ function drawFriends() {
     c.fillStyle = 'rgba(0,0,0,0.6)';
     c.fillText(name, x, y + 44);
     c.font = '12px Trebuchet MS, sans-serif';
-    c.fillText('child of ' + myth.gods[i].name, x, y + 58);
+    c.fillText(p.companion === i ? 'coming with you!' : 'child of ' + myth.gods[i].name, x, y + 58);
     // walk up to a friend to hear what they say
     if (asking && quest.cheer > 0) drawBubble(c, 'Thank you!', x, y - 45);
     else if (asking && !quest.done) drawBubble(c, 'Quest! ' + questText(quest.info), x, y - 45);
-    else if (Math.hypot(p.x - x, p.y - y) < 80) drawBubble(c, line, x, y - 45);
+    else if (Math.hypot(p.x - x, p.y - y) < 80) drawBubble(c, line + '  (E to talk)', x, y - 45);
     else drawBubble(c, '...', x, y - 45);
   });
 }
@@ -1542,11 +1712,12 @@ function drawCamp() {
   c.fillRect(W - 62, H / 2 + 58, 62, 12);
   c.fillStyle = 'rgba(0,0,0,0.6)';
   c.font = 'bold 15px Trebuchet MS, sans-serif';
-  c.fillText('Level ' + (level + 1), W - 100, H / 2 - 6);
+  c.fillText('World map', W - 100, H / 2 - 6);
   c.fillText('this way >>', W - 100, H / 2 + 14);
   c.font = 'bold 14px Trebuchet MS, sans-serif';
-  c.fillText('Walk up to friends to talk.', 340, 470);
-  c.fillText('The gate goes to the next level.', 340, 488);
+  c.fillText('Story fire', 220, 420);
+  c.fillText('Stand by a friend and press E to talk.', 400, 470);
+  c.fillText('vv Village: shops, pets and games vv', 400, 490);
   c.textAlign = 'left';
 }
 
@@ -1563,15 +1734,18 @@ function drawHeart(x, y, full) {
 function draw() {
   var c = ctx;
   var info = myth ? myth.levels[level] : null;
-  c.fillStyle = !info ? '#333' : inSchool ? '#ead9b0' : inMaze ? '#7d7788' : inCamp ? '#8fcf7f' : info.ground;
+  c.fillStyle = !info || !p ? '#333' : groundColour(info);
   c.fillRect(0, 0, W, H);
   if (!p || !info) return;
+  c.save();
+  if (shake > 0) c.translate(Math.random() * 8 - 4, Math.random() * 8 - 4);   // screen shake
 
   c.fillStyle = 'rgba(0,0,0,0.08)';
   decor.forEach(function (d) {
     c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill();
   });
 
+  drawGround();
   items.forEach(function (it) {
     var bob = Math.sin(clock * 4 + it.x) * 3;
     c.fillStyle = '#f2c230';
@@ -1579,7 +1753,7 @@ function draw() {
     c.fillStyle = '#fff3b0';
     c.beginPath(); c.arc(it.x - 3, it.y + bob - 3, 4, 0, 7); c.fill();
   });
-  if (quest && !inCamp) {
+  if (quest && !inCamp && !inSecret && !place) {
     drawHero(c, quest.x, quest.y, HELPER_LOOK, 0.6, 0, 1, 0, 'none');
     var say = quest.cheer > 0 ? 'Thank you!' : quest.done ? '' : questText(quest.info);
     c.font = 'bold 13px Trebuchet MS, sans-serif';
@@ -1595,12 +1769,15 @@ function draw() {
     c.fillText(quest.who, quest.x + 20, quest.y + 44);
     c.textAlign = 'left';
   }
-  if (inCamp) drawCamp();
+  if (inCamp) { if (inMarket) drawMarket(); else drawCamp(); }
   if (inMaze) drawMaze();
-  if (inSchool) drawSchool();
-  if (inCross) drawCross();
-  pickups.forEach(function (h) { drawHeart(h.x, h.y + Math.sin(clock * 5) * 2, true); });
-  monsters.forEach(drawMonster);
+  pickups.forEach(drawPickup);
+  drawPowerThings();
+  drawFurniture();
+  drawRound3aFloor();    // rocks and banana skins (round3a.js)
+  drawRound3bFloor();    // sidekick, diary pages, villagers, rival and the hall door (round3b.js)
+  monsters.forEach(function (m) { if (m.chicken > 0) drawChicken(m); else drawMonster(m); });
+  monsters.forEach(drawMonsterStatus);
 
   if (pet) {
     c.fillStyle = '#f2c230';
@@ -1610,25 +1787,15 @@ function draw() {
     c.fillStyle = '#222';
     c.fillRect(pet.x - 5, pet.y - 3, 3, 3); c.fillRect(pet.x + 2, pet.y - 3, 3, 3);
   }
+  drawAllies();
   if (p.shield > 0) {
     c.strokeStyle = '#ffe680'; c.lineWidth = 4;
     c.beginPath(); c.arc(p.x, p.y, 28, 0, 7); c.stroke();
   }
-  if (!(p.hurt > 0 && Math.floor(clock * 12) % 2 === 0)) {
-    drawHero(c, p.x, p.y, hero, p.facing, p.swing, 1, p.walk, inSchool ? 'none' : p.weapon);
-  }
+  drawPlayers();
+  drawFurnitureTop();
 
-  shots.forEach(function (s) {
-    if (s.arrow) {
-      var len = Math.hypot(s.vx, s.vy);
-      c.strokeStyle = '#5a3a1e'; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(s.x - s.vx / len * 18, s.y - s.vy / len * 18); c.lineTo(s.x, s.y); c.stroke();
-      c.fillStyle = '#d9dde6';
-    } else {
-      c.fillStyle = s.fire ? '#ff8a2b' : '#fff36a';
-    }
-    c.beginPath(); c.arc(s.x, s.y, s.arrow ? 3 : s.r, 0, 7); c.fill();
-  });
+  shots.forEach(drawShot);
   badShots.forEach(function (s) {
     c.fillStyle = s.color;
     c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill();
@@ -1638,6 +1805,8 @@ function draw() {
     if (e.type === 'ring') {
       c.strokeStyle = e.color; c.lineWidth = 5;
       c.beginPath(); c.arc(e.x, e.y, e.r, 0, 7); c.stroke();
+    } else if (e.type === 'beam') {
+      drawBeam(e);
     } else if (e.type === 'zap') {
       c.strokeStyle = '#fff36a'; c.lineWidth = 5;
       c.beginPath(); c.moveTo(e.x - 30, e.y - 300); c.lineTo(e.x + 12, e.y - 150); c.lineTo(e.x - 12, e.y - 120); c.lineTo(e.x, e.y); c.stroke();
@@ -1646,6 +1815,10 @@ function draw() {
     }
   });
 
+  drawRound3aTop();    // shields, ink, the finishing move and damage numbers (round3a.js)
+  drawRound3bTop();    // the sidekick's speech bubble (round3b.js)
+  drawSky();
+  drawPlaceTop();    // flickering lights, sandstorms and so on (round2c.js)
   if (inMaze) {
     drawFog();
     c.fillStyle = '#fff';
@@ -1655,14 +1828,33 @@ function draw() {
     c.textAlign = 'left';
   }
 
+  c.restore();
+
   // hearts, level name and boss health
   for (var i = 0; i < p.maxHp; i++) drawHeart(22 + i * 26, 22, i < p.hp);
-  c.fillStyle = inMaze ? '#fff' : 'rgba(0,0,0,0.6)';
+  drawTopLines(info);
+  monsters.forEach(function (m) {
+    if (!m.bar) return;
+    c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(200, H - 26, 400, 14);
+    c.fillStyle = '#f23a4a'; c.fillRect(200, H - 26, 400 * Math.max(0, m.hp) / m.maxHp, 14);
+    c.fillStyle = '#fff'; c.textAlign = 'center';
+    c.fillText(m.look.name, W / 2, H - 32);
+    c.textAlign = 'left';
+  });
+  drawHud();
+  drawExtrasHud();
+}
+
+// The level name, the hero's name and the quest line. (round5d.js draws a tidier, smaller version when the compact HUD is on.)
+function drawTopLines(info) {
+  var c = ctx;
+  c.fillStyle = inMaze || inSecret || (place && place.lightText) ? '#fff' : 'rgba(0,0,0,0.6)';
   c.font = 'bold 16px Trebuchet MS, sans-serif';
   c.textAlign = 'right';
-  c.fillText(inSchool ? 'School' : inCross ? 'On the way to level ' + (level + 1) : inMaze ? myth.maze : inCamp ? myth.camp : 'Level ' + (level + 1) + ': ' + info.title, W - 12, 24);
+  c.fillText(placeTitle(info), W - 12, 24);
   c.textAlign = 'left';
-  c.fillText(inSchool ? hero.name : hero.name + ', child of ' + god.name, 12, 50);
+  var title = heroTitle();
+  c.fillText(hero.name + (title ? ' ' + title : '') + ', child of ' + parents(), 12, 50);
   if (quest) {
     c.fillText(quest.done ? 'Quest done! You got ' + PRIZES[quest.info.prize] + '.' : 'Quest: ' + quest.got + ' of ' + quest.info.count, 12, 72);
     if (quest.cheer > 0) {
@@ -1674,14 +1866,6 @@ function draw() {
       c.font = 'bold 16px Trebuchet MS, sans-serif';
     }
   }
-  monsters.forEach(function (m) {
-    if (!m.style || m.child) return;
-    c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(200, H - 26, 400, 14);
-    c.fillStyle = '#f23a4a'; c.fillRect(200, H - 26, 400 * Math.max(0, m.hp) / m.maxHp, 14);
-    c.fillStyle = '#fff'; c.textAlign = 'center';
-    c.fillText(m.look.name, W / 2, H - 32);
-    c.textAlign = 'left';
-  });
 }
 
 function updatePowerBar() {
@@ -1690,6 +1874,7 @@ function updatePowerBar() {
     var id = p.powers[i];
     var left = Math.min(1, (p.cool[id] || 0) / POWERS[id].cooldown);
     buttons[i].coolEl.style.width = (left * 100) + '%';
+    buttons[i].style.opacity = powerLocked(id) ? 0.35 : 1;
   }
 }
 
@@ -1712,6 +1897,7 @@ window.addEventListener('keydown', function (e) {
   keys[e.code] = true;
   if (playing) {
     if (e.code.indexOf('Digit') === 0) usePower(Number(e.code.slice(5)) - 1);
+    extraKey(e.code);
     if (e.code === 'Space' || e.code.indexOf('Arrow') === 0) e.preventDefault();
   }
 });
@@ -1749,5 +1935,9 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
   document.getElementById('touch').className = 'on';
 }
 
-titleScreen();
-requestAnimationFrame(frame);
+// the little extra buttons for touch screens
+Array.prototype.forEach.call(document.querySelectorAll('#more button'), function (b) {
+  b.addEventListener('click', function () { if (playing) extraKey(b.getAttribute('data-k')); });
+});
+
+// The game starts at the bottom of camp.js, when every file has loaded.
