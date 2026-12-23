@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mythcraft Library</title>
-<meta name="claude:search" content="A small library app with shelves of short children's stories. You pick a book and turn its pages, search by title, or write your own book with a cover colour and picture. Your own books are saved in your browser. Also called an ebook reader or story maker.">
+<meta name="claude:search" content="A small library app with shelves of short children's stories. You pick a book and turn its pages, search by title, or write your own book with a cover colour and picture. Your own books and bookmarks are saved to your account. Also called an ebook reader or story maker.">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Georgia, 'Times New Roman', serif; background: #f4ecd8; color: #3b2a1a; }
@@ -70,6 +70,8 @@
     <button id="tabMine" type="button">My Books</button>
     <button id="tabWrite" type="button">✏️ Write a Book</button>
   </div>
+
+  <p id="cloudNote" class="empty"></p>
 
   <div id="ageBar" class="agebar">
     <label for="age">🎂 How old are you?</label>
@@ -142,6 +144,89 @@ function saveMine() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(myBooks)); } catch (e) { /* storage blocked: the book stays until the page closes */ }
 }
 let myBooks = loadMine();
+function newId() { return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+for (const book of myBooks) if (!book.id) book.id = newId();   // every book of yours has its own id, like a name tag
+
+// --- saving to your account ---
+// On claude.ai this page can keep your books with the account you are signed in to,
+// so they are still there on another computer. Anywhere else, they stay in this browser.
+// Each book also carries two notes: `inCloud` (the account has it) and `dirty` (changed here, not sent yet).
+const DELETED_KEY = 'mythcraft-library-deleted';
+let cloud = null;                    // this person's own private shelf in the account, once it is found
+let cloudQueue = Promise.resolve();  // sends go one after another, never two at once
+const NOTES = {
+  local: '💾 Your books are saved on this computer.',
+  looking: '☁️ Looking for your account...',
+  slow: '☁️ Still looking for your account. Your books are safe on this computer.',
+  on: '☁️ Your books are saved to your account.',
+  error: '⚠️ Could not reach your account just now. Your books are safe on this computer.'
+};
+function setCloudNote(state) { $('cloudNote').textContent = NOTES[state]; }
+function loadDeleted() { try { return JSON.parse(localStorage.getItem(DELETED_KEY) || '[]'); } catch (e) { return []; } }
+function saveDeleted(list) { try { localStorage.setItem(DELETED_KEY, JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
+function cloudDo(send) {
+  if (!cloud) return;
+  cloudQueue = cloudQueue.then(send).then(() => setCloudNote('on'), () => setCloudNote('error'));
+}
+function cloudSaveBook(book) {
+  cloudDo(() => cloud.doc(book.id)
+    .set({ kind: 'book', title: book.title, author: book.author, color: book.color, picture: book.picture, pages: book.pages })
+    .then(() => { book.inCloud = true; book.dirty = false; saveMine(); }));
+}
+function cloudDeleteBook(id) {
+  saveDeleted(loadDeleted().concat(id));   // remembered until the account has really thrown it away
+  cloudDo(() => cloud.doc(id).delete().then(() => saveDeleted(loadDeleted().filter((d) => d !== id))));
+}
+function bookFromCloud(doc) {
+  const d = doc.data() || {};
+  if (d.kind !== 'book' || typeof d.title !== 'string' || !Array.isArray(d.pages)) return null;
+  const pages = d.pages.filter((p) => typeof p === 'string');
+  if (!pages.length) return null;
+  return { id: doc.id, title: d.title, author: String(d.author || 'Mystery Writer'),
+    color: COLORS.includes(d.color) ? d.color : COLORS[0], picture: String(d.picture || PICTURES[0]), pages, inCloud: true, dirty: false };
+}
+async function connectCloud() {
+  if (!window.claude || typeof window.claude.use !== 'function') { setCloudNote('local'); return; }
+  setCloudNote('looking');
+  const timer = setTimeout(() => setCloudNote('slow'), 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    const me = user ? await user.id() : null;
+    if (!db || !me) { clearTimeout(timer); setCloudNote('local'); return; }
+    const shelf = db.collection('data/users/' + me);
+    const snap = await shelf.get();
+    clearTimeout(timer);
+    const deleted = loadDeleted();
+    const sure = !snap.metadata.fromCache;   // only a fresh answer can tell us a book is really gone
+    const seen = [];
+    for (const doc of snap.docs) {
+      if (doc.id === 'bookmarks') {
+        const places = (doc.data() || {}).places;
+        if (places && typeof places === 'object') {
+          try { localStorage.setItem(PLACE_KEY, JSON.stringify(Object.assign(loadPlaces(), places))); } catch (e) { /* storage blocked */ }
+        }
+        continue;
+      }
+      const book = bookFromCloud(doc);
+      if (!book || deleted.includes(doc.id)) continue;
+      seen.push(book.id);
+      const at = myBooks.findIndex((b) => b.id === book.id);
+      if (at < 0) myBooks.push(book);                  // written on another computer
+      else if (!myBooks[at].dirty) myBooks[at] = book;  // the account's copy is the newest
+    }
+    // a book the account once had, and now does not, was thrown away on another computer
+    if (sure) myBooks = myBooks.filter((b) => !b.inCloud || b.dirty || seen.includes(b.id));
+    saveMine();
+    cloud = shelf;
+    setCloudNote('on');
+    for (const id of deleted) cloudDo(() => cloud.doc(id).delete().then(() => saveDeleted(loadDeleted().filter((d) => d !== id))));
+    for (const book of myBooks) if (!seen.includes(book.id) || book.dirty) cloudSaveBook(book);
+    if (view !== 'write') drawShelves();
+  } catch (e) {
+    clearTimeout(timer);
+    setCloudNote('error');
+  }
+}
 
 let view = 'shelves';   // 'shelves', 'mine' or 'write'
 
@@ -234,9 +319,13 @@ function loadLongBook(id, then) {
 // the page you got to in a long book is remembered in the browser, like a bookmark
 const PLACE_KEY = 'mythcraft-library-bookmarks';
 function loadPlaces() { try { return JSON.parse(localStorage.getItem(PLACE_KEY) || '{}'); } catch (e) { return {}; } }
+let placeTimer = null;
 function savePlace() {
   if (!openedBook || !openedBook.long) return;
   try { const places = loadPlaces(); places[openedBook.long] = pageNumber; localStorage.setItem(PLACE_KEY, JSON.stringify(places)); } catch (e) { /* storage blocked */ }
+  // wait until the page turning stops, then send the bookmarks to the account once
+  clearTimeout(placeTimer);
+  placeTimer = setTimeout(() => cloudDo(() => cloud.doc('bookmarks').set({ kind: 'bookmarks', places: loadPlaces() })), 4000);
 }
 
 function openBook(book, mine) {
@@ -301,8 +390,10 @@ document.addEventListener('keydown', (e) => {
 $('rDelete').onclick = () => {
   // ask first: the first press changes the button, the second press really does it
   if ($('rDelete').textContent === 'Throw away') { $('rDelete').textContent = 'Really? Press again'; return; }
-  myBooks = myBooks.filter((b) => b !== openedBook);
+  const gone = openedBook;
+  myBooks = myBooks.filter((b) => b.id !== gone.id);
   saveMine(); closeBook(); drawShelves();
+  if (gone.inCloud || cloud) cloudDeleteBook(gone.id);
 };
 $('rEdit').onclick = () => { const book = openedBook; closeBook(); startWriting(book); };
 
@@ -354,10 +445,12 @@ $('wSave').onclick = () => {
   const title = $('wTitle').value.trim();
   if (!title) { $('wMsg').textContent = 'Your book needs a title!'; $('wTitle').focus(); return; }
   if (!pages.length) { $('wMsg').textContent = 'Your book needs some words!'; $('wText').focus(); return; }
-  const book = { title, author: $('wAuthor').value.trim() || 'Mystery Writer', color: draft.color, picture: draft.picture, pages };
-  const at = myBooks.indexOf(draftOf);
+  const book = { id: draftOf ? draftOf.id : newId(), title, author: $('wAuthor').value.trim() || 'Mystery Writer',
+    color: draft.color, picture: draft.picture, pages, inCloud: draftOf ? !!draftOf.inCloud : false, dirty: true };
+  const at = myBooks.findIndex((b) => b.id === book.id);
   if (at >= 0) myBooks[at] = book; else myBooks.push(book);
   saveMine();
+  cloudSaveBook(book);
   show('mine');
 };
 
@@ -369,6 +462,7 @@ $('ageClear').onclick = () => { $('age').value = ''; drawShelves(); };
 $('search').oninput = () => { if (view === 'write') show('shelves'); else drawShelves(); };
 
 show('shelves');
+connectCloud();
 </script>
 </body>
 </html>
