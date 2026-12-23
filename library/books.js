@@ -602,8 +602,8 @@ const BOOKS = [
   {
     title: 'The Lighthouse Keeper\'s Last Winter',
     author: 'Mythcraft Library',
-    shelf: 'Grown-Ups',
-    ages: [14, 120],
+    shelf: 'Quiet Stories',
+    ages: [7, 120],
     color: '#353b48',
     picture: '🗼',
     pages: [
@@ -618,8 +618,8 @@ const BOOKS = [
   {
     title: 'How to Do Nothing on a Sunday',
     author: 'Mythcraft Library',
-    shelf: 'Grown-Ups',
-    ages: [14, 120],
+    shelf: 'Quiet Stories',
+    ages: [7, 120],
     color: '#cc8e35',
     picture: '☕',
     pages: [
@@ -634,8 +634,8 @@ const BOOKS = [
   {
     title: 'The Allotment',
     author: 'Mythcraft Library',
-    shelf: 'Grown-Ups',
-    ages: [14, 120],
+    shelf: 'Quiet Stories',
+    ages: [7, 120],
     color: '#44693d',
     picture: '🌱',
     pages: [
@@ -700,8 +700,8 @@ const BOOKS = [
   {
     title: 'The Adventures of Sherlock Holmes',
     author: 'Arthur Conan Doyle',
-    shelf: 'Grown-Ups',
-    ages: [11, 120],
+    shelf: 'Long Chapter Books',
+    ages: [9, 120],
     color: '#4b4b4b',
     picture: '🔎',
     long: 'sherlock',
@@ -710,8 +710,8 @@ const BOOKS = [
   {
     title: 'Three Men in a Boat',
     author: 'Jerome K. Jerome',
-    shelf: 'Grown-Ups',
-    ages: [14, 120],
+    shelf: 'Long Chapter Books',
+    ages: [7, 120],
     color: '#1289a7',
     picture: '🛶',
     long: 'threemen',
@@ -816,5 +816,65 @@ const BOOKS = [
     picture: '🌍',
     long: 'eightydays',
     pageCount: 591
+  },
+  {
+    title: 'Persuasion',
+    author: 'Jane Austen',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#b56576',
+    picture: '💌',
+    long: 'persuasion',
+    pageCount: 774
+  },
+  {
+    title: 'Jane Eyre',
+    author: 'Charlotte Brontë',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#4a4e69',
+    picture: '🕯️',
+    long: 'janeeyre',
+    pageCount: 1713
+  },
+  {
+    title: 'Great Expectations',
+    author: 'Charles Dickens',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#3d405b',
+    picture: '⚓',
+    long: 'greatexpectations',
+    pageCount: 1712
+  },
+  {
+    title: 'The Time Machine',
+    author: 'H. G. Wells',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#b5651d',
+    picture: '⏳',
+    long: 'timemachine',
+    pageCount: 267
+  },
+  {
+    title: 'The War of the Worlds',
+    author: 'H. G. Wells',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#9b2226',
+    picture: '👽',
+    long: 'warofworlds',
+    pageCount: 573
+  },
+  {
+    title: 'The Hound of the Baskervilles',
+    author: 'Arthur Conan Doyle',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#283618',
+    picture: '🐕',
+    long: 'hound',
+    pageCount: 540
   }
 ];

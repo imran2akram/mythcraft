@@ -43,6 +43,12 @@ BOOKS = [
     ('pinocchio', 500, r'^CHAPTER \d+$', None, None),
     ('eightydays', 103, rf'^CHAPTER {ROMAN}\.\n', None, None),
     ('littleprincess', 146, r'^\d+$', None, 'End of Project Gutenberg'),
+    ('persuasion', 105, rf'^CHAPTER {ROMAN}\.$', r'^Finis$', None),
+    ('janeeyre', 1260, rf'^CHAPTER {ROMAN}(—[A-Z]+)?$', None, None),
+    ('greatexpectations', 1400, rf'^Chapter {ROMAN}\.$', None, None),
+    ('timemachine', 35, rf'^{ROMAN}\.\n\S', None, None),
+    ('warofworlds', 36, rf'^{ROMAN}\.\n[A-Z]', r'^BOOK (ONE|TWO)\n', None),
+    ('hound', 2852, r'^Chapter \d+\.\n', r'^THE END$', None),
 ]
 
 
