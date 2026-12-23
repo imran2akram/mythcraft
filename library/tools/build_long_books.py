@@ -1,0 +1,107 @@
+"""Turn plain-text classics into page files for the library.
+
+Usage: python3 build_long_books.py <folder of Project Gutenberg .txt files> <output folder>
+
+The input files are named by their Project Gutenberg number (11.txt and so on).
+Only the story text between the START and END markers is used. Each book becomes
+long/<id>.js, which sets LONG_BOOKS[id] = { chapters: [[title, first page]], pages: [...] }.
+"""
+import json
+import re
+import sys
+
+WORDS_PER_PAGE = 130
+
+ROMAN = r'[IVXLC]+'
+BOOKS = [
+    # id, file number, chapter heading pattern, paragraphs to drop, text to stop at
+    ('alice', 11, rf'^CHAPTER {ROMAN}\.\n', r'^THE END$', None),
+    ('oz', 55, rf'^Chapter {ROMAN}\n', None, None),
+    ('willows', 289, rf'^{ROMAN}\.\n[A-Z“]', None, None),
+    ('blackbeauty', 271, r'^\d\d [A-Z][^\n]{0,70}$', r'^Part [IVX]+$', None),
+    ('treasure', 120, rf'^{ROMAN}\n\S', r'^PART [A-Z]+--', None),
+    ('sherlock', 1661, rf'^{ROMAN}\. [A-Z][A-Z ’\-]+$', None, None),
+    ('threemen', 308, rf'^CHAPTER {ROMAN}\.$', None, 'Footnotes.'),
+]
+
+
+def clean(par):
+    par = re.sub(r'\[(Illustration|Picture)[^\]]*\]', '', par)
+    par = re.sub(r'\{\d+\}', '', par)
+    par = re.sub(r'_([^_\n]+)_', r'\1', par)
+    lines = [ln.strip() for ln in par.split('\n') if ln.strip()]
+    if not lines:
+        return ''
+    # short lines mean a poem or a sign: keep its line breaks
+    verse = len(lines) > 1 and sum(len(ln) for ln in lines) / len(lines) < 48
+    text = ('\n' if verse else ' ').join(lines)
+    return re.sub(r'[ \t]+', ' ', text).strip()
+
+
+def split_long(par):
+    """Break a very long paragraph into page-sized pieces at sentence ends."""
+    if len(par.split()) <= WORDS_PER_PAGE * 1.6 or '\n' in par:
+        return [par]
+    pieces, cur = [], ''
+    for sentence in re.split(r'(?<=[.!?”])\s+(?=[A-Z“])', par):
+        if cur and len((cur + ' ' + sentence).split()) > WORDS_PER_PAGE:
+            pieces.append(cur)
+            cur = sentence
+        else:
+            cur = (cur + ' ' + sentence).strip()
+    if cur:
+        pieces.append(cur)
+    return pieces
+
+
+def build(src_dir, number, heading, drop, stop):
+    text = open(f'{src_dir}/{number}.txt', encoding='utf-8-sig').read().replace('\r', '')
+    text = text[text.index('\n', text.index('*** START OF')) + 1:text.index('*** END OF')]
+    pars = [p.strip('\n') for p in re.split(r'\n\s*\n', text) if p.strip()]
+    pars = [re.sub(r'^[ \t]+', '', p, flags=re.M) for p in pars]
+    first = next(i for i, p in enumerate(pars) if re.search(heading, p + '\n' if '\n' not in p else p))
+    chapters, pages, cur, words = [], [], [], 0
+
+    def flush():
+        nonlocal cur, words
+        if cur:
+            pages.append('\n\n'.join(cur))
+        cur, words = [], 0
+
+    for raw in pars[first:]:
+        if stop and raw.strip() == stop:
+            break
+        if drop and re.search(drop, raw):
+            continue
+        if re.search(heading, raw + '\n' if '\n' not in raw else raw):
+            flush()
+            title = ' '.join(ln.strip() for ln in raw.split('\n') if ln.strip())
+            chapters.append([title, len(pages)])
+            cur, words = [title], 0
+            continue
+        par = clean(raw)
+        if not par:
+            continue
+        for piece in split_long(par):
+            n = len(piece.split())
+            if words and words + n > WORDS_PER_PAGE:
+                flush()
+            cur.append(piece)
+            words += n
+    flush()
+    return chapters, pages
+
+
+def main():
+    src_dir, out_dir = sys.argv[1], sys.argv[2]
+    for book_id, number, heading, drop, stop in BOOKS:
+        chapters, pages = build(src_dir, number, heading, drop, stop)
+        with open(f'{out_dir}/{book_id}.js', 'w', encoding='utf-8') as f:
+            f.write(f'LONG_BOOKS[{json.dumps(book_id)}] = {{\n  chapters: {json.dumps(chapters, ensure_ascii=False)},\n  pages: [\n')
+            f.write(',\n'.join('    ' + json.dumps(p, ensure_ascii=False) for p in pages))
+            f.write('\n  ]\n};\n')
+        sizes = [len(p.split()) for p in pages]
+        print(book_id, len(pages), 'pages,', len(chapters), 'chapters, longest page', max(sizes), 'words')
+
+
+main()

@@ -1,6 +1,7 @@
 // The books that live on the library shelves.
 // Each book is one item in this list. A book has a title, an author,
 // a shelf it sits on, the ages it is for (youngest, oldest), a cover (a colour and a picture) and its pages.
+// A very long book keeps its pages in its own file in the long/ folder, and says which one with `long`.
 const BOOKS = [
   {
     title: 'The Dragon Who Was Scared of Fire',
@@ -645,5 +646,75 @@ const BOOKS = [
       'The man on plot 15 told her she had put them in too deep. He was right. He also brought her a flask of tea and said her father had talked about her every Saturday for thirty years, and that it had been, frankly, a bit much.',
       'She did not hand back the key. The beans came up in April, crooked and too close together. She wrote it in the notebook, under his last entry, in handwriting she noticed was not so different from his: "Row 2. Up at last. Try again."'
     ]
+  },
+  {
+    title: 'Alice\'s Adventures in Wonderland',
+    author: 'Lewis Carroll',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#2e86de',
+    picture: '🐇',
+    long: 'alice',
+    pageCount: 247
+  },
+  {
+    title: 'The Wonderful Wizard of Oz',
+    author: 'L. Frank Baum',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#10ac84',
+    picture: '🌪️',
+    long: 'oz',
+    pageCount: 367
+  },
+  {
+    title: 'The Wind in the Willows',
+    author: 'Kenneth Grahame',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#6a8f3a',
+    picture: '🐸',
+    long: 'willows',
+    pageCount: 546
+  },
+  {
+    title: 'Black Beauty',
+    author: 'Anna Sewell',
+    shelf: 'Long Chapter Books',
+    ages: [7, 14],
+    color: '#2d3436',
+    picture: '🐴',
+    long: 'blackbeauty',
+    pageCount: 573
+  },
+  {
+    title: 'Treasure Island',
+    author: 'Robert Louis Stevenson',
+    shelf: 'Long Chapter Books',
+    ages: [9, 120],
+    color: '#b9770e',
+    picture: '🏝️',
+    long: 'treasure',
+    pageCount: 665
+  },
+  {
+    title: 'The Adventures of Sherlock Holmes',
+    author: 'Arthur Conan Doyle',
+    shelf: 'Grown-Ups',
+    ages: [11, 120],
+    color: '#4b4b4b',
+    picture: '🔎',
+    long: 'sherlock',
+    pageCount: 960
+  },
+  {
+    title: 'Three Men in a Boat',
+    author: 'Jerome K. Jerome',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#1289a7',
+    picture: '🛶',
+    long: 'threemen',
+    pageCount: 662
   }
 ];
