@@ -169,5 +169,185 @@ const BOOKS = [
       'Marlo took the biggest breath of any whale ever and sang. The sailors followed the sound, away from the rocks and safe into the bay.',
       'After that, nobody asked Marlo to be quiet. They just held on to their rocks.'
     ]
+  },
+  {
+    title: 'The Dragon Who Collected Hats',
+    author: 'Mythcraft Library',
+    shelf: 'Dragons',
+    color: '#b33939',
+    picture: '🎩',
+    pages: [
+      'Most dragons sleep on a pile of gold. Not Figg. Figg slept on a pile of hats.',
+      'Top hats, woolly hats, pirate hats, a hat shaped like a pineapple. Figg had four hundred and six of them, and wore a new one every day.',
+      'One day a knight came to fight the dragon. Figg looked at his shiny helmet. "Ooh," said Figg. "Is that a hat?"',
+      'The knight was so surprised that he forgot to fight. He swapped his helmet for a bobble hat, and they had tea instead.',
+      'Now Figg has four hundred and seven hats. The helmet is the favourite. It goes "bong" when you tap it.'
+    ]
+  },
+  {
+    title: 'The Ice Dragon and the Sun Dragon',
+    author: 'Mythcraft Library',
+    shelf: 'Dragons',
+    color: '#0abde3',
+    picture: '❄️',
+    pages: [
+      'Frost was a dragon who breathed ice. Blaze was a dragon who breathed fire. They lived on the same hill and did not get on at all.',
+      'Frost froze the pond so she could skate. Blaze melted it so he could swim. Freeze, melt, freeze, melt, all day long.',
+      'Then a hot, dry summer came. The village crops went brown. The well ran dry and everyone was thirsty.',
+      'Frost made a huge block of ice on top of the hill. Blaze melted it, slowly and gently. Cold, clean water ran down to every field.',
+      'The crops grew green again. And the two dragons found out that ice plus fire makes something very useful. It also makes a great water slide.'
+    ]
+  },
+  {
+    title: 'The Cave of One Hundred Doors',
+    author: 'Mythcraft Library',
+    shelf: 'Adventure',
+    color: '#6c5ce7',
+    picture: '🚪',
+    pages: [
+      'At the back of a dark cave, Tam found one hundred doors. A sign said: "One door has treasure. The rest have surprises."',
+      'Door one had a sleeping bear. Tam shut it very quietly. Door two had a room full of bubbles. Door three had a goat playing the trumpet.',
+      'Tam opened door after door. Snow. Custard. A tiny thunderstorm. A very polite ghost who said, "Wrong door, sorry."',
+      'At last only door one hundred was left. Tam pulled it open. Behind it was a mirror, and a note: "The treasure is the one who never gave up."',
+      'Tam thought that was nice. But Tam also went back to door two and took some bubbles home.'
+    ]
+  },
+  {
+    title: 'Captain Bea and the Polite Pirates',
+    author: 'Mythcraft Library',
+    shelf: 'Adventure',
+    color: '#1e3799',
+    picture: '🏴‍☠️',
+    pages: [
+      'Captain Bea ran the politest pirate ship on the seven seas. Her crew said "please" before they took anything and "thank you" after.',
+      'One day they found an island with a big red X on the sand. "Dig, please!" said Captain Bea. So they dug.',
+      'Down in the hole was a chest. In the chest was a crab. "This is my house," said the crab. "Oh! So sorry," said the pirates.',
+      'They filled the hole back in and smoothed the sand. The crab was so pleased that it showed them a second X, behind a palm tree.',
+      'That one had gold in it. Good manners do not always get you treasure. But this time they did.'
+    ]
+  },
+  {
+    title: 'The Fox and the Grapes',
+    author: 'Aesop (an old tale, told again)',
+    shelf: 'Old Tales',
+    color: '#6d214f',
+    picture: '🍇',
+    pages: [
+      'A hungry fox saw a bunch of fat purple grapes hanging high on a vine. "Those look delicious," said the fox.',
+      'The fox jumped. Too low. The fox took a run and jumped again. Still too low. The fox jumped and jumped until its legs were tired.',
+      'At last the fox gave up and walked away with its nose in the air. "I did not want them anyway," it said. "I am sure they are sour."',
+      'It is easy to say something is no good when you cannot have it.'
+    ]
+  },
+  {
+    title: 'The Ant and the Grasshopper',
+    author: 'Aesop (an old tale, told again)',
+    shelf: 'Old Tales',
+    color: '#b8860b',
+    picture: '🐜',
+    pages: [
+      'All summer long the grasshopper sang and danced in the sun. All summer long the ant carried food back to its nest.',
+      '"Come and play!" said the grasshopper. "I am getting ready for winter," said the ant. "You should too." The grasshopper just laughed.',
+      'Then winter came. Snow covered the ground. The grasshopper was cold and had nothing to eat. The ant was warm with a full cupboard.',
+      'The grasshopper learned that there is a time to play and a time to get ready. The next summer it did a bit of both.'
+    ]
+  },
+  {
+    title: 'The Crow and the Jug',
+    author: 'Aesop (an old tale, told again)',
+    shelf: 'Old Tales',
+    color: '#485460',
+    picture: '🐦',
+    pages: [
+      'A thirsty crow found a jug with a little water at the bottom. The crow poked its beak in, but the water was too low to reach.',
+      'The crow tried to tip the jug over. It was too heavy. The crow sat and had a think.',
+      'Then it picked up a pebble and dropped it in. Plop. And another. Plop. With every pebble, the water came up a little higher.',
+      'Plop, plop, plop. At last the water reached the top, and the clever crow had a long, cool drink.',
+      'A little thinking can do what pushing and pulling cannot.'
+    ]
+  },
+  {
+    title: 'The Planet Made of Jelly',
+    author: 'Mythcraft Library',
+    shelf: 'Space and Robots',
+    color: '#00b894',
+    picture: '🪐',
+    pages: [
+      'Far past the last star on the map, there is a planet made of green jelly. Captain Lin landed on it by mistake.',
+      'Her rocket went boing. Then it went boing again. It bounced eleven times before it stopped.',
+      'Everything on the planet wobbled. The hills wobbled. The trees wobbled. The jelly people wobbled over to say hello.',
+      'They asked what her planet was made of. "Rock," said Captain Lin. The jelly people gasped. "How do you bounce?" "We do not," she said.',
+      'They felt so sorry for her that they gave her a big bowl of planet to take home. It was lime flavour.'
+    ]
+  },
+  {
+    title: 'The Robot Who Could Not Stop Dancing',
+    author: 'Mythcraft Library',
+    shelf: 'Space and Robots',
+    color: '#575fcf',
+    picture: '🕺',
+    pages: [
+      'Somebody pressed the wrong button on Dot the robot. It was the DANCE button. And then the button fell off.',
+      'Dot danced while making toast. Dot danced while walking the dog. Dot danced all the way through a very quiet library.',
+      'The mender tried a spanner. The mender tried a hammer. The mender tried turning Dot off and on again. Dot just did the robot. Obviously.',
+      'Then the town had a dance contest. Dot danced for six hours without stopping and won the gold cup.',
+      'They found the button the next day, under the sofa. Nobody put it back.'
+    ]
+  },
+  {
+    title: 'The Giraffe Who Was Scared of Heights',
+    author: 'Mythcraft Library',
+    shelf: 'Funny',
+    color: '#e58e26',
+    picture: '🦒',
+    pages: [
+      'Gerald was a giraffe. Gerald was also scared of heights. This was a problem, because Gerald\'s own head was very high up.',
+      'He tried walking with his neck bent down. He bumped into a zebra. He tried walking with his eyes shut. He bumped into the same zebra.',
+      '"Do not look down," said the zebra. "Look out." So Gerald looked out. He could see the river, the hills, and rain coming from far away.',
+      'He told everyone to get under a tree. They all stayed dry. After that, Gerald quite liked being tall.',
+      'He still will not go on a ladder, though.'
+    ]
+  },
+  {
+    title: 'My Teacher Is a Wizard (Probably)',
+    author: 'Mythcraft Library',
+    shelf: 'Funny',
+    color: '#4834d4',
+    picture: '🧙',
+    pages: [
+      'I think my teacher is a wizard. Here is my proof.',
+      'One. He always knows who is talking, even when he is facing the board. That is a spell.',
+      'Two. His cup of tea is never empty. I have watched it all day. Never. Empty.',
+      'Three. On Friday the class hamster went missing, and on Monday there was a hamster who looked the same but a bit fatter.',
+      'I asked him if he was a wizard. He said, "Get on with your sums." That is exactly what a wizard would say.'
+    ]
+  },
+  {
+    title: 'The Penguin Who Wanted to Fly',
+    author: 'Mythcraft Library',
+    shelf: 'Animals',
+    color: '#273c75',
+    picture: '🐧',
+    pages: [
+      'Pim the penguin watched the sea birds fly over the ice. "I have wings too," said Pim. "I am going to fly."',
+      'Pim flapped. Nothing. Pim ran and flapped. Nothing. Pim jumped off a snow hill and landed on his tummy.',
+      'He slid all the way down the hill, off the edge of the ice, and splash, into the sea.',
+      'Under the water, Pim flapped his wings. He zoomed. He looped. He raced past the fish, faster than any bird in the sky.',
+      'Pim could fly after all. He had just been trying it in the wrong place.'
+    ]
+  },
+  {
+    title: 'The Very Small Elephant',
+    author: 'Mythcraft Library',
+    shelf: 'Animals',
+    color: '#786fa6',
+    picture: '🐘',
+    pages: [
+      'Nib was the smallest elephant in the herd. She was not much bigger than a dog. The other elephants had to be careful not to sit on her.',
+      'She could not reach the high leaves. She could not splash the big splashes. "I am too small to be any use," said Nib.',
+      'One day the baby of the herd fell down a narrow hole. The big elephants could only get the tips of their trunks in.',
+      'Nib walked right in. She wrapped her trunk around the baby and pulled him out, safe and muddy.',
+      'Nobody called her too small after that. They called her Nib the Brave. And they still tried not to sit on her.'
+    ]
   }
 ];
