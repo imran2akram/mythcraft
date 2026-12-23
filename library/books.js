@@ -1,11 +1,12 @@
 // The books that live on the library shelves.
 // Each book is one item in this list. A book has a title, an author,
-// a shelf it sits on, a cover (a colour and a picture) and its pages.
+// a shelf it sits on, the ages it is for (youngest, oldest), a cover (a colour and a picture) and its pages.
 const BOOKS = [
   {
     title: 'The Dragon Who Was Scared of Fire',
     author: 'Mythcraft Library',
     shelf: 'Dragons',
+    ages: [5, 10],
     color: '#c0392b',
     picture: '🐉',
     pages: [
@@ -23,6 +24,7 @@ const BOOKS = [
     title: 'Dragon Eggs for Breakfast',
     author: 'Mythcraft Library',
     shelf: 'Dragons',
+    ages: [4, 9],
     color: '#d35400',
     picture: '🥚',
     pages: [
@@ -39,6 +41,7 @@ const BOOKS = [
     title: 'The Knight Who Lost His Sword',
     author: 'Mythcraft Library',
     shelf: 'Adventure',
+    ages: [5, 10],
     color: '#2c3e50',
     picture: '⚔️',
     pages: [
@@ -57,6 +60,7 @@ const BOOKS = [
     title: 'The Map with a Hole in It',
     author: 'Mythcraft Library',
     shelf: 'Adventure',
+    ages: [5, 10],
     color: '#16a085',
     picture: '🗺️',
     pages: [
@@ -73,6 +77,7 @@ const BOOKS = [
     title: 'The Tortoise and the Hare',
     author: 'Aesop (an old tale, told again)',
     shelf: 'Old Tales',
+    ages: [4, 9],
     color: '#27ae60',
     picture: '🐢',
     pages: [
@@ -89,6 +94,7 @@ const BOOKS = [
     title: 'The Lion and the Mouse',
     author: 'Aesop (an old tale, told again)',
     shelf: 'Old Tales',
+    ages: [4, 9],
     color: '#f39c12',
     picture: '🦁',
     pages: [
@@ -105,6 +111,7 @@ const BOOKS = [
     title: 'The Boy Who Cried Wolf',
     author: 'Aesop (an old tale, told again)',
     shelf: 'Old Tales',
+    ages: [4, 9],
     color: '#7f8c8d',
     picture: '🐺',
     pages: [
@@ -120,6 +127,7 @@ const BOOKS = [
     title: 'The Robot Who Wanted a Bedtime',
     author: 'Mythcraft Library',
     shelf: 'Space and Robots',
+    ages: [4, 9],
     color: '#2980b9',
     picture: '🤖',
     pages: [
@@ -136,6 +144,7 @@ const BOOKS = [
     title: 'Lunch on the Moon',
     author: 'Mythcraft Library',
     shelf: 'Space and Robots',
+    ages: [5, 10],
     color: '#34495e',
     picture: '🚀',
     pages: [
@@ -153,6 +162,7 @@ const BOOKS = [
     title: 'The Cat Who Ran the Bakery',
     author: 'Mythcraft Library',
     shelf: 'Funny',
+    ages: [4, 9],
     color: '#e84393',
     picture: '🐱',
     pages: [
@@ -169,6 +179,7 @@ const BOOKS = [
     title: 'The Sock Monster',
     author: 'Mythcraft Library',
     shelf: 'Funny',
+    ages: [4, 9],
     color: '#8e44ad',
     picture: '🧦',
     pages: [
@@ -184,6 +195,7 @@ const BOOKS = [
     title: 'The Whale Who Sang Too Loud',
     author: 'Mythcraft Library',
     shelf: 'Animals',
+    ages: [5, 10],
     color: '#0984e3',
     picture: '🐋',
     pages: [
@@ -200,6 +212,7 @@ const BOOKS = [
     title: 'The Dragon Who Collected Hats',
     author: 'Mythcraft Library',
     shelf: 'Dragons',
+    ages: [5, 10],
     color: '#b33939',
     picture: '🎩',
     pages: [
@@ -216,6 +229,7 @@ const BOOKS = [
     title: 'The Ice Dragon and the Sun Dragon',
     author: 'Mythcraft Library',
     shelf: 'Dragons',
+    ages: [5, 10],
     color: '#0abde3',
     picture: '❄️',
     pages: [
@@ -232,6 +246,7 @@ const BOOKS = [
     title: 'The Cave of One Hundred Doors',
     author: 'Mythcraft Library',
     shelf: 'Adventure',
+    ages: [5, 10],
     color: '#6c5ce7',
     picture: '🚪',
     pages: [
@@ -248,6 +263,7 @@ const BOOKS = [
     title: 'Captain Bea and the Polite Pirates',
     author: 'Mythcraft Library',
     shelf: 'Adventure',
+    ages: [5, 10],
     color: '#1e3799',
     picture: '🏴‍☠️',
     pages: [
@@ -264,6 +280,7 @@ const BOOKS = [
     title: 'The Fox and the Grapes',
     author: 'Aesop (an old tale, told again)',
     shelf: 'Old Tales',
+    ages: [4, 9],
     color: '#6d214f',
     picture: '🍇',
     pages: [
@@ -278,6 +295,7 @@ const BOOKS = [
     title: 'The Ant and the Grasshopper',
     author: 'Aesop (an old tale, told again)',
     shelf: 'Old Tales',
+    ages: [4, 9],
     color: '#b8860b',
     picture: '🐜',
     pages: [
@@ -293,6 +311,7 @@ const BOOKS = [
     title: 'The Crow and the Jug',
     author: 'Aesop (an old tale, told again)',
     shelf: 'Old Tales',
+    ages: [4, 9],
     color: '#485460',
     picture: '🐦',
     pages: [
@@ -308,6 +327,7 @@ const BOOKS = [
     title: 'The Planet Made of Jelly',
     author: 'Mythcraft Library',
     shelf: 'Space and Robots',
+    ages: [5, 10],
     color: '#00b894',
     picture: '🪐',
     pages: [
@@ -324,6 +344,7 @@ const BOOKS = [
     title: 'The Robot Who Could Not Stop Dancing',
     author: 'Mythcraft Library',
     shelf: 'Space and Robots',
+    ages: [5, 10],
     color: '#575fcf',
     picture: '🕺',
     pages: [
@@ -340,6 +361,7 @@ const BOOKS = [
     title: 'The Giraffe Who Was Scared of Heights',
     author: 'Mythcraft Library',
     shelf: 'Funny',
+    ages: [5, 10],
     color: '#e58e26',
     picture: '🦒',
     pages: [
@@ -355,6 +377,7 @@ const BOOKS = [
     title: 'My Teacher Is a Wizard (Probably)',
     author: 'Mythcraft Library',
     shelf: 'Funny',
+    ages: [5, 10],
     color: '#4834d4',
     picture: '🧙',
     pages: [
@@ -371,6 +394,7 @@ const BOOKS = [
     title: 'The Penguin Who Wanted to Fly',
     author: 'Mythcraft Library',
     shelf: 'Animals',
+    ages: [4, 9],
     color: '#273c75',
     picture: '🐧',
     pages: [
@@ -386,6 +410,7 @@ const BOOKS = [
     title: 'The Very Small Elephant',
     author: 'Mythcraft Library',
     shelf: 'Animals',
+    ages: [4, 9],
     color: '#786fa6',
     picture: '🐘',
     pages: [
@@ -395,6 +420,230 @@ const BOOKS = [
       'One day the baby of the herd fell down a narrow hole. The big elephants could only get the tips of their trunks in.',
       'Nib walked right in. She wrapped her trunk around the baby and pulled him out, safe and muddy.',
       'Nobody called her too small after that. They called her Nib the Brave. And they still tried not to sit on her.'
+    ]
+  },
+  {
+    title: 'Moo, Baa, Roar!',
+    author: 'Mythcraft Library',
+    shelf: 'Babies',
+    ages: [0, 2],
+    color: '#f6b93b',
+    picture: '🐮',
+    pages: [
+      'The cow says MOO!',
+      'The sheep says BAA!',
+      'The duck says QUACK!',
+      'The dragon says ROAR!',
+      'And the baby says... YAY!'
+    ]
+  },
+  {
+    title: 'Sleepy Stars',
+    author: 'Mythcraft Library',
+    shelf: 'Babies',
+    ages: [0, 2],
+    color: '#3c40c6',
+    picture: '⭐',
+    pages: [
+      'One star. Twinkle, twinkle.',
+      'Two stars. Blink, blink.',
+      'The moon is up. Hello, moon.',
+      'The owl says hoo. Hoo, hoo.',
+      'Eyes shut. Night night.'
+    ]
+  },
+  {
+    title: 'Peekaboo, Dragon!',
+    author: 'Mythcraft Library',
+    shelf: 'Babies',
+    ages: [0, 2],
+    color: '#05c46b',
+    picture: '🐲',
+    pages: [
+      'Who is behind the tree?',
+      'Peekaboo! It is the dragon.',
+      'Who is under the hat?',
+      'Peekaboo! It is the dragon.',
+      'Who is under the blanket?',
+      'Peekaboo! It is YOU!'
+    ]
+  },
+  {
+    title: 'Ten Muddy Puddles',
+    author: 'Mythcraft Library',
+    shelf: 'Little Ones',
+    ages: [3, 5],
+    color: '#8d6e63',
+    picture: '🌧️',
+    pages: [
+      'It rained all night. In the morning there were ten muddy puddles, and one pair of red wellies.',
+      'Splash in puddle one. Splash in puddle two. Splash in puddle three, and the mud goes on your knee.',
+      'Puddle four is small. Puddle five is deep. Puddle six has a frog in it, fast asleep.',
+      'Jump in seven. Hop in eight. Puddle nine is by the gate.',
+      'Puddle ten is the biggest of all. One, two, three... SPLOSH!',
+      'Ten muddy puddles, and one muddy you. Time for a bath!'
+    ]
+  },
+  {
+    title: 'The Bear Who Lost His Roar',
+    author: 'Mythcraft Library',
+    shelf: 'Little Ones',
+    ages: [3, 5],
+    color: '#a0522d',
+    picture: '🐻',
+    pages: [
+      'Bruno the bear woke up and opened his mouth to roar. Out came a squeak.',
+      'He looked for his roar under a log. Only a beetle. He looked in the river. Only a fish.',
+      'He asked the owl. "Whoo?" said the owl. He asked the snake. "Sssorry," said the snake.',
+      'Bruno sat down, very sad. A bee landed right on his nose. It tickled. It tickled a lot.',
+      '"Ah... ah... ROAR!" went Bruno. And there it was. His roar had been in his tummy all along.'
+    ]
+  },
+  {
+    title: 'Where Is My Other Shoe?',
+    author: 'Mythcraft Library',
+    shelf: 'Little Ones',
+    ages: [3, 5],
+    color: '#ff6b81',
+    picture: '👟',
+    pages: [
+      'I have one shoe on. Where is my other shoe?',
+      'Is it in the bed? No. That is a teddy.',
+      'Is it in the bath? No. That is a duck.',
+      'Is it in the fridge? No. That is a cheese. Why would it be in the fridge?',
+      'Is it in the dog\'s basket? Yes! And the dog is in it too. Well, his nose is.',
+      'Now I have two shoes on. Where is my hat?'
+    ]
+  },
+  {
+    title: 'Max and the Midnight Dragon',
+    author: 'Mythcraft Library',
+    shelf: 'Chapter Books',
+    ages: [6, 11],
+    color: '#192a56',
+    picture: '🌙',
+    pages: [
+      'Chapter 1: The Noise in the Shed\n\nMax could not sleep. Something in the garden shed was going bump. Not a small bump, like a mouse. A big bump, like a wardrobe falling over.',
+      'He put on his slippers, took his torch, and crept down the stairs. The back door creaked. The grass was cold and wet. The shed door was open, just a crack, and something inside was glowing orange.',
+      'Max pushed the door. Curled up on the lawnmower, with its tail in a flowerpot, was a dragon. It was the size of a pony, and it was eating his dad\'s garden gloves.',
+      'Chapter 2: A Dragon Called Toast\n\n"Those are not food," said Max. The dragon stopped chewing. It looked at the gloves. It looked at Max. Then it burped, and a small flame set fire to a ball of string.',
+      'Max stamped the fire out. "You are going to need a name," he said, "and some rules. Rule one: no fire in the shed." The dragon burped again. This time only smoke came out, and it smelled like burnt toast.\n\nSo that was the name sorted.',
+      'Toast had a torn wing. Max could see that now. It hung down on one side like a broken umbrella. "Is that why you landed here?" asked Max. Toast put its chin on the floor and made a sad, rumbly sound.',
+      'Chapter 3: The Fix\n\nMax was good at fixing things. He had fixed his bike, his sister\'s kite, and once, by mistake, the washing machine. A wing could not be that different from a kite.',
+      'He used four lolly sticks, a roll of sticky tape and his second-best scarf. Toast kept very still. When it was done, the dragon opened the wing, slowly, and gave it a careful flap. A watering can fell off the shelf.',
+      '"Not in here!" whispered Max. He led Toast out onto the lawn. The moon was high and round. Toast flapped once, twice, and lifted off the grass. Just a little. Then a bit more.',
+      'Chapter 4: Midnight\n\nThe church clock struck twelve. Toast looked up at the sky, then back at Max. Max knew what that look meant. It is the same look a dog gives you at the park gate.',
+      '"Go on, then," said Max. His voice came out wobbly. Toast leaned down and bumped its warm nose against his head. Then it leapt, and the wind from its wings blew Max\'s hair flat.',
+      'In the morning, Dad could not find his gloves. Max said nothing. But on the shed floor there was one shiny green scale, as big as a biscuit. Max keeps it in his sock drawer. And he leaves the shed door open, just a crack, every night.'
+    ]
+  },
+  {
+    title: 'The Secret Club in the Shed',
+    author: 'Mythcraft Library',
+    shelf: 'Chapter Books',
+    ages: [6, 11],
+    color: '#218c74',
+    picture: '🔦',
+    pages: [
+      'Chapter 1: Three Members\n\nThe club had three members: Ada, her cousin Jo, and a cat called Mister Biscuit, who had not asked to join and did not come to meetings.',
+      'Every club needs a secret. The trouble was, they did not have one. "We could make one up," said Jo. "That is cheating," said Ada. "A secret has to be found."',
+      'Chapter 2: The Loose Brick\n\nThey looked all over the garden. Under the plant pots. Behind the water butt. Then Ada leaned on the back wall, and one brick moved.',
+      'Behind the brick was a tin. Inside the tin was a folded paper, brown at the edges. It said: "To whoever finds this. Count twelve steps from the apple tree, towards the gate. Dig. From the Secret Club, 1975."',
+      '"There was a club before us," whispered Jo. "In our garden!" Ada was already counting steps.',
+      'Chapter 3: Twelve Steps\n\nThey dug with a trowel and a soup spoon. The hole got deep. Mister Biscuit came to watch, which was the nearest he ever got to a meeting.',
+      'Clink. The spoon hit glass. It was a jam jar, sealed with wax. Inside were three marbles, a toy soldier, a badge that said SECRET CLUB, and a second note.',
+      'The note said: "Well done. Now it is your turn. Put something in, hide it again, and leave a clue for the next club." At the bottom were three names. One of them was Grandad\'s.',
+      'Chapter 4: The Next Clue\n\nThey did not tell Grandad they knew. That was the secret. But at tea, Ada wore the badge, and Grandad looked at it for a long time and then winked.',
+      'That night they put in a drawing of Mister Biscuit, a shiny coin and a new note. Then they buried the jar and pushed the brick back in. Somebody will find it one day. Maybe you.'
+    ]
+  },
+  {
+    title: 'The Clockmaker\'s Key',
+    author: 'Mythcraft Library',
+    shelf: 'Big Kids',
+    ages: [9, 15],
+    color: '#40407a',
+    picture: '🗝️',
+    pages: [
+      'Chapter 1: The Shop That Was Never Open\n\nThere was a clock shop at the end of Farrow Lane that nobody had ever seen open. The sign said BACK IN FIVE MINUTES, and it had said so for as long as Ines could remember. She was twelve. She had walked past it roughly two thousand times.',
+      'On the first day of the holidays, the sign was gone. The door stood open a hand\'s width. From inside came ticking: not one clock, but hundreds, and not one of them in time with another.',
+      'She should have walked on. She knew that. Instead she pushed the door, and a small brass bell rang, and every clock in the shop stopped at once.',
+      'Chapter 2: The Clockmaker\n\n"Ah," said a voice from behind the counter. "That will be the five minutes, then." An old woman stood up, brushing dust from a green apron. She did not look surprised to see a customer. She looked as if she had been expecting this one.',
+      '"I need someone with small hands and a steady nerve," she said, and put a key on the counter. It was the length of a finger, and its teeth were cut in the shape of a tiny staircase. "The town clock has been running slow. One minute lost each day for forty years. Do you know how much time that adds up to?"',
+      'Ines did the sum. "About ten days." The clockmaker smiled for the first time. "Ten days that this town never had. They are still up there, wound tight inside the mechanism. Somebody has to go up and let them out."',
+      'Chapter 3: The Tower\n\nThe stairs inside the clock tower were narrow and turned the wrong way, so that Ines felt she was unscrewing herself from the ground. At the top, the great wheels stood taller than she was, and behind them, where no grown hand could reach, was a keyhole.',
+      'She lay flat and stretched. The key went in. It would not turn. She thought of the clockmaker\'s words, a steady nerve, breathed out, and tried again, slowly, the way you turn a page you do not want to tear.',
+      'It turned. Somewhere above her a bell began to ring, and did not stop. Through the clock face she saw the town below: the baker\'s blind going up and down, the sun crossing the sky in a few seconds, ten lost days pouring out over the rooftops like water from a bath.',
+      'Chapter 4: Five Minutes\n\nWhen it was over, the clock said noon, and for once it was right. Ines climbed down with shaking legs. The shop at the end of Farrow Lane was shut. The sign was back in the window.',
+      'But the key was still in her pocket. And when she looked closely at the sign, somebody had crossed out FIVE MINUTES and written, in neat green ink: WHEN NEEDED.'
+    ]
+  },
+  {
+    title: 'Signal from Station Nine',
+    author: 'Mythcraft Library',
+    shelf: 'Big Kids',
+    ages: [9, 15],
+    color: '#2f3542',
+    picture: '📡',
+    pages: [
+      'Chapter 1: Static\n\nKit\'s job on the survey ship was to listen. Most twelve-year-olds on board had a job, and most jobs were dull. Listening meant sitting in the radio bay for an hour a day, hearing the hiss of empty space, and writing NOTHING in the log.',
+      'On day two hundred and six, the hiss changed. Under the static there was a pattern: three short, one long, three short. Kit listened for a full minute before writing anything. Then, for the first time, the log did not say NOTHING.',
+      'Chapter 2: The Map Says Empty\n\n"It is coming from Station Nine," said the navigator, frowning at her screen. "Which is a problem, because Station Nine was shut down thirty years ago. There is no power there. There is no one there."',
+      '"Then who is sending it?" asked Kit. Nobody answered. The captain looked at the fuel gauge, then at the crew, then at Kit. "Two days off our course," she said. "You heard it. You decide if it is worth it." Kit had never been asked to decide anything bigger than lunch.',
+      'Kit thought about what it would be like to send a signal for thirty years and have nobody come. "It is worth it," Kit said.',
+      'Chapter 3: The Station\n\nStation Nine turned slowly against the stars, dark except for one small window. They docked. The airlock opened on a corridor full of drifting dust and, at the far end, a light that moved towards them.',
+      'It was a maintenance robot, no taller than Kit, with one wheel missing and a cracked solar panel strapped to its back. It had been keeping one room warm, one radio alive, and one plant growing in a coffee cup, for thirty years.',
+      '"Message received?" said the robot. Its voice was scratchy from lack of use. "Message received," said Kit. The robot\'s light flickered, which might have been a fault, or might have been something else. "Then my task is complete," it said. "What is my next task?"',
+      'Chapter 4: The Log\n\nThe robot has a new wheel now, and a job in the radio bay. It is very good at listening. The plant lives on the windowsill next to it, in a proper pot.',
+      'That night, Kit\'s log entry was the longest anyone on the ship had ever written. It ended: "Day 206. Not nothing."'
+    ]
+  },
+  {
+    title: 'The Lighthouse Keeper\'s Last Winter',
+    author: 'Mythcraft Library',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#353b48',
+    picture: '🗼',
+    pages: [
+      'The letter from the harbour board came in October. It was polite, and brief, and it said that from the first of March the light at Corran Point would be automatic. A man would come in the spring to fit the new lamp. Mr Hale\'s service was noted with gratitude.',
+      'Thirty-one years he had climbed the stairs at dusk. One hundred and twelve steps; he had stopped counting somewhere in the second year and started again in the thirtieth, the way you look hard at a room you are about to leave.',
+      'He had expected to be angry. Instead he found himself noticing things. The particular green of the sea before snow. The way the brass rail was worn pale in one place, at the height of his own hand, and in another, lower down, where some keeper before him had been a shorter man.',
+      'In January a trawler lost its engine off the point, in fog so thick the beam seemed to stop a yard from the glass. He rang the bell by hand for six hours, until the skipper\'s voice came up from the rocks, cursing cheerfully, alive. Nobody would write that down. The new lamp would not need to know.',
+      'On the last night of February he lit the lamp, polished the lens although it was clean, and sat with a mug of tea going cold. He thought he would feel like a man being replaced. He felt, to his surprise, like a man handing something on.',
+      'The engineer came on the first of March, a young woman with a toolbox and a flask. He showed her the stairs. On the way up, without seeming to notice, she put her hand on the rail exactly where the brass was worn.'
+    ]
+  },
+  {
+    title: 'How to Do Nothing on a Sunday',
+    author: 'Mythcraft Library',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#cc8e35',
+    picture: '☕',
+    pages: [
+      'Doing nothing is harder than it looks. Anyone can fail to do things; that is called a Monday. Doing nothing on purpose takes planning.',
+      'First, tell no one. The moment you announce a free Sunday, somebody will need a wardrobe moved. A free day is like a parking space: say it out loud and it is gone.',
+      'Second, put the phone in another room. Not on silent. In another room, ideally one with a door, ideally a door that sticks. You will go to check it eleven times. This is normal. By the twelfth you will have forgotten why you wanted to.',
+      'Third, expect guilt at about eleven o\'clock. It arrives looking like a good idea: "I could just sort the cupboard under the stairs." Do not sort the cupboard. The cupboard has waited four years. It can manage one more Sunday.',
+      'By mid-afternoon something odd happens. You notice the light moving across the wall. You finish a cup of tea while it is still hot. You have a thought, an actual unhurried thought, and you follow it all the way to the end.',
+      'That is the whole trick. It is not that nothing happens. It is that, for once, you are there when it does.'
+    ]
+  },
+  {
+    title: 'The Allotment',
+    author: 'Mythcraft Library',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#44693d',
+    picture: '🌱',
+    pages: [
+      'When Mirela\'s father died he left her a watch that did not work, a great many jam jars, and plot 14 at the Fenwick Road allotments. She had not known he had it. She lived two hundred miles away and had never grown anything but tired.',
+      'She went meaning to hand back the key. It was March. The plot was a rectangle of mud with a shed at one end, and in the shed, on a nail, hung a notebook in his square handwriting. Broad beans, row 2, sown 4 Nov. Mice had the first lot. Try again.',
+      'Thirty years of it. Frosts, slugs, a note that said only "Blight. Damn." And among the beans and the weather, without any change of tone: "M\'s exam results today. Clever girl." "M rang. Sounded tired." "M\'s birthday. Did not ring, did not want to be a nuisance."',
+      'She sat on an upturned bucket for a long time. Then, because the notebook said that the first week of March was the time for it, and because she did not know what else to do with her hands, she found the seed tin and sowed a row of broad beans.',
+      'The man on plot 15 told her she had put them in too deep. He was right. He also brought her a flask of tea and said her father had talked about her every Saturday for thirty years, and that it had been, frankly, a bit much.',
+      'She did not hand back the key. The beans came up in April, crooked and too close together. She wrote it in the notebook, under his last entry, in handwriting she noticed was not so different from his: "Row 2. Up at last. Try again."'
     ]
   }
 ];

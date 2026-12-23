@@ -32,6 +32,10 @@
   .book .by { display: block; font-size: 12px; margin-top: 6px; color: #6b5540; }
   .empty { color: #6b5540; font-style: italic; }
   .hidden { display: none !important; }
+  .agebar { background: #fffaf0; border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .agebar label { font-weight: bold; }
+  #age { width: 80px; padding: 8px; font-size: 18px; border: 2px solid #c9b78f; border-radius: 8px; text-align: center; }
+  #ageNote { color: #6b5540; }
 
   /* reading a book */
   #reader { position: fixed; inset: 0; background: rgba(40,25,10,.85); display: flex; align-items: center; justify-content: center; padding: 12px; }
@@ -63,6 +67,13 @@
     <button id="tabShelves" class="on" type="button">All Books</button>
     <button id="tabMine" type="button">My Books</button>
     <button id="tabWrite" type="button">✏️ Write a Book</button>
+  </div>
+
+  <div id="ageBar" class="agebar">
+    <label for="age">🎂 How old are you?</label>
+    <input id="age" type="number" min="0" max="120" inputmode="numeric" placeholder="?">
+    <button id="ageClear" class="plain hidden" type="button">Show all ages</button>
+    <span id="ageNote">Type a number to see books for your age. A baby is 0.</span>
   </div>
 
   <section id="shelves"></section>
@@ -161,6 +172,14 @@ function drawShelves() {
   box.textContent = '';
   const words = $('search').value.trim().toLowerCase();
   const matches = (book) => !words || (book.title + ' ' + book.author).toLowerCase().includes(words);
+  // the age is only used here, on the screen. It is never saved anywhere.
+  const typed = $('age').value.trim();
+  const age = typed === '' ? null : Math.floor(Number(typed));
+  const useAge = age !== null && age >= 0 && age <= 120;
+  const rightAge = (book) => !useAge || (age >= book.ages[0] && age <= book.ages[1]);
+  $('ageClear').classList.toggle('hidden', typed === '');
+  $('ageNote').textContent = useAge ? 'Showing books for age ' + age + '.'
+    : typed === '' ? 'Type a number to see books for your age. A baby is 0.' : 'That is not an age I know! Try a number from 0 to 120.';
 
   const mine = myBooks.filter(matches);
   if (view === 'mine') {
@@ -175,7 +194,7 @@ function drawShelves() {
   addShelf(box, 'My Books', mine, true);
   const shelfNames = [];
   for (const book of BOOKS) if (!shelfNames.includes(book.shelf)) shelfNames.push(book.shelf);
-  for (const name of shelfNames) addShelf(box, name, BOOKS.filter((b) => b.shelf === name && matches(b)), false);
+  for (const name of shelfNames) addShelf(box, name, BOOKS.filter((b) => b.shelf === name && matches(b) && rightAge(b)), false);
   if (!box.children.length) {
     const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'No books found.';
     box.append(p);
@@ -189,6 +208,7 @@ function show(newView) {
   $('tabWrite').classList.toggle('on', view === 'write');
   $('shelves').classList.toggle('hidden', view === 'write');
   $('writer').classList.toggle('hidden', view !== 'write');
+  $('ageBar').classList.toggle('hidden', view !== 'shelves');
   if (view !== 'write') drawShelves();
 }
 
@@ -296,6 +316,8 @@ $('wSave').onclick = () => {
 $('tabShelves').onclick = () => show('shelves');
 $('tabMine').onclick = () => show('mine');
 $('tabWrite').onclick = () => startWriting(null);
+$('age').oninput = drawShelves;
+$('ageClear').onclick = () => { $('age').value = ''; drawShelves(); };
 $('search').oninput = () => { if (view === 'write') show('shelves'); else drawShelves(); };
 
 show('shelves');
