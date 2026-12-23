@@ -716,5 +716,105 @@ const BOOKS = [
     picture: '🛶',
     long: 'threemen',
     pageCount: 662
+  },
+  {
+    title: 'Through the Looking-Glass',
+    author: 'Lewis Carroll',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#5f27cd',
+    picture: '♟️',
+    long: 'lookingglass',
+    pageCount: 272
+  },
+  {
+    title: 'The Marvelous Land of Oz',
+    author: 'L. Frank Baum',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#e67e22',
+    picture: '🎃',
+    long: 'landofoz',
+    pageCount: 389
+  },
+  {
+    title: 'The Book of Dragons',
+    author: 'E. Nesbit',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#c23616',
+    picture: '🐉',
+    long: 'dragons',
+    pageCount: 387
+  },
+  {
+    title: 'The Princess and the Goblin',
+    author: 'George MacDonald',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#833471',
+    picture: '👸',
+    long: 'goblin',
+    pageCount: 472
+  },
+  {
+    title: 'The Adventures of Pinocchio',
+    author: 'Carlo Collodi',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#cd6133',
+    picture: '🤥',
+    long: 'pinocchio',
+    pageCount: 374
+  },
+  {
+    title: 'Heidi',
+    author: 'Johanna Spyri',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#3b8d5a',
+    picture: '🏔️',
+    long: 'heidi',
+    pageCount: 879
+  },
+  {
+    title: 'The Railway Children',
+    author: 'E. Nesbit',
+    shelf: 'Long Chapter Books',
+    ages: [7, 14],
+    color: '#535c68',
+    picture: '🚂',
+    long: 'railway',
+    pageCount: 547
+  },
+  {
+    title: 'A Little Princess',
+    author: 'Frances Hodgson Burnett',
+    shelf: 'Long Chapter Books',
+    ages: [7, 14],
+    color: '#d6a2e8',
+    picture: '👑',
+    long: 'littleprincess',
+    pageCount: 624
+  },
+  {
+    title: 'Anne of Green Gables',
+    author: 'L. M. Montgomery',
+    shelf: 'Long Chapter Books',
+    ages: [8, 120],
+    color: '#009432',
+    picture: '🌳',
+    long: 'anne',
+    pageCount: 979
+  },
+  {
+    title: 'Around the World in Eighty Days',
+    author: 'Jules Verne',
+    shelf: 'Long Chapter Books',
+    ages: [9, 120],
+    color: '#1b9cfc',
+    picture: '🌍',
+    long: 'eightydays',
+    pageCount: 591
   }
 ];

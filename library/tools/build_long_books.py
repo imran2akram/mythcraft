@@ -13,6 +13,17 @@ import sys
 WORDS_PER_PAGE = 130
 
 ROMAN = r'[IVXLC]+'
+# The Marvelous Land of Oz has chapter titles with no numbers, so they are listed here.
+LAND_OF_OZ = '^(' + '|'.join(re.escape(t) for t in [
+    'Tip Manufactures a Pumpkinhead', 'The Marvelous Powder of Life', 'The Flight of the Fugitives',
+    'Tip Makes an Experiment in Magic', 'The Awakening of the Saw-horse', 'Jack Pumpkinhead’s Ride to the Emerald City',
+    'His Majesty the Scarecrow', 'Gen. Jinjur’s Army of Revolt', 'The Scarecrow Plans an escape',
+    'The Journey to the Tin Woodman', 'A Nickel-Plated Emperor', 'Mr. H. M. Woggle-Bug, T. E.',
+    'A Highly Magnified History', 'Old Mombi indulges in Witchcraft', 'The Prisoners of the Queen',
+    'The Scarecrow Takes Time to Think', 'The Astonishing Flight of the Gump', 'In the Jackdaw’s Nest',
+    'Dr. Nikidik’s Famous Wishing Pills', 'The Scarecrow Appeals to Glinda the Good', 'The Tin-Woodman Plucks a Rose',
+    'The Transformation of Old Mombi', 'Princess Ozma of Oz', 'The Riches of Content']) + ')$'
+
 BOOKS = [
     # id, file number, chapter heading pattern, paragraphs to drop, text to stop at
     ('alice', 11, rf'^CHAPTER {ROMAN}\.\n', r'^THE END$', None),
@@ -22,6 +33,16 @@ BOOKS = [
     ('treasure', 120, rf'^{ROMAN}\n\S', r'^PART [A-Z]+--', None),
     ('sherlock', 1661, rf'^{ROMAN}\. [A-Z][A-Z ’\-]+$', None, None),
     ('threemen', 308, rf'^CHAPTER {ROMAN}\.$', None, 'Footnotes.'),
+    ('lookingglass', 12, rf'^CHAPTER {ROMAN}\.\n', r'^THE END$', None),
+    ('landofoz', 54, LAND_OF_OZ, r'^The End$', None),
+    ('dragons', 23661, rf'^{ROMAN}\. [A-Z][^\n]*[^\d\n]$', r'^\*( +\*)+$', "Transcriber's Notes:"),
+    ('goblin', 708, r'^CHAPTER \d+$', None, None),
+    ('railway', 1874, rf'^Chapter {ROMAN}\. [^\n]+$', None, None),
+    ('anne', 45, rf'^CHAPTER {ROMAN}\. [^\n]+$', None, None),
+    ('heidi', 1448, rf'^CHAPTER {ROMAN}\. [^\n]+$', None, None),
+    ('pinocchio', 500, r'^CHAPTER \d+$', None, None),
+    ('eightydays', 103, rf'^CHAPTER {ROMAN}\.\n', None, None),
+    ('littleprincess', 146, r'^\d+$', None, 'End of Project Gutenberg'),
 ]
 
 
@@ -33,7 +54,7 @@ def clean(par):
     if not lines:
         return ''
     # short lines mean a poem or a sign: keep its line breaks
-    verse = len(lines) > 1 and sum(len(ln) for ln in lines) / len(lines) < 48
+    verse = len(lines) > 1 and max(len(ln) for ln in lines[:-1]) < 58
     text = ('\n' if verse else ' ').join(lines)
     return re.sub(r'[ \t]+', ' ', text).strip()
 
@@ -61,6 +82,7 @@ def build(src_dir, number, heading, drop, stop):
     pars = [re.sub(r'^[ \t]+', '', p, flags=re.M) for p in pars]
     first = next(i for i, p in enumerate(pars) if re.search(heading, p + '\n' if '\n' not in p else p))
     chapters, pages, cur, words = [], [], [], 0
+    numbered = None
 
     def flush():
         nonlocal cur, words
@@ -69,7 +91,7 @@ def build(src_dir, number, heading, drop, stop):
         cur, words = [], 0
 
     for raw in pars[first:]:
-        if stop and raw.strip() == stop:
+        if stop and raw.strip().startswith(stop):
             break
         if drop and re.search(drop, raw):
             continue
@@ -78,10 +100,19 @@ def build(src_dir, number, heading, drop, stop):
             title = ' '.join(ln.strip() for ln in raw.split('\n') if ln.strip())
             chapters.append([title, len(pages)])
             cur, words = [title], 0
+            # a bare number: the chapter's name is the short line that follows it
+            numbered = re.fullmatch(r'(?:CHAPTER )?(\d+)', title)
             continue
         par = clean(raw)
         if not par:
             continue
+        if numbered:
+            if len(par) < 90 and '\n' not in par:
+                chapters[-1][0] = cur[0] = f'Chapter {numbered.group(1)}: {par}'
+                numbered = None
+                continue
+            chapters[-1][0] = cur[0] = f'Chapter {numbered.group(1)}'
+            numbered = None
         for piece in split_long(par):
             n = len(piece.split())
             if words and words + n > WORDS_PER_PAGE:
