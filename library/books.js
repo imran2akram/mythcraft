@@ -876,5 +876,315 @@ const BOOKS = [
     picture: '🐕',
     long: 'hound',
     pageCount: 540
+  },
+  {
+    title: 'Ozma of Oz',
+    author: 'L. Frank Baum',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#00a8a8',
+    picture: '🐔',
+    long: 'ozma',
+    pageCount: 362
+  },
+  {
+    title: 'Dorothy and the Wizard in Oz',
+    author: 'L. Frank Baum',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#7d5fff',
+    picture: '🎈',
+    long: 'dorothywizard',
+    pageCount: 386
+  },
+  {
+    title: 'The Emerald City of Oz',
+    author: 'L. Frank Baum',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#079992',
+    picture: '💎',
+    long: 'emeraldcity',
+    pageCount: 503
+  },
+  {
+    title: 'The Princess and Curdie',
+    author: 'George MacDonald',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#6f1e51',
+    picture: '⛏️',
+    long: 'curdie',
+    pageCount: 513
+  },
+  {
+    title: 'At the Back of the North Wind',
+    author: 'George MacDonald',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#3867d6',
+    picture: '🌬️',
+    long: 'northwind',
+    pageCount: 302
+  },
+  {
+    title: 'The Enchanted Castle',
+    author: 'E. Nesbit',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#8854d0',
+    picture: '🏰',
+    long: 'enchantedcastle',
+    pageCount: 628
+  },
+  {
+    title: 'Five Little Peppers and How They Grew',
+    author: 'Margaret Sidney',
+    shelf: 'Long Chapter Books',
+    ages: [6, 14],
+    color: '#eb3b5a',
+    picture: '🏠',
+    long: 'peppers',
+    pageCount: 632
+  },
+  {
+    title: 'What Katy Did',
+    author: 'Susan Coolidge',
+    shelf: 'Long Chapter Books',
+    ages: [7, 14],
+    color: '#fa8231',
+    picture: '🌼',
+    long: 'katy',
+    pageCount: 464
+  },
+  {
+    title: 'Pollyanna',
+    author: 'Eleanor H. Porter',
+    shelf: 'Long Chapter Books',
+    ages: [7, 14],
+    color: '#f7b731',
+    picture: '😊',
+    long: 'pollyanna',
+    pageCount: 523
+  },
+  {
+    title: 'Rebecca of Sunnybrook Farm',
+    author: 'Kate Douglas Wiggin',
+    shelf: 'Long Chapter Books',
+    ages: [8, 14],
+    color: '#20bf6b',
+    picture: '🌻',
+    long: 'rebecca',
+    pageCount: 571
+  },
+  {
+    title: 'Hans Brinker, or The Silver Skates',
+    author: 'Mary Mapes Dodge',
+    shelf: 'Long Chapter Books',
+    ages: [8, 14],
+    color: '#4b7bec',
+    picture: '⛸️',
+    long: 'hansbrinker',
+    pageCount: 781
+  },
+  {
+    title: 'The Merry Adventures of Robin Hood',
+    author: 'Howard Pyle',
+    shelf: 'Long Chapter Books',
+    ages: [8, 120],
+    color: '#1e8449',
+    picture: '🏹',
+    long: 'robinhood',
+    pageCount: 1053
+  },
+  {
+    title: 'A Christmas Carol',
+    author: 'Charles Dickens',
+    shelf: 'Long Chapter Books',
+    ages: [8, 120],
+    color: '#a93226',
+    picture: '🎄',
+    long: 'christmascarol',
+    pageCount: 263
+  },
+  {
+    title: 'Anne of Avonlea',
+    author: 'L. M. Montgomery',
+    shelf: 'Long Chapter Books',
+    ages: [8, 120],
+    color: '#16a085',
+    picture: '🍎',
+    long: 'avonlea',
+    pageCount: 870
+  },
+  {
+    title: 'Anne of the Island',
+    author: 'L. M. Montgomery',
+    shelf: 'Long Chapter Books',
+    ages: [10, 120],
+    color: '#148f77',
+    picture: '🏝️',
+    long: 'anneisland',
+    pageCount: 724
+  },
+  {
+    title: 'Little Women',
+    author: 'Louisa May Alcott',
+    shelf: 'Long Chapter Books',
+    ages: [9, 120],
+    color: '#af7ac5',
+    picture: '👭',
+    long: 'littlewomen',
+    pageCount: 1718
+  },
+  {
+    title: 'The Return of Sherlock Holmes',
+    author: 'Arthur Conan Doyle',
+    shelf: 'Long Chapter Books',
+    ages: [9, 120],
+    color: '#515a5a',
+    picture: '🕵️',
+    long: 'returnsherlock',
+    pageCount: 1043
+  },
+  {
+    title: 'Kidnapped',
+    author: 'Robert Louis Stevenson',
+    shelf: 'Long Chapter Books',
+    ages: [10, 120],
+    color: '#935116',
+    picture: '⛵',
+    long: 'kidnapped',
+    pageCount: 748
+  },
+  {
+    title: 'Twenty Thousand Leagues Under the Sea',
+    author: 'Jules Verne',
+    shelf: 'Long Chapter Books',
+    ages: [10, 120],
+    color: '#1a5276',
+    picture: '🐙',
+    long: 'leagues',
+    pageCount: 982
+  },
+  {
+    title: 'A Journey to the Centre of the Earth',
+    author: 'Jules Verne',
+    shelf: 'Long Chapter Books',
+    ages: [10, 120],
+    color: '#784212',
+    picture: '🌋',
+    long: 'centreearth',
+    pageCount: 818
+  },
+  {
+    title: 'The Call of the Wild',
+    author: 'Jack London',
+    shelf: 'Long Chapter Books',
+    ages: [10, 120],
+    color: '#5d6d7e',
+    picture: '🐺',
+    long: 'callwild',
+    pageCount: 259
+  },
+  {
+    title: 'Andersen\'s Fairy Tales',
+    author: 'Hans Christian Andersen',
+    shelf: 'Fairy Tales',
+    ages: [6, 120],
+    color: '#d4ac0d',
+    picture: '🦢',
+    long: 'andersen',
+    pageCount: 536
+  },
+  {
+    title: 'The Blue Fairy Book',
+    author: 'Andrew Lang',
+    shelf: 'Fairy Tales',
+    ages: [6, 120],
+    color: '#2874a6',
+    picture: '🧚',
+    long: 'bluefairy',
+    pageCount: 1298
+  },
+  {
+    title: 'The Light Princess',
+    author: 'George MacDonald',
+    shelf: 'Fairy Tales',
+    ages: [6, 120],
+    color: '#f1948a',
+    picture: '🪶',
+    long: 'lightprincess',
+    pageCount: 136
+  },
+  {
+    title: 'Pride and Prejudice',
+    author: 'Jane Austen',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#a569bd',
+    picture: '💃',
+    long: 'pride',
+    pageCount: 1149
+  },
+  {
+    title: 'Sense and Sensibility',
+    author: 'Jane Austen',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#7fb3d5',
+    picture: '🎹',
+    long: 'sense',
+    pageCount: 1118
+  },
+  {
+    title: 'Emma',
+    author: 'Jane Austen',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#f5b041',
+    picture: '💐',
+    long: 'emma',
+    pageCount: 1489
+  },
+  {
+    title: 'Wuthering Heights',
+    author: 'Emily Brontë',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#34495e',
+    picture: '🌫️',
+    long: 'wuthering',
+    pageCount: 1070
+  },
+  {
+    title: 'A Tale of Two Cities',
+    author: 'Charles Dickens',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#922b21',
+    picture: '🗼',
+    long: 'twocities',
+    pageCount: 166
+  },
+  {
+    title: 'The Invisible Man',
+    author: 'H. G. Wells',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#85929e',
+    picture: '🕶️',
+    long: 'invisibleman',
+    pageCount: 446
+  },
+  {
+    title: 'Three Men on the Bummel',
+    author: 'Jerome K. Jerome',
+    shelf: 'Grown-Ups',
+    ages: [14, 120],
+    color: '#1abc9c',
+    picture: '🚲',
+    long: 'bummel',
+    pageCount: 610
   }
 ];
